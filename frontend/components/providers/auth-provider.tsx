@@ -328,9 +328,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchMedia = useCallback(async (path: string): Promise<Blob> => {
     const apiBaseUrl = getApiBaseUrl();
-    const res = await fetch(`${apiBaseUrl}${path}`, {
-      credentials: 'include',
-      headers: tokens?.accessToken ? { Authorization: `Bearer ${tokens.accessToken}` } : {},
+    const url = /^https?:\/\//i.test(path) ? path : `${apiBaseUrl}${path}`;
+    const apiOrigin = new URL(apiBaseUrl, window.location.origin).origin;
+    const targetOrigin = new URL(url, window.location.origin).origin;
+    const isTrustedApiOrigin = targetOrigin === apiOrigin;
+    const res = await fetch(url, {
+      credentials: isTrustedApiOrigin ? 'include' : 'omit',
+      headers: isTrustedApiOrigin && tokens?.accessToken ? { Authorization: `Bearer ${tokens.accessToken}` } : {},
     });
     if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
     return res.blob();

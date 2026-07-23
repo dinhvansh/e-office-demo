@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { PDFDocument, PDFFont, PDFImage, PDFPage, rgb } from "pdf-lib";
@@ -122,7 +123,7 @@ class CompletionCertificateService {
       include: {
         tenant: { select: { name: true, logo_url: true } },
         owner: { select: { full_name: true, email: true } },
-        sign_request: { select: { signers: { select: { id: true, name: true, email: true, status: true, signed_at: true, ip_address: true }, orderBy: { signing_order: "asc" } } } },
+        sign_request: { select: { id: true, signers: { select: { id: true, name: true, email: true, status: true, signed_at: true, ip_address: true }, orderBy: { signing_order: "asc" } } } },
         workflow_instances: {
           orderBy: { run_number: "desc" },
           take: 1,
@@ -147,6 +148,10 @@ class CompletionCertificateService {
       return { fileBytes: Buffer.from(input.fileBytes), applied: false };
     }
 
+    // The final artifact hash is calculated after this certificate is appended,
+    // so embedding that value in the same PDF would create a circular hash.
+    // Record the hash of the completed signed content that the certificate covers.
+    const signedContentHash = createHash("sha256").update(input.fileBytes).digest("hex");
     const pdf = await PDFDocument.load(input.fileBytes);
     const font = await embedUnicodeFont(pdf, false);
     const boldFont = await embedUnicodeFont(pdf, true);
@@ -192,6 +197,12 @@ class CompletionCertificateService {
         drawText(page, safeText(document.owner?.full_name || document.owner?.email, 52), 125, y, font, 8);
         drawText(page, "Completed", 330, y, boldFont, 8);
         drawText(page, formatTimestamp(run?.completed_at || completedSigners[completedSigners.length - 1]?.signed_at), 425, y, font, 6.5);
+        y -= 18;
+        drawText(page, "Envelope ID", 42, y, boldFont, 8);
+        drawText(page, `EO-${input.tenantId}-${document.id}-${document.sign_request?.id || "approval"}`, 125, y, font, 8);
+        y -= 18;
+        drawText(page, "Signed content SHA-256", 42, y, boldFont, 8);
+        drawText(page, signedContentHash, 175, y, font, 5.5);
         y -= 30;
       }
 

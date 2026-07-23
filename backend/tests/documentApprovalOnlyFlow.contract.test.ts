@@ -39,6 +39,8 @@ test("approval-only completion creates a persisted final artifact before COMPLET
   assert.match(worker, /appendApprovalCertificate/);
   assert.match(worker, /signedFilePath: storageKey, hash/);
   assert.match(certificate, /CERTIFICATE OF COMPLETION/);
+  assert.match(certificate, /Signed content SHA-256/);
+  assert.match(certificate, /Envelope ID/);
   assert.match(certificate, /completedSigners/);
 });
 

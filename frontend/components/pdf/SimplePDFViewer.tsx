@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import PDFCoreViewer from '@/components/pdf/PDFCoreViewer';
+import { useAuth } from '@/components/providers/auth-provider';
 
 interface SimplePDFViewerProps {
   pdfUrl: string;
 }
 
 export default function SimplePDFViewer({ pdfUrl }: SimplePDFViewerProps) {
+  const { fetchMedia } = useAuth();
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,23 +24,7 @@ export default function SimplePDFViewer({ pdfUrl }: SimplePDFViewerProps) {
         setLoading(true);
         setError(null);
 
-        const authData = localStorage.getItem('esign.auth');
-        const token = authData ? JSON.parse(authData).tokens?.accessToken : null;
-        if (!token) {
-          throw new Error('No authentication token found');
-        }
-
-        const response = await fetch(pdfUrl, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`Failed to load PDF: ${response.status}`);
-        }
-
-        const blob = await response.blob();
+        const blob = await fetchMedia(pdfUrl);
         const nextBlobUrl = URL.createObjectURL(blob);
 
         if (!isMounted) {
@@ -74,7 +60,7 @@ export default function SimplePDFViewer({ pdfUrl }: SimplePDFViewerProps) {
     return () => {
       isMounted = false;
     };
-  }, [pdfUrl]);
+  }, [fetchMedia, pdfUrl]);
 
   useEffect(() => {
     return () => {
