@@ -4,6 +4,7 @@ import { ApiError } from "../../core/errors/api-error";
 import { ok } from "../../core/utils/response";
 import { env } from "../../config/env";
 import { authService } from "./auth.service";
+import { getPublicDemoAccounts } from "./demo-access";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -68,6 +69,18 @@ const respondWithCookieAuth = (res: Response, result: Awaited<ReturnType<typeof 
 };
 
 export class AuthController {
+  demoAccess = async (_req: Request, res: Response): Promise<void> => {
+    const accounts = getPublicDemoAccounts();
+    if (env.AUTO_INIT_DB !== "true" || accounts.length === 0 || !env.DEMO_PUBLIC_USER_PASSWORD) {
+      throw ApiError.notFound("Demo access is not available", "DEMO_ACCESS_NOT_AVAILABLE");
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json(ok({
+      password: env.DEMO_PUBLIC_USER_PASSWORD,
+      accounts,
+    }));
+  };
+
   login = async (req: Request, res: Response): Promise<void> => {
     const body = loginSchema.parse(req.body) as { email: string; password: string };
     const result = await authService.login(body);

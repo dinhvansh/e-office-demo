@@ -82,9 +82,25 @@ async function assignRole(userId, roleId) {
 
 async function main() {
   const tenant = await getTenant();
-  const password = process.env.DEMO_ADMIN_PASSWORD;
-  if (!password) throw new Error('DEMO_ADMIN_PASSWORD is required');
-  const passwordHash = await bcrypt.hash(password, 10);
+  const privatePassword = process.env.DEMO_ADMIN_PASSWORD;
+  if (!privatePassword) throw new Error('DEMO_ADMIN_PASSWORD is required');
+  const publicEmails = (process.env.DEMO_PUBLIC_USER_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  const publicPassword = process.env.DEMO_PUBLIC_USER_PASSWORD;
+  if ((publicEmails.length > 0 && !publicPassword) || (publicEmails.length === 0 && publicPassword)) {
+    throw new Error('DEMO_PUBLIC_USER_EMAILS and DEMO_PUBLIC_USER_PASSWORD must be configured together');
+  }
+  if (publicPassword && publicPassword.length < 16) {
+    throw new Error('DEMO_PUBLIC_USER_PASSWORD must be at least 16 characters');
+  }
+  const supportedPublicEmails = new Set(['admin@acme.local', ...demoUsers.map((user) => user.email)]);
+  if (publicEmails.some((email) => !supportedPublicEmails.has(email))) {
+    throw new Error('DEMO_PUBLIC_USER_EMAILS contains an unsupported demo account');
+  }
+  const privatePasswordHash = await bcrypt.hash(privatePassword, 10);
+  const publicPasswordHash = publicPassword ? await bcrypt.hash(publicPassword, 10) : undefined;
 
   const departments = {
     IT: await upsertDepartment(tenant.id, 'IT', 'Phong IT'),
@@ -101,6 +117,9 @@ async function main() {
   for (const item of demoUsers) {
     const department = departments[item.departmentCode];
     const position = await upsertPosition(tenant.id, item.positionCode, item.positionName, item.positionLevel);
+    const passwordHash = publicEmails.includes(item.email) && publicPasswordHash
+      ? publicPasswordHash
+      : privatePasswordHash;
 
     const user = await prisma.users.upsert({
       where: { email: item.email },
@@ -111,6 +130,7 @@ async function main() {
         status: 'active',
         department_id: department?.id,
         position_id: position.id,
+        password_hash: passwordHash,
       },
       create: {
         tenant_id: tenant.id,
@@ -140,6 +160,13 @@ async function main() {
   const manager = createdUsers.get('manager@acme.local');
   if (manager) {
     await prisma.departments.update({ where: { id: departments.IT.id }, data: { manager_id: manager.id } });
+  }
+
+  if (publicEmails.includes('admin@acme.local') && publicPasswordHash) {
+    await prisma.users.update({
+      where: { email: 'admin@acme.local' },
+      data: { password_hash: publicPasswordHash },
+    });
   }
 
   console.log(`Demo internal users seeded: ${demoUsers.map((user) => user.email).join(', ')}`);

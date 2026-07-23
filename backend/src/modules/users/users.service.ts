@@ -8,6 +8,7 @@ import { ApiError } from '../../core/errors/api-error';
 import { readStoredFile } from '../../core/storage/fileStorage';
 import { storageService } from '../../core/storage/storage.service';
 import { assertValidUserPassword } from './user-password.policy';
+import { isPublicDemoEmail } from '../auth/demo-access';
 
 type UserFilters = {
   page?: number;
@@ -272,6 +273,15 @@ export const usersService = {
     if (!existing) {
       throw new Error('User not found');
     }
+    if (
+      data.password
+      && isPublicDemoEmail(existing.email)
+    ) {
+      throw ApiError.forbidden(
+        'Tài khoản dùng thử không thể đổi mật khẩu',
+        'DEMO_ACCOUNT_PASSWORD_LOCKED',
+      );
+    }
 
     if (data.manager_id && data.manager_id === id) {
       throw new Error('Manager cannot be the same user');
@@ -346,6 +356,14 @@ export const usersService = {
     const user = await usersRepository.findById(userId, tenantId);
     if (!user) {
       throw new Error('User not found');
+    }
+    if (
+      isPublicDemoEmail(user.email)
+    ) {
+      throw ApiError.forbidden(
+        'Tài khoản dùng thử không thể đổi mật khẩu',
+        'DEMO_ACCOUNT_PASSWORD_LOCKED',
+      );
     }
 
     // Verify old password

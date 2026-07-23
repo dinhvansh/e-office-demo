@@ -4,6 +4,20 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { getApiBaseUrl } from "@/lib/env";
+import { FeedbackButton } from "@/components/feedback-button";
+
+type DemoAccount = {
+  email: string;
+  name: string;
+  role: string;
+  purpose: string;
+};
+
+type DemoAccess = {
+  password: string;
+  accounts: DemoAccount[];
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,6 +26,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [demoAccess, setDemoAccess] = useState<DemoAccess | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -32,6 +47,17 @@ export default function LoginPage() {
       router.replace("/");
     }
   }, [router, tokens]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${getApiBaseUrl()}/auth/demo-access`, { cache: "no-store" })
+      .then(async (response) => response.ok ? response.json() : null)
+      .then((payload) => {
+        if (active && payload?.success) setDemoAccess(payload.data);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   if (tokens) {
     return <div className="flex h-screen items-center justify-center text-slate-500">Redirecting...</div>;
@@ -66,6 +92,38 @@ export default function LoginPage() {
                 <p className="text-sm text-red-700 mt-1">{error}</p>
               </div>
             </div>
+          </div>
+        )}
+        {demoAccess && (
+          <div className="mb-5 rounded-2xl border border-blue-200 bg-blue-50/90 p-4 text-sm text-blue-950">
+            <p className="font-semibold">Tài khoản dùng thử theo vai trò</p>
+            <p className="mt-1 text-xs text-blue-700">
+              Mật khẩu chung: <span className="font-mono font-semibold">{demoAccess.password}</span>
+            </p>
+            <div className="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
+              {demoAccess.accounts.map((account) => (
+                <button
+                  key={account.email}
+                  type="button"
+                  onClick={() => {
+                    setEmail(account.email);
+                    setPassword(demoAccess.password);
+                    setError(null);
+                  }}
+                  className="flex w-full items-start justify-between gap-3 rounded-xl border border-blue-200 bg-white/80 px-3 py-2 text-left transition hover:border-blue-400 hover:bg-white"
+                >
+                  <span className="min-w-0">
+                    <span className="block font-semibold text-blue-950">{account.name} · {account.role}</span>
+                    <span className="block break-all text-xs text-blue-800">{account.email}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{account.purpose}</span>
+                  </span>
+                  <span className="shrink-0 rounded-lg bg-blue-600 px-2 py-1 text-xs font-semibold text-white">
+                    Dùng
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-blue-700">Chỉ dùng dữ liệu thử nghiệm, không tải tài liệu mật.</p>
           </div>
         )}
         <label className="mb-4 block text-sm font-medium text-slate-600">
@@ -114,6 +172,7 @@ export default function LoginPage() {
         </div>
         <p className="mt-4 text-center text-xs text-slate-400">Nền tảng E-Office nội bộ.</p>
       </form>
+      <FeedbackButton />
     </div>
   );
 }

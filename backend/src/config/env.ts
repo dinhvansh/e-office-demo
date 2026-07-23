@@ -76,6 +76,15 @@ const envSchema = z.object({
   AUTH_COOKIE_SECURE: z.string().default("false"),
   AUTH_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   AUTH_COOKIE_DOMAIN: z.string().optional(),
+  AUTO_INIT_DB: z.enum(["true", "false"]).default("false"),
+  DEMO_PUBLIC_USER_EMAILS: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().optional(),
+  ),
+  DEMO_PUBLIC_USER_PASSWORD: z.preprocess(
+    (value) => value === "" ? undefined : value,
+    z.string().min(16, "DEMO_PUBLIC_USER_PASSWORD must be at least 16 characters").optional(),
+  ),
   DISABLE_LICENSE_CHECK: z.string().default("false"),
   RATE_LIMIT_BYPASS_EMAILS: z.string().optional(),
   INTERNAL_PROVISIONING_KEY: optionalNonEmptyString(),

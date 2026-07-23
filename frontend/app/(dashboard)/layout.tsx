@@ -14,6 +14,7 @@ import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { MobileBottomNav } from "@/components/ui/mobile-nav";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { FeedbackButton } from "@/components/feedback-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -275,6 +276,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Mobile Bottom Navigation */}
       <MobileBottomNav groups={filteredSidebar} />
+      <FeedbackButton />
     </div>
   );
 }

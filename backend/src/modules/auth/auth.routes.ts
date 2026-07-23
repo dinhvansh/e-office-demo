@@ -10,6 +10,7 @@ const controller = new AuthController();
 export const authRouter = Router();
 
 // Apply rate limiting to auth endpoints
+authRouter.get("/demo-access", asyncHandler(controller.demoAccess));
 authRouter.post("/login", authLoginLimiter, asyncHandler(controller.login));
 authRouter.post("/refresh", authRefreshLimiter, asyncHandler(controller.refresh));
 authRouter.post("/logout", asyncHandler(controller.logout));
