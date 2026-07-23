@@ -9,7 +9,7 @@ if [[ ! -f .env ]]; then
   echo "Missing .env. Follow INSTALL-PRODUCTION.md first." >&2
   exit 1
 fi
-if grep -q '^AUTO_INIT_DB=true$' .env; then
+if grep -q '^AUTO_INIT_DB=true$' .env && [[ "${ALLOW_DEMO_AUTO_INIT:-false}" != "true" ]]; then
   echo "Refusing retained deployment while AUTO_INIT_DB=true." >&2
   exit 1
 fi
