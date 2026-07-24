@@ -649,11 +649,15 @@ export class DocumentsController {
 
   archiveDocument = async (req: Request, res: Response): Promise<void> => {
     const documentId = idSchema.parse(req.params.id);
+    const body = z.object({
+      reason: z.string().trim().min(3).max(500).optional(),
+    }).parse(req.body || {});
     
     await documentsService.archiveDocument(
       documentId,
       req.auth!.tenantId,
-      req.auth!.userId
+      req.auth!.userId,
+      body.reason,
     );
     
     res.json(ok({ message: 'Document archived successfully' }));

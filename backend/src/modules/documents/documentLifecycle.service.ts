@@ -8,10 +8,17 @@ export class DocumentLifecycleService {
   constructor(private readonly database = prisma) {}
 
   async archive(document: documents, userId = 0, reason?: string): Promise<void> {
-    if (!canArchiveDocumentStatus(document.status)) {
+    const previousStatus = document.status;
+    if (!canArchiveDocumentStatus(previousStatus)) {
       throw ApiError.badRequest(
-        "Only rejected or cancelled documents can be archived",
+        "Only rejected, cancelled, or completed documents can be archived",
         "DOCUMENT_ARCHIVE_DENIED_STATUS",
+      );
+    }
+    if (previousStatus === "completed" && !reason?.trim()) {
+      throw ApiError.badRequest(
+        "A disposal reason is required for completed documents",
+        "DOCUMENT_DISPOSAL_REASON_REQUIRED",
       );
     }
 
@@ -34,28 +41,61 @@ export class DocumentLifecycleService {
       );
       if (invalidRequest) {
         throw ApiError.badRequest(
-          "Only rejected or cancelled sign requests can be archived",
+          "Only rejected, cancelled, or completed sign requests can be archived",
           "SIGN_REQUEST_ARCHIVE_DENIED_STATUS",
         );
       }
 
       const archivedAt = new Date();
-      await tx.documents.update({ where: { id: document.id }, data: { status: "archived", archived_at: archivedAt, archived_by: userId, archive_reason: reason || null, previous_status: document.status } });
+      await tx.documents.update({ where: { id: document.id }, data: { status: "archived", archived_at: archivedAt, archived_by: userId, archive_reason: reason || null, previous_status: previousStatus } });
       for (const signRequest of signRequests) {
         await tx.sign_requests.update({
           where: { id: signRequest.id },
           data: { status: "archived", archived_at: archivedAt, archived_by: userId, archive_reason: reason || null, previous_status: signRequest.status },
         });
       }
-      await tx.audit_logs.create({ data: { document_id: document.id, event: "DOCUMENT_ARCHIVED", user_id: userId, ip: null, ua: null } });
+      await tx.audit_logs.create({
+        data: {
+          document_id: document.id,
+          event: previousStatus === "completed" ? "DOCUMENT_DISPOSED" : "DOCUMENT_ARCHIVED",
+          user_id: userId,
+          ip: null,
+          ua: null,
+        },
+      });
     });
   }
 
   async restore(document: documents, userId: number): Promise<void> {
     if (document.status !== "archived") throw ApiError.badRequest("Document is not archived", "DOCUMENT_NOT_ARCHIVED");
     await this.database.$transaction(async (tx) => {
-      await tx.documents.update({ where: { id: document.id }, data: { status: "cancelled", archived_at: null, archived_by: null, archive_reason: null } });
-      await tx.sign_requests.updateMany({ where: { document_id: document.id, status: "archived" }, data: { status: "cancelled", archived_at: null, archived_by: null, archive_reason: null } });
+      const documentStatus = document.previous_status === "completed" ? "completed" : "cancelled";
+      const archivedRequests = await tx.sign_requests.findMany({
+        where: { document_id: document.id, status: "archived" },
+        select: { id: true, previous_status: true },
+      });
+      await tx.documents.update({
+        where: { id: document.id },
+        data: {
+          status: documentStatus,
+          archived_at: null,
+          archived_by: null,
+          archive_reason: null,
+          previous_status: null,
+        },
+      });
+      for (const request of archivedRequests) {
+        await tx.sign_requests.update({
+          where: { id: request.id },
+          data: {
+            status: request.previous_status === "completed" ? "completed" : "cancelled",
+            archived_at: null,
+            archived_by: null,
+            archive_reason: null,
+            previous_status: null,
+          },
+        });
+      }
       await tx.audit_logs.create({ data: { document_id: document.id, event: "DOCUMENT_RESTORED", user_id: userId, ip: null, ua: null } });
     });
   }

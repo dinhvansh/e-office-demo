@@ -1,6 +1,7 @@
 export type DocumentDeleteDisposition = "hard_delete" | "archive" | "deny";
 
-const ARCHIVABLE_DOCUMENT_STATUSES = new Set(["rejected", "cancelled"]);
+const ARCHIVABLE_DOCUMENT_STATUSES = new Set(["rejected", "cancelled", "completed"]);
+const DELETE_TO_ARCHIVE_STATUSES = new Set(["rejected", "cancelled"]);
 
 export function canHardDeleteDocumentStatus(status: string | null | undefined): boolean {
   return status === "draft";
@@ -15,7 +16,7 @@ export function getDocumentDeleteDisposition(
   hasLifecycleHistory: boolean,
 ): DocumentDeleteDisposition {
   if (status === "draft") return hasLifecycleHistory ? "deny" : "hard_delete";
-  if (canArchiveDocumentStatus(status)) return "archive";
+  if (DELETE_TO_ARCHIVE_STATUSES.has(status ?? "")) return "archive";
   return "deny";
 }
 

@@ -1499,8 +1499,8 @@ class DocumentsService {
     return await this.getDocument(documentId, tenantId, userId);
   }
 
-  async archiveDocument(documentId: number, tenantId: number, userId: number): Promise<void> {
-    await documentLifecycleService.archive(await this.getDocument(documentId, tenantId, userId), userId);
+  async archiveDocument(documentId: number, tenantId: number, userId: number, reason?: string): Promise<void> {
+    await documentLifecycleService.archive(await this.getDocument(documentId, tenantId, userId), userId, reason);
   }
 
   async cancelDocument(documentId: number, tenantId: number, userId: number): Promise<void> {

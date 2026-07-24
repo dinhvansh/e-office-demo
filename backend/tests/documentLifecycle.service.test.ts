@@ -80,3 +80,69 @@ test("active request must cancel before archive and revoked signer credentials s
   );
   assert.deepEqual(state.auditEvents, ["document.cancelled", "DOCUMENT_ARCHIVED"]);
 });
+
+test("completed documents require a disposal reason and restore to completed", async () => {
+  const state = {
+    document: {
+      id: 50,
+      tenant_id: 2,
+      status: "completed",
+      previous_status: null as string | null,
+      archived_at: null as Date | null,
+      archived_by: null as number | null,
+      archive_reason: null as string | null,
+    },
+    request: {
+      id: 60,
+      document_id: 50,
+      status: "completed",
+      previous_status: null as string | null,
+      archived_at: null as Date | null,
+      archived_by: null as number | null,
+      archive_reason: null as string | null,
+    },
+    auditEvents: [] as string[],
+  };
+  const tx = {
+    documents: {
+      update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(state.document, data),
+    },
+    sign_requests: {
+      findMany: async () => [{
+        id: state.request.id,
+        status: state.request.status,
+        previous_status: state.request.previous_status,
+      }],
+      update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(state.request, data),
+    },
+    workflow_instances: { count: async () => 0 },
+    audit_logs: {
+      create: async ({ data }: { data: { event: string } }) => {
+        state.auditEvents.push(data.event);
+        return data;
+      },
+    },
+  };
+  const database = {
+    $transaction: async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
+  } as unknown as typeof prisma;
+  const lifecycle = new DocumentLifecycleService(database);
+
+  await assert.rejects(
+    lifecycle.archive(state.document as unknown as documents, 7),
+    (error: unknown) => error instanceof ApiError && error.code === "DOCUMENT_DISPOSAL_REASON_REQUIRED",
+  );
+  await lifecycle.archive(state.document as unknown as documents, 7, "Hết thời hạn lưu hành");
+  assert.equal(state.document.status, "archived");
+  assert.equal(state.document.previous_status, "completed");
+  assert.equal(state.request.status, "archived");
+  assert.equal(state.request.previous_status, "completed");
+  assert.deepEqual(state.auditEvents, ["DOCUMENT_DISPOSED"]);
+
+  await lifecycle.restore(state.document as unknown as documents, 7);
+  assert.equal(state.document.status, "completed");
+  assert.equal(state.request.status, "completed");
+  assert.equal(state.document.previous_status, null);
+  assert.equal(state.request.previous_status, null);
+  assert.deepEqual(state.auditEvents, ["DOCUMENT_DISPOSED", "DOCUMENT_RESTORED"]);
+});

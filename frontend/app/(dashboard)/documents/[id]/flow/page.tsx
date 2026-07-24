@@ -7,7 +7,7 @@ import { FlowTimeline } from '@/components/flow/FlowTimeline';
 import { FlowActivities } from '@/components/flow/FlowActivities';
 import SimplePDFViewer from '@/components/pdf/SimplePDFViewer';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Check, ChevronsUpDown, FileText, Download, RefreshCw, Share2, Trash2, History, UserRound, Info, XCircle } from 'lucide-react';
+import { ArchiveX, ArrowLeft, Check, ChevronsUpDown, FileText, Download, RefreshCw, Share2, Trash2, History, UserRound, Info, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -190,6 +190,8 @@ export default function DocumentFlowPage() {
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [disposeDialogOpen, setDisposeDialogOpen] = useState(false);
+  const [disposeReason, setDisposeReason] = useState('');
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [viewersDialogOpen, setViewersDialogOpen] = useState(false);
   const [shareForm, setShareForm] = useState({
@@ -205,8 +207,13 @@ export default function DocumentFlowPage() {
   const { data: flowData, isLoading, refetch, dataUpdatedAt } = useQuery<any>({
     queryKey: ['document-flow', documentId],
     queryFn: async () => {
-      const response = await fetchJson(`/documents/${documentId}/flow`);
-      return response;
+      try {
+        return await fetchJson(`/documents/${documentId}/flow`);
+      } catch {
+        // archive:view grants read-only access to retained evidence even when
+        // the role does not also carry operational documents:read.
+        return fetchJson(`/archive/documents/${documentId}/flow`);
+      }
     },
     refetchInterval: (query) => {
       // Auto-refresh every 10 seconds if document is in progress
@@ -242,16 +249,22 @@ export default function DocumentFlowPage() {
       // This prevents browser from showing cached old PDF
       const cacheBuster = hasSignedFile ? `?t=${dataUpdatedAt}` : '';
       
-      return `${apiUrl}/documents/${documentId}/${endpoint}${cacheBuster}`;
+      const resource = document.status === 'archived'
+        ? `archive/documents/${documentId}/${endpoint}`
+        : `documents/${documentId}/${endpoint}`;
+      return `${apiUrl}/${resource}${cacheBuster}`;
     }
     return '';
   }, [dataUpdatedAt, documentId, flowData]);
 
-  const isCompleted = (flowData?.document?.status || '').toLowerCase() === 'completed';
+  const normalizedStatus = (flowData?.document?.status || '').toLowerCase();
+  const isCompleted = normalizedStatus === 'completed';
+  const isArchived = normalizedStatus === 'archived';
+  const isReadOnly = isCompleted || isArchived;
 
   const { data: revisionHistoryData } = useQuery<{ revisions: Array<{ id: number; title: string; revision_no: number; revision_comment?: string | null; status: string | null; created_at: string; owner?: { full_name?: string | null; email?: string } | null; is_current: boolean; is_superseded: boolean }> }>({
     queryKey: ['document-revision-history', documentId],
-    enabled: Boolean(documentId),
+    enabled: Boolean(documentId) && !isArchived,
     queryFn: () => fetchJson(`/documents/${documentId}/revision-history`),
   });
 
@@ -376,6 +389,20 @@ export default function DocumentFlowPage() {
     onError: (error: any) => toast.error(error?.message || 'Không thể xóa request'),
   });
 
+  const disposeMutation = useMutation({
+    mutationFn: () => fetchJson(`/documents/${documentId}/archive`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: disposeReason.trim() }),
+    }),
+    onSuccess: () => {
+      toast.success('Đã thanh lý tài liệu và chuyển vào Lưu trữ');
+      setDisposeDialogOpen(false);
+      setDisposeReason('');
+      router.push('/archive');
+    },
+    onError: (error: any) => toast.error(error?.message || 'Không thể thanh lý tài liệu'),
+  });
+
   const grantShareMutation = useMutation({
     mutationFn: async () => {
       if (!isCompleted) {
@@ -470,6 +497,7 @@ export default function DocumentFlowPage() {
   const canRemind = canManageSignRequest && ['pending_approval', 'pending_signature', 'in_progress', 'pending'].includes(document.status);
   const canCancel = canManageSignRequest && ['pending_approval', 'pending_signature', 'in_progress'].includes(document.status);
   const canDelete = canManageSignRequest && ['draft', 'cancelled'].includes(document.status);
+  const canDispose = isCompleted && Boolean(flowData?.can_share);
   const canShareCompletedDocument = isCompleted && Boolean(flowData?.can_share);
   const canViewCompletedDocument = isCompleted;
   const hasWorkflowSteps = steps.length > 0;
@@ -483,10 +511,11 @@ export default function DocumentFlowPage() {
   const flowHeaderActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-9 px-3 text-sm"><ArrowLeft className="mr-2 h-4 w-4" />Quay lại</Button>
-      <DocumentDownloadMenu documentId={Number(documentId)} documentNumber={document.document_number} originalFileName={document.original_file_name} status={document.status} signedFilePath={document.signed_file_path} />
+      <DocumentDownloadMenu documentId={Number(documentId)} documentNumber={document.document_number} originalFileName={document.original_file_name} status={document.status} signedFilePath={document.signed_file_path} archived={isArchived} />
       {canRemind ? <Button variant="outline" size="sm" onClick={() => remindMutation.mutate()} disabled={remindMutation.isPending}><RefreshCw className={`mr-2 h-4 w-4 ${remindMutation.isPending ? 'animate-spin' : ''}`} />{remindMutation.isPending ? 'Đang nhắc...' : 'Nhắc nhở'}</Button> : null}
       {canCancel ? <Button variant="outline" size="sm" className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setCancelDialogOpen(true)} disabled={cancelMutation.isPending}><XCircle className="mr-2 h-4 w-4" />{cancelMutation.isPending ? 'Đang hủy...' : 'Hủy request'}</Button> : null}
       {canDelete ? <Button variant="destructive" size="sm" onClick={() => setDeleteConfirmOpen(true)} disabled={deleteMutation.isPending}><Trash2 className="mr-2 h-4 w-4" />{deleteMutation.isPending ? 'Đang xóa...' : 'Xóa request'}</Button> : null}
+      {canDispose ? <Button variant="outline" size="sm" className="border-amber-300 text-amber-700 hover:bg-amber-50 hover:text-amber-800" onClick={() => setDisposeDialogOpen(true)} disabled={disposeMutation.isPending}><ArchiveX className="mr-2 h-4 w-4" />{disposeMutation.isPending ? 'Đang thanh lý...' : 'Thanh lý tài liệu'}</Button> : null}
       {canShareCompletedDocument ? <Button variant="outline" size="sm" onClick={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />Chia sẻ</Button> : null}
       {!canShareCompletedDocument && canViewCompletedDocument ? <Button variant="outline" size="sm" onClick={() => setViewersDialogOpen(true)}><Info className="mr-2 h-4 w-4" />Quyền xem</Button> : null}
       {isCompleted && flowData?.can_view_audit ? <Button variant="outline" size="sm" onClick={() => router.push(`/audit/${documentId}`)}><History className="mr-2 h-4 w-4" />Log tài liệu</Button> : null}
@@ -527,8 +556,12 @@ export default function DocumentFlowPage() {
           {/* Right: discussion and audit activity. Participant state is already shown in the workflow timeline. */}
           <div className={hasWorkflowSteps ? "lg:col-span-3" : "lg:col-span-4"}>
             <div className="space-y-6">
-              {document.sign_request_id ? <SignRequestDiscussion signRequestId={document.sign_request_id} activeApprovalId={flowData.active_approval_id} documentId={Number(documentId)} readOnly={isCompleted} /> : null}
-              <DossierAttachments documentId={Number(documentId)} readOnly={isCompleted} />
+              {!isArchived && document.sign_request_id ? <SignRequestDiscussion signRequestId={document.sign_request_id} activeApprovalId={flowData.active_approval_id} documentId={Number(documentId)} readOnly={isReadOnly} /> : null}
+              {!isArchived ? <DossierAttachments documentId={Number(documentId)} readOnly={isReadOnly} /> : (
+                <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  Tài liệu đã thanh lý — chỉ được xem, tải xuống và kiểm tra lịch sử.
+                </section>
+              )}
               {revisionHistoryData?.revisions && revisionHistoryData.revisions.length > 1 ? <section className="rounded-lg border bg-white shadow-sm"><div className="border-b px-4 py-3 text-sm font-semibold text-slate-900">Lịch sử phiên bản</div><div className="space-y-2 p-4">{revisionHistoryData.revisions.map((revision) => <button key={revision.id} type="button" onClick={() => router.push(`/documents/${revision.id}/flow`)} className="flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:border-blue-300 hover:bg-blue-50"><span className="min-w-0"><span className="font-medium">v{revision.revision_no} · {revision.title}</span><span className="block text-xs text-muted-foreground">{revision.owner?.full_name || revision.owner?.email || 'Không rõ người tạo'} · {new Date(revision.created_at).toLocaleDateString('vi-VN')}</span>{revision.revision_comment ? <span className="mt-1 block text-xs text-slate-600">Thay thế: {revision.revision_comment}</span> : null}</span><Badge variant={revision.is_current ? 'default' : 'secondary'}>{revision.is_current ? 'Bản hiện hành' : revision.is_superseded ? 'Đã thay thế' : revision.status || 'Lịch sử'}</Badge></button>)}</div></section> : null}
               <WorkflowRunHistory runs={flowData.workflow_runs} />
               <section className="rounded-lg border bg-white shadow-sm">
@@ -799,6 +832,36 @@ export default function DocumentFlowPage() {
               }
             >
               {grantShareMutation.isPending ? 'Đang chia sẻ...' : 'Chia sẻ'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={disposeDialogOpen} onOpenChange={setDisposeDialogOpen}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Thanh lý tài liệu</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Tài liệu sẽ được chuyển vào Lưu trữ. PDF đã ký, certificate, hash và toàn bộ lịch sử xử lý vẫn được giữ nguyên.
+            </p>
+            <Textarea
+              value={disposeReason}
+              onChange={(event) => setDisposeReason(event.target.value)}
+              placeholder="Nhập lý do thanh lý tài liệu"
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setDisposeDialogOpen(false); setDisposeReason(''); }}>
+              Đóng
+            </Button>
+            <Button
+              className="bg-amber-600 hover:bg-amber-700"
+              disabled={disposeMutation.isPending || disposeReason.trim().length < 3}
+              onClick={() => disposeMutation.mutate()}
+            >
+              {disposeMutation.isPending ? 'Đang thanh lý...' : 'Xác nhận thanh lý'}
             </Button>
           </DialogFooter>
         </DialogContent>

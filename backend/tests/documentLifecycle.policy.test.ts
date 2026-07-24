@@ -31,9 +31,9 @@ test("active workflow states cannot be deleted or archived", () => {
   }
 });
 
-test("completed documents cannot be deleted or archived", () => {
+test("completed documents cannot be deleted but can be disposed into archive", () => {
   assert.equal(getDocumentDeleteDisposition("completed", true), "deny");
-  assert.equal(canArchiveDocumentStatus("completed"), false);
+  assert.equal(canArchiveDocumentStatus("completed"), true);
   assert.equal(canCancelDocumentStatus("completed"), false);
   assert.equal(canCancelDocumentStatus("archived"), false);
 });

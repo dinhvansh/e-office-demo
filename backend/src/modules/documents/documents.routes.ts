@@ -43,7 +43,7 @@ documentsRouter.put("/:id/cc-emails", requirePermission('documents', 'update'), 
 documentsRouter.post("/:id/permissions", requirePermission('documents', 'update'), requireDocumentAccess("share"), asyncHandler(controller.grantPermission));
 documentsRouter.post("/:id/versions", requirePermission('documents', 'update'), requireDocumentAccess("edit"), asyncHandler(controller.createVersion));
 documentsRouter.post("/:id/submit-for-approval", requirePermission('documents', 'update'), requireDocumentAccess("approve"), asyncHandler(controller.submitForApproval));
-documentsRouter.post("/:id/archive", requirePermission('documents', 'update'), requireDocumentAccess("edit"), asyncHandler(controller.archiveDocument));
+documentsRouter.post("/:id/archive", requirePermission('documents', 'update'), requireDocumentAccess("share"), asyncHandler(controller.archiveDocument));
 documentsRouter.post("/:id/cancel", requirePermission('documents', 'update'), requireDocumentAccess("edit"), asyncHandler(controller.cancelDocument));
 documentsRouter.delete("/:id/tags", requirePermission('documents', 'update'), requireDocumentAccess("edit"), asyncHandler(controller.removeTag));
 documentsRouter.delete("/:id/permissions", requirePermission('documents', 'update'), requireDocumentAccess("share"), asyncHandler(controller.revokePermission));

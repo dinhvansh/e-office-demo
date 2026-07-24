@@ -13,6 +13,7 @@ test("completed approval-only flow falls back to latest run and counts approvals
   assert.match(flow, /approvals\.filter\(\(approval\) => approval\.action === 'approved'\)\.length/);
   assert.match(flow, /kind: hasSigningSteps \? 'signing' : 'approval'/);
   assert.match(flow, /workflow_runs: loadedDocument\.workflow_instances\.map/);
+  assert.match(flow, /can_archive: documentPermissions\.canShare/);
 });
 
 test("approval-only download and dossier preserve the actual artifact and run history", () => {

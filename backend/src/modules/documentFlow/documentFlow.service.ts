@@ -1,6 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { authorizationService } from '../authorization/authorization.service';
 import { canAccessDocumentAudit } from '../audit/document-audit-access.service';
+import { canArchiveDocumentStatus } from '../documents/documentLifecycle.policy';
 
 
 interface FlowStep {
@@ -353,6 +354,10 @@ export class DocumentFlowService {
       active_approval_id: activeApprovalForCurrentUser?.id || null,
       can_sign: this.canUserSign(document, userId, currentUser?.email || null),
       can_manage_sign_request: document.owner.id === userId && !!document.sign_request?.id,
+      // A completed document is immutable, so canEdit is intentionally false.
+      // Reuse the manage/share capability for lifecycle disposal while the route
+      // still requires the tenant-level documents:update permission.
+      can_archive: documentPermissions.canShare && canArchiveDocumentStatus(document.status),
       can_share: documentPermissions.canShare,
       can_view_audit: canViewAudit,
     };

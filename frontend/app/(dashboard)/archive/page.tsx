@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, RotateCcw } from "lucide-react";
+import { Archive, Eye, RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -28,6 +29,7 @@ type Item = {
 export default function ArchivePage() {
   const { fetchJson, hasPermission } = useAuth();
   const { locale, t } = useI18n();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Item | null>(null);
@@ -55,20 +57,30 @@ export default function ArchivePage() {
           {!archiveQuery.data?.documents.length ? (
             <EmptyState icon={Archive} title={t("archive.emptyTitle")} description={t("archive.emptyDescription")} />
           ) : archiveQuery.data.documents.map((document) => (
-            <div className="flex justify-between rounded border p-3" key={document.id}>
-              <div>
+            <div className="flex items-center justify-between gap-3 rounded border p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/50" key={document.id}>
+              <button
+                type="button"
+                className="min-w-0 flex-1 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                onClick={() => router.push(`/documents/${document.id}/flow`)}
+                aria-label={`Xem tài liệu ${document.document_number || document.title || document.id}`}
+              >
                 <b>{document.document_number || `#${document.id}`} · {document.title || t("common.untitled")}</b>
                 <p className="text-sm text-slate-500">
                   {t("archive.previousStatus")}: {getDocumentStatusMeta(document.previous_status, t).label}
                   {" · "}{t("archive.archivedAt")}: {document.archived_at ? formatDateTime(document.archived_at, locale) : "—"}
                   {" · "}{t("archive.request")}: {document.sign_request?.id || "—"}
                 </p>
-              </div>
-              {hasPermission("archive:restore") && (
-                <Button variant="outline" disabled={restoreMutation.isPending} onClick={() => setSelected(document)}>
-                  <RotateCcw className="mr-2 h-4 w-4" />{t("common.restore")}
+              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button variant="outline" onClick={() => router.push(`/documents/${document.id}/flow`)}>
+                  <Eye className="mr-2 h-4 w-4" />Xem
                 </Button>
-              )}
+                {hasPermission("archive:restore") && (
+                  <Button variant="outline" disabled={restoreMutation.isPending} onClick={() => setSelected(document)}>
+                    <RotateCcw className="mr-2 h-4 w-4" />{t("common.restore")}
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
         </CardContent>

@@ -21,6 +21,7 @@ const statusCopy: Record<string, { label: string; next: string }> = {
   generating_artifact: { label: 'Đang tạo bản hoàn tất', next: 'Hệ thống đang tạo PDF đã ký. Bạn có thể quay lại sau.' },
   artifact_failed: { label: 'Chưa tạo được bản hoàn tất', next: 'PDF đã ký chưa được tạo. Hãy thử lại nếu bạn có quyền quản lý yêu cầu.' },
   completed: { label: 'Hoàn thành', next: 'Tài liệu đã hoàn tất và sẵn sàng để xem.' },
+  archived: { label: 'Đã thanh lý', next: 'Tài liệu đang được lưu trữ ở chế độ chỉ xem.' },
   cancelled: { label: 'Đã hủy', next: 'Yêu cầu đã kết thúc. Xem lại lịch sử nếu cần.' },
   rejected: { label: 'Bị từ chối', next: 'Xem lý do từ chối và cập nhật yêu cầu nếu phù hợp.' },
   expired: { label: 'Đã hết hạn', next: 'Yêu cầu đã hết hạn. Tạo hoặc gửi lại yêu cầu mới.' },
