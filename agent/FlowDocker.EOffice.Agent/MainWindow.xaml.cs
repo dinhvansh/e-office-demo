@@ -42,11 +42,20 @@ public partial class MainWindow : Window {
   private static string MapFailure(Exception error) => error switch { InvalidDataException => "LOCAL_VALIDATION_FAILED", System.ComponentModel.Win32Exception => "MIDDLEWARE_NOT_FOUND", CryptographicException => "PROVIDER_ERROR", _ => "SIGNING_FAILED" };
 }
 
-public sealed record SigningCertificate(X509Certificate2 Certificate, string Provider, string Algorithm, string Display);
+public sealed record SigningCertificate(X509Certificate2 Certificate, string Provider, string Algorithm, string Display) {
+  public string CommonName => Certificate.GetNameInfo(X509NameType.SimpleName, false);
+  public string Organization => Certificate.Subject.Split(',').Select(x => x.Trim()).FirstOrDefault(x => x.StartsWith("O=", StringComparison.OrdinalIgnoreCase))?.Substring(2) ?? "";
+  public string IssuerName => Certificate.GetNameInfo(X509NameType.SimpleName, true);
+  public string Validity => $"{Certificate.NotBefore:dd/MM/yyyy} - {Certificate.NotAfter:dd/MM/yyyy}";
+  public string SerialShort => Certificate.SerialNumber.Length > 8 ? $"****{Certificate.SerialNumber[^8..]}" : Certificate.SerialNumber;
+  public string ThumbprintShort => (Certificate.Thumbprint ?? "").Length > 8 ? $"****{Certificate.Thumbprint![^8..]}" : Certificate.Thumbprint ?? "";
+  public bool IsDevelopment => CommonName.Contains("localhost", StringComparison.OrdinalIgnoreCase) || IssuerName.Contains("localhost", StringComparison.OrdinalIgnoreCase);
+}
 public sealed class CertificateStore {
   public IReadOnlyList<SigningCertificate> GetSigningCertificates() {
     using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser); store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
-    return store.Certificates.Cast<X509Certificate2>().Where(c => c.HasPrivateKey && c.NotBefore <= DateTime.Now && c.NotAfter >= DateTime.Now && HasDigitalSignature(c)).Select(Describe).Where(c => c is not null).Cast<SigningCertificate>().ToList();
+    var allowDevelopment = string.Equals(Environment.GetEnvironmentVariable("EOFFICE_AGENT_ALLOW_DEVELOPMENT_CERTIFICATES"), "true", StringComparison.OrdinalIgnoreCase);
+    return store.Certificates.Cast<X509Certificate2>().Where(c => c.HasPrivateKey && c.NotBefore <= DateTime.Now && c.NotAfter >= DateTime.Now && HasDigitalSignature(c)).Select(Describe).Where(c => c is not null).Cast<SigningCertificate>().Where(c => allowDevelopment || !c.IsDevelopment).ToList();
   }
   private static bool HasDigitalSignature(X509Certificate2 cert) => cert.Extensions.OfType<X509KeyUsageExtension>().Any(e => e.KeyUsages.HasFlag(X509KeyUsageFlags.DigitalSignature));
   private static SigningCertificate? Describe(X509Certificate2 c) { try { string provider; string algorithm; using var rsa = c.GetRSAPrivateKey(); if (rsa is RSACng rc) { provider = "CNG: " + (rc.Key.Provider?.Provider ?? "unknown"); algorithm = $"RSA {rsa.KeySize}"; } else if (rsa is RSACryptoServiceProvider rp) { provider = "CSP: " + (rp.CspKeyContainerInfo.ProviderName ?? "unknown"); algorithm = $"RSA {rsa.KeySize}"; } else { using var ec = c.GetECDsaPrivateKey(); if (ec is ECDsaCng ecng) { provider = "CNG: " + (ecng.Key.Provider?.Provider ?? "unknown"); algorithm = $"ECDSA {ec.KeySize}"; } else return null; } var cn=c.GetNameInfo(X509NameType.SimpleName,false); var serial=c.SerialNumber; if(serial.Length>12)serial=serial[..12]+"…"; var thumb=c.Thumbprint ?? ""; if(thumb.Length>12)thumb=thumb[..12]+"…"; return new SigningCertificate(c,provider,algorithm,$"{cn} | {algorithm} | {provider} | {c.Issuer} | serial {serial} | {c.NotBefore:yyyy-MM-dd}–{c.NotAfter:yyyy-MM-dd} | {thumb}"); } catch (CryptographicException) { return null; } }
