@@ -221,6 +221,7 @@ model audit_logs {
   user_id     Int?
   ip          String?
   ua          String?
+  metadata    Json?
   created_at  DateTime  @default(now())
   document    documents @relation(fields: [document_id], references: [id])
   user        users?    @relation(fields: [user_id], references: [id])
@@ -430,8 +431,19 @@ model document_versions {
   uploaded_by Int?
   uploaded_at DateTime  @default(now())
   comment     String?
+  sha256      String?
+  source_sha256 String?
+  signing_method String?
+  signer_id   Int?
+  sign_request_id Int?
+  usb_token_session_id String? @unique
+  certificate_fingerprint String?
+  signing_time DateTime?
+  validation_status String?
+  validation_summary Json?
   
   document    documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  imported_usb_token_session usb_token_signing_sessions?
   
   @@unique([document_id, version_no])
 }
@@ -767,6 +779,9 @@ model usb_token_signing_sessions {
   updated_at                  DateTime @updatedAt
   activated_at                DateTime?
   result_received_at          DateTime?
+  validation_started_at       DateTime?
+  imported_at                 DateTime?
+  result_version_id           Int?     @unique
   completed_at                DateTime?
   failed_at                   DateTime?
   cancelled_at                DateTime?
@@ -779,8 +794,10 @@ model usb_token_signing_sessions {
   signer                      signers             @relation(fields: [signer_id], references: [id], onDelete: Cascade)
   field                       sign_request_fields @relation(fields: [field_id], references: [id], onDelete: Restrict)
   initiator                   users               @relation("usb_token_session_initiator", fields: [initiated_by], references: [id], onDelete: Restrict)
+  result_version              document_versions?  @relation(fields: [result_version_id], references: [id], onDelete: Restrict)
 
   @@index([tenant_id, sign_request_id])
   @@index([tenant_id, signer_id])
   @@index([expires_at])
+  @@index([result_sha256])
 }

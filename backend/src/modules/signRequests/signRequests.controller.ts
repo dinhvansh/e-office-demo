@@ -5,6 +5,7 @@ import { signRequestsService } from "./signRequests.service";
 import { toDocumentAttachmentDTO } from "../documents/documents.dto";
 import { signRequestFieldsService } from "./signRequestFields.service";
 import { toUsbTokenSessionDTO, usbTokenSigningSessionService } from "./usbTokenSigningSession.service";
+import { usbTokenSigningFinalizeService } from "./usbTokenSigningFinalize.service";
 
 const signerSchema = z.object({
   email: z.string().email(),
@@ -447,6 +448,18 @@ export class SignRequestsController {
     const id = idSchema.parse(req.params.id);
     const session = await usbTokenSigningSessionService.cancel(id, req.auth!.tenantId, req.auth!.userId);
     res.json(ok({ session: toUsbTokenSessionDTO(session!) }));
+  };
+
+  importUsbTokenResult = async (req: Request, res: Response): Promise<void> => {
+    const id = idSchema.parse(req.params.id);
+    const result = await usbTokenSigningFinalizeService.finalize({
+      signRequestId: id,
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent"),
+    });
+    res.json(ok(result));
   };
 
   // Delete sign request (draft only)

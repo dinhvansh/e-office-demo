@@ -102,12 +102,23 @@ export class UsbTokenSigningSessionService {
   }
 
   async getStatus(signRequestId: number, tenantId: number, userId: number) {
-    const signer = await this.assertCurrentSigner(signRequestId, tenantId, userId);
+    const signer = await this.findOwnedSigner(signRequestId, tenantId, userId);
     await this.expireSessions({ tenantId, signRequestId, signerId: signer.id });
     return prisma.usb_token_signing_sessions.findFirst({
       where: { tenant_id: tenantId, sign_request_id: signRequestId, initiated_by: userId },
       orderBy: { created_at: "desc" },
     });
+  }
+
+  private async findOwnedSigner(signRequestId: number, tenantId: number, userId: number) {
+    const signRequest = await prisma.sign_requests.findFirst({
+      where: { id: signRequestId, tenant_id: tenantId },
+      include: { signers: true },
+    });
+    if (!signRequest) throw ApiError.notFound("Sign request not found", "SIGN_REQUEST_NOT_FOUND");
+    const signer = signRequest.signers.find((item) => item.user_id === userId && item.is_internal);
+    if (!signer) throw ApiError.forbidden("You are not the internal signer for this request", "SIGNER_NOT_FOUND");
+    return signer;
   }
 
   async cancel(signRequestId: number, tenantId: number, userId: number) {
@@ -207,8 +218,9 @@ export class UsbTokenSigningSessionService {
 export const usbTokenSigningSessionService = new UsbTokenSigningSessionService();
 
 export function toUsbTokenSessionDTO(session: {
-  id: string; status: string; expires_at: Date; field_id: number; signer_id: number; appearance_manifest_sha256: string; created_at: Date; updated_at: Date; activated_at: Date | null; completed_at: Date | null; failed_at: Date | null; cancelled_at: Date | null; error_code: string | null;
+  id: string; status: string; expires_at: Date; field_id: number; signer_id: number; appearance_manifest_sha256: string; created_at: Date; updated_at: Date; activated_at: Date | null; completed_at: Date | null; failed_at: Date | null; cancelled_at: Date | null; error_code: string | null; validation_status?: string | null; signing_time?: Date | null; result_version_id?: number | null; certificate_subject?: string | null; certificate_issuer?: string | null; certificate_fingerprint?: string | null;
 }) {
+  const short = (value?: string | null) => value ? `${value.slice(0, 12)}${value.length > 12 ? "…" : ""}` : null;
   return {
     id: session.id,
     status: session.status,
@@ -223,5 +235,12 @@ export function toUsbTokenSessionDTO(session: {
     failed_at: session.failed_at,
     cancelled_at: session.cancelled_at,
     error_code: session.error_code,
+    validation_status: session.validation_status ?? null,
+    signing_method: "usb_token",
+    signing_time: session.signing_time ?? null,
+    result_version_id: session.result_version_id ?? null,
+    certificate_subject: session.certificate_subject?.slice(0, 200) ?? null,
+    certificate_issuer: session.certificate_issuer?.slice(0, 200) ?? null,
+    certificate_fingerprint: short(session.certificate_fingerprint),
   };
 }

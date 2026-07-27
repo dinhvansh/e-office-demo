@@ -53,6 +53,31 @@ class WorkflowStateService {
       data: { status: input.signRequestStatus },
     });
   }
+
+  /** USB PAdES is already the immutable final PDF; it must not enter the PDF artifact worker. */
+  async transitionUsbTokenSigningPair(
+    db: DbClient,
+    input: {
+      documentId: number;
+      signRequestId: number;
+      documentStatus: string;
+      signRequestStatus: string;
+      signedFilePath: string;
+      hash: string;
+      artifactMetadata: Prisma.InputJsonValue;
+    },
+  ): Promise<void> {
+    const document = await db.documents.findUnique({ where: { id: input.documentId }, select: { status: true } });
+    if (!document) throw ApiError.notFound("Document not found", "DOCUMENT_NOT_FOUND");
+    if (input.documentStatus === "completed" && !["pending_signature", "in_progress"].includes(document.status || "")) {
+      throw ApiError.conflict("Invalid workflow status transition", "WORKFLOW_TRANSITION_INVALID");
+    }
+    await db.documents.update({
+      where: { id: input.documentId },
+      data: { status: input.documentStatus, signed_file_path: input.signedFilePath, hash: input.hash, artifact_metadata: input.artifactMetadata },
+    });
+    await db.sign_requests.update({ where: { id: input.signRequestId }, data: { status: input.signRequestStatus } });
+  }
 }
 
 export const workflowStateService = new WorkflowStateService();

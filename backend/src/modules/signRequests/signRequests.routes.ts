@@ -103,6 +103,11 @@ signRequestsRouter.post(
   asyncHandler(controller.cancelUsbTokenSession)
 );
 signRequestsRouter.post(
+  "/:id/usb-token-session/import",
+  requirePermission("sign_requests", "read"),
+  asyncHandler(controller.importUsbTokenResult)
+);
+signRequestsRouter.post(
   "/:id/sign-internal",
   requirePermission("sign_requests", "read"),
   asyncHandler(controller.signInternal)

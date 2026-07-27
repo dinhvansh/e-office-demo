@@ -20,12 +20,18 @@ COPY src ./src
 RUN npx prisma generate
 RUN npm run build
 
+FROM maven:3.9.9-eclipse-temurin-17 AS pades-validator
+WORKDIR /build
+COPY dss-validator/pom.xml ./pom.xml
+COPY dss-validator/src ./src
+RUN mvn --batch-mode --no-transfer-progress clean package -DskipTests
+
 FROM node:20-bookworm-slim AS production
 WORKDIR /app
 ENV NODE_ENV=production
 
 RUN apt-get update \
-  && apt-get install --yes --no-install-recommends openssl fonts-noto-core \
+  && apt-get install --yes --no-install-recommends openssl fonts-noto-core openjdk-17-jre-headless \
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /app/node_modules ./node_modules
@@ -34,6 +40,7 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/src/assets ./assets
+COPY --from=pades-validator /build/target/pades-validator-0.1.0.jar ./bin/pades-validator.jar
 
 RUN groupadd --system app && useradd --system --gid app --create-home app \
   && mkdir -p /app/storage /app/backups \
