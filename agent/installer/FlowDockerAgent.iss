@@ -57,6 +57,6 @@ var ConfigDir, Json: String;
 begin
   if CurStep = ssPostInstall then begin
     ConfigDir := ExpandConstant('{localappdata}\FlowDocker\EOfficeAgent'); ForceDirectories(ConfigDir);
-    Json := '{"baseUrl":"' + Trim(OriginPage.Values[0]) + '"}'; SaveStringToFile(ConfigDir + '\agentsettings.json', Json, False);
+    Json := '{"trustedOrigins":["' + Trim(OriginPage.Values[0]) + '"],"defaultOrigin":"' + Trim(OriginPage.Values[0]) + '","startWithWindows":false}'; SaveStringToFile(ConfigDir + '\config.json', Json, False);
   end;
 end;

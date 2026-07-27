@@ -14,6 +14,7 @@ import { SignRequestDiscussion } from '@/components/sign-requests/sign-request-d
 import { DocumentDownloadMenu } from '@/components/documents/document-download-menu';
 import type { SignFieldType } from '@/lib/sign-field.helper';
 import { toast } from 'sonner';
+import { UsbTokenSigningPanel } from '@/components/signing/UsbTokenSigningPanel';
 
 
 interface SignatureField {
@@ -81,6 +82,7 @@ export default function InternalSigningPage() {
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
   const [completedFields, setCompletedFields] = useState<number[]>([]);
   const [fieldSignatures, setFieldSignatures] = useState<Record<number, string>>({});
+  const [signingMethod, setSigningMethod] = useState<'electronic' | 'usb' | null>(null);
 
   const fetchSigningData = useCallback(async (forceRefresh = false) => {
     // Guard: only fetch once unless force refresh
@@ -269,6 +271,7 @@ export default function InternalSigningPage() {
     return typeof value === 'string' && value.trim().length > 0;
   };
   const remainingSignatureFields = signatureFields.filter((field) => !hasFieldValue(field.id));
+  const usbField = signatureFields[0];
   const canApplySignatureToAll =
     !alreadySigned &&
     signatureFields.length > 1 &&
@@ -381,6 +384,7 @@ export default function InternalSigningPage() {
                     currentFieldId={undefined}
                     completedFieldIds={completedFields}
                     existingFieldValues={fieldSignatures}
+                    readOnly={signingMethod === 'usb'}
                     onFieldComplete={(fieldId, signature) => {
                       const signedField = myFields.find((field) => field.id === fieldId);
                       if (signedField?.type === 'signature') {
@@ -421,6 +425,20 @@ export default function InternalSigningPage() {
                   </h2>
                 </div>
                 <div className="p-4 space-y-4">
+                  {!signingMethod && (
+                    <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                      <p className="font-semibold text-slate-900">Bạn muốn ký bằng phương thức nào?</p>
+                      <Button className="w-full" onClick={() => setSigningMethod('electronic')}><PenTool className="mr-2 h-4 w-4" />Ký điện tử</Button>
+                      <Button variant="outline" className="w-full" onClick={() => setSigningMethod('usb')}><FileText className="mr-2 h-4 w-4" />Ký số bằng USB Token</Button>
+                    </div>
+                  )}
+                  {signingMethod === 'usb' && usbField && (
+                    <UsbTokenSigningPanel signRequestId={signRequestId} field={usbField} signerName={mySigner.name} onComplete={() => { void fetchSigningData(true); }} />
+                  )}
+                  {signingMethod === 'usb' && !usbField && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Chưa có field chữ ký được gán cho bạn.</p>}
+                  {signingMethod === 'usb' && <Button variant="ghost" className="w-full" onClick={() => setSigningMethod(null)}>Đổi phương thức ký</Button>}
+                  {signingMethod === 'electronic' && (
+                  <>
                   {/* Progress */}
                   {myFields.length > 0 && (
                     <div className="space-y-3">
@@ -568,6 +586,8 @@ export default function InternalSigningPage() {
                       Hủy
                     </Button>
                   </div>
+                  </>
+                  )}
                 </div>
               </div>
             ) : (
