@@ -6,11 +6,24 @@ using System.Windows;
 namespace FlowDocker.EOffice.Agent;
 
 public partial class MainWindow : Window {
+  public bool AllowExit { get; set; }
   private readonly CertificateStore _store = new();
   private SigningLaunch? _launch;
   private CancellationTokenSource? _activeCancellation;
   public MainWindow() { InitializeComponent(); RefreshCertificates(); Status.Text = "Sẵn sàng. Ứng dụng chỉ nhận phiên qua custom URI đã đăng ký."; }
   private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshCertificates();
+  public void RefreshFromTray() => RefreshCertificates();
+  public void SetTrayStatus() {
+    try { var settings = AgentSettings.Load(); Connection.Text = $"E-Office: {settings.BaseUri.Host}"; }
+    catch { Connection.Text = "Chua cau hinh trusted origin E-Office"; }
+  }
+  public void ShowSettings() {
+    var dialog = new SettingsWindow();
+    if (dialog.ShowDialog() == true) SetTrayStatus();
+  }
+  private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e) {
+    if (!AllowExit) { e.Cancel = true; Hide(); }
+  }
   private void Cancel_Click(object sender, RoutedEventArgs e) => _activeCancellation?.Cancel();
   private void RefreshCertificates() { Certificates.ItemsSource = _store.GetSigningCertificates(); Status.Text = "Chọn chứng thư trên USB Token/CSP Windows rồi bấm Ký."; }
   public void AcceptLaunch(string uri) {

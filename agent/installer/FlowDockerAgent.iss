@@ -30,6 +30,9 @@ Name: "{autoprograms}\FlowDocker E-Office USB Token Agent"; Filename: "{app}\Flo
 [Run]
 Filename: "{app}\FlowDocker.EOffice.Agent.exe"; Description: "Khởi động Agent"; Flags: postinstall nowait skipifsilent
 
+[UninstallRun]
+Filename: "{cmd}"; Parameters: "/C reg delete ""HKCU\Software\Microsoft\Windows\CurrentVersion\Run"" /v FlowDockerEOfficeAgent /f"; Flags: runhidden
+
 [Code]
 var OriginPage: TInputQueryWizardPage;
 function InitializeSetup(): Boolean;
@@ -38,7 +41,7 @@ procedure InitializeWizard();
 begin
   OriginPage := CreateInputQueryPage(wpSelectDir, 'Cấu hình E-Office', 'Nhập HTTPS origin của E-Office', 'Ví dụ: https://eoffice.example.vn. HTTP chỉ được chấp nhận cho localhost development.');
   OriginPage.Add('E-Office base URL:', False);
-  OriginPage.Values[0] := ExpandConstant('{param:BASEURL|}');
+  OriginPage.Values[0] := ExpandConstant('{param:EOFFICEURL|}');
 end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 var V: String;
