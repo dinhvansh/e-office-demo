@@ -29,6 +29,7 @@ model tenants {
   webhooks   webhooks[]
   notifications notifications[]
   settings   tenant_settings[]
+  usb_token_signing_sessions usb_token_signing_sessions[]
 }
 
 model users {
@@ -65,6 +66,7 @@ model users {
   notifications notifications[]
   sign_request_comments sign_request_comments[]
   uploaded_attachments document_attachments[] @relation("attachment_uploader")
+  initiated_usb_token_sessions usb_token_signing_sessions[] @relation("usb_token_session_initiator")
 }
 
 model documents {
@@ -123,6 +125,7 @@ model documents {
   revisions          documents[]   @relation("document_root")
   supersedes_document documents?   @relation("document_supersedes", fields: [supersedes_document_id], references: [id])
   superseded_by      documents[]   @relation("document_supersedes")
+  usb_token_signing_sessions usb_token_signing_sessions[]
 
   @@index([department_id])
   @@index([sign_request_id])
@@ -155,6 +158,7 @@ model sign_requests {
   signers             signers[]
   fields              sign_request_fields[]
   comments            sign_request_comments[]
+  usb_token_signing_sessions usb_token_signing_sessions[]
 
   @@index([tenant_id, archived_at])
 }
@@ -200,12 +204,14 @@ model signers {
   signing_token  String?       @unique
   signature_data String?       // Base64 image hoặc path to signature file
   signature_type String?       // 'drawn', 'uploaded', 'typed', 'certificate'
+  signing_method String?       // 'electronic' | 'usb_token'; selected when the signer starts the task
   ip_address     String?       // IP address khi ký
   user_agent     String?       // Browser/device info
   sign_request   sign_requests @relation(fields: [sign_request_id], references: [id])
   user           users?        @relation("signer_user", fields: [user_id], references: [id]) // ✅ Relation to user
   assigned_fields sign_request_fields[]
   field_values   sign_request_field_values[]
+  usb_token_signing_sessions usb_token_signing_sessions[]
 }
 
 model audit_logs {
@@ -549,6 +555,7 @@ model sign_request_fields {
   document          documents      @relation(fields: [document_id], references: [id], onDelete: Cascade)
   assigned_signer   signers?       @relation(fields: [assigned_signer_id], references: [id], onDelete: SetNull)
   values            sign_request_field_values[]
+  usb_token_signing_sessions usb_token_signing_sessions[]
 
   @@index([sign_request_id])
   @@index([document_id])
@@ -721,4 +728,57 @@ model outbox_events {
 
   @@index([status, available_at])
   @@index([aggregate_type, aggregate_id])
+}
+
+// A short-lived, tenant-bound handoff from an authenticated E-Office signer to
+// the Windows USB-token agent. PDF bytes, PINs, private keys and plaintext
+// activation tokens are deliberately never stored here.
+model usb_token_signing_sessions {
+  id                          String   @id @default(cuid())
+  tenant_id                   Int
+  document_id                 Int
+  sign_request_id             Int
+  signer_id                   Int
+  field_id                    Int
+  initiated_by                Int
+  status                      String   @default("issued")
+  source_storage_key          String
+  source_sha256               String
+  source_size_bytes           Int
+  appearance_manifest         Json
+  appearance_manifest_sha256  String
+  activation_token_hash       String
+  agent_token_hash            String?
+  expires_at                  DateTime
+  result_storage_key          String?
+  result_sha256               String?
+  result_size_bytes           Int?
+  certificate_subject         String?
+  certificate_issuer          String?
+  certificate_serial          String?
+  certificate_fingerprint     String?
+  signing_time                DateTime?
+  validation_status           String?
+  validation_summary          String?
+  attempt_count               Int      @default(0)
+  version                     Int      @default(1)
+  created_at                  DateTime @default(now())
+  updated_at                  DateTime @updatedAt
+  activated_at                DateTime?
+  completed_at                DateTime?
+  failed_at                   DateTime?
+  cancelled_at                DateTime?
+  error_code                  String?
+  error_message               String?
+
+  tenant                      tenants             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  document                    documents           @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  sign_request                sign_requests       @relation(fields: [sign_request_id], references: [id], onDelete: Cascade)
+  signer                      signers             @relation(fields: [signer_id], references: [id], onDelete: Cascade)
+  field                       sign_request_fields @relation(fields: [field_id], references: [id], onDelete: Restrict)
+  initiator                   users               @relation("usb_token_session_initiator", fields: [initiated_by], references: [id], onDelete: Restrict)
+
+  @@index([tenant_id, sign_request_id])
+  @@index([tenant_id, signer_id])
+  @@index([expires_at])
 }

@@ -4,6 +4,7 @@ import { ok } from "../../core/utils/response";
 import { signRequestsService } from "./signRequests.service";
 import { toDocumentAttachmentDTO } from "../documents/documents.dto";
 import { signRequestFieldsService } from "./signRequestFields.service";
+import { toUsbTokenSessionDTO, usbTokenSigningSessionService } from "./usbTokenSigningSession.service";
 
 const signerSchema = z.object({
   email: z.string().email(),
@@ -24,6 +25,13 @@ const createSchema = z.object({
 const idSchema = z.coerce.number().int().positive();
 const rejectInternalSchema = z.object({
   comment: z.string().trim().min(1, "Comment is required"),
+});
+const usbTokenAppearanceSchema = z.object({
+  signature_image_data: z.string().max(5 * 1024 * 1024).optional(),
+  signer_name: z.string().max(200).optional(),
+  signer_title: z.string().max(200).optional(),
+  display_date: z.string().max(40).optional(),
+  display_text: z.string().max(1000).optional(),
 });
 const draftConfigSchema = z.object({
   signers: z.array(
@@ -111,7 +119,15 @@ export class SignRequestsController {
   listComments = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params.id);
     const comments = await signRequestsService.listComments(id, req.auth!.tenantId, req.auth!.userId);
-    res.json(ok({ comments: comments.map((comment: any) => ({ ...comment, attachments: (comment.attachments || []).map((attachment: any) => ({ ...toDocumentAttachmentDTO(attachment), can_withdraw: attachment.can_withdraw })) })) }));
+    res.json(ok({
+      comments: comments.map((comment) => ({
+        ...comment,
+        attachments: (comment.attachments || []).map((attachment) => ({
+          ...toDocumentAttachmentDTO(attachment),
+          can_withdraw: attachment.can_withdraw,
+        })),
+      })),
+    }));
   };
 
   addComment = async (req: Request, res: Response): Promise<void> => {
@@ -401,6 +417,36 @@ export class SignRequestsController {
     const id = idSchema.parse(req.params.id);
     const result = await signRequestsService.retrySignedArtifactGeneration(id, req.auth!.tenantId, req.auth!.userId);
     res.json(ok(result));
+  };
+
+  createUsbTokenSession = async (req: Request, res: Response): Promise<void> => {
+    const id = idSchema.parse(req.params.id);
+    const body = z.object({ appearance: usbTokenAppearanceSchema }).parse(req.body);
+    const result = await usbTokenSigningSessionService.create({
+      signRequestId: id,
+      tenantId: req.auth!.tenantId,
+      userId: req.auth!.userId,
+      appearance: body.appearance,
+    });
+    res.status(result.reused ? 200 : 201).json(ok({
+      session: toUsbTokenSessionDTO(result.session),
+      // Returned only while creating a new session. It is never persisted or
+      // returned from polling/status endpoints.
+      activation_token: result.activationToken,
+      reused: result.reused,
+    }));
+  };
+
+  getUsbTokenSession = async (req: Request, res: Response): Promise<void> => {
+    const id = idSchema.parse(req.params.id);
+    const session = await usbTokenSigningSessionService.getStatus(id, req.auth!.tenantId, req.auth!.userId);
+    res.json(ok({ session: session ? toUsbTokenSessionDTO(session) : null }));
+  };
+
+  cancelUsbTokenSession = async (req: Request, res: Response): Promise<void> => {
+    const id = idSchema.parse(req.params.id);
+    const session = await usbTokenSigningSessionService.cancel(id, req.auth!.tenantId, req.auth!.userId);
+    res.json(ok({ session: toUsbTokenSessionDTO(session!) }));
   };
 
   // Delete sign request (draft only)

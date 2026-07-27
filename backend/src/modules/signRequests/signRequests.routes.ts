@@ -88,6 +88,21 @@ signRequestsRouter.post(
   asyncHandler(controller.retryArtifact)
 );
 signRequestsRouter.post(
+  "/:id/usb-token-sessions",
+  requirePermission("sign_requests", "read"),
+  asyncHandler(controller.createUsbTokenSession)
+);
+signRequestsRouter.get(
+  "/:id/usb-token-session",
+  requirePermission("sign_requests", "read"),
+  asyncHandler(controller.getUsbTokenSession)
+);
+signRequestsRouter.post(
+  "/:id/usb-token-session/cancel",
+  requirePermission("sign_requests", "read"),
+  asyncHandler(controller.cancelUsbTokenSession)
+);
+signRequestsRouter.post(
   "/:id/sign-internal",
   requirePermission("sign_requests", "read"),
   asyncHandler(controller.signInternal)
