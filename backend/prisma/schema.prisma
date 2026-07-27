@@ -749,6 +749,7 @@ model usb_token_signing_sessions {
   appearance_manifest_sha256  String
   activation_token_hash       String
   agent_token_hash            String?
+  agent_token_expires_at      DateTime?
   expires_at                  DateTime
   result_storage_key          String?
   result_sha256               String?
@@ -765,6 +766,7 @@ model usb_token_signing_sessions {
   created_at                  DateTime @default(now())
   updated_at                  DateTime @updatedAt
   activated_at                DateTime?
+  result_received_at          DateTime?
   completed_at                DateTime?
   failed_at                   DateTime?
   cancelled_at                DateTime?

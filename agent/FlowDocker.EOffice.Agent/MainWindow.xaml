@@ -1,0 +1,7 @@
+<Window x:Class="FlowDocker.EOffice.Agent.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="FlowDocker E-Office USB Token" Height="410" Width="720" ResizeMode="NoResize">
+ <Grid Margin="24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+ <TextBlock Text="Ký số PDF bằng USB Token" FontSize="22" FontWeight="SemiBold"/><TextBlock Grid.Row="1" x:Name="Status" Margin="0,16,0,8" TextWrapping="Wrap"/>
+ <TextBlock Grid.Row="2" x:Name="Details" Margin="0,0,0,10" TextWrapping="Wrap" Foreground="#555"/>
+ <ListBox Grid.Row="3" x:Name="Certificates" DisplayMemberPath="Display"/><StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="Refresh" Padding="18,7" Margin="0,0,8,0" Click="Refresh_Click">Làm mới token</Button><Button x:Name="Cancel" Padding="18,7" Margin="0,0,8,0" IsEnabled="False" Click="Cancel_Click">Hủy</Button><Button x:Name="Sign" Padding="18,7" Click="Sign_Click">Ký</Button></StackPanel>
+ </Grid>
+</Window>

@@ -4,6 +4,7 @@ import { authRouter } from "../modules/auth/auth.routes";
 import { documentsRouter } from "../modules/documents/documents.routes";
 import { signersRouter } from "../modules/signers/signers.routes";
 import { signRequestsRouter } from "../modules/signRequests/signRequests.routes";
+import { usbTokenAgentRouter } from "../modules/signRequests/usbTokenAgent.routes";
 import { tenantsRouter } from "../modules/tenants/tenants.routes";
 import { webhooksRouter } from "../modules/webhooks/webhooks.routes";
 import departmentsRouter from "../modules/departments/departments.routes";
@@ -38,6 +39,7 @@ v1Router.use("/documents", documentsRouter);
 // Document flow must be registered AFTER /documents to avoid route conflicts
 v1Router.use("/documents", documentFlowRouter);
 v1Router.use("/sign-requests", signRequestsRouter);
+v1Router.use("/usb-token-sessions", usbTokenAgentRouter);
 v1Router.use("/signers", signersRouter);
 v1Router.use("/audit", auditRouter);
 v1Router.use("/webhooks", webhooksRouter);
