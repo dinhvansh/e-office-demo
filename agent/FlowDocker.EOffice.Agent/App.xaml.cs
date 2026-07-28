@@ -29,11 +29,11 @@ public partial class App : System.Windows.Application
             Text = "FlowDocker E-Office Agent"
         };
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Mo FlowDocker Agent", null, (_, _) => ShowAgent());
-        menu.Items.Add("Trang thai", null, (_, _) => { ShowAgent(); _window.SetTrayStatus(); });
-        menu.Items.Add("Cau hinh E-Office", null, (_, _) => { ShowAgent(); _window.ShowSettings(); });
-        menu.Items.Add("Kiem tra USB Token", null, (_, _) => { ShowAgent(); _window.RefreshFromTray(); });
-        menu.Items.Add("Thoat hoan toan", null, (_, _) => { _window.AllowExit = true; Shutdown(); });
+        menu.Items.Add("Mở FlowDocker Agent", null, (_, _) => ShowAgent());
+        menu.Items.Add("Trạng thái", null, (_, _) => { ShowAgent(); _window.SetTrayStatus(); });
+        menu.Items.Add("Cấu hình E-Office", null, (_, _) => { ShowAgent(); _window.ShowSettings(); });
+        menu.Items.Add("Kiểm tra USB Token", null, (_, _) => { ShowAgent(); _window.RefreshFromTray(); });
+        menu.Items.Add("Thoát hoàn toàn", null, (_, _) => { _window.AllowExit = true; Shutdown(); });
         _tray.ContextMenuStrip = menu;
         _tray.DoubleClick += (_, _) => ShowAgent();
         _instance.MessageReceived += payload => Dispatcher.Invoke(() =>
