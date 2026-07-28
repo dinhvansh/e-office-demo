@@ -56,4 +56,5 @@ test("progressive signing previews cannot become a completed certificate artifac
   assert.doesNotMatch(progressivePdf, /includeAuditTrail/);
   assert.match(progressivePdf, /A progressive PDF never includes a completion certificate/);
   assert.match(documentsService, /metadata\?\.certificate_applied !== true/);
+  assert.match(documentsService, /metadata\?\.origin === "usb_token_pades" && metadata\?\.preserve_exact_bytes === true/);
 });

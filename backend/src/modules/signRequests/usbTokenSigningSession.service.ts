@@ -7,6 +7,7 @@ import { readStoredFile } from "../../core/storage/fileStorage";
 import { storageService } from "../../core/storage/storage.service";
 import { normalizeStoredFieldBox, pctToPdfBox } from "./coordinate.helper";
 import { canSignerActInOrder } from "./signingOrder.policy";
+import { canUseUsbTokenForRequest } from "./signingMethod.policy";
 
 const ACTIVE_STATUSES = ["issued", "activated", "uploading"];
 const SESSION_TTL_MS = 10 * 60 * 1000;
@@ -157,6 +158,8 @@ export class UsbTokenSigningSessionService {
     if (!signer) throw ApiError.forbidden("You are not the internal signer for this request", "SIGNER_NOT_FOUND");
     if (signer.status !== "pending") throw ApiError.conflict("Signer is not pending", "SIGNER_NOT_PENDING");
     if (!canSignerActInOrder(signRequest.workflow_type, signer.signing_order, signRequest.signers)) throw ApiError.conflict("Signing order does not allow this signer yet", "SIGNING_ORDER_VIOLATION");
+    const methodDecision = canUseUsbTokenForRequest(signRequest.workflow_type, signRequest.signers);
+    if ("code" in methodDecision) throw ApiError.conflict(methodDecision.message, methodDecision.code);
 
     const fields = await prisma.sign_request_fields.findMany({ where: { sign_request_id: input.signRequestId, assigned_signer_id: signer.id, type: "signature" }, orderBy: { id: "asc" } });
     if (fields.length !== 1) throw ApiError.badRequest("USB Token signing requires exactly one assigned signature field", "USB_TOKEN_FIELD_CONFIGURATION_REQUIRED");

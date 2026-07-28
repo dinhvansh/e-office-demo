@@ -48,12 +48,14 @@ interface SigningData {
     signers: Array<{
       id: number;
       user_id?: number;
+      is_internal: boolean;
       name: string;
       email: string;
       status: string;
       signed_at?: string;
       role: string;
       signing_order?: number;
+      signing_method?: 'electronic' | 'usb_token' | null;
     }>;
     fields: SignatureField[];
   };
@@ -104,6 +106,10 @@ export default function InternalSigningPage() {
 
       setMySigner(currentSigner);
       setData(result);
+      const hasUsbToken = result.sign_request.signers.some((signer) => signer.signing_method === 'usb_token');
+      const hasElectronic = result.sign_request.signers.some((signer) => signer.signing_method === 'electronic');
+      const lockedMethod = hasUsbToken && !hasElectronic ? 'usb' : hasElectronic && !hasUsbToken ? 'electronic' : null;
+      if (lockedMethod) setSigningMethod(lockedMethod);
 
       // Filter fields assigned to current signer
       const fieldsForMe = result.sign_request.fields?.filter(
@@ -265,6 +271,33 @@ export default function InternalSigningPage() {
 
   // Check if already signed
   const alreadySigned = mySigner.status === 'signed' || mySigner.status === 'completed';
+  const hasUsbTokenMethod = data.sign_request.signers.some((signer) => signer.signing_method === 'usb_token');
+  const hasElectronicMethod = data.sign_request.signers.some((signer) => signer.signing_method === 'electronic');
+  const hasMixedSigningMethods = hasUsbTokenMethod && hasElectronicMethod;
+  const lockedSigningMethod = hasUsbTokenMethod && !hasElectronicMethod
+    ? 'usb'
+    : hasElectronicMethod && !hasUsbTokenMethod
+      ? 'electronic'
+      : null;
+  const signerOrders = data.sign_request.signers.map((signer) => signer.signing_order);
+  const usbConfigurationError =
+    hasMixedSigningMethods
+      ? 'Yêu cầu có dữ liệu phương thức ký không nhất quán và đã bị khóa.'
+      : lockedSigningMethod === 'electronic'
+      ? 'Yêu cầu này đã chọn luồng ký điện tử và sẽ tạo watermark khi hoàn tất.'
+      : data.sign_request.workflow_type !== 'sequential'
+        ? 'USB Token chỉ hỗ trợ luồng ký tuần tự.'
+        : data.sign_request.signers.some((signer) => !signer.is_internal)
+          ? 'USB Token yêu cầu toàn bộ người ký là người dùng nội bộ.'
+          : signerOrders.some((order) => !Number.isInteger(order) || Number(order) <= 0) || new Set(signerOrders).size !== signerOrders.length
+            ? 'Mỗi người ký USB Token phải có một thứ tự ký riêng.'
+            : null;
+  const electronicConfigurationError =
+    hasMixedSigningMethods
+      ? 'Yêu cầu có dữ liệu phương thức ký không nhất quán và đã bị khóa.'
+      : lockedSigningMethod === 'usb'
+      ? 'Yêu cầu này đã chọn luồng USB Token; không thể chuyển sang ký điện tử có watermark.'
+      : null;
   const signatureFields = myFields.filter((field) => field.type === 'signature');
   const hasFieldValue = (fieldId: number) => {
     const value = fieldSignatures[fieldId];
@@ -428,15 +461,20 @@ export default function InternalSigningPage() {
                   {!signingMethod && (
                     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
                       <p className="font-semibold text-slate-900">Bạn muốn ký bằng phương thức nào?</p>
-                      <Button className="w-full" onClick={() => setSigningMethod('electronic')}><PenTool className="mr-2 h-4 w-4" />Ký điện tử</Button>
-                      <Button variant="outline" className="w-full" onClick={() => setSigningMethod('usb')}><FileText className="mr-2 h-4 w-4" />Ký số bằng USB Token</Button>
+                      <Button className="w-full" disabled={Boolean(electronicConfigurationError)} onClick={() => setSigningMethod('electronic')}><PenTool className="mr-2 h-4 w-4" />Ký điện tử</Button>
+                      <Button variant="outline" className="w-full" disabled={Boolean(usbConfigurationError)} onClick={() => setSigningMethod('usb')}><FileText className="mr-2 h-4 w-4" />Ký số bằng USB Token</Button>
+                      {(usbConfigurationError || electronicConfigurationError) && (
+                        <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800">
+                          {usbConfigurationError || electronicConfigurationError}
+                        </p>
+                      )}
                     </div>
                   )}
                   {signingMethod === 'usb' && usbField && (
                     <UsbTokenSigningPanel signRequestId={signRequestId} field={usbField} signerName={mySigner.name} onComplete={() => { void fetchSigningData(true); }} />
                   )}
                   {signingMethod === 'usb' && !usbField && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Chưa có field chữ ký được gán cho bạn.</p>}
-                  {signingMethod === 'usb' && <Button variant="ghost" className="w-full" onClick={() => setSigningMethod(null)}>Đổi phương thức ký</Button>}
+                  {signingMethod === 'usb' && !lockedSigningMethod && <Button variant="ghost" className="w-full" onClick={() => setSigningMethod(null)}>Đổi phương thức ký</Button>}
                   {signingMethod === 'electronic' && (
                   <>
                   {/* Progress */}
@@ -586,6 +624,11 @@ export default function InternalSigningPage() {
                       Hủy
                     </Button>
                   </div>
+                  {!lockedSigningMethod && (
+                    <Button variant="ghost" className="w-full" onClick={() => setSigningMethod(null)}>
+                      Đổi phương thức ký
+                    </Button>
+                  )}
                   </>
                   )}
                 </div>

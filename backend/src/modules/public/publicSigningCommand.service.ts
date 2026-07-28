@@ -13,6 +13,7 @@ import { signersService } from "../signers/signers.service";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { isSigningSessionValid } from "./signingSession.service";
 import { assertPublicSigningActionable } from "./publicSigningLifecycle.policy";
+import { canUseElectronicSigningForRequest } from "../signRequests/signingMethod.policy";
 
 export interface PublicSigningCommandInput {
   invitationToken: string;
@@ -68,6 +69,8 @@ export class PublicSigningCommandService {
     }
 
     const signingCommand = await prisma.$transaction(async (tx) => {
+      const methodDecision = canUseElectronicSigningForRequest(await tx.signers.findMany({ where: { sign_request_id: signer.sign_request_id } }));
+      if ("code" in methodDecision) throw ApiError.conflict(methodDecision.message, methodDecision.code);
       if (input.fieldValues.length > 0) {
         await signRequestFieldValuesService.saveFieldValuesInTransaction(tx, signer.id, input.fieldValues);
         if (!(await signRequestFieldValuesService.validateRequiredFieldsInTransaction(tx, signer.id))) {
@@ -78,6 +81,7 @@ export class PublicSigningCommandService {
         where: { id: signer.id, status: { notIn: ["signed", "completed", "rejected", "cancelled"] } },
         data: {
           status: "signed",
+          signing_method: "electronic",
           signed_at: new Date(),
           signature_data: input.signatureData,
           signature_type: input.signatureType,

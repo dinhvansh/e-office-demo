@@ -1428,7 +1428,8 @@ class DocumentsService {
     const document = await this.getDocument(documentId, tenantId, userId);
     if (document.status === "completed") {
       const metadata = document.artifact_metadata as Record<string, unknown> | null;
-      if (!document.signed_file_path || !document.hash || metadata?.certificate_applied !== true) {
+      const exactUsbTokenPades = metadata?.origin === "usb_token_pades" && metadata?.preserve_exact_bytes === true;
+      if (!document.signed_file_path || !document.hash || (metadata?.certificate_applied !== true && !exactUsbTokenPades)) {
         throw ApiError.conflict("Final PDF is not ready", "FINAL_ARTIFACT_NOT_READY");
       }
     }
