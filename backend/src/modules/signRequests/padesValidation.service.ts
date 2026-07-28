@@ -28,6 +28,28 @@ const reportSchema = z.object({
 
 export type PadesValidationReport = z.infer<typeof reportSchema>;
 
+export function assertCertificateCorrelation(input: {
+  report: Pick<PadesValidationReport, "fingerprint" | "subject" | "issuer" | "serial">;
+  expectedCertificateFingerprint?: string | null;
+  expectedCertificateSubject?: string | null;
+  expectedCertificateIssuer?: string | null;
+  expectedCertificateSerial?: string | null;
+}): void {
+  const expectedFingerprint = input.expectedCertificateFingerprint?.replace(/[^A-Fa-f0-9]/g, "").toUpperCase();
+  if (expectedFingerprint) {
+    if (input.report.fingerprint !== expectedFingerprint) throw ApiError.badRequest("Signing certificate mismatch", "CERTIFICATE_MISMATCH");
+  } else {
+    // Subject and issuer strings are provider/ASN.1 renderer dependent and may
+    // differ in attribute order or text encoding. Use them only as a fallback
+    // when the Agent cannot provide the certificate fingerprint.
+    if (input.expectedCertificateSubject && input.report.subject !== input.expectedCertificateSubject) throw ApiError.badRequest("Signing certificate subject mismatch", "CERTIFICATE_MISMATCH");
+    if (input.expectedCertificateIssuer && input.report.issuer !== input.expectedCertificateIssuer) throw ApiError.badRequest("Signing certificate issuer mismatch", "CERTIFICATE_MISMATCH");
+  }
+  if (input.expectedCertificateSerial && input.report.serial !== input.expectedCertificateSerial.replace(/[^A-Fa-f0-9]/g, "").toUpperCase()) {
+    throw ApiError.badRequest("Signing certificate serial mismatch", "CERTIFICATE_MISMATCH");
+  }
+}
+
 export type ExpectedSignatureField = {
   page: number;
   pdfX: number;
@@ -115,12 +137,7 @@ export class PadesValidationService {
       ]);
       const report = reportSchema.parse(JSON.parse(output));
       if (report.resultSha256 !== actualHash) throw ApiError.badRequest("Validator result hash mismatch", "RESULT_HASH_MISMATCH");
-      if (input.expectedCertificateFingerprint && report.fingerprint !== input.expectedCertificateFingerprint.replace(/[^A-Fa-f0-9]/g, "").toUpperCase()) {
-        throw ApiError.badRequest("Signing certificate mismatch", "CERTIFICATE_MISMATCH");
-      }
-      if (input.expectedCertificateSubject && report.subject !== input.expectedCertificateSubject) throw ApiError.badRequest("Signing certificate subject mismatch", "CERTIFICATE_MISMATCH");
-      if (input.expectedCertificateIssuer && report.issuer !== input.expectedCertificateIssuer) throw ApiError.badRequest("Signing certificate issuer mismatch", "CERTIFICATE_MISMATCH");
-      if (input.expectedCertificateSerial && report.serial !== input.expectedCertificateSerial.replace(/[^A-Fa-f0-9]/g, "").toUpperCase()) throw ApiError.badRequest("Signing certificate serial mismatch", "CERTIFICATE_MISMATCH");
+      assertCertificateCorrelation({ report, ...input });
       return report;
     } catch (error) {
       if (error instanceof ApiError) throw error;

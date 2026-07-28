@@ -11,6 +11,11 @@ import { workflowStateService } from "../workflows/workflowState.service";
 
 const sha256 = (bytes: Uint8Array) => crypto.createHash("sha256").update(bytes).digest("hex");
 const complete = (status: string | null) => status === "signed" || status === "completed";
+const retryableFinalizeStatuses = ["result_received", "validation_failed"] as const;
+
+export function canClaimUsbTokenFinalize(status: string): boolean {
+  return retryableFinalizeStatuses.includes(status as (typeof retryableFinalizeStatuses)[number]);
+}
 
 type FinalizeInput = {
   signRequestId: number;
@@ -40,13 +45,13 @@ export class UsbTokenSigningFinalizeService {
     });
     if (!session) throw ApiError.notFound("USB Token signing session not found", "USB_TOKEN_SESSION_NOT_FOUND");
     if (session.status === "imported") return this.result(session.id, true);
-    if (session.status !== "result_received" || !session.result_storage_key || !session.result_sha256 || !session.result_size_bytes) {
+    if (!canClaimUsbTokenFinalize(session.status) || !session.result_storage_key || !session.result_sha256 || !session.result_size_bytes) {
       throw ApiError.conflict("Signed result has not been received", "RESULT_NOT_RECEIVED");
     }
 
     const claimed = await prisma.usb_token_signing_sessions.updateMany({
-      where: { id: session.id, tenant_id: input.tenantId, status: "result_received", version: session.version },
-      data: { status: "validating", validation_started_at: new Date(), error_code: null, error_message: null, version: { increment: 1 } },
+      where: { id: session.id, tenant_id: input.tenantId, status: { in: [...retryableFinalizeStatuses] }, version: session.version },
+      data: { status: "validating", validation_started_at: new Date(), failed_at: null, error_code: null, error_message: null, version: { increment: 1 } },
     });
     if (claimed.count !== 1) {
       const current = await prisma.usb_token_signing_sessions.findUnique({ where: { id: session.id } });

@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { assertCertificateCorrelation } from "../src/modules/signRequests/padesValidation.service";
+import { canClaimUsbTokenFinalize } from "../src/modules/signRequests/usbTokenSigningFinalize.service";
+
+const report = {
+  fingerprint: "05FC2FBE326243161C76B1DC9EBA9DDECB47199A",
+  serial: "5404FFFEB7033FB324B728D3C3096E72",
+  subject: "UID=MST:1201518548,CN=C?NG TY TNHH S?N XU?T TR?I C?Y H?NG PH?T,L=TI?N GIANG,C=VN",
+  issuer: "C=VN,O=Viettel Group,CN=Viettel-CA SHA2",
+};
+
+test("matching fingerprint and serial tolerate provider-dependent subject rendering", () => {
+  assert.doesNotThrow(() => assertCertificateCorrelation({
+    report,
+    expectedCertificateFingerprint: "05 FC 2F BE 32 62 43 16 1C 76 B1 DC 9E BA 9D DE CB 47 19 9A",
+    expectedCertificateSerial: "5404FFFEB7033FB324B728D3C3096E72",
+    expectedCertificateSubject: "OID.0.9.2342.19200300.100.1.1=MST:1201518548, CN=CÔNG TY TNHH SẢN XUẤT TRÁI CÂY HÙNG PHÁT, L=TIỀN GIANG, C=VN",
+    expectedCertificateIssuer: "C=VN, O=Viettel Group, CN=Viettel-CA SHA2",
+  }));
+});
+
+test("fingerprint mismatch is rejected even when textual metadata matches", () => {
+  assert.throws(() => assertCertificateCorrelation({
+    report,
+    expectedCertificateFingerprint: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    expectedCertificateSerial: report.serial,
+    expectedCertificateSubject: report.subject,
+    expectedCertificateIssuer: report.issuer,
+  }), /Signing certificate mismatch/);
+});
+
+test("a received result can be retried after a validation failure without signing again", () => {
+  assert.equal(canClaimUsbTokenFinalize("result_received"), true);
+  assert.equal(canClaimUsbTokenFinalize("validation_failed"), true);
+  assert.equal(canClaimUsbTokenFinalize("validating"), false);
+  assert.equal(canClaimUsbTokenFinalize("imported"), false);
+});
