@@ -96,13 +96,18 @@ const envSchema = z.object({
   PADES_HTTP_READ_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
   PADES_HTTP_MAX_RESPONSE_BYTES: z.coerce.number().int().positive().default(8388608),
   PADES_HTTP_MAX_REDIRECTS: z.coerce.number().int().min(0).max(10).default(3),
+  PADES_TSA_URL: z.string().url().optional(),
+  PADES_TSA_USERNAME: z.string().optional(),
+  PADES_TSA_PASSWORD: z.string().optional(),
+  PADES_TSA_POLICY_OID: z.string().regex(/^\d+(?:\.\d+)+$/).optional(),
   PADES_PROXY_HOST: optionalNonEmptyString(),
   PADES_PROXY_PORT: z.coerce.number().int().min(0).max(65535).default(0),
   PADES_ALLOWED_REVOCATION_PROTOCOLS: z.string().default("http,https"),
 }).superRefine((value, ctx) => {
-  if (value.PADES_TARGET_LEVEL === "LT") {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TARGET_LEVEL"], message: "PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD" });
-  }
+  if (value.PADES_TARGET_LEVEL === "LT" && !value.PADES_TSA_URL) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_URL"], message: "PADES_LT_CONFIG_INVALID" });
+  if (value.PADES_TARGET_LEVEL === "LT" && value.PADES_TSA_URL && new URL(value.PADES_TSA_URL).protocol !== "https:") ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_URL"], message: "PADES_LT_CONFIG_INVALID" });
+  if (value.PADES_TARGET_LEVEL === "LT" && !value.PADES_TRUSTSTORE_PATH) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TRUSTSTORE_PATH"], message: "PADES_LT_CONFIG_INVALID" });
+  if (Boolean(value.PADES_TSA_USERNAME) !== Boolean(value.PADES_TSA_PASSWORD)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_USERNAME"], message: "PADES_LT_CONFIG_INVALID" });
   const protocols = value.PADES_ALLOWED_REVOCATION_PROTOCOLS.split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
   if (!protocols.length || protocols.some((protocol) => protocol !== "http" && protocol !== "https")) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_ALLOWED_REVOCATION_PROTOCOLS"], message: "Only http and https are supported" });

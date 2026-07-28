@@ -15,6 +15,11 @@ import org.bouncycastle.cert.ocsp.OCSPReq;
 import org.bouncycastle.cert.ocsp.OCSPReqBuilder;
 import org.bouncycastle.cert.ocsp.OCSPResp;
 import org.bouncycastle.cert.ocsp.SingleResp;
+import org.bouncycastle.cert.ocsp.RespID;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
+import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder;
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 
 import java.net.URI;
 import java.security.cert.X509Certificate;
@@ -39,25 +44,9 @@ public final class DssOcspDataSource implements OCSPSource {
         loader.setContentType("application/ocsp-request");
         OCSPResp response = new OCSPResp(loader.post(url, request.getEncoded()));
         loader.diagnostic("ocsp status=" + response.getStatus() + " host=" + URI.create(url).getHost());
-        if (response.getStatus() != OCSPResp.SUCCESSFUL) continue;
-        BasicOCSPResp basic = DSSRevocationUtils.fromRespToBasic(response);
-        if (basic == null) continue;
-        SingleResp single = DSSRevocationUtils.getLatestSingleResponse(basic, certificate, issuer);
-        if (single == null) continue;
-        OCSPToken token = new OCSPToken(basic, single, certificate, issuer);
+        OCSPToken token = validateResponse(response, certificate, issuer);
+        if (token == null) continue;
         token.setSourceURL(url);
-        if (!token.isValid()) {
-          loader.diagnostic("ocsp rejected reason=invalid_signature host=" + URI.create(url).getHost());
-          continue;
-        }
-        if (!isFresh(token.getThisUpdate(), token.getNextUpdate(), MAX_AGE_WITHOUT_NEXT_UPDATE_MS)) {
-          loader.diagnostic("ocsp rejected reason=stale host=" + URI.create(url).getHost());
-          continue;
-        }
-        if (CertificateStatus.UNKNOWN.equals(token.getStatus())) {
-          loader.diagnostic("ocsp rejected reason=unknown host=" + URI.create(url).getHost());
-          continue;
-        }
         loader.diagnostic("ocsp accepted status=" + token.getStatus() + " host=" + URI.create(url).getHost());
         return token;
       } catch (Exception error) {
@@ -65,6 +54,49 @@ public final class DssOcspDataSource implements OCSPSource {
       }
     }
     return null;
+  }
+
+  static OCSPToken validateResponse(OCSPResp response, CertificateToken certificate, CertificateToken issuer) {
+    try {
+      if (response.getStatus() != OCSPResp.SUCCESSFUL) return null;
+      BasicOCSPResp basic = DSSRevocationUtils.fromRespToBasic(response);
+      if (basic == null) return null;
+      SingleResp single = DSSRevocationUtils.getLatestSingleResponse(basic, certificate, issuer);
+      if (single == null) return null;
+      OCSPToken token = new OCSPToken(basic, single, certificate, issuer);
+      if (!token.isValid()) return null;
+      if (!isAuthorizedResponder(basic, issuer)) return null;
+      if (!isFresh(token.getThisUpdate(), token.getNextUpdate(), MAX_AGE_WITHOUT_NEXT_UPDATE_MS)) return null;
+      if (CertificateStatus.UNKNOWN.equals(token.getStatus())) return null;
+      return token;
+    } catch (Exception error) {
+      return null;
+    }
+  }
+
+  static OCSPToken validateResponse(byte[] response, CertificateToken certificate, CertificateToken issuer) {
+    try {
+      return validateResponse(new OCSPResp(response), certificate, issuer);
+    } catch (Exception error) {
+      return null;
+    }
+  }
+
+  private static boolean isAuthorizedResponder(BasicOCSPResp basic, CertificateToken issuer) throws Exception {
+    var digestCalculator = new JcaDigestCalculatorProviderBuilder().build().get(RespID.HASH_SHA1);
+    var issuerHolder = new JcaX509CertificateHolder(issuer.getCertificate());
+    RespID issuerResponderId = new RespID(issuerHolder.getSubjectPublicKeyInfo(), digestCalculator);
+    for (var responder : basic.getCerts()) {
+      RespID responderId = new RespID(responder.getSubjectPublicKeyInfo(), digestCalculator);
+      if (!responderId.equals(basic.getResponderId())) continue;
+      if (responder.getSubjectPublicKeyInfo().equals(issuerHolder.getSubjectPublicKeyInfo())) return true;
+      if (!responder.isSignatureValid(new JcaContentVerifierProviderBuilder().build(issuer.getCertificate()))) continue;
+      var responderCertificate = new JcaX509CertificateConverter().getCertificate(responder);
+      responderCertificate.checkValidity();
+      var extendedKeyUsage = responderCertificate.getExtendedKeyUsage();
+      return extendedKeyUsage != null && extendedKeyUsage.contains("1.3.6.1.5.5.7.3.9");
+    }
+    return issuerResponderId.equals(basic.getResponderId());
   }
 
   private static List<String> urls(X509Certificate certificate) {

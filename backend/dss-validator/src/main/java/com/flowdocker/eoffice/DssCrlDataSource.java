@@ -29,18 +29,9 @@ public final class DssCrlDataSource implements CRLSource {
   @Override public CRLToken getRevocationToken(CertificateToken certificate, CertificateToken issuer) {
     for (String url : urls(certificate.getCertificate())) {
       try {
-        var validity = CRLUtils.buildCRLValidity(CRLUtils.buildCRLBinary(loader.get(url)), issuer);
-        if (!validity.isValid()) continue;
-        CRLToken token = new CRLToken(issuer, validity);
+        CRLToken token = validateResponse(loader.get(url), issuer);
+        if (token == null) continue;
         token.setSourceURL(url);
-        if (!token.isValid()) {
-          loader.diagnostic("crl rejected reason=invalid_signature host=" + URI.create(url).getHost());
-          continue;
-        }
-        if (!DssOcspDataSource.isFresh(token.getThisUpdate(), token.getNextUpdate(), MAX_AGE_WITHOUT_NEXT_UPDATE_MS)) {
-          loader.diagnostic("crl rejected reason=stale host=" + URI.create(url).getHost());
-          continue;
-        }
         loader.diagnostic("crl accepted status=" + token.getStatus() + " host=" + URI.create(url).getHost());
         return token;
       } catch (Exception error) {
@@ -48,6 +39,19 @@ public final class DssCrlDataSource implements CRLSource {
       }
     }
     return null;
+  }
+
+  static CRLToken validateResponse(byte[] response, CertificateToken issuer) {
+    try {
+      var validity = CRLUtils.buildCRLValidity(CRLUtils.buildCRLBinary(response), issuer);
+      if (!validity.isValid()) return null;
+      CRLToken token = new CRLToken(issuer, validity);
+      if (!token.isValid()) return null;
+      if (!DssOcspDataSource.isFresh(token.getThisUpdate(), token.getNextUpdate(), MAX_AGE_WITHOUT_NEXT_UPDATE_MS)) return null;
+      return token;
+    } catch (Exception error) {
+      return null;
+    }
   }
 
   private static List<String> urls(X509Certificate certificate) {

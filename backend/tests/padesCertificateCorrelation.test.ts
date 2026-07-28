@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertCertificateCorrelation } from "../src/modules/signRequests/padesValidation.service";
-import { canClaimUsbTokenFinalize } from "../src/modules/signRequests/usbTokenSigningFinalize.service";
+import { assertCertificateCorrelation, classifyPadesError } from "../src/modules/signRequests/padesValidation.service";
+import { canClaimUsbTokenFinalize, isFinalRequiredSigner } from "../src/modules/signRequests/usbTokenSigningFinalize.service";
 
 const report = {
   fingerprint: "05FC2FBE326243161C76B1DC9EBA9DDECB47199A",
@@ -35,4 +35,30 @@ test("a received result can be retried after a validation failure without signin
   assert.equal(canClaimUsbTokenFinalize("validation_failed"), true);
   assert.equal(canClaimUsbTokenFinalize("validating"), false);
   assert.equal(canClaimUsbTokenFinalize("imported"), false);
+});
+
+test("LT augmentation is reserved for the final required signer", () => {
+  assert.equal(isFinalRequiredSigner(1, [
+    { id: 1, status: "pending" },
+    { id: 2, status: "waiting_signing" },
+  ]), false);
+  assert.equal(isFinalRequiredSigner(2, [
+    { id: 1, status: "signed" },
+    { id: 2, status: "pending" },
+  ]), true);
+  assert.equal(isFinalRequiredSigner(3, [
+    { id: 1, status: "completed" },
+    { id: 2, status: "signed" },
+    { id: 3, status: "pending" },
+  ]), true);
+});
+
+test("PAdES failure classification prevents blind retries", () => {
+  assert.deepEqual(classifyPadesError("PADES_TSA_RATE_LIMITED"), { retryable: true, operatorActionRequired: false });
+  assert.deepEqual(classifyPadesError("PADES_REVOCATION_UNAVAILABLE"), { retryable: true, operatorActionRequired: false });
+  assert.deepEqual(classifyPadesError("PADES_TSA_UNAUTHORIZED"), { retryable: false, operatorActionRequired: true });
+  assert.deepEqual(classifyPadesError("PADES_CERTIFICATE_REVOKED"), { retryable: false, operatorActionRequired: false });
+  assert.deepEqual(classifyPadesError("PADES_TSA_IMPRINT_MISMATCH"), { retryable: false, operatorActionRequired: false });
+  assert.deepEqual(classifyPadesError("PADES_TSA_NONCE_MISMATCH"), { retryable: false, operatorActionRequired: false });
+  assert.deepEqual(classifyPadesError("PADES_TRUSTSTORE_INVALID"), { retryable: false, operatorActionRequired: true });
 });

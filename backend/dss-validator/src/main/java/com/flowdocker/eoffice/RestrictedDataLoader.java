@@ -12,6 +12,7 @@ import org.apache.http.client.methods.HttpUriRequest;
 import org.apache.http.config.Registry;
 import org.apache.http.config.RegistryBuilder;
 import org.apache.http.conn.DnsResolver;
+import org.apache.http.conn.ConnectTimeoutException;
 import org.apache.http.conn.socket.ConnectionSocketFactory;
 import org.apache.http.conn.socket.PlainConnectionSocketFactory;
 import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
@@ -38,7 +39,8 @@ public final class RestrictedDataLoader implements DataLoader {
   private static final int MAX_DIAGNOSTIC_CHARS = 500;
 
   private final PadesProcessorConfig config;
-  private final ValidatingDnsResolver resolver = new ValidatingDnsResolver();
+  private final ValidatingDnsResolver destinationResolver = new ValidatingDnsResolver();
+  private final ValidatingDnsResolver transportResolver;
   private final CloseableHttpClient client;
   private volatile String contentType = "application/octet-stream";
   private final List<String> diagnostics = new ArrayList<>();
@@ -46,11 +48,12 @@ public final class RestrictedDataLoader implements DataLoader {
 
   public RestrictedDataLoader(PadesProcessorConfig config) {
     this.config = config;
+    this.transportResolver = new ValidatingDnsResolver(config.proxyHost());
     Registry<ConnectionSocketFactory> sockets = RegistryBuilder.<ConnectionSocketFactory>create()
       .register("http", PlainConnectionSocketFactory.getSocketFactory())
       .register("https", SSLConnectionSocketFactory.getSystemSocketFactory())
       .build();
-    PoolingHttpClientConnectionManager connections = new PoolingHttpClientConnectionManager(sockets, resolver);
+    PoolingHttpClientConnectionManager connections = new PoolingHttpClientConnectionManager(sockets, transportResolver);
     connections.setMaxTotal(4);
     connections.setDefaultMaxPerRoute(2);
     RequestConfig requestConfig = RequestConfig.custom()
@@ -87,6 +90,11 @@ public final class RestrictedDataLoader implements DataLoader {
   }
 
   @Override public byte[] post(String url, byte[] data) { return request("POST", url, data); }
+  public byte[] postTsa(String url, byte[] data, String username, String password) {
+    String authorization = username == null || username.isBlank() ? null
+      : java.util.Base64.getEncoder().encodeToString((username + ":" + password).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    return request("POST", url, data, authorization, "application/timestamp-query", true);
+  }
 
   public synchronized void diagnostic(String value) {
     if (diagnostics.size() >= MAX_DIAGNOSTICS) {
@@ -104,37 +112,63 @@ public final class RestrictedDataLoader implements DataLoader {
     if (contentType != null && !contentType.isBlank()) this.contentType = contentType;
   }
 
-  private byte[] request(String method, String rawUrl, byte[] body) {
-    URI uri = validate(rawUrl, config.allowedProtocols(), resolver);
+  private byte[] request(String method, String rawUrl, byte[] body) { return request(method, rawUrl, body, null, null, false); }
+  private byte[] request(String method, String rawUrl, byte[] body, String authorization) { return request(method, rawUrl, body, authorization, null, false); }
+  private byte[] request(String method, String rawUrl, byte[] body, String authorization, String contentTypeOverride) {
+    return request(method, rawUrl, body, authorization, contentTypeOverride, false);
+  }
+  private byte[] request(String method, String rawUrl, byte[] body, String authorization, String contentTypeOverride, boolean tsaRequest) {
+    URI uri = validate(rawUrl, config.allowedProtocols(), destinationResolver);
     if (!config.proxyHost().isBlank() && !isIpLiteral(uri.getHost())) {
       throw new IllegalArgumentException("hostname destinations through a proxy are blocked because DNS pinning cannot be guaranteed");
     }
     for (int redirect = 0; ; redirect++) {
       HttpUriRequest request = createRequest(method, uri, body);
+      if (authorization != null) request.setHeader("Authorization", "Basic " + authorization);
+      if (contentTypeOverride != null && request instanceof HttpPost) {
+        request.setHeader("Content-Type", contentTypeOverride);
+        request.setHeader("Accept", "application/timestamp-reply, application/octet-stream");
+      }
       try (CloseableHttpResponse response = client.execute(request)) {
         int status = response.getStatusLine().getStatusCode();
         diagnostic(method.toLowerCase(Locale.ROOT) + " status=" + status + " host=" + uri.getHost());
         if (status >= 300 && status < 400) {
-          if (redirect >= config.maxRedirects()) throw new IllegalArgumentException("redirect limit exceeded");
+          if (redirect >= config.maxRedirects()) throw tsaRequest ? tsa("PADES_TSA_REDIRECT_LIMIT") : new IllegalArgumentException("redirect limit exceeded");
           Header location = response.getFirstHeader("Location");
-          if (location == null || location.getValue().isBlank()) throw new IllegalArgumentException("redirect location missing");
-          uri = validate(uri.resolve(location.getValue()).toString(), config.allowedProtocols(), resolver);
+          if (location == null || location.getValue().isBlank()) throw tsaRequest ? tsa("PADES_TSA_RESPONSE_INVALID") : new IllegalArgumentException("redirect location missing");
+          uri = validate(uri.resolve(location.getValue()).toString(), config.allowedProtocols(), destinationResolver);
+          if (tsaRequest && !"https".equalsIgnoreCase(uri.getScheme()) && "https".equalsIgnoreCase(validate(rawUrl, config.allowedProtocols(), destinationResolver).getScheme())) {
+            throw tsa("PADES_TSA_REDIRECT_DOWNGRADE_BLOCKED");
+          }
+          if (authorization != null && !sameOrigin(uri, validate(rawUrl, config.allowedProtocols(), destinationResolver))) authorization = null;
           if (!config.proxyHost().isBlank() && !isIpLiteral(uri.getHost())) {
             throw new IllegalArgumentException("hostname redirect through a proxy is blocked because DNS pinning cannot be guaranteed");
           }
           continue;
         }
-        if (status < 200 || status >= 300) throw new IllegalArgumentException("HTTP status " + status);
+        if (status < 200 || status >= 300) {
+          if (tsaRequest) throw tsaStatus(status);
+          throw new IllegalArgumentException("HTTP status " + status);
+        }
         HttpEntity entity = response.getEntity();
-        if (entity == null) throw new IllegalArgumentException("HTTP response body missing");
+        if (entity == null) throw tsaRequest ? tsa("PADES_TSA_RESPONSE_EMPTY") : new IllegalArgumentException("HTTP response body missing");
         long declaredLength = entity.getContentLength();
-        if (declaredLength > config.maxResponseBytes()) throw new IllegalArgumentException("response exceeds configured limit");
-        return readBounded(entity.getContent());
+        if (declaredLength > config.maxResponseBytes()) throw tsaRequest ? tsa("PADES_TSA_RESPONSE_TOO_LARGE") : new IllegalArgumentException("response exceeds configured limit");
+        byte[] bytes = readBounded(entity.getContent(), tsaRequest);
+        if (tsaRequest && bytes.length == 0) throw tsa("PADES_TSA_RESPONSE_EMPTY");
+        return bytes;
       } catch (IOException error) {
         diagnostic(method.toLowerCase(Locale.ROOT) + " error=" + error.getClass().getSimpleName() + " host=" + uri.getHost());
+        if (tsaRequest) throw tsa(timeoutCode(error), error);
         throw new IllegalStateException("HTTP retrieval failed", error);
       }
     }
+  }
+
+  private static boolean sameOrigin(URI left, URI right) {
+    return left.getScheme().equalsIgnoreCase(right.getScheme())
+      && left.getHost().equalsIgnoreCase(right.getHost())
+      && left.getPort() == right.getPort();
   }
 
   private HttpUriRequest createRequest(String method, URI uri, byte[] body) {
@@ -150,7 +184,7 @@ public final class RestrictedDataLoader implements DataLoader {
     return request;
   }
 
-  private byte[] readBounded(InputStream input) {
+  private byte[] readBounded(InputStream input, boolean tsaRequest) {
     try (InputStream stream = input;
          ByteArrayOutputStream output = new ByteArrayOutputStream(Math.min(64 * 1024, config.maxResponseBytes()))) {
       byte[] buffer = new byte[8192];
@@ -158,13 +192,36 @@ public final class RestrictedDataLoader implements DataLoader {
       int read;
       while ((read = stream.read(buffer)) != -1) {
         total = Math.addExact(total, read);
-        if (total > config.maxResponseBytes()) throw new IllegalArgumentException("response exceeds configured limit");
+        if (total > config.maxResponseBytes()) throw tsaRequest ? tsa("PADES_TSA_RESPONSE_TOO_LARGE") : new IllegalArgumentException("response exceeds configured limit");
         output.write(buffer, 0, read);
       }
       return output.toByteArray();
     } catch (IOException error) {
       throw new IllegalStateException("HTTP response buffering failed", error);
     }
+  }
+
+  static PadesTsaException tsaStatus(int status) {
+    if (status == 401) return tsa("PADES_TSA_UNAUTHORIZED");
+    if (status == 403) return tsa("PADES_TSA_FORBIDDEN");
+    if (status == 404) return tsa("PADES_TSA_NOT_FOUND");
+    if (status == 429) return tsa("PADES_TSA_RATE_LIMITED");
+    if (status >= 500 && status <= 599) return tsa("PADES_TSA_SERVER_ERROR");
+    return tsa("PADES_TSA_UNAVAILABLE");
+  }
+
+  static String timeoutCode(IOException error) {
+    if (error instanceof ConnectTimeoutException) return "PADES_TSA_CONNECT_TIMEOUT";
+    if (error instanceof java.net.SocketTimeoutException) return "PADES_TSA_READ_TIMEOUT";
+    return "PADES_TSA_UNAVAILABLE";
+  }
+
+  static PadesTsaException tsa(String code) { return new PadesTsaException(code); }
+  static PadesTsaException tsa(String code, Throwable cause) { return new PadesTsaException(code, cause); }
+
+  static final class PadesTsaException extends IllegalStateException {
+    PadesTsaException(String code) { super(code); }
+    PadesTsaException(String code, Throwable cause) { super(code, cause); }
   }
 
   static URI validate(String rawUrl) {
@@ -253,9 +310,17 @@ public final class RestrictedDataLoader implements DataLoader {
   }
 
   static final class ValidatingDnsResolver implements DnsResolver {
+    private final String operatorProxyHost;
+
+    ValidatingDnsResolver() { this(""); }
+    ValidatingDnsResolver(String operatorProxyHost) { this.operatorProxyHost = stripIpv6Brackets(operatorProxyHost == null ? "" : operatorProxyHost); }
+
     @Override public InetAddress[] resolve(String host) throws UnknownHostException {
       InetAddress[] addresses = InetAddress.getAllByName(host);
       if (addresses.length == 0) throw new UnknownHostException("destination host cannot be resolved");
+      // The proxy is an operator-configured transport endpoint, not a fetched
+      // certificate/TSA destination. It may intentionally be private.
+      if (stripIpv6Brackets(host).equalsIgnoreCase(operatorProxyHost) && isIpLiteral(host)) return addresses;
       for (InetAddress address : addresses) assertPublic(address);
       return addresses;
     }

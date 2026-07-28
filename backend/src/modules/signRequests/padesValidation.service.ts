@@ -84,6 +84,36 @@ export type ExpectedSignatureField = {
 
 const sha256 = (bytes: Uint8Array) => crypto.createHash("sha256").update(bytes).digest("hex");
 
+const retryablePadesErrors = new Set([
+  "PADES_TSA_RATE_LIMITED",
+  "PADES_TSA_SERVER_ERROR",
+  "PADES_TSA_CONNECT_TIMEOUT",
+  "PADES_TSA_READ_TIMEOUT",
+  "PADES_TSA_UNAVAILABLE",
+  "PADES_REVOCATION_UNAVAILABLE",
+  "PADES_LT_AUGMENTATION_FAILED",
+  "PADES_LT_CONCURRENT_STATE_CHANGED",
+  "CONCURRENT_FINALIZE",
+]);
+const operatorPadesErrors = new Set([
+  "PADES_LT_CONFIG_INVALID",
+  "PADES_TSA_URL_MISSING",
+  "PADES_TRUSTSTORE_MISSING",
+  "PADES_TRUSTSTORE_INVALID",
+  "PADES_TSA_UNAUTHORIZED",
+  "PADES_TSA_FORBIDDEN",
+  "PADES_TSA_NOT_FOUND",
+  "PADES_TSA_REDIRECT_LIMIT",
+  "PADES_TSA_REDIRECT_DOWNGRADE_BLOCKED",
+  "PADES_TSA_UNTRUSTED",
+  "PADES_TRUST_PATH_INVALID",
+]);
+
+export const classifyPadesError = (code: string) => ({
+  retryable: retryablePadesErrors.has(code),
+  operatorActionRequired: operatorPadesErrors.has(code),
+});
+
 function validatorJar(): string {
   if (process.env.PADES_VALIDATOR_JAR) return path.resolve(process.env.PADES_VALIDATOR_JAR);
   const packaged = path.resolve(process.cwd(), "bin", "pades-validator.jar");
@@ -127,8 +157,11 @@ async function execute(args: string[]): Promise<string> {
       if (code !== 0) {
         let message = "PAdES validation failed";
         try {
-          const parsed = JSON.parse(stderr.trim()) as { message?: string };
+          const parsed = JSON.parse(stderr.trim()) as { message?: string; code?: string };
           if (parsed.message) message = parsed.message.slice(0, 240);
+          if (parsed.code && /^PADES_[A-Z0-9_]+$/.test(parsed.code)) {
+            return reject(ApiError.badRequest(message, parsed.code, classifyPadesError(parsed.code)));
+          }
         } catch {
           // Validator diagnostics are intentionally not forwarded verbatim.
         }
@@ -150,9 +183,6 @@ export class PadesValidationService {
     expectedCertificateIssuer?: string | null;
     expectedCertificateSerial?: string | null;
   }): Promise<PadesValidationReport> {
-    if (process.env.PADES_TARGET_LEVEL === "LT") {
-      throw ApiError.badRequest("PAdES LT is not supported in this build", "PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD");
-    }
     if (!input.sourceBytes.subarray(0, 5).equals(Buffer.from("%PDF-")) || !input.resultBytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
       throw ApiError.badRequest("Malformed PDF", "PADES_INVALID");
     }
@@ -182,6 +212,70 @@ export class PadesValidationService {
     } catch (error) {
       if (error instanceof ApiError) throw error;
       throw ApiError.badRequest("PAdES validation failed", "PADES_INVALID");
+    } finally {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
+  }
+
+  async augmentToLt(rawBytes: Buffer): Promise<Buffer> {
+    if (process.env.PADES_TARGET_LEVEL !== "LT") throw ApiError.badRequest("LT augmentation requires LT target", "PADES_LT_REQUIRES_LT_TARGET");
+    const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "eoffice-pades-lt-"));
+    const rawPath = path.join(temporaryDirectory, "raw.pdf");
+    const enrichedPath = path.join(temporaryDirectory, "enriched.pdf");
+    try {
+      await writeFile(rawPath, rawBytes, { mode: 0o600 });
+      await execute(["--augment-lt", rawPath, enrichedPath]);
+      const enriched = await import("node:fs/promises").then((fs) => fs.readFile(enrichedPath));
+      if (enriched.byteLength <= rawBytes.byteLength) throw ApiError.badRequest("LT augmentation did not create an incremental revision", "PADES_LT_LEVEL_NOT_ACHIEVED");
+      return enriched;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        if (error.code !== "PADES_INVALID") throw error;
+        throw ApiError.badRequest("PAdES LT augmentation failed", "PADES_LT_AUGMENTATION_FAILED");
+      }
+      const code = error instanceof Error && error.message.includes("PADES_TSA") ? error.message : "PADES_LT_AUGMENTATION_FAILED";
+      throw ApiError.badRequest("PAdES LT augmentation failed", code);
+    } finally {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
+  }
+
+  async validateFinal(input: {
+    sourceBytes: Buffer;
+    resultBytes: Buffer;
+    expectedResultSha256: string;
+    expectedField: ExpectedSignatureField;
+    expectedCertificateFingerprint?: string | null;
+    expectedCertificateSubject?: string | null;
+    expectedCertificateIssuer?: string | null;
+    expectedCertificateSerial?: string | null;
+  }): Promise<PadesValidationReport> {
+    const actualHash = sha256(input.resultBytes);
+    if (actualHash !== input.expectedResultSha256.toLowerCase()) throw ApiError.badRequest("Result hash mismatch", "RESULT_HASH_MISMATCH");
+    const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "eoffice-pades-final-"));
+    const sourcePath = path.join(temporaryDirectory, "source.pdf");
+    const resultPath = path.join(temporaryDirectory, "result.pdf");
+    try {
+      await writeFile(sourcePath, input.sourceBytes, { mode: 0o600 });
+      await writeFile(resultPath, input.resultBytes, { mode: 0o600 });
+      const output = await execute([
+        "--validate-final", sourcePath, resultPath,
+        String(input.expectedField.page), String(input.expectedField.pdfX), String(input.expectedField.pdfY),
+        String(input.expectedField.pdfWidth), String(input.expectedField.pdfHeight), "2.0",
+      ]);
+      const report = padesValidationReportSchema.parse(JSON.parse(output));
+      if (report.resultSha256 !== actualHash) throw ApiError.badRequest("Validator result hash mismatch", "RESULT_HASH_MISMATCH");
+      assertCertificateCorrelation({ report, ...input });
+      if (report.signatures.some((signature) => !signature.cryptographicValidity)) throw ApiError.badRequest("Final PDF signature validation failed", "PADES_LT_FINAL_VALIDATION_FAILED");
+      if (report.signatures.some((signature) => signature.revocationStatus === "REVOKED")) throw ApiError.badRequest("A signing certificate is revoked", "PADES_CERTIFICATE_REVOKED");
+      if (report.signatures.some((signature) => signature.trustChainValidity !== "VALID")) throw ApiError.badRequest("Certificate trust path is invalid", "PADES_TRUST_PATH_INVALID");
+      if (report.signatures.some((signature) => signature.revocationStatus !== "GOOD")) throw ApiError.badRequest("Revocation evidence is unavailable or invalid", "PADES_REVOCATION_UNAVAILABLE");
+      if (report.signatures.some((signature) => signature.timestampStatus !== "VALID")) throw ApiError.badRequest("Timestamp certificate is not trusted", "PADES_TSA_UNTRUSTED");
+      if (report.actualPadesLevel !== "PAdES_BASELINE_LT" || report.signatures.some((signature) => signature.actualPadesLevel !== "PAdES_BASELINE_LT")) throw ApiError.badRequest("Final PDF did not achieve PAdES-B-LT", "PADES_LT_LEVEL_NOT_ACHIEVED");
+      return report;
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw ApiError.badRequest("Final PAdES LT validation failed", "PADES_LT_FINAL_VALIDATION_FAILED");
     } finally {
       await rm(temporaryDirectory, { recursive: true, force: true });
     }

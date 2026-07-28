@@ -17,10 +17,6 @@ import eu.europa.esig.dss.enumerations.SubIndication;
 import eu.europa.esig.dss.validation.reports.Reports;
 import eu.europa.esig.dss.spi.signature.AdvancedSignature;
 import eu.europa.esig.dss.spi.validation.CommonCertificateVerifier;
-import eu.europa.esig.dss.spi.validation.RevocationDataVerifier;
-import eu.europa.esig.dss.spi.x509.CommonTrustedCertificateSource;
-import eu.europa.esig.dss.spi.x509.KeyStoreCertificateSource;
-import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -57,30 +53,64 @@ public final class PadesValidator {
 
   public static void main(String[] args) {
     try {
+      if (args.length == 3 && "--augment-lt".equals(args[0])) {
+        PadesLtAugmenter.augment(input(args[1]), output(args[2]));
+        System.out.println("{\"schemaVersion\":\"1\",\"ok\":true,\"operation\":\"augment-lt\"}");
+        return;
+      }
+      if (args.length == 9 && "--validate-final".equals(args[0])) {
+        Path source = input(args[1]); Path result = input(args[2]);
+        Report report = validate(source, result, Integer.parseInt(args[3]), Float.parseFloat(args[4]), Float.parseFloat(args[5]),
+          Float.parseFloat(args[6]), Float.parseFloat(args[7]), Float.parseFloat(args[8]), false);
+        System.out.println(report.json());
+        return;
+      }
       if (args.length != 8) throw new IllegalArgumentException("expected source, result, page, x, y, width, height");
       Path source = input(args[0]); Path result = input(args[1]);
       int page = Integer.parseInt(args[2]);
       float x = Float.parseFloat(args[3]); float y = Float.parseFloat(args[4]);
       float width = Float.parseFloat(args[5]); float height = Float.parseFloat(args[6]);
       float tolerance = Float.parseFloat(args[7]);
-      Report report = validate(source, result, page, x, y, width, height, tolerance);
+      Report report = validate(source, result, page, x, y, width, height, tolerance, true);
       System.out.println(report.json());
     } catch (Exception error) {
       String message = safe(error.getMessage());
-      String code = "PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD".equals(message) ? message : "PADES_INVALID";
+      String code = errorCode(message);
       System.err.println("{\"schemaVersion\":\"1\",\"ok\":false,\"code\":\"" + code + "\",\"message\":\"" + escape(message) + "\"}");
       System.exit(2);
     }
   }
 
-  private static Report validate(Path source, Path result, int expectedPage, float expectedX, float expectedY, float expectedWidth, float expectedHeight, float tolerance) throws Exception {
-    if (Files.size(result) <= Files.size(source)) throw new IllegalStateException("result has no incremental revision");
-    assertPrefix(source, result);
+  private static String errorCode(String message) {
+    for (String code : List.of("PADES_LT_CONFIG_INVALID", "PADES_TSA_UNAVAILABLE", "PADES_TSA_RESPONSE_INVALID",
+      "PADES_TSA_UNAUTHORIZED", "PADES_TSA_FORBIDDEN", "PADES_TSA_NOT_FOUND", "PADES_TSA_RATE_LIMITED",
+      "PADES_TSA_SERVER_ERROR", "PADES_TSA_CONNECT_TIMEOUT", "PADES_TSA_READ_TIMEOUT", "PADES_TSA_RESPONSE_TOO_LARGE",
+      "PADES_TSA_RESPONSE_EMPTY", "PADES_TSA_IMPRINT_MISMATCH", "PADES_TSA_NONCE_MISMATCH",
+      "PADES_TSA_REDIRECT_LIMIT", "PADES_TSA_REDIRECT_DOWNGRADE_BLOCKED",
+      "PADES_TSA_UNTRUSTED", "PADES_REVOCATION_UNAVAILABLE", "PADES_CERTIFICATE_REVOKED",
+      "PADES_TRUST_PATH_INVALID", "PADES_LT_LEVEL_NOT_ACHIEVED", "PADES_LT_FINAL_VALIDATION_FAILED",
+      "PADES_LT_AUGMENTATION_FAILED", "PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD")) {
+      if (message.equals(code) || message.startsWith(code + ":")) return code;
+    }
+    return "PADES_INVALID";
+  }
+
+  private static Path output(String value) {
+    Path path = Path.of(value).toAbsolutePath().normalize();
+    Path parent = path.getParent();
+    if (parent == null) throw new IllegalArgumentException("invalid output path");
+    try { Files.createDirectories(parent); } catch (Exception error) { throw new IllegalArgumentException("invalid output path", error); }
+    return path;
+  }
+
+  private static Report validate(Path source, Path result, int expectedPage, float expectedX, float expectedY, float expectedWidth, float expectedHeight, float tolerance, boolean rawMode) throws Exception {
+    if (rawMode && Files.size(result) <= Files.size(source)) throw new IllegalStateException("result has no incremental revision");
+    if (rawMode) assertPrefix(source, result);
 
     List<AdvancedSignature> sourceSignatures = signatures(source);
     ValidationContext context = validationContext();
     List<AdvancedSignature> resultSignatures = context.signatures(result);
-    if (resultSignatures.size() != sourceSignatures.size() + 1) throw new IllegalStateException("signature count mismatch");
+    if (rawMode && resultSignatures.size() != sourceSignatures.size() + 1) throw new IllegalStateException("signature count mismatch");
     if (resultSignatures.size() > MAX_SIGNATURES) throw new IllegalStateException("too many signatures");
     validateCryptography(sourceSignatures, "previous signature invalid");
     validateCryptography(resultSignatures, "result signature invalid");
@@ -95,7 +125,7 @@ public final class PadesValidator {
     boolean[] usage = certificate.getKeyUsage();
     if (usage != null && (usage.length == 0 || !usage[0])) throw new IllegalStateException("certificate does not allow digital signature");
 
-    FieldBox field = newestField(result);
+    FieldBox field = newestField(result, rawMode);
     if (field.page != expectedPage
       || Math.abs(field.x - expectedX) > tolerance
       || Math.abs(field.y - expectedY) > tolerance
@@ -126,33 +156,8 @@ public final class PadesValidator {
 
   private static ValidationContext validationContext() throws Exception {
     PadesProcessorConfig config = PadesProcessorConfig.fromEnvironment();
-    CommonCertificateVerifier verifier = new CommonCertificateVerifier();
-    RestrictedDataLoader loader = new RestrictedDataLoader(config);
-    verifier.setAIASource(new DefaultAIASource(loader));
-    verifier.setOcspSource(new DssOcspDataSource(loader));
-    verifier.setCrlSource(new DssCrlDataSource(loader));
-    verifier.setRevocationFallback(true);
-    verifier.setRevocationDataLoadingStrategyFactory(new eu.europa.esig.dss.spi.validation.OCSPFirstRevocationDataLoadingStrategyFactory());
-    RevocationDataVerifier revocationVerifier = RevocationDataVerifier.createDefaultRevocationDataVerifier();
-    revocationVerifier.setCheckRevocationFreshnessNextUpdate(true);
-    verifier.setRevocationDataVerifier(revocationVerifier);
-    verifier.setCheckRevocationForUntrustedChains(true);
-    if (config.truststorePath() != null) {
-      if (!Files.isRegularFile(config.truststorePath()) || !Files.isReadable(config.truststorePath())) {
-        throw new IllegalArgumentException("configured truststore is missing or unreadable");
-      }
-      KeyStoreCertificateSource keyStore;
-      try {
-        keyStore = new KeyStoreCertificateSource(config.truststorePath().toFile(), config.truststoreType(), config.truststorePassword().toCharArray());
-      } catch (Exception error) {
-        throw new IllegalArgumentException("configured truststore cannot be opened", error);
-      }
-      if (keyStore.getNumberOfCertificates() == 0) throw new IllegalArgumentException("configured truststore contains no certificates");
-      CommonTrustedCertificateSource trusted = new CommonTrustedCertificateSource();
-      trusted.importAsTrusted(keyStore);
-      verifier.setTrustedCertSources(trusted);
-    }
-    return new ValidationContext(verifier, loader, config.truststorePath() != null);
+    CommonVerifierFactory.Context context = CommonVerifierFactory.create(config);
+    return new ValidationContext(context.verifier(), context.loader(), config.truststorePath() != null);
   }
 
   private static void validateCryptography(List<AdvancedSignature> signatures, String message) {
@@ -170,28 +175,31 @@ public final class PadesValidator {
     return verification != null && verification.isSignatureValid();
   }
 
-  private static FieldBox newestField(Path result) throws Exception {
+  private static FieldBox newestField(Path result, boolean rawMode) throws Exception {
     try (PDDocument document = Loader.loadPDF(result.toFile())) {
-      PDSignature newest = document.getSignatureDictionaries().stream()
-        .max((left, right) -> Long.compare(coveredEnd(left), coveredEnd(right)))
-        .orElseThrow(() -> new IllegalStateException("signature dictionary missing"));
+      if (document.getDocumentCatalog().getAcroForm() == null) throw new IllegalStateException("signature field missing");
+      PDSignatureField newestField = null;
+      PDSignature newest = null;
+      for (PDField candidate : document.getDocumentCatalog().getAcroForm().getFieldTree()) {
+        if (!(candidate instanceof PDSignatureField field) || field.getSignature() == null) continue;
+        if (newest == null || coveredEnd(field.getSignature()) > coveredEnd(newest)) {
+          newestField = field;
+          newest = field.getSignature();
+        }
+      }
+      if (newest == null || newestField == null) throw new IllegalStateException("new signature is not attached to a visible field");
       int[] range = newest.getByteRange();
-      if (range == null || range.length != 4 || range[0] != 0 || range[1] < 1 || range[2] <= range[1] || range[3] < 1 || (long) range[2] + range[3] != Files.size(result)) {
+      if (range == null || range.length != 4 || range[0] != 0 || range[1] < 1 || range[2] <= range[1] || range[3] < 1 || (rawMode && (long) range[2] + range[3] != Files.size(result))) {
         throw new IllegalStateException("invalid signature byte range");
       }
-      if (document.getDocumentCatalog().getAcroForm() == null) throw new IllegalStateException("signature field missing");
-      for (PDField candidate : document.getDocumentCatalog().getAcroForm().getFieldTree()) {
-        if (!(candidate instanceof PDSignatureField field) || field.getSignature() == null || !Arrays.equals(field.getSignature().getByteRange(), range)) continue;
-        PDAnnotationWidget widget = field.getWidgets().stream().findFirst().orElseThrow(() -> new IllegalStateException("signature widget missing"));
-        PDPage widgetPage = widget.getPage();
-        int page = widgetPage == null ? findPage(document, widget) : document.getPages().indexOf(widgetPage);
-        if (page < 0) throw new IllegalStateException("signature page missing");
-        PDRectangle box = widget.getRectangle();
-        if (box == null || box.getWidth() <= 0 || box.getHeight() <= 0) throw new IllegalStateException("signature bounds invalid");
-        Instant signingTime = newest.getSignDate() == null ? null : newest.getSignDate().toInstant();
-        return new FieldBox(page + 1, box.getLowerLeftX(), box.getLowerLeftY(), box.getWidth(), box.getHeight(), signingTime);
-      }
-      throw new IllegalStateException("new signature is not attached to a visible field");
+      PDAnnotationWidget widget = newestField.getWidgets().stream().findFirst().orElseThrow(() -> new IllegalStateException("signature widget missing"));
+      PDPage widgetPage = widget.getPage();
+      int page = widgetPage == null ? findPage(document, widget) : document.getPages().indexOf(widgetPage);
+      if (page < 0) throw new IllegalStateException("signature page missing");
+      PDRectangle box = widget.getRectangle();
+      if (box == null || box.getWidth() <= 0 || box.getHeight() <= 0) throw new IllegalStateException("signature bounds invalid");
+      Instant signingTime = newest.getSignDate() == null ? null : newest.getSignDate().toInstant();
+      return new FieldBox(page + 1, box.getLowerLeftX(), box.getLowerLeftY(), box.getWidth(), box.getHeight(), signingTime);
     }
   }
 

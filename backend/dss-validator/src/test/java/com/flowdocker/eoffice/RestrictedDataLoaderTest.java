@@ -6,6 +6,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class RestrictedDataLoaderTest {
   @Test void rejectsUnsupportedProtocols() {
@@ -37,6 +38,19 @@ class RestrictedDataLoaderTest {
   @Test void revocationFreshnessRejectsFutureAndExpiredResponses() {
     java.util.Date now = new java.util.Date();
     assertTrue(!DssOcspDataSource.isFresh(new java.util.Date(now.getTime() + 600_000), new java.util.Date(now.getTime() + 1_000_000), 1000));
-    assertTrue(!DssOcspDataSource.isFresh(new java.util.Date(now.getTime() - 600_000), new java.util.Date(now.getTime() - 300_000), 1000));
+    assertTrue(!DssOcspDataSource.isFresh(new java.util.Date(now.getTime() - 1_200_000), new java.util.Date(now.getTime() - 600_000), 1000));
+  }
+
+  @Test void tsaHttpStatusesHaveStableSanitizedCodes() {
+    assertEquals("PADES_TSA_UNAUTHORIZED", RestrictedDataLoader.tsaStatus(401).getMessage());
+    assertEquals("PADES_TSA_FORBIDDEN", RestrictedDataLoader.tsaStatus(403).getMessage());
+    assertEquals("PADES_TSA_NOT_FOUND", RestrictedDataLoader.tsaStatus(404).getMessage());
+    assertEquals("PADES_TSA_RATE_LIMITED", RestrictedDataLoader.tsaStatus(429).getMessage());
+    assertEquals("PADES_TSA_SERVER_ERROR", RestrictedDataLoader.tsaStatus(503).getMessage());
+    assertEquals("PADES_TSA_UNAVAILABLE", RestrictedDataLoader.tsaStatus(418).getMessage());
+    assertEquals("PADES_TSA_CONNECT_TIMEOUT", RestrictedDataLoader.timeoutCode(
+      new org.apache.http.conn.ConnectTimeoutException("fixture")));
+    assertEquals("PADES_TSA_READ_TIMEOUT", RestrictedDataLoader.timeoutCode(
+      new java.net.SocketTimeoutException("fixture")));
   }
 }

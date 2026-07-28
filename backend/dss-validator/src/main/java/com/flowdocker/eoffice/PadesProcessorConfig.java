@@ -1,6 +1,7 @@
 package com.flowdocker.eoffice;
 
 import java.nio.file.Path;
+import java.net.URI;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
@@ -17,7 +18,11 @@ public record PadesProcessorConfig(
     int maxRedirects,
     String proxyHost,
     int proxyPort,
-    Set<String> allowedProtocols
+    Set<String> allowedProtocols,
+    String tsaUrl,
+    String tsaUsername,
+    String tsaPassword,
+    String tsaPolicyOid
 ) {
   public static PadesProcessorConfig fromEnvironment() {
     return from(System.getenv());
@@ -26,8 +31,19 @@ public record PadesProcessorConfig(
   static PadesProcessorConfig from(Map<String, String> environment) {
     String level = value(environment, "PADES_TARGET_LEVEL", "B").toUpperCase(Locale.ROOT);
     if (!level.equals("B") && !level.equals("LT")) throw new IllegalArgumentException("PADES_TARGET_LEVEL must be B or LT");
-    if (level.equals("LT")) throw new IllegalArgumentException("PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD");
     Path truststore = optionalPath(environment, "PADES_TRUSTSTORE_PATH");
+    String tsaUrl = value(environment, "PADES_TSA_URL", "");
+    String tsaUsername = value(environment, "PADES_TSA_USERNAME", "");
+    String tsaPassword = value(environment, "PADES_TSA_PASSWORD", "");
+    String tsaPolicyOid = value(environment, "PADES_TSA_POLICY_OID", "");
+    if (!tsaUsername.isBlank() != !tsaPassword.isBlank()) throw new IllegalArgumentException("PADES_TSA_USERNAME and PADES_TSA_PASSWORD must be configured together");
+    if (level.equals("LT")) {
+      if (truststore == null || tsaUrl.isBlank()) throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID");
+      try {
+        URI parsed = RestrictedDataLoader.validate(tsaUrl);
+        if (!"https".equalsIgnoreCase(parsed.getScheme())) throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID");
+      } catch (RuntimeException error) { throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID", error); }
+    }
     String proxyHost = value(environment, "PADES_PROXY_HOST", "");
     int proxyPort = integer(environment, "PADES_PROXY_PORT", 0, 0, 65535);
     if (proxyHost.isBlank() != (proxyPort == 0)) throw new IllegalArgumentException("PADES_PROXY_HOST and PADES_PROXY_PORT must be configured together");
@@ -35,7 +51,7 @@ public record PadesProcessorConfig(
     return new PadesProcessorConfig(level, truststore, value(environment, "PADES_TRUSTSTORE_TYPE", "JKS"),
       value(environment, "PADES_TRUSTSTORE_PASSWORD", ""), integer(environment, "PADES_HTTP_CONNECT_TIMEOUT_MS", 5000, 100, 60000),
       integer(environment, "PADES_HTTP_READ_TIMEOUT_MS", 15000, 100, 120000), integer(environment, "PADES_HTTP_MAX_RESPONSE_BYTES", 8 * 1024 * 1024, 1024, 64 * 1024 * 1024),
-      integer(environment, "PADES_HTTP_MAX_REDIRECTS", 3, 0, 10), proxyHost, proxyPort, protocols);
+      integer(environment, "PADES_HTTP_MAX_REDIRECTS", 3, 0, 10), proxyHost, proxyPort, protocols, tsaUrl, tsaUsername, tsaPassword, tsaPolicyOid);
   }
 
   private static String value(Map<String, String> environment, String name, String fallback) {
