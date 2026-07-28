@@ -6,7 +6,8 @@ import path from "node:path";
 import { z } from "zod";
 import { ApiError } from "../../core/errors/api-error";
 
-const reportSchema = z.object({
+export const padesValidationReportSchema = z.object({
+  schemaVersion: z.literal("1"),
   ok: z.literal(true),
   signatureCount: z.number().int().positive(),
   sourceSignatureCount: z.number().int().nonnegative(),
@@ -22,11 +23,34 @@ const reportSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive(),
   resultSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  requestedPadesLevel: z.enum(["PAdES_BASELINE_B", "PAdES_BASELINE_LT"]),
+  actualPadesLevel: z.string().min(1).max(64),
+  cryptographicValidity: z.boolean(),
+  trustChainValidity: z.enum(["VALID", "INVALID", "INDETERMINATE", "NOT_CHECKED"]),
+  revocationStatus: z.enum(["GOOD", "REVOKED", "UNKNOWN", "STALE", "INVALID", "NOT_CHECKED"]),
+  revocationSource: z.enum(["OCSP", "CRL", "NONE"]),
+  timestampStatus: z.enum(["VALID", "INVALID", "INDETERMINATE", "NOT_PRESENT"]),
+  warnings: z.array(z.string().max(512)).max(20),
+  warningsTruncated: z.boolean(),
+  errors: z.array(z.string().max(512)).max(20),
+  errorsTruncated: z.boolean(),
+  signatures: z.array(z.object({
+    id: z.string().min(1).max(256),
+    actualPadesLevel: z.string().min(1).max(64),
+    cryptographicValidity: z.boolean(),
+    adesIndication: z.string().max(64),
+    adesSubIndication: z.string().max(128),
+    trustChainValidity: z.enum(["VALID", "INVALID", "INDETERMINATE", "NOT_CHECKED"]),
+    revocationStatus: z.enum(["GOOD", "REVOKED", "UNKNOWN", "STALE", "INVALID", "NOT_CHECKED"]),
+    revocationSource: z.enum(["OCSP", "CRL", "NONE"]),
+    timestampStatus: z.enum(["VALID", "INVALID", "INDETERMINATE", "NOT_PRESENT"]),
+  })).max(50),
+  diagnostics: z.array(z.string().max(500)).max(30),
+  diagnosticsTruncated: z.boolean(),
   validationStatus: z.literal("cryptographically_valid"),
-  padesLevel: z.literal("PAdES_BASELINE_B"),
 });
 
-export type PadesValidationReport = z.infer<typeof reportSchema>;
+export type PadesValidationReport = z.infer<typeof padesValidationReportSchema>;
 
 export function assertCertificateCorrelation(input: {
   report: Pick<PadesValidationReport, "fingerprint" | "subject" | "issuer" | "serial">;
@@ -75,18 +99,31 @@ async function execute(args: string[]): Promise<string> {
     });
     let stdout = "";
     let stderr = "";
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let outputTooLarge = false;
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       reject(ApiError.badRequest("PAdES validation timed out", "PADES_INVALID"));
     }, 30_000);
-    child.stdout.on("data", (chunk: Buffer) => { if (stdout.length < 64_000) stdout += chunk.toString("utf8"); });
-    child.stderr.on("data", (chunk: Buffer) => { if (stderr.length < 16_000) stderr += chunk.toString("utf8"); });
+    child.stdout.on("data", (chunk: Buffer) => {
+      stdoutBytes += chunk.byteLength;
+      if (stdoutBytes > 64_000) {
+        outputTooLarge = true;
+        child.kill("SIGKILL");
+      } else stdout += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderrBytes += chunk.byteLength;
+      if (stderrBytes <= 16_000) stderr += chunk.toString("utf8");
+    });
     child.once("error", () => {
       clearTimeout(timer);
       reject(ApiError.internal("PAdES validator is unavailable", "PADES_VALIDATOR_UNAVAILABLE"));
     });
     child.once("close", (code) => {
       clearTimeout(timer);
+      if (outputTooLarge) return reject(ApiError.badRequest("PAdES validator response exceeded size limit", "PADES_VALIDATOR_RESPONSE_TOO_LARGE"));
       if (code !== 0) {
         let message = "PAdES validation failed";
         try {
@@ -113,6 +150,9 @@ export class PadesValidationService {
     expectedCertificateIssuer?: string | null;
     expectedCertificateSerial?: string | null;
   }): Promise<PadesValidationReport> {
+    if (process.env.PADES_TARGET_LEVEL === "LT") {
+      throw ApiError.badRequest("PAdES LT is not supported in this build", "PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD");
+    }
     if (!input.sourceBytes.subarray(0, 5).equals(Buffer.from("%PDF-")) || !input.resultBytes.subarray(0, 5).equals(Buffer.from("%PDF-"))) {
       throw ApiError.badRequest("Malformed PDF", "PADES_INVALID");
     }
@@ -135,7 +175,7 @@ export class PadesValidationService {
         String(input.expectedField.pdfHeight),
         "2.0",
       ]);
-      const report = reportSchema.parse(JSON.parse(output));
+      const report = padesValidationReportSchema.parse(JSON.parse(output));
       if (report.resultSha256 !== actualHash) throw ApiError.badRequest("Validator result hash mismatch", "RESULT_HASH_MISMATCH");
       assertCertificateCorrelation({ report, ...input });
       return report;

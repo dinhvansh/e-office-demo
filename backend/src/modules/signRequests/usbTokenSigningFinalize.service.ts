@@ -27,8 +27,22 @@ type FinalizeInput = {
 
 function summary(report: PadesValidationReport): Prisma.InputJsonValue {
   return {
+    schema_version: report.schemaVersion,
     validation_status: report.validationStatus,
-    pades_level: report.padesLevel,
+    pades_level: report.actualPadesLevel,
+    requested_pades_level: report.requestedPadesLevel,
+    cryptographic_validity: report.cryptographicValidity,
+    trust_chain_validity: report.trustChainValidity,
+    revocation_status: report.revocationStatus,
+    revocation_source: report.revocationSource,
+    timestamp_status: report.timestampStatus,
+    warnings: report.warnings,
+    warnings_truncated: report.warningsTruncated,
+    errors: report.errors,
+    errors_truncated: report.errorsTruncated,
+    signatures: report.signatures,
+    diagnostics: report.diagnostics,
+    diagnostics_truncated: report.diagnosticsTruncated,
     signature_count: report.signatureCount,
     source_signature_count: report.sourceSignatureCount,
     certificate_fingerprint_sha256: report.fingerprintSha256,
@@ -177,7 +191,10 @@ export class UsbTokenSigningFinalizeService {
           origin: "usb_token_pades", storage_key: versionKey, sha256: current.result_sha256,
           size_bytes: resultBytes.byteLength, content_type: "application/pdf", preserve_exact_bytes: true,
           certificate_fingerprint: report.fingerprint, validation_status: report.validationStatus,
-          pades_level: report.padesLevel, imported_at: new Date().toISOString(),
+          pades_level: report.actualPadesLevel, requested_pades_level: report.requestedPadesLevel,
+          cryptographic_validity: report.cryptographicValidity, trust_chain_validity: report.trustChainValidity,
+          revocation_status: report.revocationStatus, revocation_source: report.revocationSource,
+          timestamp_status: report.timestampStatus, imported_at: new Date().toISOString(),
           certificate_applied: false, watermark_applied: false,
         } as Prisma.InputJsonValue;
         await workflowStateService.transitionUsbTokenSigningPair(tx, {
@@ -197,7 +214,7 @@ export class UsbTokenSigningFinalizeService {
             error_code: null, error_message: null, version: { increment: 1 },
           },
         });
-        const auditMetadata = { session_id: current.id, signer_id: current.signer_id, sign_request_id: current.sign_request_id, result_sha256: current.result_sha256, result_size: resultBytes.byteLength, certificate_fingerprint: report.fingerprint, validation_status: report.validationStatus, pades_level: report.padesLevel, version_id: createdVersion.id };
+        const auditMetadata = { session_id: current.id, signer_id: current.signer_id, sign_request_id: current.sign_request_id, result_sha256: current.result_sha256, result_size: resultBytes.byteLength, certificate_fingerprint: report.fingerprint, validation_status: report.validationStatus, requested_pades_level: report.requestedPadesLevel, actual_pades_level: report.actualPadesLevel, revocation_source: report.revocationSource, version_id: createdVersion.id };
         await tx.audit_logs.createMany({ data: [
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.validation_succeeded", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.result_imported", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },

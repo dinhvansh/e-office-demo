@@ -4,8 +4,23 @@ import eu.europa.esig.dss.model.FileDocument;
 import eu.europa.esig.dss.model.signature.SignatureCryptographicVerification;
 import eu.europa.esig.dss.pades.validation.PDFDocumentValidator;
 import eu.europa.esig.dss.pdf.pdfbox.PdfBoxDefaultObjectFactory;
+import eu.europa.esig.dss.detailedreport.DetailedReport;
+import eu.europa.esig.dss.diagnostic.CertificateRevocationWrapper;
+import eu.europa.esig.dss.diagnostic.CertificateWrapper;
+import eu.europa.esig.dss.diagnostic.DiagnosticData;
+import eu.europa.esig.dss.diagnostic.SignatureWrapper;
+import eu.europa.esig.dss.diagnostic.TimestampWrapper;
+import eu.europa.esig.dss.enumerations.CertificateStatus;
+import eu.europa.esig.dss.enumerations.Indication;
+import eu.europa.esig.dss.enumerations.RevocationType;
+import eu.europa.esig.dss.enumerations.SubIndication;
+import eu.europa.esig.dss.validation.reports.Reports;
 import eu.europa.esig.dss.spi.signature.AdvancedSignature;
 import eu.europa.esig.dss.spi.validation.CommonCertificateVerifier;
+import eu.europa.esig.dss.spi.validation.RevocationDataVerifier;
+import eu.europa.esig.dss.spi.x509.CommonTrustedCertificateSource;
+import eu.europa.esig.dss.spi.x509.KeyStoreCertificateSource;
+import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -21,14 +36,24 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
-/** Offline structural and cryptographic validation for one incremental PAdES revision. */
+/** Structural, cryptographic, trust and revocation validation for one incremental PAdES revision. */
 public final class PadesValidator {
   private static final long MAX_BYTES = 25L * 1024 * 1024;
+  private static final int MAX_SIGNATURES = 50;
+
+  static {
+    java.util.logging.LogManager.getLogManager().reset();
+    java.util.logging.Logger.getLogger("").setLevel(java.util.logging.Level.OFF);
+  }
 
   public static void main(String[] args) {
     try {
@@ -41,7 +66,9 @@ public final class PadesValidator {
       Report report = validate(source, result, page, x, y, width, height, tolerance);
       System.out.println(report.json());
     } catch (Exception error) {
-      System.err.println("{\"ok\":false,\"code\":\"PAdES_INVALID\",\"message\":\"" + escape(safe(error.getMessage())) + "\"}");
+      String message = safe(error.getMessage());
+      String code = "PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD".equals(message) ? message : "PADES_INVALID";
+      System.err.println("{\"schemaVersion\":\"1\",\"ok\":false,\"code\":\"" + code + "\",\"message\":\"" + escape(message) + "\"}");
       System.exit(2);
     }
   }
@@ -51,10 +78,15 @@ public final class PadesValidator {
     assertPrefix(source, result);
 
     List<AdvancedSignature> sourceSignatures = signatures(source);
-    List<AdvancedSignature> resultSignatures = signatures(result);
+    ValidationContext context = validationContext();
+    List<AdvancedSignature> resultSignatures = context.signatures(result);
     if (resultSignatures.size() != sourceSignatures.size() + 1) throw new IllegalStateException("signature count mismatch");
+    if (resultSignatures.size() > MAX_SIGNATURES) throw new IllegalStateException("too many signatures");
     validateCryptography(sourceSignatures, "previous signature invalid");
     validateCryptography(resultSignatures, "result signature invalid");
+    Reports reports = context.reports(result);
+    Map<String, Boolean> cryptographicResults = resultSignatures.stream()
+      .collect(Collectors.toUnmodifiableMap(AdvancedSignature::getId, PadesValidator::isCryptographicallyValid));
 
     AdvancedSignature newest = resultSignatures.get(resultSignatures.size() - 1);
     if (newest.getSigningCertificateToken() == null) throw new IllegalStateException("signing certificate missing");
@@ -74,12 +106,14 @@ public final class PadesValidator {
 
     String sha1 = fingerprint(certificate, "SHA-1");
     String sha256 = fingerprint(certificate, "SHA-256");
-    return new Report(
+    return Report.from(
       resultSignatures.size(), sourceSignatures.size(), sha1, sha256,
       certificate.getSubjectX500Principal().getName(), certificate.getIssuerX500Principal().getName(),
       certificate.getSerialNumber().toString(16).toUpperCase(Locale.ROOT), field.signingTime,
       field.page, field.x, field.y, field.width, field.height,
-      HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(result)))
+      HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(result))),
+      resultSignatures, reports, cryptographicResults, context.truststoreConfigured(),
+      context.loader().diagnostics(), context.loader().diagnosticsTruncated()
     );
   }
 
@@ -90,12 +124,50 @@ public final class PadesValidator {
     return validator.getSignatures();
   }
 
+  private static ValidationContext validationContext() throws Exception {
+    PadesProcessorConfig config = PadesProcessorConfig.fromEnvironment();
+    CommonCertificateVerifier verifier = new CommonCertificateVerifier();
+    RestrictedDataLoader loader = new RestrictedDataLoader(config);
+    verifier.setAIASource(new DefaultAIASource(loader));
+    verifier.setOcspSource(new DssOcspDataSource(loader));
+    verifier.setCrlSource(new DssCrlDataSource(loader));
+    verifier.setRevocationFallback(true);
+    verifier.setRevocationDataLoadingStrategyFactory(new eu.europa.esig.dss.spi.validation.OCSPFirstRevocationDataLoadingStrategyFactory());
+    RevocationDataVerifier revocationVerifier = RevocationDataVerifier.createDefaultRevocationDataVerifier();
+    revocationVerifier.setCheckRevocationFreshnessNextUpdate(true);
+    verifier.setRevocationDataVerifier(revocationVerifier);
+    verifier.setCheckRevocationForUntrustedChains(true);
+    if (config.truststorePath() != null) {
+      if (!Files.isRegularFile(config.truststorePath()) || !Files.isReadable(config.truststorePath())) {
+        throw new IllegalArgumentException("configured truststore is missing or unreadable");
+      }
+      KeyStoreCertificateSource keyStore;
+      try {
+        keyStore = new KeyStoreCertificateSource(config.truststorePath().toFile(), config.truststoreType(), config.truststorePassword().toCharArray());
+      } catch (Exception error) {
+        throw new IllegalArgumentException("configured truststore cannot be opened", error);
+      }
+      if (keyStore.getNumberOfCertificates() == 0) throw new IllegalArgumentException("configured truststore contains no certificates");
+      CommonTrustedCertificateSource trusted = new CommonTrustedCertificateSource();
+      trusted.importAsTrusted(keyStore);
+      verifier.setTrustedCertSources(trusted);
+    }
+    return new ValidationContext(verifier, loader, config.truststorePath() != null);
+  }
+
   private static void validateCryptography(List<AdvancedSignature> signatures, String message) {
     for (AdvancedSignature signature : signatures) {
       signature.checkSignatureIntegrity();
-      SignatureCryptographicVerification verification = signature.getSignatureCryptographicVerification();
-      if (verification == null || !verification.isSignatureValid()) throw new IllegalStateException(message);
+      if (!isCryptographicallyValid(signature)) throw new IllegalStateException(message);
     }
+  }
+
+  static boolean isCryptographicallyValid(AdvancedSignature signature) {
+    return isCryptographicallyValid(signature.getSignatureCryptographicVerification());
+  }
+
+  static boolean isCryptographicallyValid(SignatureCryptographicVerification verification) {
+    return verification != null && verification.isSignatureValid();
   }
 
   private static FieldBox newestField(Path result) throws Exception {
@@ -162,12 +234,184 @@ public final class PadesValidator {
   private static String escape(String value) { return value.replace("\\", "\\\\").replace("\"", "\\\""); }
 
   private record FieldBox(int page, float x, float y, float width, float height, Instant signingTime) {}
-  private record Report(int signatureCount, int sourceSignatureCount, String fingerprint, String fingerprintSha256, String subject, String issuer, String serial, Instant signingTime, int page, float x, float y, float width, float height, String resultSha256) {
+  private record ValidationContext(CommonCertificateVerifier verifier, RestrictedDataLoader loader, boolean truststoreConfigured) {
+    List<AdvancedSignature> signatures(Path path) {
+      PDFDocumentValidator validator = new PDFDocumentValidator(new FileDocument(path.toFile()));
+      validator.setPdfObjFactory(new PdfBoxDefaultObjectFactory());
+      validator.setCertificateVerifier(verifier);
+      return validator.getSignatures();
+    }
+    Reports reports(Path path) {
+      PDFDocumentValidator validator = new PDFDocumentValidator(new FileDocument(path.toFile()));
+      validator.setPdfObjFactory(new PdfBoxDefaultObjectFactory());
+      validator.setCertificateVerifier(verifier);
+      try {
+        return validator.validateDocument();
+      } catch (RuntimeException error) {
+        // A missing optional policy must not turn a cryptographically valid B-level
+        // import into a false negative. The report is marked indeterminate below.
+        loader.diagnostic("dss detailed report unavailable: " + error.getClass().getSimpleName());
+        return null;
+      }
+    }
+  }
+
+  private record Report(int signatureCount, int sourceSignatureCount, String fingerprint, String fingerprintSha256, String subject, String issuer, String serial, Instant signingTime, int page, float x, float y, float width, float height, String resultSha256, String requestedPadesLevel, String actualPadesLevel, boolean cryptographicValidity, String trustChainValidity, String revocationStatus, String revocationSource, String timestampStatus, List<String> warnings, boolean warningsTruncated, List<String> errors, boolean errorsTruncated, List<SignatureReport> signatures, List<String> diagnostics, boolean diagnosticsTruncated) {
+    static Report from(int signatureCount, int sourceSignatureCount, String fingerprint, String fingerprintSha256, String subject, String issuer, String serial, Instant signingTime, int page, float x, float y, float width, float height, String resultSha256, List<AdvancedSignature> resultSignatures, Reports reports, Map<String, Boolean> cryptographicResults, boolean truststoreConfigured, List<String> diagnostics, boolean diagnosticsTruncated) {
+      DiagnosticData diagnostic = reports == null ? null : reports.getDiagnosticData();
+      DetailedReport detailed = reports == null ? null : reports.getDetailedReport();
+      List<SignatureReport> signatureReports = new ArrayList<>();
+      List<String> levels = new ArrayList<>();
+      BoundedMessages warnings = new BoundedMessages();
+      BoundedMessages errors = new BoundedMessages();
+      boolean crypto = true;
+      String trust = "VALID";
+      RevocationResult revocation = null;
+      String timestamp = "VALID";
+
+      if (reports == null) {
+        warnings.add("DSS detailed validation unavailable; trust and revocation are indeterminate");
+        for (AdvancedSignature signature : resultSignatures) {
+          String id = bounded(signature.getId(), 256);
+          String level = signature.getDataFoundUpToLevel() == null ? "UNKNOWN" : signature.getDataFoundUpToLevel().name();
+          levels.add(level);
+          boolean signatureCrypto = Boolean.TRUE.equals(cryptographicResults.get(signature.getId()));
+          crypto &= signatureCrypto;
+          String signatureTrust = truststoreConfigured ? "INDETERMINATE" : "NOT_CHECKED";
+          String signatureTimestamp = signature.getAllTimestamps().isEmpty() ? "NOT_PRESENT" : "INDETERMINATE";
+          trust = aggregateTrust(trust, signatureTrust);
+          timestamp = aggregateTimestamp(timestamp, signatureTimestamp);
+          revocation = new RevocationResult("NOT_CHECKED", "NONE");
+          signatureReports.add(new SignatureReport(id, level, signatureCrypto, "UNKNOWN", "UNKNOWN",
+            signatureTrust, "NOT_CHECKED", "NONE", signatureTimestamp));
+        }
+      } else for (SignatureWrapper signature : diagnostic.getSignatures()) {
+        String id = bounded(signature.getId(), 256);
+        String level = signature.getSignatureFormat() == null ? "UNKNOWN" : signature.getSignatureFormat().name();
+        levels.add(level);
+        boolean signatureCrypto = Boolean.TRUE.equals(cryptographicResults.get(signature.getId()));
+        crypto &= signatureCrypto;
+        Indication indication = detailed.getFinalIndication(signature.getId());
+        SubIndication subIndication = detailed.getFinalSubIndication(signature.getId());
+        String signatureTrust = trustStatus(signature, truststoreConfigured, indication, subIndication);
+        RevocationResult signatureRevocation = revocationStatus(diagnostic, signature);
+        String signatureTimestamp = timestampStatus(signature);
+        trust = aggregateTrust(trust, signatureTrust);
+        revocation = revocation == null ? signatureRevocation : aggregateRevocation(revocation, signatureRevocation);
+        timestamp = aggregateTimestamp(timestamp, signatureTimestamp);
+        detailed.getAdESValidationWarnings(signature.getId()).forEach(message -> warnings.add(message.getKey() + ": " + message.getValue()));
+        detailed.getAdESValidationErrors(signature.getId()).forEach(message -> errors.add(message.getKey() + ": " + message.getValue()));
+        signatureReports.add(new SignatureReport(id, level, signatureCrypto, name(indication), name(subIndication),
+          signatureTrust, signatureRevocation.status(), signatureRevocation.source(), signatureTimestamp));
+      }
+
+      if (signatureReports.isEmpty()) throw new IllegalStateException("DSS report contains no signatures");
+      if (revocation == null) revocation = new RevocationResult("NOT_CHECKED", "NONE");
+      return new Report(signatureCount, sourceSignatureCount, fingerprint, fingerprintSha256,
+        bounded(subject, 1000), bounded(issuer, 1000), bounded(serial, 256), signingTime,
+        page, x, y, width, height, resultSha256,
+        "PAdES_BASELINE_" + PadesProcessorConfig.fromEnvironment().requestedLevel(),
+        PadesLevelDetector.aggregate(levels), crypto, trust, revocation.status(), revocation.source(), timestamp,
+        warnings.values(), warnings.truncated(), errors.values(), errors.truncated(),
+        List.copyOf(signatureReports), diagnostics, diagnosticsTruncated);
+    }
+
     String json() {
       return String.format(Locale.ROOT,
-        "{\"ok\":true,\"signatureCount\":%d,\"sourceSignatureCount\":%d,\"fingerprint\":\"%s\",\"fingerprintSha256\":\"%s\",\"subject\":\"%s\",\"issuer\":\"%s\",\"serial\":\"%s\",\"signingTime\":%s,\"page\":%d,\"x\":%.4f,\"y\":%.4f,\"width\":%.4f,\"height\":%.4f,\"resultSha256\":\"%s\",\"validationStatus\":\"cryptographically_valid\",\"padesLevel\":\"PAdES_BASELINE_B\"}",
+        "{\"schemaVersion\":\"1\",\"ok\":true,\"signatureCount\":%d,\"sourceSignatureCount\":%d,\"fingerprint\":\"%s\",\"fingerprintSha256\":\"%s\",\"subject\":\"%s\",\"issuer\":\"%s\",\"serial\":\"%s\",\"signingTime\":%s,\"page\":%d,\"x\":%.4f,\"y\":%.4f,\"width\":%.4f,\"height\":%.4f,\"resultSha256\":\"%s\",\"requestedPadesLevel\":\"%s\",\"actualPadesLevel\":\"%s\",\"cryptographicValidity\":%s,\"trustChainValidity\":\"%s\",\"revocationStatus\":\"%s\",\"revocationSource\":\"%s\",\"timestampStatus\":\"%s\",\"warnings\":%s,\"warningsTruncated\":%s,\"errors\":%s,\"errorsTruncated\":%s,\"signatures\":%s,\"diagnostics\":%s,\"diagnosticsTruncated\":%s,\"validationStatus\":\"%s\"}",
         signatureCount, sourceSignatureCount, fingerprint, fingerprintSha256, escape(subject), escape(issuer), escape(serial),
-        signingTime == null ? "null" : "\"" + signingTime + "\"", page, x, y, width, height, resultSha256);
+        signingTime == null ? "null" : "\"" + signingTime + "\"", page, x, y, width, height, resultSha256, requestedPadesLevel, actualPadesLevel,
+        cryptographicValidity, trustChainValidity, revocationStatus, revocationSource, timestampStatus,
+        jsonArray(warnings), warningsTruncated, jsonArray(errors), errorsTruncated, jsonSignatures(signatures),
+        jsonArray(diagnostics), diagnosticsTruncated, cryptographicValidity ? "cryptographically_valid" : "invalid");
     }
+
+    private static String trustStatus(SignatureWrapper signature, boolean configured, Indication indication, SubIndication subIndication) {
+      if (!configured) return "NOT_CHECKED";
+      if (signature.isTrustedChain() || signature.isCertificateChainFromTrustedStore()) return "VALID";
+      if (subIndication == SubIndication.CHAIN_CONSTRAINTS_FAILURE
+        || subIndication == SubIndication.CERTIFICATE_CHAIN_GENERAL_FAILURE
+        || subIndication == SubIndication.NO_CERTIFICATE_CHAIN_FOUND
+        || subIndication == SubIndication.NO_CERTIFICATE_CHAIN_FOUND_NO_POE) return "INVALID";
+      return indication == Indication.TOTAL_FAILED || indication == Indication.FAILED ? "INVALID" : "INDETERMINATE";
+    }
+
+    private static RevocationResult revocationStatus(DiagnosticData diagnostic, SignatureWrapper signature) {
+      CertificateWrapper certificate = signature.getSigningCertificate();
+      if (certificate == null) return new RevocationResult("NOT_CHECKED", "NONE");
+      CertificateRevocationWrapper token = diagnostic.getLatestRevocationDataForCertificate(certificate);
+      if (token == null) return new RevocationResult("NOT_CHECKED", "NONE");
+      String source = token.getRevocationType() == RevocationType.OCSP ? "OCSP" : "CRL";
+      if (!token.isSignatureIntact() || !token.isSignatureValid()) return new RevocationResult("INVALID", source);
+      if (CertificateStatus.REVOKED.equals(token.getStatus()) || token.isRevoked()) return new RevocationResult("REVOKED", source);
+      Date validationTime = diagnostic.getValidationDate() == null ? new Date() : diagnostic.getValidationDate();
+      if (token.getThisUpdate() == null || token.getThisUpdate().after(new Date(validationTime.getTime() + 300_000L))) {
+        return new RevocationResult("INVALID", source);
+      }
+      if (token.getNextUpdate() != null && token.getNextUpdate().before(validationTime)) return new RevocationResult("STALE", source);
+      if (CertificateStatus.UNKNOWN.equals(token.getStatus()) || !token.isKnown()) return new RevocationResult("UNKNOWN", source);
+      return new RevocationResult("GOOD", source);
+    }
+
+    private static String timestampStatus(SignatureWrapper signature) {
+      List<TimestampWrapper> timestamps = signature.getSignatureTimestamps();
+      if (timestamps.isEmpty()) return "NOT_PRESENT";
+      if (timestamps.stream().anyMatch(value -> !value.isSignatureIntact() || !value.isSignatureValid())) return "INVALID";
+      return timestamps.stream().allMatch(TimestampWrapper::isTrustedChain) ? "VALID" : "INDETERMINATE";
+    }
+
+    private static String aggregateTrust(String left, String right) {
+      List<String> order = List.of("VALID", "NOT_CHECKED", "INDETERMINATE", "INVALID");
+      return order.indexOf(right) > order.indexOf(left) ? right : left;
+    }
+
+    private static RevocationResult aggregateRevocation(RevocationResult left, RevocationResult right) {
+      List<String> order = List.of("GOOD", "NOT_CHECKED", "UNKNOWN", "STALE", "INVALID", "REVOKED");
+      return order.indexOf(right.status()) > order.indexOf(left.status()) ? right : left;
+    }
+
+    private static String aggregateTimestamp(String left, String right) {
+      List<String> order = List.of("VALID", "NOT_PRESENT", "INDETERMINATE", "INVALID");
+      return order.indexOf(right) > order.indexOf(left) ? right : left;
+    }
+
+    private static String name(Enum<?> value) { return value == null ? "UNKNOWN" : value.name(); }
+    private static String bounded(String value, int max) {
+      if (value == null) return "";
+      return value.substring(0, Math.min(value.length(), max));
+    }
+    private static String jsonArray(List<String> values) { return values.stream().map(value -> "\"" + escape(value) + "\"").collect(Collectors.joining(",", "[", "]")); }
+    private static String jsonSignatures(List<SignatureReport> values) { return values.stream().map(SignatureReport::json).collect(Collectors.joining(",", "[", "]")); }
+  }
+
+  private record RevocationResult(String status, String source) {}
+
+  private record SignatureReport(String id, String level, boolean cryptographicValidity, String adesIndication, String adesSubIndication, String trustChainValidity, String revocationStatus, String revocationSource, String timestampStatus) {
+    String json() {
+      return "{\"id\":\"" + escape(id) + "\",\"actualPadesLevel\":\"" + escape(level)
+        + "\",\"cryptographicValidity\":" + cryptographicValidity + ",\"adesIndication\":\"" + escape(adesIndication)
+        + "\",\"adesSubIndication\":\"" + escape(adesSubIndication) + "\",\"trustChainValidity\":\"" + escape(trustChainValidity)
+        + "\",\"revocationStatus\":\"" + escape(revocationStatus) + "\",\"revocationSource\":\"" + escape(revocationSource)
+        + "\",\"timestampStatus\":\"" + escape(timestampStatus) + "\"}";
+    }
+  }
+
+  private static final class BoundedMessages {
+    private static final int MAX_MESSAGES = 20;
+    private static final int MAX_CHARS = 512;
+    private final List<String> values = new ArrayList<>();
+    private boolean truncated;
+
+    void add(String value) {
+      if (values.size() >= MAX_MESSAGES) {
+        truncated = true;
+        return;
+      }
+      String clean = value == null ? "validation message unavailable" : value.replaceAll("[\\r\\n\\t]", " ");
+      if (clean.length() > MAX_CHARS) truncated = true;
+      values.add(clean.substring(0, Math.min(clean.length(), MAX_CHARS)));
+    }
+    List<String> values() { return List.copyOf(values); }
+    boolean truncated() { return truncated; }
   }
 }

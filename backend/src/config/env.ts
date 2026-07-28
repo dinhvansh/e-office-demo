@@ -88,7 +88,25 @@ const envSchema = z.object({
   DISABLE_LICENSE_CHECK: z.string().default("false"),
   RATE_LIMIT_BYPASS_EMAILS: z.string().optional(),
   INTERNAL_PROVISIONING_KEY: optionalNonEmptyString(),
+  PADES_TARGET_LEVEL: z.enum(["B", "LT"]).default("B"),
+  PADES_TRUSTSTORE_PATH: optionalNonEmptyString(),
+  PADES_TRUSTSTORE_TYPE: z.string().default("JKS"),
+  PADES_TRUSTSTORE_PASSWORD: z.string().optional(),
+  PADES_HTTP_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+  PADES_HTTP_READ_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+  PADES_HTTP_MAX_RESPONSE_BYTES: z.coerce.number().int().positive().default(8388608),
+  PADES_HTTP_MAX_REDIRECTS: z.coerce.number().int().min(0).max(10).default(3),
+  PADES_PROXY_HOST: optionalNonEmptyString(),
+  PADES_PROXY_PORT: z.coerce.number().int().min(0).max(65535).default(0),
+  PADES_ALLOWED_REVOCATION_PROTOCOLS: z.string().default("http,https"),
 }).superRefine((value, ctx) => {
+  if (value.PADES_TARGET_LEVEL === "LT") {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TARGET_LEVEL"], message: "PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD" });
+  }
+  const protocols = value.PADES_ALLOWED_REVOCATION_PROTOCOLS.split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
+  if (!protocols.length || protocols.some((protocol) => protocol !== "http" && protocol !== "https")) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_ALLOWED_REVOCATION_PROTOCOLS"], message: "Only http and https are supported" });
+  }
   if (value.NODE_ENV !== "production") return;
 
   if (!value.CORS_ORIGIN?.trim() || value.CORS_ORIGIN.split(",").some((origin) => !origin.trim() || origin.trim() === "*")) {

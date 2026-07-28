@@ -1,0 +1,71 @@
+package com.flowdocker.eoffice;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Locale;
+import java.util.Set;
+
+/** Process-local configuration for safe DSS validation. */
+public record PadesProcessorConfig(
+    String requestedLevel,
+    Path truststorePath,
+    String truststoreType,
+    String truststorePassword,
+    int connectTimeoutMs,
+    int readTimeoutMs,
+    int maxResponseBytes,
+    int maxRedirects,
+    String proxyHost,
+    int proxyPort,
+    Set<String> allowedProtocols
+) {
+  public static PadesProcessorConfig fromEnvironment() {
+    return from(System.getenv());
+  }
+
+  static PadesProcessorConfig from(Map<String, String> environment) {
+    String level = value(environment, "PADES_TARGET_LEVEL", "B").toUpperCase(Locale.ROOT);
+    if (!level.equals("B") && !level.equals("LT")) throw new IllegalArgumentException("PADES_TARGET_LEVEL must be B or LT");
+    if (level.equals("LT")) throw new IllegalArgumentException("PADES_LT_NOT_SUPPORTED_IN_THIS_BUILD");
+    Path truststore = optionalPath(environment, "PADES_TRUSTSTORE_PATH");
+    String proxyHost = value(environment, "PADES_PROXY_HOST", "");
+    int proxyPort = integer(environment, "PADES_PROXY_PORT", 0, 0, 65535);
+    if (proxyHost.isBlank() != (proxyPort == 0)) throw new IllegalArgumentException("PADES_PROXY_HOST and PADES_PROXY_PORT must be configured together");
+    Set<String> protocols = protocols(value(environment, "PADES_ALLOWED_REVOCATION_PROTOCOLS", "http,https"));
+    return new PadesProcessorConfig(level, truststore, value(environment, "PADES_TRUSTSTORE_TYPE", "JKS"),
+      value(environment, "PADES_TRUSTSTORE_PASSWORD", ""), integer(environment, "PADES_HTTP_CONNECT_TIMEOUT_MS", 5000, 100, 60000),
+      integer(environment, "PADES_HTTP_READ_TIMEOUT_MS", 15000, 100, 120000), integer(environment, "PADES_HTTP_MAX_RESPONSE_BYTES", 8 * 1024 * 1024, 1024, 64 * 1024 * 1024),
+      integer(environment, "PADES_HTTP_MAX_REDIRECTS", 3, 0, 10), proxyHost, proxyPort, protocols);
+  }
+
+  private static String value(Map<String, String> environment, String name, String fallback) {
+    String value = environment.get(name);
+    return value == null || value.isBlank() ? fallback : value.trim();
+  }
+
+  private static Path optionalPath(Map<String, String> environment, String name) {
+    String value = environment.get(name);
+    return value == null || value.isBlank() ? null : Path.of(value).toAbsolutePath().normalize();
+  }
+
+  private static int integer(Map<String, String> environment, String name, int fallback, int min, int max) {
+    try {
+      int value = Integer.parseInt(value(environment, name, Integer.toString(fallback)));
+      if (value < min || value > max) throw new IllegalArgumentException(name + " is outside allowed range");
+      return value;
+    } catch (NumberFormatException error) {
+      throw new IllegalArgumentException(name + " must be an integer", error);
+    }
+  }
+
+  private static Set<String> protocols(String configured) {
+    Set<String> parsed = java.util.Arrays.stream(configured.split(","))
+      .map(value -> value.trim().toLowerCase(Locale.ROOT))
+      .filter(value -> !value.isBlank())
+      .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    if (parsed.isEmpty() || !Set.of("http", "https").containsAll(parsed)) {
+      throw new IllegalArgumentException("PADES_ALLOWED_REVOCATION_PROTOCOLS may contain only http and https");
+    }
+    return parsed;
+  }
+}
