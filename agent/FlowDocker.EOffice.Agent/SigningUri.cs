@@ -1,6 +1,7 @@
 namespace FlowDocker.EOffice.Agent;
 
 public sealed record SigningLaunch(string SessionId, string ActivationToken) {
+  public static bool IsHealthProbe(string? raw) => string.Equals(raw, "flowdocker-eoffice-sign://health", StringComparison.OrdinalIgnoreCase);
   public static bool TryParse(string? raw, out SigningLaunch? launch) {
     launch = null;
     if (string.IsNullOrWhiteSpace(raw) || raw.Length > 2048 || !Uri.TryCreate(raw, UriKind.Absolute, out var uri) || !string.Equals(uri.Scheme, "flowdocker-eoffice-sign", StringComparison.OrdinalIgnoreCase) || !string.Equals(uri.Host, "start", StringComparison.OrdinalIgnoreCase) || uri.Port != -1 || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Fragment)) return false;

@@ -116,6 +116,7 @@ export class WorkflowsRepository {
     completion_mode?: string;
     min_required?: number | null;
     participant_role?: string;
+    signature_method?: string;
     due_in_days?: number;
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;
@@ -137,6 +138,7 @@ export class WorkflowsRepository {
     completion_mode?: string;
     min_required?: number | null;
     participant_role?: string;
+    signature_method?: string;
     due_in_days?: number;
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;

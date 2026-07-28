@@ -419,6 +419,7 @@ class SignRequestsService {
           signing_order: step.step_order,
           status: 'pending',
           is_internal: true,
+          signing_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
           user: { connect: { id: userId } }
         };
 
@@ -1204,6 +1205,7 @@ class SignRequestsService {
       approver_type?: string;
       approver_id?: number | null;
       participant_role?: string;
+      signature_method?: string;
       due_in_days?: number;
       order?: number;
     }>
@@ -1214,6 +1216,7 @@ class SignRequestsService {
         approver_type: "user",
         approver_id: step.approver_id || null,
         participant_role: step.participant_role === "signer" ? "signer" : "approver",
+        signature_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
         due_in_days: step.due_in_days && step.due_in_days > 0 ? step.due_in_days : 3,
         order: step.order && step.order > 0 ? step.order : index + 1,
       }))
@@ -1282,6 +1285,7 @@ class SignRequestsService {
             approver_type: "user",
             approver_id: step.approver_id,
             participant_role: step.participant_role,
+            signature_method: step.signature_method,
             due_in_days: step.due_in_days,
             is_required: true,
           },
@@ -1298,10 +1302,11 @@ class SignRequestsService {
                 email: user.email,
                 name: user.full_name || user.email,
                 order: step.order,
+                signatureMethod: step.signature_method,
               }
             : null;
         })
-        .filter((user): user is { id: number; email: string; name: string; order: number } => !!user);
+        .filter((user): user is { id: number; email: string; name: string; order: number; signatureMethod: "electronic" | "usb_token" } => !!user);
 
       const existingInternalSigners = await tx.signers.findMany({
         where: {
@@ -1346,6 +1351,7 @@ class SignRequestsService {
               name: signerUser.name,
               role: "signer",
               signing_order: signerUser.order,
+              signing_method: signerUser.signatureMethod,
               is_internal: true,
               user_id: signerUser.id,
               status: "draft",
@@ -1362,6 +1368,7 @@ class SignRequestsService {
             name: signerUser.name,
             role: "signer",
             signing_order: signerUser.order,
+            signing_method: signerUser.signatureMethod,
             is_internal: true,
             status: "draft",
           },
@@ -1421,6 +1428,7 @@ class SignRequestsService {
         approver_type?: string;
         approver_id?: number | null;
         participant_role?: string;
+        signature_method?: string;
         due_in_days?: number;
         order?: number;
       }> | null;
@@ -1476,6 +1484,9 @@ class SignRequestsService {
           name: user.full_name || user.email,
           role: "signer",
           signing_order: input.signing_order || index + 1,
+          // Manual/legacy draft signers are explicitly electronic. USB Token
+          // can only be selected by a signer workflow step.
+          signing_method: "electronic",
           status: "draft",
           is_internal: true,
           user: { connect: { id: user.id } },

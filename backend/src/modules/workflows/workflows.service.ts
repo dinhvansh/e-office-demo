@@ -288,6 +288,7 @@ class WorkflowsService {
       completion_mode?: WorkflowCompletionMode;
       min_required?: number;
       participant_role?: 'approver' | 'signer';
+      signature_method?: 'electronic' | 'usb_token';
       due_in_days?: number;
       is_required?: boolean;
       conditions?: unknown;
@@ -319,6 +320,7 @@ class WorkflowsService {
       completion_mode: assignment.completion_mode,
       min_required: assignment.min_required,
       participant_role: data.participant_role || 'approver',
+      signature_method: data.signature_method || 'electronic',
       due_in_days: data.due_in_days,
       is_required: data.is_required,
       conditions: toInputJsonValue(data.conditions),
@@ -341,6 +343,7 @@ class WorkflowsService {
       completion_mode?: WorkflowCompletionMode;
       min_required?: number;
       participant_role?: 'approver' | 'signer';
+      signature_method?: 'electronic' | 'usb_token';
       due_in_days?: number;
       is_required?: boolean;
       conditions?: unknown;
@@ -396,6 +399,7 @@ class WorkflowsService {
       completion_mode: assignment?.completion_mode,
       min_required: assignment?.min_required,
       participant_role: data.participant_role,
+      signature_method: data.signature_method,
       due_in_days: data.due_in_days,
       is_required: data.is_required,
       conditions: toInputJsonValue(data.conditions),

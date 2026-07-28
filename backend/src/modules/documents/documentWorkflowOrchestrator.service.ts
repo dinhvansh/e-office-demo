@@ -13,6 +13,7 @@ type CustomizedStepInput = {
   approver_type: string;
   approver_id: number;
   participant_role?: string;
+  signature_method?: "electronic" | "usb_token";
   due_in_days: number;
   order?: number;
 };
@@ -321,6 +322,7 @@ class DocumentWorkflowOrchestratorService {
       assignee_department_id?: number | null;
       assignee_position_id?: number | null;
       participant_role: string | null;
+      signature_method?: string | null;
     }>,
     tenantId: number,
     ownerId: number,
@@ -339,6 +341,9 @@ class DocumentWorkflowOrchestratorService {
           signing_order: step.step_order,
           status: "draft",
           is_internal: !!resolvedSigner.userId,
+          // This is the runtime snapshot. A later template edit cannot change a
+          // task that is already running.
+          signing_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
         };
 
         if (resolvedSigner.userId) {
@@ -602,6 +607,7 @@ class DocumentWorkflowOrchestratorService {
           approver_type: normalizedSteps[i].approver_type,
           approver_id: normalizedSteps[i].approver_id,
           participant_role: normalizedSteps[i].participant_role || "approver",
+          signature_method: normalizedSteps[i].signature_method === "usb_token" ? "usb_token" : "electronic",
           due_in_days: normalizedSteps[i].due_in_days,
           is_required: true,
         },
@@ -672,6 +678,7 @@ class DocumentWorkflowOrchestratorService {
           completion_mode: step.completion_mode,
           min_required: step.min_required,
           participant_role: step.participant_role,
+          signature_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
           due_in_days: step.due_in_days,
           is_required: step.is_required,
           is_parallel: step.is_parallel,

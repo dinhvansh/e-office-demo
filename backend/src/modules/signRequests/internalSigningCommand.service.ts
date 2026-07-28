@@ -4,13 +4,13 @@ import { ApiError } from "../../core/errors/api-error";
 import { signingProgressService } from "./signingProgress.service";
 import { findNextWaitingSigningOrder } from "./signingOrder.policy";
 import { workflowStateService } from "../workflows/workflowState.service";
-import { canUseElectronicSigningForRequest } from "./signingMethod.policy";
+import { signerSigningMethod } from "./signingMethod.policy";
 
 interface PersistInternalSignatureInput {
   signRequestId: number;
   tenantId: number;
   userId: number;
-  signer: { id: number; signing_order: number | null };
+  signer: { id: number; signing_order: number | null; signing_method?: string | null };
   signRequest: { document_id: number; workflow_type: string };
   completionConfig: { completionMode: "all" | "any_one" | "min_n"; minRequired: number } | null;
   signatureData: string | Record<string, string>;
@@ -24,8 +24,9 @@ class InternalSigningCommandService {
   async persistSignature(input: PersistInternalSignatureInput) {
     const { signRequestId, tenantId, userId, signer, signRequest, completionConfig, signatureData, finalSignatureData, signatureType, ipAddress, userAgent } = input;
     await prisma.$transaction(async (tx) => {
-      const methodDecision = canUseElectronicSigningForRequest(await tx.signers.findMany({ where: { sign_request_id: signRequestId } }));
-      if ("code" in methodDecision) throw ApiError.conflict(methodDecision.message, methodDecision.code);
+      if (signerSigningMethod(input.signer.signing_method) !== "electronic") {
+        throw ApiError.conflict("This workflow task requires USB Token signing", "SIGNING_METHOD_MISMATCH");
+      }
       const signed = await tx.signers.updateMany({
         where: { id: signer.id, sign_request_id: signRequestId, status: "pending" },
         data: { status: "signed", signing_method: "electronic", signed_at: new Date(), signature_data: finalSignatureData, signature_type: signatureType, ip_address: ipAddress, user_agent: userAgent, ...(typeof signatureData === "object" ? { position_data: signatureData as Prisma.InputJsonValue } : {}) },

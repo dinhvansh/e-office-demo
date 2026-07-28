@@ -31,7 +31,8 @@ public partial class MainWindow : Window {
     Cancel.IsEnabled = false;
     Status.Text = "CANCELLED — phiên ký chưa kích hoạt đã được hủy.";
   }
-  private void RefreshCertificates() { Certificates.ItemsSource = _store.GetSigningCertificates(); Status.Text = "Chọn chứng thư trên USB Token/CSP Windows rồi bấm Ký."; }
+  private void RefreshCertificates() { var certificates = _store.GetSigningCertificates(); Certificates.ItemsSource = certificates; var available = certificates.Count > 0; Sign.IsEnabled = available; TokenStatus.Text = available ? $"Tìm thấy {certificates.Count} chứng thư số" : "Không tìm thấy USB Token/chứng thư số"; TokenStatus.Foreground = available ? System.Windows.Media.Brushes.ForestGreen : System.Windows.Media.Brushes.DarkOrange; Status.Text = available ? "Chọn chứng thư trên USB Token/CSP Windows rồi bấm Ký." : "Không tìm thấy USB Token hoặc chứng thư số hợp lệ. Hãy cắm token, mở middleware của nhà cung cấp rồi làm mới."; }
+  public void AcceptProbe() { Status.Text = "Agent sẵn sàng. Hãy quay lại E-Office để tiếp tục ký số USB Token."; RefreshCertificates(); }
   public void AcceptLaunch(string uri) {
     if (!SigningLaunch.TryParse(uri, out var launch)) { Status.Text = "Liên kết ký số không hợp lệ hoặc đã bị từ chối."; return; }
     if (_launch is not null) { Status.Text = "Một phiên ký khác đang mở. Hoàn tất hoặc hủy phiên hiện tại trước."; return; }

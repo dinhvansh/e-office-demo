@@ -486,6 +486,7 @@ model workflow_steps {
   completion_mode   String    @default("all")
   min_required      Int?
   participant_role  String?   // 'approver' | 'signer' - Vai trò của người tham gia
+  signature_method  String    @default("electronic") // 'electronic' | 'usb_token'
   due_in_days       Int       @default(3)
   is_required       Boolean   @default(true)
   is_parallel       Boolean   @default(false) // true = gửi cùng lúc với bước trước, false = chờ bước trước xong

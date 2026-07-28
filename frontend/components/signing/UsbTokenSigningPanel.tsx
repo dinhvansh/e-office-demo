@@ -15,6 +15,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
   const [activation, setActivation] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [agentUnavailable, setAgentUnavailable] = useState(false);
   const launched = useRef(false);
   const importing = useRef(false);
 
@@ -61,6 +62,30 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     finally { setBusy(false); }
   };
 
+  // Custom protocols do not expose a reliable browser API. Visibility/blur is
+  // intentionally only a local availability probe; the backend remains the
+  // authority for session activation and the Agent validates the launch.
+  const probeAgent = async () => new Promise<boolean>((resolve) => {
+    let observed = false;
+    const observe = () => { observed = true; };
+    window.addEventListener('blur', observe, { once: true });
+    document.addEventListener('visibilitychange', observe, { once: true });
+    window.location.href = 'flowdocker-eoffice-sign://health';
+    window.setTimeout(() => {
+      window.removeEventListener('blur', observe);
+      document.removeEventListener('visibilitychange', observe);
+      resolve(observed || document.visibilityState === 'hidden');
+    }, 1200);
+  });
+
+  const begin = async () => {
+    setBusy(true); setAgentUnavailable(false);
+    try {
+      if (!await probeAgent()) { setAgentUnavailable(true); return; }
+      await create();
+    } finally { setBusy(false); }
+  };
+
   const openAgent = () => {
     if (!session || !activation) { toast.error('Hãy tạo phiên ký trước.'); return; }
     launched.current = true;
@@ -79,12 +104,14 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     finally { setBusy(false); }
   };
 
+  const downloadUrl = process.env.NEXT_PUBLIC_AGENT_DOWNLOAD_URL?.trim();
   if (session?.status === 'imported') return <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-green-800"><Check className="mb-2 h-6 w-6" /><p className="font-semibold">Đã ký số bằng USB Token</p><p className="text-sm">PDF PAdES đã được xác minh và gửi về E-Office.</p></div>;
   if (session?.status === 'failed' || session?.status === 'expired' || session?.status === 'cancelled') return <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4"><XCircle className="h-6 w-6 text-red-600" /><p className="font-semibold text-red-900">Phiên ký {session.status === 'failed' ? 'thất bại' : session.status === 'expired' ? 'hết hạn' : 'đã hủy'}</p><Button onClick={() => { setSession(null); setActivation(null); }}>Tạo phiên mới</Button></div>;
 
   return <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
     <p className="font-semibold text-blue-900">Ký số bằng USB Token</p>
     <p className="text-sm text-blue-800">Field trang {field.page ?? (field.pageIndex ?? 0) + 1} đã được khóa. Agent sẽ chọn chứng thư và gọi PIN từ middleware.</p>
-    {!session ? <Button className="w-full" onClick={create} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Tạo phiên ký</Button> : <><p className="text-sm text-blue-800">Trạng thái: <strong>{session.status}</strong></p><Button className="w-full" onClick={openAgent} disabled={opening}>{opening ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}Mở FlowDocker Agent</Button><Button variant="outline" className="w-full" onClick={cancel} disabled={busy}>Hủy phiên ký</Button></>}
+    {agentUnavailable && <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950"><p className="font-medium">Không thể kết nối FlowDocker E-Office Agent</p><div className="grid grid-cols-2 gap-2"><Button variant="outline" onClick={() => { window.location.href = 'flowdocker-eoffice-sign://health'; }}>Mở Agent</Button>{downloadUrl ? <Button variant="outline" asChild><a href={downloadUrl}>Tải Agent</a></Button> : <Button variant="outline" disabled title="NEXT_PUBLIC_AGENT_DOWNLOAD_URL chưa được cấu hình">Tải Agent</Button>}<Button onClick={() => void begin()} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Thử lại</Button><Button variant="ghost" onClick={() => setAgentUnavailable(false)}>Đóng</Button></div>{!downloadUrl && <p className="text-xs">Chưa cấu hình liên kết tải Agent.</p>}</div>}
+    {!session ? <Button className="w-full" onClick={() => void begin()} disabled={busy}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Ký</Button> : <><p className="text-sm text-blue-800">Trạng thái: <strong>{session.status}</strong></p><Button className="w-full" onClick={openAgent} disabled={opening}>{opening ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ExternalLink className="mr-2 h-4 w-4" />}Mở FlowDocker Agent</Button><Button variant="outline" className="w-full" onClick={cancel} disabled={busy}>Hủy phiên ký</Button></>}
   </div>;
 }

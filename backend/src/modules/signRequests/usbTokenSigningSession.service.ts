@@ -7,7 +7,7 @@ import { readStoredFile } from "../../core/storage/fileStorage";
 import { storageService } from "../../core/storage/storage.service";
 import { normalizeStoredFieldBox, pctToPdfBox } from "./coordinate.helper";
 import { canSignerActInOrder } from "./signingOrder.policy";
-import { canUseUsbTokenForRequest } from "./signingMethod.policy";
+import { canUseUsbTokenForRequest, signerSigningMethod } from "./signingMethod.policy";
 
 const ACTIVE_STATUSES = ["issued", "activated", "uploading"];
 const SESSION_TTL_MS = 10 * 60 * 1000;
@@ -51,13 +51,14 @@ export class UsbTokenSigningSessionService {
   async create(input: { signRequestId: number; tenantId: number; userId: number; appearance: UsbTokenAppearanceInput }) {
     const appearance = normalizeAppearance(input.appearance);
     await this.expireSessions({ tenantId: input.tenantId, signRequestId: input.signRequestId, initiatedBy: input.userId });
+    // Enforce the workflow snapshot before exposing even a previously-created
+    // session. The browser never chooses this method.
+    const preparation = await this.prepareSession(input, appearance);
     const existing = await prisma.usb_token_signing_sessions.findFirst({
       where: { tenant_id: input.tenantId, sign_request_id: input.signRequestId, initiated_by: input.userId, status: { in: ACTIVE_STATUSES } },
       orderBy: { created_at: "desc" },
     });
     if (existing) return { session: existing, activationToken: null, reused: true };
-
-    const preparation = await this.prepareSession(input, appearance);
     const activationToken = crypto.randomBytes(32).toString("base64url");
     try {
       const session = await prisma.$transaction(async (tx) => {
@@ -70,7 +71,6 @@ export class UsbTokenSigningSessionService {
           orderBy: { created_at: "desc" },
         });
         if (active) return active;
-        await tx.signers.update({ where: { id: preparation.signer.id }, data: { signing_method: "usb_token" } });
         return tx.usb_token_signing_sessions.create({
           data: {
             tenant_id: input.tenantId,
@@ -119,6 +119,9 @@ export class UsbTokenSigningSessionService {
     if (!signRequest) throw ApiError.notFound("Sign request not found", "SIGN_REQUEST_NOT_FOUND");
     const signer = signRequest.signers.find((item) => item.user_id === userId && item.is_internal);
     if (!signer) throw ApiError.forbidden("You are not the internal signer for this request", "SIGNER_NOT_FOUND");
+    if (signerSigningMethod(signer.signing_method) !== "usb_token") {
+      throw ApiError.conflict("This workflow task requires electronic signing", "SIGNING_METHOD_MISMATCH");
+    }
     return signer;
   }
 
@@ -141,6 +144,9 @@ export class UsbTokenSigningSessionService {
     if (!signRequest) throw ApiError.notFound("Active sign request not found", "SIGN_REQUEST_NOT_ACTIVE");
     const signer = signRequest.signers.find((item) => item.user_id === userId && item.is_internal);
     if (!signer) throw ApiError.forbidden("You are not the internal signer for this request", "SIGNER_NOT_FOUND");
+    if (signerSigningMethod(signer.signing_method) !== "usb_token") {
+      throw ApiError.conflict("This workflow task requires electronic signing", "SIGNING_METHOD_MISMATCH");
+    }
     if (signer.status !== "pending") throw ApiError.conflict("Signer is not pending", "SIGNER_NOT_PENDING");
     if (!canSignerActInOrder(signRequest.workflow_type, signer.signing_order, signRequest.signers)) {
       throw ApiError.conflict("Signing order does not allow this signer yet", "SIGNING_ORDER_VIOLATION");
@@ -156,6 +162,9 @@ export class UsbTokenSigningSessionService {
     if (!signRequest) throw ApiError.notFound("Active sign request not found", "SIGN_REQUEST_NOT_ACTIVE");
     const signer = signRequest.signers.find((item) => item.user_id === input.userId && item.is_internal);
     if (!signer) throw ApiError.forbidden("You are not the internal signer for this request", "SIGNER_NOT_FOUND");
+    if (signerSigningMethod(signer.signing_method) !== "usb_token") {
+      throw ApiError.conflict("This workflow task requires electronic signing", "SIGNING_METHOD_MISMATCH");
+    }
     if (signer.status !== "pending") throw ApiError.conflict("Signer is not pending", "SIGNER_NOT_PENDING");
     if (!canSignerActInOrder(signRequest.workflow_type, signer.signing_order, signRequest.signers)) throw ApiError.conflict("Signing order does not allow this signer yet", "SIGNING_ORDER_VIOLATION");
     const methodDecision = canUseUsbTokenForRequest(signRequest.workflow_type, signRequest.signers);

@@ -13,6 +13,7 @@ interface WorkflowStepInput {
   approver_type: string;
   approver_id: number | null;
   participant_role: 'approver' | 'signer';
+  signature_method: 'electronic' | 'usb_token';
   due_in_days: number;
   order: number;
 }
@@ -29,6 +30,7 @@ function normalizeTemplateStep(step: any, index: number): WorkflowStepInput {
     approver_type: 'user',
     approver_id: step.approver_type === 'user' ? step.approver_id || null : null,
     participant_role: step.participant_role === 'signer' ? 'signer' : 'approver',
+    signature_method: step.signature_method === 'usb_token' ? 'usb_token' : 'electronic',
     due_in_days: step.due_in_days || 3,
     order: index + 1,
   };
@@ -40,6 +42,7 @@ function normalizeStep(step: Partial<WorkflowStepInput>, index: number): Workflo
     approver_type: 'user',
     approver_id: typeof step.approver_id === 'number' && step.approver_id > 0 ? step.approver_id : null,
     participant_role: step.participant_role === 'signer' ? 'signer' : 'approver',
+    signature_method: step.signature_method === 'usb_token' ? 'usb_token' : 'electronic',
     due_in_days: typeof step.due_in_days === 'number' && step.due_in_days > 0 ? step.due_in_days : 3,
     order: typeof step.order === 'number' && step.order > 0 ? step.order : index + 1,
   };
@@ -120,6 +123,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
         approver_type: 'user',
         approver_id: null,
         participant_role: 'approver',
+        signature_method: 'electronic',
         due_in_days: 3,
         order: current.length + 1,
       },
@@ -218,6 +222,17 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                       <option value="approver">Người phê duyệt</option>
                       <option value="signer">Người ký</option>
                     </select>
+                    {step.participant_role === 'signer' && (
+                      <select
+                        value={step.signature_method}
+                        onChange={(event) => handleUpdateStep(index, 'signature_method', event.target.value as 'electronic' | 'usb_token')}
+                        className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                        aria-label="Phương thức ký"
+                      >
+                        <option value="electronic">Ký điện tử</option>
+                        <option value="usb_token">Ký số bằng USB Token</option>
+                      </select>
+                    )}
                   </div>
 
                   <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_120px_auto]">
@@ -258,7 +273,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                   <div className="flex items-center gap-4 text-xs text-slate-500">
                     <div className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5" />
-                      <span>{step.participant_role === 'signer' ? 'Bước ký điện tử' : 'Bước phê duyệt'}</span>
+                      <span>{step.participant_role === 'signer' ? (step.signature_method === 'usb_token' ? 'Bước ký số USB Token' : 'Bước ký điện tử') : 'Bước phê duyệt'}</span>
                     </div>
                   </div>
                 </div>

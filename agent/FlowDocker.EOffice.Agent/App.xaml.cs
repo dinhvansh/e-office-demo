@@ -39,12 +39,12 @@ public partial class App : System.Windows.Application
         _instance.MessageReceived += payload => Dispatcher.Invoke(() =>
         {
             ShowAgent();
-            _window.AcceptLaunch(payload);
+            if (SigningLaunch.IsHealthProbe(payload)) _window.AcceptProbe(); else _window.AcceptLaunch(payload);
         });
         if (candidate is not null)
         {
             ShowAgent();
-            _window.AcceptLaunch(candidate);
+            if (SigningLaunch.IsHealthProbe(candidate)) _window.AcceptProbe(); else _window.AcceptLaunch(candidate);
         }
     }
 

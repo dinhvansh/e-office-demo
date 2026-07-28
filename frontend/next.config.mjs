@@ -6,6 +6,7 @@ const nextConfig = {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
     NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
     NEXT_PUBLIC_FEEDBACK_EMAIL: process.env.NEXT_PUBLIC_FEEDBACK_EMAIL,
+    NEXT_PUBLIC_AGENT_DOWNLOAD_URL: process.env.NEXT_PUBLIC_AGENT_DOWNLOAD_URL,
   },
   webpack: (config) => {
     config.resolve.alias.canvas = false;

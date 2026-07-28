@@ -21,25 +21,20 @@ export function canUseUsbTokenForRequest(
   workflowType: string | null,
   signers: SigningMethodParticipant[],
 ): SigningMethodDecision {
-  if (["electronic", "mixed"].includes(requestSigningMethod(signers) || "")) {
-    return { allowed: false, code: "SIGNING_METHOD_LOCKED", message: "This request is already using electronic signing" };
-  }
+  void signers;
   if (workflowType !== "sequential") {
     return { allowed: false, code: "USB_TOKEN_REQUIRES_SEQUENTIAL", message: "USB Token signing requires a sequential workflow" };
-  }
-  if (signers.some((signer) => !signer.is_internal)) {
-    return { allowed: false, code: "USB_TOKEN_INTERNAL_SIGNERS_ONLY", message: "USB Token signing requires all signers to be internal users" };
-  }
-  const orders = signers.map((signer) => signer.signing_order);
-  if (orders.some((order) => !Number.isInteger(order) || Number(order) <= 0) || new Set(orders).size !== orders.length) {
-    return { allowed: false, code: "USB_TOKEN_UNIQUE_ORDER_REQUIRED", message: "USB Token signers must have unique sequential signing orders" };
   }
   return { allowed: true };
 }
 
 export function canUseElectronicSigningForRequest(signers: SigningMethodParticipant[]): SigningMethodDecision {
-  if (["usb_token", "mixed"].includes(requestSigningMethod(signers) || "")) {
-    return { allowed: false, code: "SIGNING_METHOD_LOCKED", message: "This request is already using USB Token signing" };
-  }
+  void signers;
+  // Kept for callers during the PR3 transition. The binding is enforced per
+  // signer snapshot, not by the methods used by other workflow steps.
   return { allowed: true };
+}
+
+export function signerSigningMethod(method?: string | null): "electronic" | "usb_token" {
+  return method === "usb_token" ? "usb_token" : "electronic";
 }

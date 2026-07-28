@@ -56,6 +56,7 @@ const draftConfigSchema = z.object({
         approver_type: z.string().optional(),
         approver_id: z.number().int().positive().nullable().optional(),
         participant_role: z.enum(['approver', 'signer']).optional(),
+        signature_method: z.enum(['electronic', 'usb_token']).optional(),
         due_in_days: z.number().int().min(1).max(365).optional(),
         order: z.number().int().min(1).optional(),
       })
@@ -394,6 +395,7 @@ export class SignRequestsController {
           approver_type?: string;
           approver_id?: number | null;
           participant_role?: 'approver' | 'signer';
+          signature_method?: 'electronic' | 'usb_token';
           due_in_days?: number;
           order?: number;
         }> | null;

@@ -41,6 +41,7 @@ interface WorkflowStep {
   completion_mode?: 'any_one' | 'all' | 'min_n';
   min_required?: number | null;
   participant_role: 'approver' | 'signer';
+  signature_method?: 'electronic' | 'usb_token';
   approver_name?: string | null;
 }
 
@@ -75,6 +76,7 @@ interface StepFormData {
   completion_mode: 'any_one' | 'all' | 'min_n';
   min_required: string;
   participant_role: 'approver' | 'signer';
+  signature_method: 'electronic' | 'usb_token';
 }
 
 const DEFAULT_STEP_FORM_DATA: StepFormData = {
@@ -86,6 +88,7 @@ const DEFAULT_STEP_FORM_DATA: StepFormData = {
   completion_mode: 'all',
   min_required: '1',
   participant_role: 'approver',
+  signature_method: 'electronic',
 };
 
 export default function WorkflowsPage() {
@@ -219,6 +222,7 @@ export default function WorkflowsPage() {
         assignee_type: stepFormData.assignee_type,
         completion_mode: stepFormData.completion_mode,
         participant_role: stepFormData.participant_role,
+        signature_method: stepFormData.signature_method,
       };
 
       if (stepFormData.completion_mode === 'min_n') {
@@ -1053,6 +1057,15 @@ export default function WorkflowsPage() {
                 💡 Người phê duyệt: Chỉ approve trong hệ thống. Người ký: Ký trực tiếp lên văn bản.
               </p>
             </div>
+            {stepFormData.participant_role === 'signer' && (
+              <div className="space-y-2">
+                <Label>Phương thức ký *</Label>
+                <select value={stepFormData.signature_method} onChange={(e) => setStepFormData({ ...stepFormData, signature_method: e.target.value as 'electronic' | 'usb_token' })} className="w-full px-3 py-2 border rounded-md">
+                  <option value="electronic">Ký điện tử</option>
+                  <option value="usb_token">Ký số bằng USB Token</option>
+                </select>
+              </div>
+            )}
             
             <div className="space-y-2">
               <Label>Loại người xử lý *</Label>
