@@ -22,7 +22,7 @@ public sealed record AgentSettings(Uri BaseUri, int MaxPdfBytes, IReadOnlyList<U
             if (json.RootElement.TryGetProperty("startWithWindows", out var start)) startup = start.GetBoolean();
         }
         if (!TryNormalize(configured, out var baseUri))
-            throw new InvalidOperationException("Agent chua duoc cau hinh E-Office HTTPS base URL hop le.");
+            throw new InvalidOperationException("Agent chưa được cấu hình E-Office HTTPS base URL hợp lệ.");
         if (!origins.Any(x => x == baseUri)) origins.Add(baseUri);
         return new AgentSettings(baseUri, 25 * 1024 * 1024, origins, startup);
     }

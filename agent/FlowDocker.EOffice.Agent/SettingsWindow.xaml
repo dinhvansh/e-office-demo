@@ -1,9 +1,9 @@
-<Window x:Class="FlowDocker.EOffice.Agent.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Cau hinh E-Office" Height="260" Width="560" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+<Window x:Class="FlowDocker.EOffice.Agent.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Cấu hình E-Office" Height="260" Width="560" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
  <Grid Margin="24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <TextBlock Text="Trusted E-Office origin" FontSize="20" FontWeight="SemiBold"/>
-  <TextBlock Grid.Row="1" Text="Chi nhan HTTPS production; HTTP chi danh cho localhost development." Margin="0,12,0,6" TextWrapping="Wrap"/>
+  <TextBlock Grid.Row="1" Text="Chỉ nhận HTTPS production; HTTP chỉ dành cho localhost development." Margin="0,12,0,6" TextWrapping="Wrap"/>
   <TextBox Grid.Row="2" x:Name="Origin" Padding="8" FontSize="14"/>
-  <CheckBox Grid.Row="3" x:Name="Startup" Content="Khoi dong Agent cung Windows" Margin="0,12,0,0"/>
-  <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right"><Button Click="Cancel_Click">Huy</Button><Button Click="Save_Click" Background="#2563EB" Foreground="White">Luu cau hinh</Button></StackPanel>
+  <CheckBox Grid.Row="3" x:Name="Startup" Content="Khởi động Agent cùng Windows" Margin="0,12,0,0"/>
+  <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right"><Button Click="Cancel_Click">Hủy</Button><Button Click="Save_Click" Background="#2563EB" Foreground="White">Lưu cấu hình</Button></StackPanel>
  </Grid>
 </Window>

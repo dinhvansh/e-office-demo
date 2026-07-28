@@ -1,69 +1,167 @@
-using System.Security.Cryptography.X509Certificates;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace FlowDocker.EOffice.Agent;
 
 public partial class MainWindow : Window {
   public bool AllowExit { get; set; }
   private readonly CertificateStore _store = new();
+  private readonly DispatcherTimer _tokenPollTimer;
   private SigningLaunch? _launch;
   private CancellationTokenSource? _activeCancellation;
-  public MainWindow() { InitializeComponent(); RefreshCertificates(); Status.Text = "Sẵn sàng. Ứng dụng chỉ nhận phiên qua custom URI đã đăng ký."; }
-  private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshCertificates();
-  public void RefreshFromTray() => RefreshCertificates();
+  private IReadOnlyList<SigningCertificate> _certificates = [];
+  private bool _isSigning;
+
+  public MainWindow() {
+    InitializeComponent();
+    _tokenPollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+    _tokenPollTimer.Tick += (_, _) => { if (!_isSigning) RefreshCertificates(false); };
+    _tokenPollTimer.Start();
+    SetTrayStatus();
+    ClearSession();
+    RefreshCertificates(true);
+  }
+
+  private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshCertificates(true);
+  private void Certificates_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => UpdateSignButton();
+  public void RefreshFromTray() => RefreshCertificates(true);
+
   public void SetTrayStatus() {
-    try { var settings = AgentSettings.Load(); Connection.Text = $"E-Office: {settings.BaseUri.Host}"; }
-    catch { Connection.Text = "Chua cau hinh trusted origin E-Office"; }
+    try { var settings = AgentSettings.Load(); Connection.Text = $"Kết nối E-Office: {settings.BaseUri.Host}"; }
+    catch { Connection.Text = "Chưa cấu hình E-Office trusted origin"; }
   }
-  public void ShowSettings() {
-    var dialog = new SettingsWindow();
-    if (dialog.ShowDialog() == true) SetTrayStatus();
-  }
-  private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e) {
-    if (!AllowExit) { e.Cancel = true; Hide(); }
-  }
+
+  public void ShowSettings() { var dialog = new SettingsWindow(); if (dialog.ShowDialog() == true) SetTrayStatus(); }
+  private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e) { if (!AllowExit) { e.Cancel = true; Hide(); } }
+
   private void Cancel_Click(object sender, RoutedEventArgs e) {
     if (_activeCancellation is not null) { _activeCancellation.Cancel(); return; }
     if (_launch is null) return;
-    _launch = null;
-    Cancel.IsEnabled = false;
-    Status.Text = "CANCELLED — phiên ký chưa kích hoạt đã được hủy.";
+    ClearSession();
+    SetStatus("Đã hủy yêu cầu ký chưa kích hoạt.");
   }
-  private void RefreshCertificates() { var certificates = _store.GetSigningCertificates(); Certificates.ItemsSource = certificates; var available = certificates.Count > 0; Sign.IsEnabled = available; TokenStatus.Text = available ? $"Tìm thấy {certificates.Count} chứng thư số" : "Không tìm thấy USB Token/chứng thư số"; TokenStatus.Foreground = available ? System.Windows.Media.Brushes.ForestGreen : System.Windows.Media.Brushes.DarkOrange; Status.Text = available ? "Chọn chứng thư trên USB Token/CSP Windows rồi bấm Ký." : "Không tìm thấy USB Token hoặc chứng thư số hợp lệ. Hãy cắm token, mở middleware của nhà cung cấp rồi làm mới."; }
-  public void AcceptProbe() { Status.Text = "Agent sẵn sàng. Hãy quay lại E-Office để tiếp tục ký số USB Token."; RefreshCertificates(); }
+
+  private void RefreshCertificates(bool userInitiated) {
+    if (userInitiated) SetStatus("Đang kiểm tra USB Token và chứng thư số…");
+    try {
+      var previousThumbprints = _certificates.Select(x => x.Thumbprint).ToArray();
+      _certificates = _store.GetSigningCertificates();
+      Certificates.ItemsSource = _certificates;
+      if (_certificates.Count == 1) Certificates.SelectedItem = _certificates[0];
+      else if (Certificates.SelectedItem is not SigningCertificate selected || !_certificates.Any(item => item.Thumbprint == selected.Thumbprint)) Certificates.SelectedItem = null;
+
+      if (_certificates.Count == 0) {
+        TokenStatus.Text = previousThumbprints.Length > 0 ? "USB Token đã bị rút" : "Không tìm thấy USB Token";
+        TokenStatus.Foreground = System.Windows.Media.Brushes.DarkOrange;
+        if (!_isSigning) SetStatus("Không tìm thấy USB Token hoặc chứng thư số hợp lệ. Hãy cắm token, mở middleware nhà cung cấp rồi làm mới.");
+      } else {
+        TokenStatus.Text = $"Đã tìm thấy {_certificates.Count} chứng thư số";
+        TokenStatus.Foreground = System.Windows.Media.Brushes.ForestGreen;
+        if (!_isSigning && userInitiated) SetStatus(_certificates.Count == 1 ? "Đã tự chọn chứng thư số hợp lệ." : "Chọn một chứng thư số hợp lệ để ký.");
+      }
+    } catch (Exception) {
+      _certificates = [];
+      Certificates.ItemsSource = _certificates;
+      TokenStatus.Text = "Lỗi kiểm tra USB Token";
+      TokenStatus.Foreground = System.Windows.Media.Brushes.Firebrick;
+      if (!_isSigning) SetStatus("Không thể đọc USB Token hoặc middleware nhà cung cấp.");
+    }
+    UpdateSignButton();
+  }
+
+  public void AcceptProbe() { RefreshCertificates(true); SetStatus("Agent sẵn sàng. Hãy quay lại E-Office để tiếp tục ký số USB Token."); }
+
   public void AcceptLaunch(string uri) {
-    if (!SigningLaunch.TryParse(uri, out var launch)) { Status.Text = "Liên kết ký số không hợp lệ hoặc đã bị từ chối."; return; }
-    if (_launch is not null) { Status.Text = "Một phiên ký khác đang mở. Hoàn tất hoặc hủy phiên hiện tại trước."; return; }
-    _launch = launch; Cancel.IsEnabled = true; Status.Text = $"Phiên {launch!.SessionId[..Math.Min(10, launch.SessionId.Length)]}… đã nhận. Chưa kích hoạt cho đến khi bạn bấm Ký.";
+    if (!SigningLaunch.TryParse(uri, out var launch)) { SetStatus("Liên kết ký số không hợp lệ hoặc đã bị từ chối."); return; }
+    if (_launch is not null || _isSigning) { SetStatus("Một phiên ký khác đang mở. Hoàn tất hoặc hủy phiên hiện tại trước."); return; }
+    _launch = launch;
+    DocumentName.Text = "Đang chờ tải thông tin tài liệu từ E-Office…";
+    SessionIdText.Text = $"Mã phiên: {ShortSessionId(launch!.SessionId)}";
+    SessionExpiryText.Text = "Hết hạn: sẽ kiểm tra khi kích hoạt";
+    Cancel.IsEnabled = true;
+    SetStatus("Đã nhận yêu cầu ký từ E-Office. Chọn chứng thư số rồi bấm Ký số.");
+    UpdateSignButton();
   }
+
   private async void Sign_Click(object sender, RoutedEventArgs e) {
-    if (_launch is null) { Status.Text = "Hãy mở Agent từ E-Office để nhận phiên ký."; return; } if (Certificates.SelectedItem is not SigningCertificate selected) { Status.Text = "Hãy chọn một chứng thư hợp lệ."; return; }
-    var launch = _launch; var sessionId = launch.SessionId; _launch = null; Sign.IsEnabled = false; Cancel.IsEnabled = true; using var cancellation = new CancellationTokenSource(); _activeCancellation = cancellation; using var temp = new SecureTempFiles(); EOfficeAgentClient? client = null; var activated = false; var received = false; var state = new AgentStateMachine();
-    try { state.MoveTo(AgentState.Activating); Status.Text = "ACTIVATING — đang kích hoạt phiên ký…"; client = new EOfficeAgentClient(AgentSettings.Load()); await client.ActivateAsync(launch, cancellation.Token); activated = true; launch = new SigningLaunch(sessionId, string.Empty); state.MoveTo(AgentState.FetchingManifest); Status.Text = "FETCHING_MANIFEST — đang tải manifest…"; var manifest = await client.GetManifestAsync(sessionId, cancellation.Token); if (manifest.ExpiresAt <= DateTimeOffset.UtcNow) { state.MoveTo(AgentState.Expired); throw new InvalidOperationException("Phiên ký đã hết hạn."); } Details.Text = $"{manifest.DocumentName} | hết hạn {manifest.ExpiresAt.LocalDateTime:HH:mm:ss} | trang {manifest.Field.PageNumber} | field {manifest.Field.FieldId} ({manifest.Field.X * 100:0.##}%, {manifest.Field.Y * 100:0.##}%, {manifest.Field.Width * 100:0.##}% × {manifest.Field.Height * 100:0.##}%)"; state.MoveTo(AgentState.Downloading); Status.Text = "DOWNLOADING — đang tải PDF…"; var source = temp.CreatePdfPath(); await client.DownloadSourceAsync(manifest, source, cancellation.Token); state.MoveTo(AgentState.VerifyingSource); Status.Text = "VERIFYING_SOURCE — SHA-256, kích thước và PDF header hợp lệ."; state.MoveTo(AgentState.SelectingCertificate); state.MoveTo(AgentState.WaitingForPin); Status.Text = "WAITING_FOR_PIN — middleware USB Token có thể yêu cầu PIN. Không rút token."; var signed = temp.CreatePdfPath(); state.MoveTo(AgentState.Signing); await new DssBridgeClient().SignAndValidateAsync(source, signed, manifest, selected, temp, cancellation.Token); state.MoveTo(AgentState.VerifyingResult); state.MoveTo(AgentState.Uploading); Status.Text = "UPLOADING — chữ ký hợp lệ, đang gửi PDF…"; await client.UploadResultAsync(manifest, signed, selected, cancellation.Token); received = true; state.MoveTo(AgentState.ResultReceived); Status.Text = "RESULT_RECEIVED — E-Office đã nhận PDF ký số. Workflow chưa được finalize trong PR2."; }
-    catch (OperationCanceledException) { if (state.State is not (AgentState.ResultReceived or AgentState.Cancelled or AgentState.Expired)) state.MoveTo(AgentState.Cancelled); if (activated && !received && client is not null) await client.FailAsync(sessionId, "USER_CANCELLED", "Người dùng đã hủy thao tác.", CancellationToken.None); Status.Text = "CANCELLED — thao tác đã hủy."; }
-    catch (Exception ex) { if (state.State is not (AgentState.ResultReceived or AgentState.Failed or AgentState.Expired)) state.MoveTo(AgentState.Failed); if (activated && !received && client is not null) await client.FailAsync(sessionId, MapFailure(ex), "Không thể hoàn tất ký số trên máy người dùng.", CancellationToken.None); Status.Text = "FAILED — " + ex.Message; }
-    finally { client?.Dispose(); _activeCancellation = null; Cancel.IsEnabled = false; Sign.IsEnabled = true; }
+    if (_launch is null || Certificates.SelectedItem is not SigningCertificate selected) { UpdateSignButton(); return; }
+    var launch = _launch; var sessionId = launch.SessionId;
+    _launch = null; _isSigning = true; UpdateSignButton(); Cancel.IsEnabled = true;
+    using var cancellation = new CancellationTokenSource(); _activeCancellation = cancellation;
+    using var temp = new SecureTempFiles(); EOfficeAgentClient? client = null;
+    var activated = false; var received = false; var state = new AgentStateMachine();
+    try {
+      state.MoveTo(AgentState.Activating); SetStatus("Đang kích hoạt phiên ký…");
+      client = new EOfficeAgentClient(AgentSettings.Load()); await client.ActivateAsync(launch, cancellation.Token); activated = true;
+      state.MoveTo(AgentState.FetchingManifest); SetStatus("Đang tải thông tin tài liệu…");
+      var manifest = await client.GetManifestAsync(sessionId, cancellation.Token);
+      if (manifest.ExpiresAt <= DateTimeOffset.UtcNow) { state.MoveTo(AgentState.Expired); throw new InvalidOperationException("SESSION_EXPIRED"); }
+      DocumentName.Text = manifest.DocumentName;
+      SessionIdText.Text = $"Mã phiên: {ShortSessionId(sessionId)}";
+      SessionExpiryText.Text = $"Hết hạn: {manifest.ExpiresAt.LocalDateTime:HH:mm:ss dd/MM/yyyy}";
+      state.MoveTo(AgentState.Downloading); SetStatus("Đang tải PDF để ký…");
+      var source = temp.CreatePdfPath(); await client.DownloadSourceAsync(manifest, source, cancellation.Token);
+      state.MoveTo(AgentState.VerifyingSource); SetStatus("Đang kiểm tra SHA-256 và PDF…");
+      if (!_certificates.Any(item => item.Thumbprint == selected.Thumbprint)) throw new InvalidOperationException("TOKEN_NOT_FOUND");
+      state.MoveTo(AgentState.SelectingCertificate); state.MoveTo(AgentState.WaitingForPin);
+      SetStatus("Middleware USB Token có thể yêu cầu PIN. PIN không đi qua Agent hoặc E-Office.");
+      var signed = temp.CreatePdfPath(); state.MoveTo(AgentState.Signing); SetStatus("Đang ký số…");
+      await new DssBridgeClient().SignAndValidateAsync(source, signed, manifest, selected, temp, cancellation.Token);
+      state.MoveTo(AgentState.VerifyingResult); SetStatus("Đang kiểm tra chữ ký PDF…");
+      state.MoveTo(AgentState.Uploading); SetStatus("Đang gửi PDF đã ký về E-Office…");
+      await client.UploadResultAsync(manifest, signed, selected, cancellation.Token); received = true;
+      state.MoveTo(AgentState.ResultReceived); SetStatus("Thành công. E-Office đã nhận PDF ký số và đang hoàn tất workflow.");
+      ClearSession(false);
+    } catch (OperationCanceledException) {
+      if (state.State is not (AgentState.ResultReceived or AgentState.Cancelled or AgentState.Expired)) state.MoveTo(AgentState.Cancelled);
+      if (activated && !received && client is not null) await client.FailAsync(sessionId, "USER_CANCELLED", "Người dùng đã hủy thao tác.", CancellationToken.None);
+      SetStatus("Người dùng đã hủy thao tác ký số.");
+      ClearSession(false);
+    } catch (Exception error) {
+      if (state.State is not (AgentState.ResultReceived or AgentState.Failed or AgentState.Expired)) state.MoveTo(AgentState.Failed);
+      var code = AgentFailure.CodeFor(error);
+      if (activated && !received && client is not null) await client.FailAsync(sessionId, code, "Không thể hoàn tất ký số trên máy người dùng.", CancellationToken.None);
+      SetStatus(AgentFailure.UserMessage(code));
+      ClearSession(false);
+    } finally {
+      client?.Dispose(); _activeCancellation = null; _isSigning = false; Cancel.IsEnabled = false; RefreshCertificates(false); UpdateSignButton();
+    }
   }
-  private static string MapFailure(Exception error) => error switch { InvalidDataException => "LOCAL_VALIDATION_FAILED", System.ComponentModel.Win32Exception => "MIDDLEWARE_NOT_FOUND", CryptographicException => "PROVIDER_ERROR", _ => "SIGNING_FAILED" };
+
+  private void ClearSession(bool resetStatus = true) { _launch = null; DocumentName.Text = "Chưa có yêu cầu ký từ E-Office."; SessionIdText.Text = "Mã phiên: —"; SessionExpiryText.Text = "Hết hạn: —"; Cancel.IsEnabled = false; if (resetStatus) SetStatus("Chưa có yêu cầu ký từ E-Office."); UpdateSignButton(); }
+  private void UpdateSignButton() => Sign.IsEnabled = !_isSigning && _launch is not null && Certificates.SelectedItem is SigningCertificate;
+  private void SetStatus(string message) => Status.Text = message;
+  private static string ShortSessionId(string id) => id.Length <= 12 ? id : $"{id[..8]}…{id[^4..]}";
 }
 
-public sealed record SigningCertificate(X509Certificate2 Certificate, string Provider, string Algorithm, string Display) {
-  public string CommonName => Certificate.GetNameInfo(X509NameType.SimpleName, false);
-  public string Organization => Certificate.Subject.Split(',').Select(x => x.Trim()).FirstOrDefault(x => x.StartsWith("O=", StringComparison.OrdinalIgnoreCase))?.Substring(2) ?? "";
-  public string IssuerName => Certificate.GetNameInfo(X509NameType.SimpleName, true);
-  public string Validity => $"{Certificate.NotBefore:dd/MM/yyyy} - {Certificate.NotAfter:dd/MM/yyyy}";
-  public string SerialShort => Certificate.SerialNumber.Length > 8 ? $"****{Certificate.SerialNumber[^8..]}" : Certificate.SerialNumber;
-  public string ThumbprintShort => (Certificate.Thumbprint ?? "").Length > 8 ? $"****{Certificate.Thumbprint![^8..]}" : Certificate.Thumbprint ?? "";
-  public bool IsDevelopment => CommonName.Contains("localhost", StringComparison.OrdinalIgnoreCase) || IssuerName.Contains("localhost", StringComparison.OrdinalIgnoreCase);
+public sealed record SigningCertificate(X509Certificate2 Certificate, string Provider, string Algorithm) {
+  public string Subject => Certificate.GetNameInfo(X509NameType.SimpleName, false);
+  public string Organization => Certificate.Subject.Split(',').Select(x => x.Trim()).FirstOrDefault(x => x.StartsWith("O=", StringComparison.OrdinalIgnoreCase))?.Substring(2) ?? "—";
+  public string Issuer => Certificate.Issuer;
+  public string Validity => $"{Certificate.NotBefore:dd/MM/yyyy} – {Certificate.NotAfter:dd/MM/yyyy}";
+  public string Serial => Certificate.SerialNumber;
+  public string Thumbprint => Certificate.Thumbprint ?? "—";
+  public bool IsDevelopment => Subject.Contains("localhost", StringComparison.OrdinalIgnoreCase) || Issuer.Contains("localhost", StringComparison.OrdinalIgnoreCase);
 }
+
 public sealed class CertificateStore {
   public IReadOnlyList<SigningCertificate> GetSigningCertificates() {
     using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser); store.Open(OpenFlags.ReadOnly | OpenFlags.OpenExistingOnly);
     var allowDevelopment = string.Equals(Environment.GetEnvironmentVariable("EOFFICE_AGENT_ALLOW_DEVELOPMENT_CERTIFICATES"), "true", StringComparison.OrdinalIgnoreCase);
-    return store.Certificates.Cast<X509Certificate2>().Where(c => c.HasPrivateKey && c.NotBefore <= DateTime.Now && c.NotAfter >= DateTime.Now && HasDigitalSignature(c)).Select(Describe).Where(c => c is not null).Cast<SigningCertificate>().Where(c => allowDevelopment || !c.IsDevelopment).ToList();
+    return store.Certificates.Cast<X509Certificate2>().Where(IsEligible).Select(Describe).Where(c => c is not null).Cast<SigningCertificate>().Where(c => allowDevelopment || !c.IsDevelopment).ToList();
   }
-  private static bool HasDigitalSignature(X509Certificate2 cert) => cert.Extensions.OfType<X509KeyUsageExtension>().Any(e => e.KeyUsages.HasFlag(X509KeyUsageFlags.DigitalSignature));
-  private static SigningCertificate? Describe(X509Certificate2 c) { try { string provider; string algorithm; using var rsa = c.GetRSAPrivateKey(); if (rsa is RSACng rc) { provider = "CNG: " + (rc.Key.Provider?.Provider ?? "unknown"); algorithm = $"RSA {rsa.KeySize}"; } else if (rsa is RSACryptoServiceProvider rp) { provider = "CSP: " + (rp.CspKeyContainerInfo.ProviderName ?? "unknown"); algorithm = $"RSA {rsa.KeySize}"; } else { using var ec = c.GetECDsaPrivateKey(); if (ec is ECDsaCng ecng) { provider = "CNG: " + (ecng.Key.Provider?.Provider ?? "unknown"); algorithm = $"ECDSA {ec.KeySize}"; } else return null; } var cn=c.GetNameInfo(X509NameType.SimpleName,false); var serial=c.SerialNumber; if(serial.Length>12)serial=serial[..12]+"…"; var thumb=c.Thumbprint ?? ""; if(thumb.Length>12)thumb=thumb[..12]+"…"; return new SigningCertificate(c,provider,algorithm,$"{cn} | {algorithm} | {provider} | {c.Issuer} | serial {serial} | {c.NotBefore:yyyy-MM-dd}–{c.NotAfter:yyyy-MM-dd} | {thumb}"); } catch (CryptographicException) { return null; } }
+  private static bool IsEligible(X509Certificate2 certificate) => certificate.HasPrivateKey && certificate.NotBefore <= DateTime.Now && certificate.NotAfter >= DateTime.Now && certificate.Extensions.OfType<X509KeyUsageExtension>().Any(extension => extension.KeyUsages.HasFlag(X509KeyUsageFlags.DigitalSignature));
+  private static SigningCertificate? Describe(X509Certificate2 certificate) {
+    try {
+      string provider; string algorithm;
+      using var rsa = certificate.GetRSAPrivateKey();
+      if (rsa is RSACng rsaCng) { provider = "CNG: " + (rsaCng.Key.Provider?.Provider ?? "unknown"); algorithm = $"RSA {rsa.KeySize}"; }
+      else if (rsa is RSACryptoServiceProvider rsaCsp) { provider = "CSP: " + (rsaCsp.CspKeyContainerInfo.ProviderName ?? "unknown"); algorithm = $"RSA {rsa.KeySize}"; }
+      else { using var ecdsa = certificate.GetECDsaPrivateKey(); if (ecdsa is not ECDsaCng ecdsaCng) return null; provider = "CNG: " + (ecdsaCng.Key.Provider?.Provider ?? "unknown"); algorithm = $"ECDSA {ecdsa.KeySize}"; }
+      return new SigningCertificate(certificate, provider, algorithm);
+    } catch (CryptographicException) { return null; }
+  }
 }

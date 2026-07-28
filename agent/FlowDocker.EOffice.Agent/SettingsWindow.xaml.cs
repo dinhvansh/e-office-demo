@@ -22,7 +22,7 @@ public partial class SettingsWindow : Window
     {
         if (!AgentSettings.TryNormalize(Origin.Text, out var origin))
         {
-            System.Windows.MessageBox.Show("Origin phai la HTTPS hop le; HTTP chi duoc dung voi localhost.", "Cau hinh khong hop le", MessageBoxButton.OK, MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show("Origin phải là HTTPS hợp lệ; HTTP chỉ được dùng với localhost.", "Cấu hình không hợp lệ", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         AgentSettings.Save(origin, Startup.IsChecked == true);
