@@ -88,6 +88,9 @@ const envSchema = z.object({
   DISABLE_LICENSE_CHECK: z.string().default("false"),
   RATE_LIMIT_BYPASS_EMAILS: z.string().optional(),
   INTERNAL_PROVISIONING_KEY: optionalNonEmptyString(),
+  // OPTIONAL keeps USB-token PAdES-B-B signing operational when LT services are absent.
+  // PADES_TARGET_LEVEL remains for deployments created before this mode existed.
+  PADES_LT_ENRICHMENT_MODE: z.enum(["DISABLED", "OPTIONAL", "REQUIRED"]).optional(),
   PADES_TARGET_LEVEL: z.enum(["B", "LT"]).default("B"),
   PADES_TRUSTSTORE_PATH: optionalNonEmptyString(),
   PADES_TRUSTSTORE_TYPE: z.string().default("JKS"),
@@ -104,10 +107,11 @@ const envSchema = z.object({
   PADES_PROXY_PORT: z.coerce.number().int().min(0).max(65535).default(0),
   PADES_ALLOWED_REVOCATION_PROTOCOLS: z.string().default("http,https"),
 }).superRefine((value, ctx) => {
-  if (value.PADES_TARGET_LEVEL === "LT" && !value.PADES_TSA_URL) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_URL"], message: "PADES_LT_CONFIG_INVALID" });
-  if (value.PADES_TARGET_LEVEL === "LT" && value.PADES_TSA_URL && new URL(value.PADES_TSA_URL).protocol !== "https:") ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_URL"], message: "PADES_LT_CONFIG_INVALID" });
-  if (value.PADES_TARGET_LEVEL === "LT" && !value.PADES_TRUSTSTORE_PATH) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TRUSTSTORE_PATH"], message: "PADES_LT_CONFIG_INVALID" });
-  if (Boolean(value.PADES_TSA_USERNAME) !== Boolean(value.PADES_TSA_PASSWORD)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_USERNAME"], message: "PADES_LT_CONFIG_INVALID" });
+  const ltMode = value.PADES_LT_ENRICHMENT_MODE || (value.PADES_TARGET_LEVEL === "LT" ? "REQUIRED" : "OPTIONAL");
+  if (ltMode === "REQUIRED" && !value.PADES_TSA_URL) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_URL"], message: "PADES_LT_CONFIG_INVALID" });
+  if (ltMode === "REQUIRED" && value.PADES_TSA_URL && new URL(value.PADES_TSA_URL).protocol !== "https:") ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_URL"], message: "PADES_LT_CONFIG_INVALID" });
+  if (ltMode === "REQUIRED" && !value.PADES_TRUSTSTORE_PATH) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TRUSTSTORE_PATH"], message: "PADES_LT_CONFIG_INVALID" });
+  if (ltMode === "REQUIRED" && Boolean(value.PADES_TSA_USERNAME) !== Boolean(value.PADES_TSA_PASSWORD)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_TSA_USERNAME"], message: "PADES_LT_CONFIG_INVALID" });
   const protocols = value.PADES_ALLOWED_REVOCATION_PROTOCOLS.split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
   if (!protocols.length || protocols.some((protocol) => protocol !== "http" && protocol !== "https")) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_ALLOWED_REVOCATION_PROTOCOLS"], message: "Only http and https are supported" });
@@ -129,7 +133,10 @@ const envSchema = z.object({
   if (value.RATE_LIMIT_BYPASS_EMAILS?.trim()) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["RATE_LIMIT_BYPASS_EMAILS"], message: "RATE_LIMIT_BYPASS_EMAILS must be empty in production" });
   }
-});
+}).transform((value) => ({
+  ...value,
+  PADES_LT_ENRICHMENT_MODE: value.PADES_LT_ENRICHMENT_MODE || (value.PADES_TARGET_LEVEL === "LT" ? "REQUIRED" : "OPTIONAL"),
+}));
 
 export type AppEnv = z.infer<typeof envSchema>;
 

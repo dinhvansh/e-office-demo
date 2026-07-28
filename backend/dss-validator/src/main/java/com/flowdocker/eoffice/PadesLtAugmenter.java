@@ -24,8 +24,9 @@ public final class PadesLtAugmenter {
 
   public static void augment(Path input, Path output) throws Exception {
     PadesProcessorConfig config = PadesProcessorConfig.fromEnvironment();
-    if (!"LT".equals(config.requestedLevel())) throw new IllegalArgumentException("PADES_LT_REQUIRES_LT_TARGET");
-    CommonVerifierFactory.Context context = CommonVerifierFactory.create(config);
+    if (!config.isLtEnrichmentEnabled()) throw new IllegalArgumentException("PADES_LT_ENRICHMENT_DISABLED");
+    config.requireLtConfiguration();
+    CommonVerifierFactory.Context context = CommonVerifierFactory.createForLt(config);
     DSSDocument result = augment(new FileDocument(input.toFile()), context.verifier(), new HttpTspSource(context.loader(), config));
     result.save(output.toAbsolutePath().toString());
   }

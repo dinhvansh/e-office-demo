@@ -13,28 +13,42 @@ public final class CommonVerifierFactory {
   private CommonVerifierFactory() {}
 
   public static Context create(PadesProcessorConfig config) throws Exception {
+    return create(config, false);
+  }
+
+  public static Context createForLt(PadesProcessorConfig config) throws Exception {
+    config.requireLtConfiguration();
+    return create(config, true);
+  }
+
+  private static Context create(PadesProcessorConfig config, boolean strictLt) throws Exception {
     CommonCertificateVerifier verifier = new CommonCertificateVerifier();
     RestrictedDataLoader loader = new RestrictedDataLoader(config);
-    verifier.setAIASource(new DefaultAIASource(loader));
-    verifier.setOcspSource(new DssOcspDataSource(loader));
-    verifier.setCrlSource(new DssCrlDataSource(loader));
-    verifier.setRevocationFallback(true);
-    verifier.setRevocationDataLoadingStrategyFactory(new eu.europa.esig.dss.spi.validation.OCSPFirstRevocationDataLoadingStrategyFactory());
-    RevocationDataVerifier revocationVerifier = RevocationDataVerifier.createDefaultRevocationDataVerifier();
-    revocationVerifier.setCheckRevocationFreshnessNextUpdate(true);
-    verifier.setRevocationDataVerifier(revocationVerifier);
-    verifier.setCheckRevocationForUntrustedChains(true);
-    if (config.truststorePath() != null) {
+    if (config.isLtEnrichmentEnabled() && config.hasLtConfiguration()) {
+      verifier.setAIASource(new DefaultAIASource(loader));
+      verifier.setOcspSource(new DssOcspDataSource(loader));
+      verifier.setCrlSource(new DssCrlDataSource(loader));
+      verifier.setRevocationFallback(true);
+      verifier.setRevocationDataLoadingStrategyFactory(new eu.europa.esig.dss.spi.validation.OCSPFirstRevocationDataLoadingStrategyFactory());
+      RevocationDataVerifier revocationVerifier = RevocationDataVerifier.createDefaultRevocationDataVerifier();
+      revocationVerifier.setCheckRevocationFreshnessNextUpdate(true);
+      verifier.setRevocationDataVerifier(revocationVerifier);
+      verifier.setCheckRevocationForUntrustedChains(true);
       if (!Files.isRegularFile(config.truststorePath()) || !Files.isReadable(config.truststorePath())) {
-        throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID");
+        if (strictLt) throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID");
+        return new Context(verifier, loader);
       }
       KeyStoreCertificateSource keyStore;
       try {
         keyStore = new KeyStoreCertificateSource(config.truststorePath().toFile(), config.truststoreType(), config.truststorePassword().toCharArray());
       } catch (Exception error) {
-        throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID", error);
+        if (strictLt) throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID", error);
+        return new Context(verifier, loader);
       }
-      if (keyStore.getNumberOfCertificates() == 0) throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID");
+      if (keyStore.getNumberOfCertificates() == 0) {
+        if (strictLt) throw new IllegalArgumentException("PADES_LT_CONFIG_INVALID");
+        return new Context(verifier, loader);
+      }
       CommonTrustedCertificateSource trusted = new CommonTrustedCertificateSource();
       trusted.importAsTrusted(keyStore);
       verifier.setTrustedCertSources(trusted);

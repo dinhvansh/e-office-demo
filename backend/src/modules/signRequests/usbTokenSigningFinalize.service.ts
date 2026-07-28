@@ -5,7 +5,7 @@ import { ApiError } from "../../core/errors/api-error";
 import { readStoredFile } from "../../core/storage/fileStorage";
 import { storageService } from "../../core/storage/storage.service";
 import { findNextWaitingSigningOrder, canSignerActInOrder } from "./signingOrder.policy";
-import { classifyPadesError, padesValidationService, type PadesValidationReport } from "./padesValidation.service";
+import { classifyPadesError, getLtEnrichmentMode, hasLtEnrichmentConfiguration, padesValidationService, type PadesValidationReport } from "./padesValidation.service";
 import { signingProgressService } from "./signingProgress.service";
 import { workflowStateService } from "../workflows/workflowState.service";
 
@@ -88,6 +88,8 @@ export class UsbTokenSigningFinalizeService {
 
     let importedKey: string | undefined;
     let enrichmentAttempted = false;
+    let enrichmentStatus: "DISABLED" | "NOT_CONFIGURED" | "SUCCEEDED" | "FALLBACK_TO_RAW" | "NOT_FINAL_SIGNER" = "NOT_FINAL_SIGNER";
+    let enrichmentErrorCode: string | null = null;
     try {
       const currentSourceKey = session.document.signed_file_path || session.document.file_path;
       if (currentSourceKey !== session.source_storage_key) throw ApiError.conflict("Document source revision changed", "SOURCE_REVISION_CHANGED");
@@ -122,13 +124,22 @@ export class UsbTokenSigningFinalizeService {
         expectedCertificateSerial: session.certificate_serial,
       });
 
-      const finalSigner = process.env.PADES_TARGET_LEVEL === "LT"
+      const ltMode = getLtEnrichmentMode();
+      const finalSigner = ltMode !== "DISABLED"
         && session.sign_request.workflow_type === "sequential"
         && isFinalRequiredSigner(session.signer_id, session.sign_request.signers);
+      const ltConfigured = hasLtEnrichmentConfiguration();
       let persistedReport = report;
       let persistedBytes = resultBytes;
       let persistedSha = session.result_sha256;
-      if (finalSigner) {
+      if (ltMode === "DISABLED") {
+        enrichmentStatus = "DISABLED";
+      } else if (!finalSigner) {
+        enrichmentStatus = "NOT_FINAL_SIGNER";
+      } else if (!ltConfigured) {
+        enrichmentStatus = "NOT_CONFIGURED";
+        if (ltMode === "REQUIRED") throw ApiError.badRequest("PAdES LT configuration is required", "PADES_LT_CONFIG_INVALID");
+      } else {
         enrichmentAttempted = true;
         try {
           persistedBytes = await padesValidationService.augmentToLt(resultBytes);
@@ -143,9 +154,20 @@ export class UsbTokenSigningFinalizeService {
             expectedCertificateIssuer: session.certificate_issuer,
             expectedCertificateSerial: session.certificate_serial,
           });
+          enrichmentStatus = "SUCCEEDED";
         } catch (error) {
-          if (error instanceof ApiError) throw error;
-          throw ApiError.badRequest("PAdES LT augmentation failed", "PADES_LT_AUGMENTATION_FAILED");
+          const code = error instanceof ApiError ? error.code : "PADES_LT_AUGMENTATION_FAILED";
+          if (ltMode === "REQUIRED") {
+            if (error instanceof ApiError) throw error;
+            throw ApiError.badRequest("PAdES LT augmentation failed", code);
+          }
+          // The USB Token has already produced a valid B-B revision. Never ask the
+          // signer to repeat the hardware operation because optional enrichment failed.
+          persistedBytes = resultBytes;
+          persistedSha = session.result_sha256;
+          persistedReport = report;
+          enrichmentStatus = "FALLBACK_TO_RAW";
+          enrichmentErrorCode = code;
         }
       }
       const versionKey = `storage/tenants/${input.tenantId}/documents/${session.document_id}/versions/usb-token-${session.id}-${persistedSha}.pdf`;
@@ -179,7 +201,7 @@ export class UsbTokenSigningFinalizeService {
         if (current.signer.status !== "pending") throw ApiError.conflict("Signer is no longer pending", "SIGNER_ALREADY_COMPLETED");
         if (current.signer.signing_method !== "usb_token") throw ApiError.conflict("Signer method changed", "SIGNING_METHOD_CHANGED");
         if (current.field.sign_request_id !== current.sign_request_id || current.field.assigned_signer_id !== current.signer_id) throw ApiError.conflict("Signature field assignment changed", "SIGNATURE_FIELD_MISMATCH");
-        const currentFinalSigner = process.env.PADES_TARGET_LEVEL === "LT"
+        const currentFinalSigner = ltMode !== "DISABLED"
           && current.sign_request.workflow_type === "sequential"
           && isFinalRequiredSigner(current.signer_id, current.sign_request.signers);
         if (currentFinalSigner !== finalSigner) throw ApiError.conflict("Signing state changed during LT enrichment", "PADES_LT_CONCURRENT_STATE_CHANGED");
@@ -200,8 +222,9 @@ export class UsbTokenSigningFinalizeService {
               finalSha256: persistedSha, finalSize: persistedBytes.byteLength,
               requestedPadesLevel: persistedReport.requestedPadesLevel, actualPadesLevel: persistedReport.actualPadesLevel,
               timestampStatus: persistedReport.timestampStatus, revocationStatus: persistedReport.revocationStatus,
-              revocationSource: persistedReport.revocationSource, augmentationDeferred: !finalSigner,
-              enrichmentAttemptCount: previousEnrichmentAttempts + (finalSigner ? 1 : 0), lastEnrichmentErrorCode: null,
+              revocationSource: persistedReport.revocationSource, ltEnrichmentMode: ltMode, ltEnrichmentStatus: enrichmentStatus,
+              augmentationDeferred: enrichmentStatus === "NOT_FINAL_SIGNER", enrichmentAttemptCount: previousEnrichmentAttempts + (enrichmentAttempted ? 1 : 0),
+              lastEnrichmentErrorCode: enrichmentErrorCode,
             },
           },
         });
@@ -243,7 +266,9 @@ export class UsbTokenSigningFinalizeService {
           revocation_status: persistedReport.revocationStatus, revocation_source: persistedReport.revocationSource,
           timestamp_status: persistedReport.timestampStatus, imported_at: new Date().toISOString(),
           raw_upload_sha256: current.result_sha256, raw_upload_size: current.result_size_bytes,
-          final_sha256: persistedSha, final_size: persistedBytes.byteLength, augmentation_deferred: !finalSigner,
+          final_sha256: persistedSha, final_size: persistedBytes.byteLength, lt_enrichment_mode: ltMode,
+          lt_enrichment_status: enrichmentStatus, lt_enrichment_error_code: enrichmentErrorCode,
+          augmentation_deferred: enrichmentStatus === "NOT_FINAL_SIGNER",
           certificate_applied: false, watermark_applied: false,
         } as Prisma.InputJsonValue;
         await workflowStateService.transitionUsbTokenSigningPair(tx, {
@@ -259,15 +284,16 @@ export class UsbTokenSigningFinalizeService {
             status: "imported", result_version_id: createdVersion.id, imported_at: new Date(), completed_at: new Date(),
             validation_status: persistedReport.validationStatus, validation_summary: JSON.stringify({
               report: summary(persistedReport), rawUploadSha256: current.result_sha256, rawUploadSize: current.result_size_bytes,
-              finalSha256: persistedSha, finalSize: persistedBytes.byteLength, augmentationDeferred: !finalSigner,
-              enrichmentAttemptCount: previousEnrichmentAttempts + (finalSigner ? 1 : 0), lastEnrichmentErrorCode: null,
+              finalSha256: persistedSha, finalSize: persistedBytes.byteLength, ltEnrichmentMode: ltMode,
+              ltEnrichmentStatus: enrichmentStatus, augmentationDeferred: enrichmentStatus === "NOT_FINAL_SIGNER",
+              enrichmentAttemptCount: previousEnrichmentAttempts + (enrichmentAttempted ? 1 : 0), lastEnrichmentErrorCode: enrichmentErrorCode,
             }),
             certificate_subject: persistedReport.subject, certificate_issuer: persistedReport.issuer, certificate_serial: persistedReport.serial,
             certificate_fingerprint: persistedReport.fingerprint, signing_time: persistedReport.signingTime ? new Date(persistedReport.signingTime) : null,
             error_code: null, error_message: null, version: { increment: 1 },
           },
         });
-        const auditMetadata = { session_id: current.id, signer_id: current.signer_id, sign_request_id: current.sign_request_id, raw_sha256: current.result_sha256, final_sha256: persistedSha, result_size: persistedBytes.byteLength, certificate_fingerprint: persistedReport.fingerprint, validation_status: persistedReport.validationStatus, requested_pades_level: persistedReport.requestedPadesLevel, actual_pades_level: persistedReport.actualPadesLevel, revocation_source: persistedReport.revocationSource, version_id: createdVersion.id };
+        const auditMetadata = { session_id: current.id, signer_id: current.signer_id, sign_request_id: current.sign_request_id, raw_sha256: current.result_sha256, final_sha256: persistedSha, result_size: persistedBytes.byteLength, certificate_fingerprint: persistedReport.fingerprint, validation_status: persistedReport.validationStatus, requested_pades_level: persistedReport.requestedPadesLevel, actual_pades_level: persistedReport.actualPadesLevel, revocation_source: persistedReport.revocationSource, lt_enrichment_mode: ltMode, lt_enrichment_status: enrichmentStatus, lt_enrichment_error_code: enrichmentErrorCode, version_id: createdVersion.id };
         await tx.audit_logs.createMany({ data: [
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.validation_succeeded", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.result_imported", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },
@@ -280,7 +306,7 @@ export class UsbTokenSigningFinalizeService {
         return { versionId: createdVersion.id, status: "imported", idempotent: false };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
-      if (!finalSigner && session.result_storage_key !== versionKey) await storageService.delete(session.result_storage_key).catch(() => undefined);
+      if (enrichmentStatus !== "SUCCEEDED" && session.result_storage_key !== versionKey) await storageService.delete(session.result_storage_key).catch(() => undefined);
       return { sessionId: session.id, ...finalized, validationStatus: persistedReport.validationStatus, signingMethod: "usb_token" };
     } catch (error) {
       if (importedKey) await storageService.delete(importedKey).catch(() => undefined);

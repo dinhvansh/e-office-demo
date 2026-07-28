@@ -51,6 +51,18 @@ export const padesValidationReportSchema = z.object({
 });
 
 export type PadesValidationReport = z.infer<typeof padesValidationReportSchema>;
+export type LtEnrichmentMode = "DISABLED" | "OPTIONAL" | "REQUIRED";
+
+/** New mode wins; legacy LT retains its former strict meaning for existing deployments. */
+export function getLtEnrichmentMode(environment: NodeJS.ProcessEnv = process.env): LtEnrichmentMode {
+  const configured = environment.PADES_LT_ENRICHMENT_MODE?.trim().toUpperCase();
+  if (configured === "DISABLED" || configured === "OPTIONAL" || configured === "REQUIRED") return configured;
+  return environment.PADES_TARGET_LEVEL?.trim().toUpperCase() === "LT" ? "REQUIRED" : "OPTIONAL";
+}
+
+export function hasLtEnrichmentConfiguration(environment: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(environment.PADES_TSA_URL?.trim() && environment.PADES_TRUSTSTORE_PATH?.trim());
+}
 
 export function assertCertificateCorrelation(input: {
   report: Pick<PadesValidationReport, "fingerprint" | "subject" | "issuer" | "serial">;
@@ -218,7 +230,7 @@ export class PadesValidationService {
   }
 
   async augmentToLt(rawBytes: Buffer): Promise<Buffer> {
-    if (process.env.PADES_TARGET_LEVEL !== "LT") throw ApiError.badRequest("LT augmentation requires LT target", "PADES_LT_REQUIRES_LT_TARGET");
+    if (getLtEnrichmentMode() === "DISABLED") throw ApiError.badRequest("LT enrichment is disabled", "PADES_LT_ENRICHMENT_DISABLED");
     const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), "eoffice-pades-lt-"));
     const rawPath = path.join(temporaryDirectory, "raw.pdf");
     const enrichedPath = path.join(temporaryDirectory, "enriched.pdf");

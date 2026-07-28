@@ -80,7 +80,15 @@ test("USB Token finalization PostgreSQL concurrency and idempotency", { skip: !e
   const originalValidate = padesValidationService.validate.bind(padesValidationService);
   const originalAugment = padesValidationService.augmentToLt.bind(padesValidationService);
   const originalValidateFinal = padesValidationService.validateFinal.bind(padesValidationService);
-  process.env.PADES_TARGET_LEVEL = "LT";
+  const originalMode = process.env.PADES_LT_ENRICHMENT_MODE;
+  const originalTsaUrl = process.env.PADES_TSA_URL;
+  const originalTruststore = process.env.PADES_TRUSTSTORE_PATH;
+  const requiredLt = () => {
+    process.env.PADES_LT_ENRICHMENT_MODE = "REQUIRED";
+    process.env.PADES_TSA_URL = "https://tsa.example.test/rfc3161";
+    process.env.PADES_TRUSTSTORE_PATH = "/run/secrets/pades/test-truststore.jks";
+  };
+  requiredLt();
   await suite.test("concurrent finalize commits one version and retry is idempotent", async () => {
     const f = await fixture("concurrent"); const finalBytes = Buffer.concat([f.raw, Buffer.from("LT revision")]);
     let release!: () => void; const hold = new Promise<void>((resolve) => { release = resolve; }); let entered!: () => void;
@@ -140,6 +148,41 @@ test("USB Token finalization PostgreSQL concurrency and idempotency", { skip: !e
       assert.equal(session.status, "imported");
     } finally { await cleanup(f); }
   });
+  await suite.test("optional enrichment failure imports the valid raw B-B result without a second token operation", async () => {
+    const f = await fixture("optional-fallback");
+    process.env.PADES_LT_ENRICHMENT_MODE = "OPTIONAL";
+    process.env.PADES_TSA_URL = "https://tsa.example.test/rfc3161";
+    process.env.PADES_TRUSTSTORE_PATH = "/run/secrets/pades/test-truststore.jks";
+    let augmentCalls = 0;
+    padesValidationService.validate = async () => report("PAdES_BASELINE_B", f.raw);
+    padesValidationService.augmentToLt = async () => { augmentCalls += 1; throw ApiError.badRequest("fixture timeout", "PADES_TSA_READ_TIMEOUT"); };
+    try {
+      const completed = await usbTokenSigningFinalizeService.finalize({ signRequestId: f.request.id, tenantId: f.tenant.id, userId: f.user.id });
+      assert.equal(completed.idempotent, false); assert.equal(augmentCalls, 1);
+      const version = await prisma.document_versions.findFirstOrThrow({ where: { document_id: f.document.id } });
+      assert.equal(version.sha256, f.session.result_sha256);
+      const session = await prisma.usb_token_signing_sessions.findUniqueOrThrow({ where: { id: f.session.id } });
+      const metadata = JSON.parse(session.validation_summary || "{}");
+      assert.equal(session.status, "imported"); assert.equal(metadata.ltEnrichmentStatus, "FALLBACK_TO_RAW");
+      assert.equal(metadata.lastEnrichmentErrorCode, "PADES_TSA_READ_TIMEOUT");
+    } finally { await cleanup(f); requiredLt(); }
+  });
+  await suite.test("optional mode without LT configuration imports raw B-B and does not call enrichment", async () => {
+    const f = await fixture("optional-not-configured");
+    process.env.PADES_LT_ENRICHMENT_MODE = "OPTIONAL"; delete process.env.PADES_TSA_URL; delete process.env.PADES_TRUSTSTORE_PATH;
+    padesValidationService.validate = async () => report("PAdES_BASELINE_B", f.raw);
+    padesValidationService.augmentToLt = async () => { throw new Error("must not call optional enrichment without configuration"); };
+    try {
+      await usbTokenSigningFinalizeService.finalize({ signRequestId: f.request.id, tenantId: f.tenant.id, userId: f.user.id });
+      const version = await prisma.document_versions.findFirstOrThrow({ where: { document_id: f.document.id } });
+      assert.equal(version.sha256, f.session.result_sha256);
+      const session = await prisma.usb_token_signing_sessions.findUniqueOrThrow({ where: { id: f.session.id } });
+      assert.equal(JSON.parse(session.validation_summary || "{}").ltEnrichmentStatus, "NOT_CONFIGURED");
+    } finally { await cleanup(f); requiredLt(); }
+  });
   padesValidationService.validate = originalValidate; padesValidationService.augmentToLt = originalAugment; padesValidationService.validateFinal = originalValidateFinal;
+  if (originalMode === undefined) delete process.env.PADES_LT_ENRICHMENT_MODE; else process.env.PADES_LT_ENRICHMENT_MODE = originalMode;
+  if (originalTsaUrl === undefined) delete process.env.PADES_TSA_URL; else process.env.PADES_TSA_URL = originalTsaUrl;
+  if (originalTruststore === undefined) delete process.env.PADES_TRUSTSTORE_PATH; else process.env.PADES_TRUSTSTORE_PATH = originalTruststore;
   await prisma.$disconnect();
 });
