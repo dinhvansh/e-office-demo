@@ -10,22 +10,24 @@ public partial class SettingsWindow : Window
         try
         {
             var settings = AgentSettings.Load();
-            Origin.Text = settings.BaseUri.ToString().TrimEnd('/');
+            ApiOrigin.Text = settings.BaseUri.ToString().TrimEnd('/');
+            BrowserOrigin.Text = settings.TrustedOrigins.FirstOrDefault()?.ToString().TrimEnd('/') ?? ApiOrigin.Text;
             Startup.IsChecked = settings.StartWithWindows;
         }
-        catch { Origin.Text = "https://"; }
+        catch { ApiOrigin.Text = "https://"; BrowserOrigin.Text = "https://"; }
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (!AgentSettings.TryNormalize(Origin.Text, out var origin))
+        if (!AgentSettings.TryNormalize(ApiOrigin.Text, out var apiOrigin) ||
+            !AgentSettings.TryNormalize(BrowserOrigin.Text, out var browserOrigin))
         {
-            System.Windows.MessageBox.Show("Origin phải là HTTPS hợp lệ; HTTP chỉ được dùng với localhost.", "Cấu hình không hợp lệ", MessageBoxButton.OK, MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show("API URL và Web Origin phải là HTTPS hợp lệ; HTTP chỉ được dùng với localhost.", "Cấu hình không hợp lệ", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        AgentSettings.Save(origin, Startup.IsChecked == true);
+        AgentSettings.Save(apiOrigin, browserOrigin, Startup.IsChecked == true);
         StartupRegistration.Set(Startup.IsChecked == true);
         DialogResult = true;
     }

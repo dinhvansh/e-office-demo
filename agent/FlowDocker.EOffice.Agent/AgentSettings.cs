@@ -39,14 +39,15 @@ public sealed record AgentSettings(Uri BaseUri, int MaxPdfBytes, IReadOnlyList<U
         return true;
     }
 
-    public static void Save(Uri origin, bool startWithWindows)
+    public static void Save(Uri apiOrigin, Uri browserOrigin, bool startWithWindows)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(ConfigPath)!);
-        var value = origin.ToString().TrimEnd('/');
+        var apiValue = apiOrigin.ToString().TrimEnd('/');
+        var browserValue = browserOrigin.ToString().TrimEnd('/');
         File.WriteAllText(ConfigPath, JsonSerializer.Serialize(new
         {
-            trustedOrigins = new[] { value },
-            defaultOrigin = value,
+            trustedOrigins = new[] { browserValue }.Distinct(StringComparer.OrdinalIgnoreCase),
+            defaultOrigin = apiValue,
             startWithWindows
         }, new JsonSerializerOptions { WriteIndented = true }));
     }

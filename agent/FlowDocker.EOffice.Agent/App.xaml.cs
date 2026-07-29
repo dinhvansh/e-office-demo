@@ -7,6 +7,7 @@ public partial class App : System.Windows.Application
     private SingleInstance? _instance;
     private System.Windows.Forms.NotifyIcon? _tray;
     private MainWindow? _window;
+    private AgentLoopbackServer? _loopback;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -21,6 +22,12 @@ public partial class App : System.Windows.Application
         }
 
         _window = new MainWindow();
+        _window.UserAttentionRequired += ShowAgent;
+        _window.SettingsChanged += () =>
+        {
+            try { _loopback?.UpdateSettings(AgentSettings.Load()); }
+            catch { AgentDiagnostics.WriteError("LOOPBACK_CONFIG_RELOAD_FAILED"); }
+        };
         _window.Closed += (_, _) => { if (!_window.AllowExit) _window.Hide(); };
         _tray = new System.Windows.Forms.NotifyIcon
         {
@@ -38,13 +45,30 @@ public partial class App : System.Windows.Application
         _tray.DoubleClick += (_, _) => ShowAgent();
         _instance.MessageReceived += payload => Dispatcher.Invoke(() =>
         {
-            ShowAgent();
-            if (SigningLaunch.IsHealthProbe(payload)) _window.AcceptProbe(); else _window.AcceptLaunch(payload);
+            if (SigningLaunch.IsHealthProbe(payload)) _window.AcceptProbe();
+            else if (!_window.AcceptLaunch(payload)) ShowAgent();
         });
         if (candidate is not null)
         {
-            ShowAgent();
-            if (SigningLaunch.IsHealthProbe(candidate)) _window.AcceptProbe(); else _window.AcceptLaunch(candidate);
+            if (SigningLaunch.IsHealthProbe(candidate)) _window.AcceptProbe();
+            else if (!_window.AcceptLaunch(candidate)) ShowAgent();
+        }
+        try
+        {
+            _loopback = await AgentLoopbackServer.StartAsync(AgentSettings.Load(), async sessionId =>
+            {
+                var operation = await Dispatcher.InvokeAsync(() => _window.AcceptBackgroundStartAsync(sessionId));
+                var result = await operation;
+                if (result.Status == AgentStartStatus.NeedsUserAttention)
+                    Dispatcher.Invoke(ShowAgent);
+                else if (result.Status is AgentStartStatus.Accepted or AgentStartStatus.AlreadyRunning)
+                    Dispatcher.Invoke(() => _window.Hide());
+                return result;
+            });
+        }
+        catch
+        {
+            AgentDiagnostics.WriteError("LOOPBACK_STARTUP_FAILED");
         }
     }
 
@@ -60,6 +84,8 @@ public partial class App : System.Windows.Application
             _tray.Visible = false;
             _tray.Dispose();
         }
+        if (_loopback is not null)
+            _loopback.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _instance?.Dispose();
         base.OnExit(e);
     }

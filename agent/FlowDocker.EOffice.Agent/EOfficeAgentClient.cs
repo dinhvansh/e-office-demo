@@ -15,6 +15,12 @@ public sealed class EOfficeAgentClient : IDisposable {
     if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Không thể kích hoạt phiên ký: " + Status(response.StatusCode));
     _token = json.RootElement.GetProperty("data").GetProperty("agent_token").GetString(); if (string.IsNullOrWhiteSpace(_token)) throw new InvalidDataException("Server không trả Agent token.");
   }
+  public async Task ActivateByReferenceAsync(string sessionId, CancellationToken cancellationToken) {
+    using var body = new StringContent("{}", Encoding.UTF8, "application/json");
+    using var response = await _http.PostAsync($"api/v1/usb-token-sessions/{sessionId}/activate-background", body, cancellationToken); using var json = await Read(response);
+    if (!response.IsSuccessStatusCode) throw new InvalidOperationException(response.StatusCode == System.Net.HttpStatusCode.Unauthorized ? "INVALID_SESSION" : "Không thể kích hoạt phiên ký: " + Status(response.StatusCode));
+    _token = json.RootElement.GetProperty("data").GetProperty("agent_token").GetString(); if (string.IsNullOrWhiteSpace(_token)) throw new InvalidDataException("Server không trả Agent token.");
+  }
   public async Task<SessionManifest> GetManifestAsync(string sessionId, CancellationToken cancellationToken) { using var request = Authorized(HttpMethod.Get, $"api/v1/usb-token-sessions/{sessionId}/manifest"); using var response = await _http.SendAsync(request, cancellationToken); using var json = await Read(response); if (!response.IsSuccessStatusCode) throw new InvalidOperationException("Không tải được manifest: " + Status(response.StatusCode)); return ManifestParser.Parse(json.RootElement.GetProperty("data"), sessionId, _settings.MaxPdfBytes); }
   public async Task DownloadSourceAsync(SessionManifest manifest, string output, CancellationToken cancellationToken) {
     using var request = Authorized(HttpMethod.Get, $"api/v1/usb-token-sessions/{manifest.SessionId}/source"); using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);

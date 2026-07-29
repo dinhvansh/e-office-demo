@@ -21,6 +21,10 @@ public class InstallerScriptTests
         Assert.Contains("Excludes: \"*.pdb\"", InstallerScript());
 
     [Fact]
+    public void BackgroundSigningHotfixHasAnUpgradeVersion() =>
+        Assert.Contains("#define AppVersion \"0.2.1\"", InstallerScript());
+
+    [Fact]
     public void CommandLineOriginIsRejectedBeforeSilentWizardStarts()
     {
         var script = InstallerScript();

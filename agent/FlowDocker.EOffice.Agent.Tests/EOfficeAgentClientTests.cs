@@ -10,6 +10,38 @@ namespace FlowDocker.EOffice.Agent.Tests;
 public class EOfficeAgentClientTests
 {
     [Fact]
+    public async Task BackgroundActivationSendsOnlyAnEmptyBodyForTheSessionReference()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        using var listener = new HttpListener();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        string? path = null;
+        string? body = null;
+        var server = Task.Run(async () =>
+        {
+            var context = await listener.GetContextAsync();
+            path = context.Request.RawUrl;
+            using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
+            body = await reader.ReadToEndAsync();
+            var token = Encoding.UTF8.GetBytes("""{"data":{"agent_token":"test-agent-token"}}""");
+            context.Response.ContentType = "application/json";
+            context.Response.ContentLength64 = token.Length;
+            await context.Response.OutputStream.WriteAsync(token);
+            context.Response.Close();
+        });
+        var origin = new Uri($"http://127.0.0.1:{port}/");
+        using var client = new EOfficeAgentClient(new AgentSettings(origin, 1024, new[] { origin }, false));
+        await client.ActivateByReferenceAsync("cm12345678901234567890", CancellationToken.None);
+        await server;
+        Assert.Equal("/api/v1/usb-token-sessions/cm12345678901234567890/activate-background", path);
+        Assert.Equal("{}", body);
+    }
+
+    [Fact]
     public async Task DownloadSourceFlushesAndVerifiesWithoutLockingItsOwnFile()
     {
         var bytes = Encoding.ASCII.GetBytes("%PDF-1.7\nacceptance");

@@ -2,15 +2,18 @@ import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  connectAgent,
+  normalizeAgentLoopbackUrl,
+  probeAgent,
   shouldPollSession,
+  startBackgroundSigning,
   uiMessage,
   uiStateForSession,
 } from '../lib/usb-token-signing-flow';
 
 test('USB signing states stop polling at every terminal state', () => {
-  for (const status of ['imported', 'failed', 'cancelled', 'expired']) {
+  for (const status of ['imported', 'failed', 'cancelled', 'expired'])
     expect(shouldPollSession(status)).toBe(false);
-  }
   expect(shouldPollSession('activated')).toBe(true);
   expect(shouldPollSession('result_received')).toBe(true);
   expect(shouldPollSession('issued', 'PIN_CANCELLED')).toBe(false);
@@ -23,14 +26,68 @@ test('backend session states map to explicit user progress', () => {
   expect(uiStateForSession('result_received')).toBe('RESULT_RECEIVED');
   expect(uiStateForSession('imported')).toBe('COMPLETED');
   expect(uiMessage('WAITING_FOR_PIN')).toContain('PIN');
+  expect(uiMessage('STARTING_BACKGROUND_SIGNING')).toContain('USB Token');
+  expect(uiMessage('NEEDS_USER_ATTENTION')).toContain('Agent');
 });
 
 test('runtime USB screen exposes one-click signing without a method selector', () => {
   const source = fs.readFileSync(path.join(process.cwd(), 'components/signing/UsbTokenSigningPanel.tsx'), 'utf8');
   expect(source).not.toMatch(/<select|type=["']radio["']/);
   expect(source).toContain('Yêu cầu ký số bằng USB Token');
-  expect(source).toContain('openSigningSession(result.session, token)');
-  expect(source).toContain('if (flowLock.current) return');
+  expect(source).toContain('startBackgroundSigning');
+  expect(source).toContain('flowLock.current || completed.current');
+  expect(source).toContain('Tiến trình ký số USB Token');
+  expect(source).toContain('PIN và ký');
+  expect(source).toContain('progressActive');
+  expect(source).toContain('SUCCESS_POPUP_DURATION_MS = 1500');
   expect(source).not.toContain('sessionStorage');
-  expect(source).not.toContain('Mở FlowDocker Agent</Button>');
+  expect(source).not.toContain('flowdocker-eoffice-sign://start');
+});
+
+test('Agent-ready flow probes and starts through loopback with session reference only', async () => {
+  const requests: Array<{ url: string; init?: RequestInit }> = [];
+  const fetcher = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    requests.push({ url: String(input), init });
+    if (String(input).endsWith('/health'))
+      return new Response(JSON.stringify({ status: 'ready', protocol_version: '1' }), { status: 200 });
+    return new Response(JSON.stringify({ status: 'accepted' }), { status: 202 });
+  }) as typeof fetch;
+  const base = normalizeAgentLoopbackUrl();
+  expect(await probeAgent(fetcher, base)).toBe(true);
+  expect((await startBackgroundSigning(fetcher, base, 'cm12345678901234567890')).status).toBe('accepted');
+  expect(requests).toHaveLength(2);
+  expect(requests[1].url).toBe('http://127.0.0.1:17873/signing-sessions/start');
+  expect(JSON.parse(String(requests[1].init?.body))).toEqual({ sessionId: 'cm12345678901234567890' });
+  expect(String(requests[1].init?.body)).not.toMatch(/jwt|activation|pin|pdf|path|certificate/i);
+});
+
+test('ready Agent never opens custom URI; unavailable Agent opens once then automatically reprobes', async () => {
+  let opens = 0;
+  let probes = 0;
+  const ready = await connectAgent({
+    probe: async () => { probes += 1; return true; },
+    open: () => { opens += 1; },
+    wait: async () => undefined,
+    reprobeAttempts: 3,
+  });
+  expect(ready).toEqual({ ready: true, opened: false });
+  expect(opens).toBe(0);
+  expect(probes).toBe(1);
+
+  probes = 0;
+  const recovered = await connectAgent({
+    probe: async () => { probes += 1; return probes === 3; },
+    open: () => { opens += 1; },
+    wait: async () => undefined,
+    reprobeAttempts: 4,
+  });
+  expect(recovered).toEqual({ ready: true, opened: true });
+  expect(opens).toBe(1);
+  expect(probes).toBe(3);
+});
+
+test('Agent loopback configuration cannot be redirected away from fixed loopback', () => {
+  expect(normalizeAgentLoopbackUrl('http://127.0.0.1:17873')).toBe('http://127.0.0.1:17873');
+  expect(() => normalizeAgentLoopbackUrl('http://localhost:17873')).toThrow();
+  expect(() => normalizeAgentLoopbackUrl('https://attacker.example')).toThrow();
 });

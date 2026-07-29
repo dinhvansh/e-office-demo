@@ -8,8 +8,8 @@ import { auditService } from "../audit/audit.service";
 
 const AGENT_TTL_MS = 5 * 60 * 1000;
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
-const FAILURE_CODES = new Set(["TOKEN_NOT_FOUND", "MIDDLEWARE_NOT_FOUND", "CERTIFICATE_NOT_FOUND", "CERTIFICATE_INVALID", "CERTIFICATE_EXPIRED", "PRIVATE_KEY_UNAVAILABLE", "PIN_CANCELLED", "PIN_INVALID", "TOKEN_LOCKED", "DOWNLOAD_FAILED", "SOURCE_HASH_MISMATCH", "SOURCE_SIZE_MISMATCH", "SOURCE_INVALID_PDF", "SIGNING_FAILED", "LOCAL_VALIDATION_FAILED", "SIGNATURE_INVALID", "CERTIFICATE_MISMATCH", "BYTE_RANGE_INVALID", "FIELD_MISMATCH", "PREVIOUS_SIGNATURE_INVALID", "UPLOAD_FAILED", "USER_CANCELLED", "SESSION_EXPIRED", "PROTOCOL_ERROR"]);
-const EXPLICIT_RETRY_CODES = new Set(["TOKEN_NOT_FOUND", "CERTIFICATE_NOT_FOUND", "PRIVATE_KEY_UNAVAILABLE", "PIN_CANCELLED", "PIN_INVALID", "MIDDLEWARE_NOT_FOUND"]);
+const FAILURE_CODES = new Set(["TOKEN_NOT_FOUND", "TOKEN_REMOVED", "MIDDLEWARE_NOT_FOUND", "MIDDLEWARE_TIMEOUT", "CERTIFICATE_NOT_FOUND", "CERTIFICATE_INVALID", "CERTIFICATE_EXPIRED", "CERTIFICATE_NOT_YET_VALID", "PRIVATE_KEY_NOT_FOUND", "PRIVATE_KEY_UNAVAILABLE", "PRIVATE_KEY_OPERATION_FAILED", "KEY_USAGE_INVALID", "DEVELOPMENT_CERTIFICATE_BLOCKED", "PROVIDER_UNAVAILABLE", "PIN_CANCELLED", "PIN_INVALID", "TOKEN_LOCKED", "DOWNLOAD_FAILED", "SOURCE_HASH_MISMATCH", "SOURCE_SIZE_MISMATCH", "SOURCE_INVALID_PDF", "SIGNING_FAILED", "LOCAL_VALIDATION_FAILED", "SIGNATURE_INVALID", "CERTIFICATE_MISMATCH", "BYTE_RANGE_INVALID", "FIELD_MISMATCH", "PREVIOUS_SIGNATURE_INVALID", "UPLOAD_FAILED", "USER_CANCELLED", "SESSION_EXPIRED", "PROTOCOL_ERROR"]);
+const EXPLICIT_RETRY_CODES = new Set(["TOKEN_NOT_FOUND", "TOKEN_REMOVED", "CERTIFICATE_NOT_FOUND", "PRIVATE_KEY_NOT_FOUND", "PRIVATE_KEY_UNAVAILABLE", "PIN_CANCELLED", "PIN_INVALID", "MIDDLEWARE_NOT_FOUND", "MIDDLEWARE_TIMEOUT", "PROVIDER_UNAVAILABLE"]);
 export const isExplicitAgentRetryCode = (code: string) => EXPLICIT_RETRY_CODES.has(code);
 
 function sha256(value: Uint8Array | string) { return crypto.createHash("sha256").update(value).digest("hex"); }
@@ -42,9 +42,23 @@ export class UsbTokenAgentController {
     const now = new Date(); const token = crypto.randomBytes(32).toString("base64url");
     const updated = await prisma.usb_token_signing_sessions.updateMany({
       where: { id: sessionId, status: "issued", expires_at: { gt: now }, activated_at: null, activation_token_hash: sha256(activationToken) },
-      data: { status: "activated", activated_at: now, agent_token_hash: sha256(token), agent_token_expires_at: new Date(Math.min(now.getTime() + AGENT_TTL_MS, now.getTime() + 10 * 60 * 1000)), version: { increment: 1 } },
+      data: { status: "activated", activated_at: now, activation_token_hash: sha256(crypto.randomBytes(32)), agent_token_hash: sha256(token), agent_token_expires_at: new Date(Math.min(now.getTime() + AGENT_TTL_MS, now.getTime() + 10 * 60 * 1000)), version: { increment: 1 } },
     });
     if (updated.count !== 1) throw ApiError.unauthorized("Activation denied", "ACTIVATION_DENIED");
+    res.set("Cache-Control", "no-store").json({ success: true, data: { agent_token: token, expires_in_seconds: AGENT_TTL_MS / 1000, protocol_version: "1" } });
+  };
+
+  // The authenticated E-Office user already created this high-entropy,
+  // tenant/user/task-bound session. The loopback command carries only that
+  // reference; the Agent exchanges it once for its short-lived bearer token.
+  activateBackground = async (req: Request, res: Response) => {
+    const sessionId = id(req);
+    const now = new Date(); const token = crypto.randomBytes(32).toString("base64url");
+    const updated = await prisma.usb_token_signing_sessions.updateMany({
+      where: { id: sessionId, status: "issued", expires_at: { gt: now }, activated_at: null },
+      data: { status: "activated", activated_at: now, activation_token_hash: sha256(crypto.randomBytes(32)), agent_token_hash: sha256(token), agent_token_expires_at: new Date(Math.min(now.getTime() + AGENT_TTL_MS, now.getTime() + 10 * 60 * 1000)), version: { increment: 1 } },
+    });
+    if (updated.count !== 1) throw ApiError.unauthorized("Background activation denied", "ACTIVATION_DENIED");
     res.set("Cache-Control", "no-store").json({ success: true, data: { agent_token: token, expires_in_seconds: AGENT_TTL_MS / 1000, protocol_version: "1" } });
   };
 
@@ -110,6 +124,7 @@ export class UsbTokenAgentController {
       data: retryable
         ? {
             status: "issued", activated_at: null, agent_token_hash: null, agent_token_expires_at: null,
+            activation_token_hash: sha256(crypto.randomBytes(32)),
             error_code: code, error_message: message, attempt_count: { increment: 1 }, version: { increment: 1 },
           }
         : { status: "failed", failed_at: new Date(), error_code: code, error_message: message, attempt_count: { increment: 1 }, version: { increment: 1 } },

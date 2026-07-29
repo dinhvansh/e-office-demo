@@ -23,4 +23,12 @@ public class AgentSettingsTests
     [InlineData("https://eoffice.company.com/?token=secret")]
     public void RejectsUntrustedOrigins(string value) =>
         Assert.False(AgentSettings.TryNormalize(value, out _));
+
+    [Fact]
+    public void ApiAndBrowserOriginsCanBeConfiguredSeparately()
+    {
+        Assert.True(AgentSettings.TryNormalize("http://localhost:4000", out var api));
+        Assert.True(AgentSettings.TryNormalize("http://localhost:3100", out var browser));
+        Assert.NotEqual(api, browser);
+    }
 }
