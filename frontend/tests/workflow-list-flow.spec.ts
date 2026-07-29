@@ -17,6 +17,14 @@ type WorkflowFixture = {
   }>;
 };
 
+type DocumentTypeFixture = {
+  id: number;
+  code: string;
+  name: string;
+  default_workflow_id: number | null;
+  is_active: boolean;
+};
+
 const session = {
   tokens: { accessToken: "workflow-list-flow" },
   user: { id: 1, email: "admin@example.test", full_name: "Admin", role: "super_admin" },
@@ -50,7 +58,11 @@ function workflow(
   };
 }
 
-async function prepare(page: Page, initialWorkflows: WorkflowFixture[]) {
+async function prepare(
+  page: Page,
+  initialWorkflows: WorkflowFixture[],
+  documentTypes: DocumentTypeFixture[] = [],
+) {
   const workflows = structuredClone(initialWorkflows);
   await page.addInitScript((auth) => window.localStorage.setItem("esign.auth", JSON.stringify(auth)), session);
   await page.route("http://127.0.0.1:4010/**", async (route) => {
@@ -73,6 +85,9 @@ async function prepare(page: Page, initialWorkflows: WorkflowFixture[]) {
     if (url.pathname.endsWith("/workflows") && method === "GET") {
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ workflows }) });
     }
+    if (url.pathname.endsWith("/document-types") && method === "GET") {
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(documentTypes) });
+    }
     if (url.pathname.endsWith("/users") || url.pathname.endsWith("/departments")) {
       return route.fulfill({ contentType: "application/json", body: "[]" });
     }
@@ -82,6 +97,29 @@ async function prepare(page: Page, initialWorkflows: WorkflowFixture[]) {
     return route.fulfill({ contentType: "application/json", body: "{}" });
   });
 }
+
+test("workflow list shows document types assigned as the default workflow", async ({ page }) => {
+  await prepare(
+    page,
+    [
+      workflow(8, "Luồng hợp đồng", "sequential", steps(["Phê duyệt", "Ký"], 60)),
+      workflow(9, "Luồng chưa gán", "sequential", steps(["Phê duyệt"], 70)),
+    ],
+    [
+      { id: 3, code: "HOP_DONG", name: "Hợp đồng", default_workflow_id: 8, is_active: true },
+      { id: 4, code: "PHU_LUC", name: "Phụ lục", default_workflow_id: 8, is_active: true },
+    ],
+  );
+
+  await page.goto("/workflows");
+
+  const assignedRow = page.locator("tr").filter({ hasText: "Luồng hợp đồng" });
+  await expect(assignedRow).toContainText("Hợp đồng (HOP_DONG)");
+  await expect(assignedRow).toContainText("Phụ lục (PHU_LUC)");
+  await expect(assignedRow.getByRole("link", { name: "Chỉnh gán" })).toHaveAttribute("href", "/document-types");
+
+  await expect(page.locator("tr").filter({ hasText: "Luồng chưa gán" })).toContainText("Chưa gán mặc định");
+});
 
 const visibleFlow = (page: Page, workflowId: number) =>
   page.locator(`[data-testid="workflow-flow-${workflowId}"]:visible`);

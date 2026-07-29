@@ -1,6 +1,7 @@
 ﻿'use client';
 
-import { KeyboardEvent, MouseEvent, useEffect, useState } from 'react';
+import { KeyboardEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Workflow, Plus, Edit, Trash2, ArrowUp, ArrowDown, Users, User, Building2, Briefcase, Settings, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -27,6 +28,7 @@ import {
 import { useI18n } from '@/components/providers/i18n-provider';
 import { WorkflowListFlowSummary } from '@/components/workflow/WorkflowListFlowSummary';
 import { WorkflowPreview } from '@/components/workflow/WorkflowPreview';
+import type { DocumentType } from '@/lib/types';
 
 interface WorkflowStep {
   id: number;
@@ -131,6 +133,22 @@ export default function WorkflowsPage() {
       }));
     },
   });
+
+  const { data: documentTypes = [] } = useQuery({
+    queryKey: ['document-types'],
+    queryFn: () => fetchJson<DocumentType[]>('/document-types'),
+  });
+
+  const documentTypesByWorkflow = useMemo(() => {
+    const assignments = new Map<number, DocumentType[]>();
+    for (const documentType of documentTypes) {
+      if (!documentType.default_workflow_id) continue;
+      const current = assignments.get(documentType.default_workflow_id) || [];
+      current.push(documentType);
+      assignments.set(documentType.default_workflow_id, current);
+    }
+    return assignments;
+  }, [documentTypes]);
 
   // Fetch users for approver selection
   const { data: users } = useQuery({
@@ -505,7 +523,10 @@ export default function WorkflowsPage() {
     const matchesSearch =
       !searchQuery ||
       workflow.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      workflow.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      workflow.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      documentTypesByWorkflow.get(workflow.id)?.some((documentType) =>
+        `${documentType.name} ${documentType.code}`.toLowerCase().includes(searchQuery.toLowerCase()),
+      );
 
     return matchesStatus && matchesSearch;
   }) : [];
@@ -630,6 +651,9 @@ export default function WorkflowsPage() {
                       Mô tả
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Loại văn bản áp dụng
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                       {t("workflow.flow.column")}
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -656,6 +680,29 @@ export default function WorkflowsPage() {
                         <p className="max-w-md line-clamp-2">
                           {workflow.description || 'Không có mô tả'}
                         </p>
+                      </td>
+                      <td className="min-w-56 px-6 py-4 align-top text-sm" onClick={stopCardNavigation}>
+                        {(documentTypesByWorkflow.get(workflow.id) || []).length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {documentTypesByWorkflow.get(workflow.id)!.map((documentType) => (
+                              <Badge
+                                key={documentType.id}
+                                variant="secondary"
+                                className={documentType.is_active ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-500'}
+                              >
+                                {documentType.name} ({documentType.code})
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-gray-400">Chưa gán mặc định</span>
+                        )}
+                        <Link
+                          href="/document-types"
+                          className="mt-2 inline-flex text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                        >
+                          Chỉnh gán
+                        </Link>
                       </td>
                       <td className="min-w-80 px-6 py-4 align-top text-sm text-gray-700" onClick={stopCardNavigation}>
                         <WorkflowListFlowSummary
@@ -742,6 +789,28 @@ export default function WorkflowsPage() {
                   <p className="text-sm text-gray-600">
                     {workflow.description || 'Không có mô tả'}
                   </p>
+
+                  <div className="space-y-2" onClick={stopCardNavigation}>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Loại văn bản áp dụng</p>
+                    {(documentTypesByWorkflow.get(workflow.id) || []).length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {documentTypesByWorkflow.get(workflow.id)!.map((documentType) => (
+                          <Badge
+                            key={documentType.id}
+                            variant="secondary"
+                            className={documentType.is_active ? 'bg-indigo-50 text-indigo-700' : 'bg-gray-100 text-gray-500'}
+                          >
+                            {documentType.name} ({documentType.code})
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-sm text-gray-400">Chưa gán mặc định</span>
+                    )}
+                    <Link href="/document-types" className="inline-flex text-xs font-medium text-blue-600 hover:underline">
+                      Chỉnh gán
+                    </Link>
+                  </div>
 
                   <div onClick={stopCardNavigation}>
                     <WorkflowListFlowSummary
