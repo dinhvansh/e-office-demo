@@ -56,12 +56,12 @@ public partial class MainWindow : Window {
       if (_certificates.Count == 0) {
         TokenStatus.Text = previousThumbprints.Length > 0 ? "USB Token đã bị rút" : "Không tìm thấy USB Token";
         TokenStatus.Foreground = System.Windows.Media.Brushes.DarkOrange;
-        if (!_isSigning) SetStatus("Không tìm thấy USB Token hoặc chứng thư số hợp lệ. Hãy cắm token, mở middleware nhà cung cấp rồi làm mới.");
       } else {
         TokenStatus.Text = $"Đã tìm thấy {_certificates.Count} chứng thư số";
         TokenStatus.Foreground = System.Windows.Media.Brushes.ForestGreen;
-        if (!_isSigning && userInitiated) SetStatus(_certificates.Count == 1 ? "Đã tự chọn chứng thư số hợp lệ." : "Chọn một chứng thư số hợp lệ để ký.");
       }
+      var refreshMessage = AgentUiState.CertificateRefreshMessage(previousThumbprints.Length, _certificates.Count, userInitiated);
+      if (!_isSigning && refreshMessage is not null) SetStatus(refreshMessage);
     } catch (Exception) {
       _certificates = [];
       Certificates.ItemsSource = _certificates;
