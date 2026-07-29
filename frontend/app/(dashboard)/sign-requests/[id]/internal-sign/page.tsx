@@ -371,7 +371,7 @@ export default function InternalSigningPage() {
                 </h2>
                 {myFields.length > 0 && (
                   <p className="text-sm text-gray-500 mt-1">
-                    Click vào vùng màu xanh để ký
+                    {signingMethod === 'usb' ? 'Vùng ký đã được workflow xác định' : 'Click vào vùng màu xanh để ký'}
                   </p>
                 )}
               </div>
@@ -429,6 +429,11 @@ export default function InternalSigningPage() {
                   </h2>
                 </div>
                 <div className="p-4 space-y-4">
+                  {signingMethod === 'electronic' && (
+                    <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm font-medium text-blue-900">
+                      Yêu cầu ký điện tử
+                    </p>
+                  )}
                   {signingMethod === 'usb' && usbField && (
                     <UsbTokenSigningPanel signRequestId={signRequestId} field={usbField} signerName={mySigner.name} onComplete={() => { void fetchSigningData(true); }} />
                   )}

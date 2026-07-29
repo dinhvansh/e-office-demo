@@ -50,9 +50,7 @@ public partial class App : System.Windows.Application
 
     private void ShowAgent()
     {
-        _window?.Show();
-        _window?.Activate();
-        if (_window is not null) _window.WindowState = WindowState.Normal;
+        if (_window is not null) WindowActivation.BringToForeground(_window);
     }
 
     protected override void OnExit(ExitEventArgs e)

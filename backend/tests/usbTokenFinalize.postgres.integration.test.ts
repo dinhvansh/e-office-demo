@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
+import { PDFDocument } from "pdf-lib";
 import { prisma } from "../src/config/prisma";
 import { ApiError } from "../src/core/errors/api-error";
 import { storageService } from "../src/core/storage/storage.service";
 import { padesValidationService, type PadesValidationReport } from "../src/modules/signRequests/padesValidation.service";
 import { usbTokenSigningFinalizeService } from "../src/modules/signRequests/usbTokenSigningFinalize.service";
+import { usbTokenSigningSessionService } from "../src/modules/signRequests/usbTokenSigningSession.service";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 const hash = (bytes: Buffer) => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -77,6 +79,39 @@ async function cleanup(f: Awaited<ReturnType<typeof fixture>>) {
 
 test("USB Token finalization PostgreSQL concurrency and idempotency", { skip: !enabled }, async (suite) => {
   await prisma.$queryRaw`SELECT 1`;
+  await suite.test("reload rotates the unused activation token without duplicating the session", async () => {
+    const prefix = `usb-session-it-${process.pid}-${Date.now()}`;
+    const tenant = await prisma.tenants.create({ data: { name: prefix, domain: `${prefix}.test`, status: "active" } });
+    const user = await prisma.users.create({ data: { tenant_id: tenant.id, email: `${prefix}@example.test`, password_hash: "test-only", full_name: "Session Signer", status: "active" } });
+    const pdf = await PDFDocument.create(); pdf.addPage([595, 842]);
+    const source = Buffer.from(await pdf.save()); const sourceKey = `${prefix}/source.pdf`;
+    await storageService.put({ key: sourceKey, body: source, contentType: "application/pdf" });
+    const document = await prisma.documents.create({ data: { tenant_id: tenant.id, owner_id: user.id, file_path: sourceKey, original_file_name: "source.pdf", title: prefix, status: "in_progress" } });
+    const request = await prisma.sign_requests.create({ data: { tenant_id: tenant.id, document_id: document.id, title: prefix, workflow_type: "sequential", status: "in_progress" } });
+    await prisma.documents.update({ where: { id: document.id }, data: { sign_request_id: request.id } });
+    const signer = await prisma.signers.create({ data: { sign_request_id: request.id, user_id: user.id, email: user.email, name: user.full_name, signing_order: 1, is_internal: true, status: "pending", signing_method: "usb_token" } });
+    await prisma.sign_request_fields.create({ data: { sign_request_id: request.id, document_id: document.id, assigned_signer_id: signer.id, type: "signature", page: 1, x: 0.1, y: 0.1, width: 0.3, height: 0.1 } });
+    try {
+      const first = await usbTokenSigningSessionService.create({ signRequestId: request.id, tenantId: tenant.id, userId: user.id, appearance: {} });
+      const resumed = await usbTokenSigningSessionService.create({ signRequestId: request.id, tenantId: tenant.id, userId: user.id, appearance: {} });
+      assert.equal(resumed.session.id, first.session.id);
+      assert.equal(resumed.reused, true);
+      assert.ok(first.activationToken);
+      assert.ok(resumed.activationToken);
+      assert.notEqual(resumed.activationToken, first.activationToken);
+      assert.equal(await prisma.usb_token_signing_sessions.count({ where: { signer_id: signer.id } }), 1);
+    } finally {
+      await prisma.usb_token_signing_sessions.deleteMany({ where: { signer_id: signer.id } });
+      await prisma.sign_request_fields.deleteMany({ where: { sign_request_id: request.id } });
+      await prisma.signers.deleteMany({ where: { sign_request_id: request.id } });
+      await prisma.documents.update({ where: { id: document.id }, data: { sign_request_id: null } });
+      await prisma.sign_requests.delete({ where: { id: request.id } });
+      await prisma.documents.delete({ where: { id: document.id } });
+      await prisma.users.delete({ where: { id: user.id } });
+      await prisma.tenants.delete({ where: { id: tenant.id } });
+      await storageService.delete(sourceKey).catch(() => undefined);
+    }
+  });
   const originalValidate = padesValidationService.validate.bind(padesValidationService);
   const originalAugment = padesValidationService.augmentToLt.bind(padesValidationService);
   const originalValidateFinal = padesValidationService.validateFinal.bind(padesValidationService);

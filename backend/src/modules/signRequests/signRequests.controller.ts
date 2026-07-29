@@ -433,8 +433,8 @@ export class SignRequestsController {
     });
     res.status(result.reused ? 200 : 201).json(ok({
       session: toUsbTokenSessionDTO(result.session),
-      // Returned only while creating a new session. It is never persisted or
-      // returned from polling/status endpoints.
+      // Returned only when creating a session or atomically rotating an unused
+      // activation secret for that same session. It is never returned by poll.
       activation_token: result.activationToken,
       reused: result.reused,
     }));

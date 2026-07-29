@@ -58,7 +58,26 @@ export class UsbTokenSigningSessionService {
       where: { tenant_id: input.tenantId, sign_request_id: input.signRequestId, initiated_by: input.userId, status: { in: ACTIVE_STATUSES } },
       orderBy: { created_at: "desc" },
     });
-    if (existing) return { session: existing, activationToken: null, reused: true };
+    if (existing) {
+      if (existing.status !== "issued") return { session: existing, activationToken: null, reused: true };
+      // An unused activation secret is intentionally not recoverable. Rotate it
+      // atomically for the same authenticated signer so a reload/retry can
+      // resume the same database session without creating a duplicate.
+      const replacementToken = crypto.randomBytes(32).toString("base64url");
+      const rotated = await prisma.usb_token_signing_sessions.updateMany({
+        where: { id: existing.id, status: "issued", activated_at: null, version: existing.version, expires_at: { gt: new Date() } },
+        data: { activation_token_hash: sha256(replacementToken), error_code: null, error_message: null, version: { increment: 1 } },
+      });
+      if (rotated.count === 1) {
+        const session = await prisma.usb_token_signing_sessions.findUniqueOrThrow({ where: { id: existing.id } });
+        return { session, activationToken: replacementToken, reused: true };
+      }
+      const active = await prisma.usb_token_signing_sessions.findFirst({
+        where: { signer_id: preparation.signer.id, status: { in: ACTIVE_STATUSES } },
+        orderBy: { created_at: "desc" },
+      });
+      if (active) return { session: active, activationToken: null, reused: true };
+    }
     const activationToken = crypto.randomBytes(32).toString("base64url");
     try {
       const session = await prisma.$transaction(async (tx) => {

@@ -9,6 +9,8 @@ import { auditService } from "../audit/audit.service";
 const AGENT_TTL_MS = 5 * 60 * 1000;
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const FAILURE_CODES = new Set(["TOKEN_NOT_FOUND", "MIDDLEWARE_NOT_FOUND", "CERTIFICATE_NOT_FOUND", "CERTIFICATE_INVALID", "CERTIFICATE_EXPIRED", "PRIVATE_KEY_UNAVAILABLE", "PIN_CANCELLED", "PIN_INVALID", "TOKEN_LOCKED", "DOWNLOAD_FAILED", "SOURCE_HASH_MISMATCH", "SOURCE_SIZE_MISMATCH", "SOURCE_INVALID_PDF", "SIGNING_FAILED", "LOCAL_VALIDATION_FAILED", "SIGNATURE_INVALID", "CERTIFICATE_MISMATCH", "BYTE_RANGE_INVALID", "FIELD_MISMATCH", "PREVIOUS_SIGNATURE_INVALID", "UPLOAD_FAILED", "USER_CANCELLED", "SESSION_EXPIRED", "PROTOCOL_ERROR"]);
+const EXPLICIT_RETRY_CODES = new Set(["TOKEN_NOT_FOUND", "CERTIFICATE_NOT_FOUND", "PRIVATE_KEY_UNAVAILABLE", "PIN_CANCELLED", "PIN_INVALID", "MIDDLEWARE_NOT_FOUND"]);
+export const isExplicitAgentRetryCode = (code: string) => EXPLICIT_RETRY_CODES.has(code);
 
 function sha256(value: Uint8Array | string) { return crypto.createHash("sha256").update(value).digest("hex"); }
 function safeEqual(left: string, right: string) {
@@ -102,8 +104,17 @@ export class UsbTokenAgentController {
     if (session.status === "result_received") throw ApiError.conflict("A valid result has already been received", "RESULT_ALREADY_RECEIVED");
     const message = typeof req.body?.message === "string" ? req.body.message.replace(/[\r\n\t]/g, " ").trim().slice(0, 500) : undefined;
     if (!FAILURE_CODES.has(code)) throw ApiError.badRequest("Unknown agent failure code", "AGENT_FAILURE_INVALID");
-    await prisma.usb_token_signing_sessions.update({ where: { id: session.id }, data: { status: "failed", failed_at: new Date(), error_code: code, error_message: message, attempt_count: { increment: 1 }, version: { increment: 1 } } });
-    res.json({ success: true, data: { status: "failed" } });
+    const retryable = isExplicitAgentRetryCode(code);
+    await prisma.usb_token_signing_sessions.update({
+      where: { id: session.id },
+      data: retryable
+        ? {
+            status: "issued", activated_at: null, agent_token_hash: null, agent_token_expires_at: null,
+            error_code: code, error_message: message, attempt_count: { increment: 1 }, version: { increment: 1 },
+          }
+        : { status: "failed", failed_at: new Date(), error_code: code, error_message: message, attempt_count: { increment: 1 }, version: { increment: 1 } },
+    });
+    res.json({ success: true, data: { status: retryable ? "issued" : "failed", retryable } });
   };
 
   private readPdf(req: Request): Promise<Buffer> {

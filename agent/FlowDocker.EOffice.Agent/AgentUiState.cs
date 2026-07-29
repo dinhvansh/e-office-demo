@@ -2,6 +2,9 @@ namespace FlowDocker.EOffice.Agent;
 
 public static class AgentUiState
 {
+    public static bool ShouldAutoStartSigning(bool launchedFromSigningUri, int certificateCount, bool isSigning) =>
+        launchedFromSigningUri && certificateCount == 1 && !isSigning;
+
     public static string? CertificateRefreshMessage(int previousCount, int currentCount, bool userInitiated)
     {
         if (currentCount == 0)
