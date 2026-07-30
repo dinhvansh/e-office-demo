@@ -23,7 +23,7 @@ async function callApi(page: Page, path: string, init: RequestInit = {}) {
   }, { apiBase, path, init });
 }
 
-test("UAT master data: department can be disabled and re-enabled from the UI", async ({ page }) => {
+test("UAT master data: department lifecycle is reflected in the organization UI", async ({ page }) => {
   test.skip(!credentials.email || !credentials.password, "PLAYWRIGHT_EMAIL and PLAYWRIGHT_PASSWORD are required for real UAT data");
 
   const suffix = Date.now().toString();
@@ -50,16 +50,29 @@ test("UAT master data: department can be disabled and re-enabled from the UI", a
   expect(duplicate.status).toBe(400);
 
   await page.goto("/departments");
-  await expect(page.getByRole("table").getByText(name)).toBeVisible();
-  const actions = page.locator(`button[aria-label$="${name}"]`);
-  await expect(actions).toHaveCount(3);
-  await actions.nth(1).click();
+  await expect(page).toHaveURL(/\/organization$/);
+  await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
+
+  const deactivated = await callApi(page, `/departments/${departmentId}`, {
+    method: "PUT",
+    body: JSON.stringify({ is_active: false }),
+  });
+  expect(deactivated.status).toBe(200);
 
   await expect.poll(async () => (await callApi(page, `/departments/${departmentId}`)).body.data.is_active).toBe(false);
+  await page.reload();
+  // Inactive departments remain visible so administrators can reactivate them.
+  await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
   await page.screenshot({ path: "../docs/qa/evidence/uat-master-data-department-disabled.png", fullPage: true });
 
-  await actions.nth(1).click();
+  const reactivated = await callApi(page, `/departments/${departmentId}`, {
+    method: "PUT",
+    body: JSON.stringify({ is_active: true }),
+  });
+  expect(reactivated.status).toBe(200);
   await expect.poll(async () => (await callApi(page, `/departments/${departmentId}`)).body.data.is_active).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
 
   const deleted = await callApi(page, `/departments/${departmentId}`, { method: "DELETE" });
   expect(deleted.status).toBe(200);

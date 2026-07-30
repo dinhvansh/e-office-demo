@@ -7,6 +7,7 @@ import { Clock, Plus, Trash2, User } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { SearchableSelect } from '@/components/ui/searchable-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface WorkflowStepInput {
   step_name: string;
@@ -214,24 +215,15 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                       className="h-11 rounded-lg border border-slate-300 px-3 text-sm"
                     />
 
-                    <select
-                      value={step.participant_role}
-                      onChange={(event) => handleUpdateStep(index, 'participant_role', event.target.value as 'approver' | 'signer')}
-                      className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm"
-                    >
-                      <option value="approver">Người phê duyệt</option>
-                      <option value="signer">Người ký</option>
-                    </select>
+                    <Select value={step.participant_role} onValueChange={(participantRole) => handleUpdateStep(index, 'participant_role', participantRole as 'approver' | 'signer')}>
+                      <SelectTrigger className="h-11 bg-white"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="approver">Người phê duyệt</SelectItem><SelectItem value="signer">Người ký</SelectItem></SelectContent>
+                    </Select>
                     {step.participant_role === 'signer' && (
-                      <select
-                        value={step.signature_method}
-                        onChange={(event) => handleUpdateStep(index, 'signature_method', event.target.value as 'electronic' | 'usb_token')}
-                        className="h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm"
-                        aria-label="Phương thức ký"
-                      >
-                        <option value="electronic">Ký điện tử</option>
-                        <option value="usb_token">Ký số bằng USB Token</option>
-                      </select>
+                      <Select value={step.signature_method} onValueChange={(signatureMethod) => handleUpdateStep(index, 'signature_method', signatureMethod as 'electronic' | 'usb_token')}>
+                        <SelectTrigger className="h-11 bg-white" aria-label="Phương thức ký"><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="electronic">Ký điện tử</SelectItem><SelectItem value="usb_token">Ký số bằng USB Token</SelectItem></SelectContent>
+                      </Select>
                     )}
                   </div>
 

@@ -242,4 +242,28 @@ export const usersController = {
       next(error);
     }
   },
+
+  async uploadSeal(req: Request, res: Response, next: NextFunction) {
+    try {
+      const body = z.object({ image_data: z.string().min(1).max(1_500_000) }).parse(req.body);
+      const profile = await usersService.uploadSeal(req.auth!.userId, req.auth!.tenantId, body.image_data);
+      res.json({ success: true, data: profile });
+    } catch (error) { next(error); }
+  },
+
+  async deleteSeal(req: Request, res: Response, next: NextFunction) {
+    try {
+      const profile = await usersService.deleteSeal(req.auth!.userId, req.auth!.tenantId);
+      res.json({ success: true, data: profile });
+    } catch (error) { next(error); }
+  },
+
+  async getSeal(req: Request, res: Response, next: NextFunction) {
+    try {
+      const media = await usersService.getSeal(req.auth!.userId, req.auth!.tenantId);
+      res.setHeader('Content-Type', media.contentType);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.send(media.bytes);
+    } catch (error) { next(error); }
+  },
 };

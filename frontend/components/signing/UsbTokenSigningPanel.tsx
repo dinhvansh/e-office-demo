@@ -16,6 +16,12 @@ import {
   uiStateForSession,
 } from '@/lib/usb-token-signing-flow';
 import { toast } from 'sonner';
+import {
+  DEFAULT_SIGNER_APPEARANCE,
+  SignatureAppearancePicker,
+  type SignatureAppearanceConfig,
+} from './SignatureAppearancePicker';
+import SignatureModal from '@/components/signature/SignatureModal';
 
 type Field = { id: number; type: string; page?: number; pageIndex?: number; xPct: number; yPct: number; widthPct: number; heightPct: number };
 type Session = {
@@ -42,6 +48,11 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
   const [uiState, setUiState] = useState<UsbSigningUiState>('IDLE');
   const [agentUnavailable, setAgentUnavailable] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [drawingOpen, setDrawingOpen] = useState(false);
+  const [signatureSaving, setSignatureSaving] = useState(false);
+  const [drawnSignaturePreview, setDrawnSignaturePreview] = useState<string | null>(null);
+  const [appearance, setAppearance] = useState<SignatureAppearanceConfig>({ ...DEFAULT_SIGNER_APPEARANCE });
   const flowLock = useRef(false);
   const importing = useRef(false);
   const completed = useRef(false);
@@ -50,6 +61,30 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
   const completionTimer = useRef<number | null>(null);
   const mounted = useRef(true);
   const loopbackUrl = normalizeAgentLoopbackUrl(process.env.NEXT_PUBLIC_AGENT_LOOPBACK_URL);
+
+  const saveDrawnSignature = async (
+    imageData: string,
+    signatureType: 'drawn' | 'uploaded' | 'typed',
+  ) => {
+    setSignatureSaving(true);
+    try {
+      await fetchJson('/users/profile/signature', {
+        method: 'POST',
+        body: JSON.stringify({ image_data: imageData, signature_type: signatureType }),
+      });
+      setDrawnSignaturePreview(imageData);
+      setAppearance((current) => ({
+        ...current,
+        appearanceType: current.appearanceType === 'IMAGE_ONLY' ? 'IMAGE_ONLY' : 'IMAGE_AND_TEXT',
+        useSignerImage: true,
+      }));
+      toast.success('Đã lưu chữ ký hiển thị.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Không thể lưu chữ ký hiển thị.');
+    } finally {
+      setSignatureSaving(false);
+    }
+  };
 
   const markCompleted = useCallback(() => {
     if (completed.current) return;
@@ -159,7 +194,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
       const createStartedAt = performance.now();
       const result = await fetchJson<{ session: Session; activation_token?: string; reused?: boolean }>(`/sign-requests/${signRequestId}/usb-token-sessions`, {
         method: 'POST',
-        body: JSON.stringify({ appearance: { signer_name: signerName, display_text: `Ký số USB Token - ${signerName}` } }),
+        body: JSON.stringify({ appearance }),
       });
       logDuration('session_create_or_reuse', createStartedAt);
       if (!mounted.current) return;
@@ -196,7 +231,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     } finally {
       flowLock.current = false;
     }
-  }, [ensureAgentReady, fetchJson, loopbackUrl, signRequestId, signerName]);
+  }, [appearance, ensureAgentReady, fetchJson, loopbackUrl, signRequestId]);
 
   useEffect(() => {
     if (session?.status !== 'issued' || session.error_code ||
@@ -346,10 +381,46 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
       {!downloadUrl && <p className="text-xs">Chưa cấu hình liên kết tải Agent; deployment chưa thể cung cấp file cài đặt.</p>}
     </div>}
 
-    {!agentUnavailable && <Button className="w-full" onClick={() => void begin()} disabled={busy || polling}>
+    {!agentUnavailable && <Button className="w-full" onClick={() => setAppearanceOpen(true)} disabled={busy || polling}>
       {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
       {uiState === 'FAILED' || uiState === 'CANCELLED' || uiState === 'EXPIRED' ? 'Thử lại' : 'Ký'}
     </Button>}
     {session && polling && <Button variant="outline" className="w-full" onClick={() => void cancel()} disabled={busy}>Hủy phiên ký</Button>}
-  </div>{progressDialog}</>;
+  </div>
+    <Dialog open={appearanceOpen} onOpenChange={setAppearanceOpen}>
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Chọn cách hiển thị chữ ký số</DialogTitle>
+          <DialogDescription>Chọn một mẫu đề xuất hoặc tùy chỉnh phần hiển thị trên PDF trước khi ký.</DialogDescription>
+        </DialogHeader>
+        <SignatureAppearancePicker
+          value={appearance}
+          onChange={setAppearance}
+          signerName={signerName}
+          digital
+          disabled={busy || polling}
+          signatureImageSrc={drawnSignaturePreview}
+        />
+        <Button type="button" variant="outline" onClick={() => setDrawingOpen(true)} disabled={busy || polling || signatureSaving}>
+          {signatureSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          Vẽ hoặc thay chữ ký tay
+        </Button>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setAppearanceOpen(false)}>Hủy</Button>
+          <Button onClick={() => {
+            setAppearanceOpen(false);
+            void begin();
+          }} disabled={busy || polling || signatureSaving}>Tiếp tục ký</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    <SignatureModal
+      open={drawingOpen}
+      onClose={() => setDrawingOpen(false)}
+      onConfirm={(data, type) => { void saveDrawnSignature(data, type); }}
+      signerName={signerName}
+      title="Vẽ chữ ký hiển thị"
+    />
+    {progressDialog}
+  </>;
 }

@@ -163,6 +163,7 @@ export function NotificationBell() {
             onMarkAsRead={handleMarkAsRead}
             onMarkAllAsRead={handleMarkAllAsRead}
             onDelete={handleDelete}
+            onClose={() => setIsOpen(false)}
           />
         </div>
       )}

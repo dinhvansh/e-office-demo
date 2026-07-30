@@ -31,7 +31,7 @@ public partial class App : System.Windows.Application
         _window.Closed += (_, _) => { if (!_window.AllowExit) _window.Hide(); };
         _tray = new System.Windows.Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.Application,
+            Icon = LoadApplicationIcon(),
             Visible = true,
             Text = "FlowDocker E-Office Agent"
         };
@@ -75,6 +75,17 @@ public partial class App : System.Windows.Application
     private void ShowAgent()
     {
         if (_window is not null) WindowActivation.BringToForeground(_window);
+    }
+
+    private static System.Drawing.Icon LoadApplicationIcon()
+    {
+        var resource = GetResourceStream(
+            new Uri("pack://application:,,,/Assets/flowdocker-agent.ico"));
+        if (resource is null)
+            throw new InvalidOperationException("Không tìm thấy icon FlowDocker Agent.");
+
+        using var icon = new System.Drawing.Icon(resource.Stream);
+        return (System.Drawing.Icon)icon.Clone();
     }
 
     protected override void OnExit(ExitEventArgs e)

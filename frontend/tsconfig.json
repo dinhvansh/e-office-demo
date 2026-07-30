@@ -49,7 +49,8 @@
     ".next-ux008/types/**/*.ts",
     ".next-ux005/types/**/*.ts",
     ".next-ux003/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-ux011/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

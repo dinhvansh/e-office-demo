@@ -1,36 +1,386 @@
-<Window x:Class="FlowDocker.EOffice.Agent.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="FlowDocker E-Office Agent" Height="720" Width="900" MinHeight="620" MinWidth="760" WindowStartupLocation="CenterScreen" Closing="Window_Closing">
+<Window x:Class="FlowDocker.EOffice.Agent.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="FlowDocker E-Office Agent"
+        Icon="Assets/flowdocker-agent.ico"
+        Width="700"
+        Height="600"
+        MinWidth="640"
+        MinHeight="540"
+        WindowStartupLocation="CenterScreen"
+        Background="#F4F7FB"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Closing="Window_Closing">
   <Window.Resources>
-    <Style TargetType="Button"><Setter Property="Padding" Value="16,9"/><Setter Property="Margin" Value="0,0,8,0"/><Setter Property="FontSize" Value="14"/></Style>
-    <Style TargetType="GroupBox"><Setter Property="Margin" Value="0,0,0,14"/><Setter Property="Padding" Value="12"/></Style>
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="MinWidth" Value="92"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Padding" Value="18,0"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="#2563EB"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="ButtonBorder"
+                    Background="{TemplateBinding Background}"
+                    CornerRadius="9"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.9"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#CBD5E1"/>
+                <Setter Property="Foreground" Value="#64748B"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#334155"/>
+      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="ButtonBorder"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="9"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#F8FAFC"/>
+                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#94A3B8"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.55"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="CertificateItem" TargetType="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="RowBorder"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="10">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="RowBorder" Property="Background" Value="#EFF6FF"/>
+                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#60A5FA"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="RowBorder" Property="BorderBrush" Value="#93C5FD"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
-  <Grid Margin="28">
-    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <DockPanel>
-      <StackPanel><TextBlock Text="FlowDocker E-Office Agent" FontSize="26" FontWeight="SemiBold"/><TextBlock x:Name="Connection" Foreground="#64748B" Margin="0,4,0,0"/></StackPanel>
-      <TextBlock DockPanel.Dock="Right" x:Name="TokenStatus" Text="Chưa kiểm tra USB Token" Foreground="#B45309" VerticalAlignment="Center"/>
-    </DockPanel>
-    <Border Grid.Row="1" Background="#F1F5F9" CornerRadius="8" Padding="14" Margin="0,18,0,14"><TextBlock x:Name="Status" FontSize="15" TextWrapping="Wrap"/></Border>
-    <GroupBox Grid.Row="2" Header="Tài liệu và phiên ký"><StackPanel><TextBlock x:Name="DocumentName" FontWeight="SemiBold" FontSize="16"/><TextBlock x:Name="SessionIdText" Margin="0,6,0,0" Foreground="#475569"/><TextBlock x:Name="SessionExpiryText" Margin="0,3,0,0" Foreground="#475569"/><TextBlock Margin="0,10,0,0" Foreground="#0F766E" Text="PIN chỉ được nhập trong cửa sổ bảo mật của nhà cung cấp USB Token."/></StackPanel></GroupBox>
-    <GroupBox Grid.Row="3" Header="Chứng thư số">
-      <ScrollViewer x:Name="CertificateScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
-        <StackPanel>
-      <ListBox x:Name="Certificates" BorderThickness="0" SelectionChanged="Certificates_SelectionChanged" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-        <ListBox.ItemTemplate><DataTemplate><Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,8"><StackPanel>
-          <DockPanel><TextBlock Text="{Binding Subject}" FontSize="16" FontWeight="SemiBold"/><TextBlock DockPanel.Dock="Right" Text="{Binding Algorithm}" Foreground="#475569"/></DockPanel>
-          <TextBlock Text="{Binding Organization}" Foreground="#475569" Margin="0,3,0,0"/><TextBlock Text="{Binding Issuer}" Foreground="#64748B" Margin="0,6,0,0" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding Validity, StringFormat=Thời hạn: {0}}" Margin="0,6,0,0"/><TextBlock Text="{Binding Provider, StringFormat=Provider: {0}}" Foreground="#64748B" Margin="0,3,0,0"/>
-          <TextBlock Text="{Binding Serial, StringFormat=Serial: {0}}" Margin="0,3,0,0"/><TextBlock Text="{Binding Thumbprint, StringFormat=Thumbprint: {0}}" Foreground="#64748B" Margin="0,3,0,0" TextWrapping="Wrap"/>
-        </StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
-      </ListBox>
-      <Expander x:Name="RejectedSection" Header="Không sử dụng được" Visibility="Collapsed" Margin="0,8,0,0"><ItemsControl x:Name="RejectedCertificates">
-        <ItemsControl.ItemTemplate><DataTemplate><Border Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,4,0,0"><StackPanel>
-          <TextBlock Text="{Binding Subject}" FontWeight="SemiBold"/><TextBlock Text="{Binding Validity}" Foreground="#64748B" Margin="0,3,0,0"/>
-          <TextBlock Text="{Binding ReasonText}" Foreground="#B45309" Margin="0,4,0,0" TextWrapping="Wrap"/>
-        </StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate>
-      </ItemsControl></Expander>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="22,18">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Border Width="44" Height="44" CornerRadius="12" Background="#2563EB">
+          <TextBlock Text="F" Foreground="White" FontSize="24" FontWeight="Bold"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <StackPanel Grid.Column="1" Margin="12,0,16,0" VerticalAlignment="Center">
+          <TextBlock Text="FlowDocker Agent" FontSize="21" FontWeight="SemiBold" Foreground="#0F172A"/>
+          <TextBlock Text="Ký số USB Token" FontSize="13" Foreground="#64748B" Margin="0,2,0,0"/>
         </StackPanel>
-      </ScrollViewer>
-    </GroupBox>
-    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right"><Button x:Name="Refresh" Click="Refresh_Click">Làm mới USB Token</Button><Button x:Name="Cancel" Click="Cancel_Click" IsEnabled="False">Hủy</Button><Button x:Name="Sign" Click="Sign_Click" IsEnabled="False" Background="#2563EB" Foreground="White">Ký số</Button></StackPanel>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+          <Border x:Name="ConnectionChip" Background="#ECFDF5" CornerRadius="9" Padding="9,4" HorizontalAlignment="Right">
+            <TextBlock x:Name="Connection" Text="Đang kiểm tra E-Office…" FontSize="11" FontWeight="SemiBold" Foreground="#047857"/>
+          </Border>
+          <Border x:Name="TokenChip" Background="#FFF7ED" CornerRadius="9" Padding="9,4" Margin="0,5,0,0" HorizontalAlignment="Right">
+            <TextBlock x:Name="TokenStatus" Text="Chưa kiểm tra USB Token" FontSize="11" FontWeight="SemiBold" Foreground="#B45309"/>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border x:Name="StatusBanner" Grid.Row="1" Margin="18,14,18,0" Padding="12,9"
+            Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="9">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Ellipse Width="7" Height="7" Fill="#2563EB" VerticalAlignment="Center" Margin="0,0,9,0"/>
+        <TextBlock x:Name="Status" Grid.Column="1" Foreground="#1E3A8A" FontSize="13"
+                   Text="Agent sẵn sàng." TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="2" Margin="18,10,18,0" Padding="14,11"
+            Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="11">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock x:Name="DocumentName" Text="Chưa có yêu cầu ký" FontSize="15"
+                     FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
+          <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+            <TextBlock x:Name="SessionIdText" Text="Mã phiên: —" FontSize="12" Foreground="#64748B"/>
+            <TextBlock Text="  •  " FontSize="12" Foreground="#CBD5E1"/>
+            <TextBlock x:Name="SessionExpiryText" Text="Hết hạn: —" FontSize="12" Foreground="#64748B"/>
+          </StackPanel>
+        </StackPanel>
+        <Border Grid.Column="1" Background="#F1F5F9" CornerRadius="8" Padding="9,4" VerticalAlignment="Center">
+          <TextBlock x:Name="SessionStateText" Text="Chờ yêu cầu" FontSize="11" FontWeight="SemiBold" Foreground="#475569"/>
+        </Border>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="3" Margin="18,10,18,10">
+      <Border x:Name="CertificatePanel" Background="#FFFFFF" BorderBrush="#E2E8F0"
+              BorderThickness="1" CornerRadius="11" Padding="12">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="Chứng thư số" FontSize="15" FontWeight="SemiBold" Foreground="#0F172A"/>
+              <TextBlock Text="Chọn chứng thư dùng để ký. Thông tin kỹ thuật được thu gọn."
+                         FontSize="11" Foreground="#64748B" Margin="0,2,0,8"/>
+            </StackPanel>
+            <TextBlock Grid.Column="1" Text="PIN do Viettel-CA xử lý" FontSize="10"
+                       Foreground="#0F766E" VerticalAlignment="Top" Margin="12,3,0,0"/>
+          </Grid>
+
+          <ScrollViewer x:Name="CertificateScrollViewer" Grid.Row="1"
+                        VerticalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Disabled"
+                        PanningMode="VerticalOnly">
+            <StackPanel>
+              <TextBlock Text="CÓ THỂ SỬ DỤNG" FontSize="10" FontWeight="SemiBold"
+                         Foreground="#64748B" Margin="2,0,0,6"/>
+              <ListBox x:Name="Certificates"
+                       BorderThickness="0"
+                       Background="Transparent"
+                       ItemContainerStyle="{StaticResource CertificateItem}"
+                       SelectionChanged="Certificates_SelectionChanged"
+                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Expander Padding="11,8" Background="Transparent">
+                      <Expander.Header>
+                        <Grid PreviewMouseLeftButtonDown="CertificateRow_Click">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="22"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="✓" Foreground="#059669" FontSize="16" FontWeight="Bold"
+                                     VerticalAlignment="Center"/>
+                          <StackPanel Grid.Column="1" Margin="2,0,12,0">
+                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="13"
+                                       Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock FontSize="11" Foreground="#64748B" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                              <Run Text="{Binding IssuerName, Mode=OneWay}"/><Run Text=" · Hết hạn "/><Run Text="{Binding ExpiryDate, Mode=OneWay}"/>
+                            </TextBlock>
+                          </StackPanel>
+                          <Border Grid.Column="2" Background="#DCFCE7" CornerRadius="7" Padding="7,3" VerticalAlignment="Center">
+                            <TextBlock Text="Hợp lệ" FontSize="10" FontWeight="SemiBold" Foreground="#047857"/>
+                          </Border>
+                        </Grid>
+                      </Expander.Header>
+                      <Grid Margin="24,8,0,3">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="82"/>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                          <RowDefinition Height="Auto"/>
+                          <RowDefinition Height="Auto"/>
+                          <RowDefinition Height="Auto"/>
+                          <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Provider" Foreground="#64748B" FontSize="11"/>
+                        <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Provider}" Foreground="#334155"
+                                   FontSize="11" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Row="1" Text="Hiệu lực" Foreground="#64748B" FontSize="11" Margin="0,4,0,0"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Validity}"
+                                   Foreground="#334155" FontSize="11" Margin="0,4,0,0"/>
+                        <TextBlock Grid.Row="2" Text="Thuật toán" Foreground="#64748B" FontSize="11" Margin="0,4,0,0"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Algorithm}"
+                                   Foreground="#334155" FontSize="11" Margin="0,4,0,0"/>
+                        <TextBlock Grid.Row="3" Text="Mã chứng thư" Foreground="#64748B" FontSize="11" Margin="0,4,0,0"/>
+                        <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,4,0,0">
+                          <TextBlock Text="{Binding ShortSerial}" Foreground="#334155" FontSize="11"/>
+                          <TextBlock Text="  ·  " Foreground="#CBD5E1"/>
+                          <TextBlock Text="{Binding ShortThumbprint}" Foreground="#334155" FontSize="11"/>
+                        </StackPanel>
+                        <Button Grid.Row="3" Grid.Column="2" Content="Sao chép" Tag="{Binding Thumbprint}"
+                                Click="CopyCertificateValue_Click" Padding="7,2" Margin="8,2,0,0"
+                                Background="Transparent" BorderThickness="0" Foreground="#2563EB"
+                                FontSize="10" Cursor="Hand"/>
+                      </Grid>
+                    </Expander>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <Expander x:Name="RejectedSection" Visibility="Collapsed" Margin="0,5,0,0">
+                <Expander.Header>
+                  <TextBlock x:Name="RejectedHeader" Text="Không sử dụng được" FontSize="12"
+                             FontWeight="SemiBold" Foreground="#B45309"/>
+                </Expander.Header>
+                <ItemsControl x:Name="RejectedCertificates" Margin="0,6,0,0">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1"
+                              CornerRadius="9" Margin="0,0,0,6">
+                        <Expander Padding="11,8">
+                          <Expander.Header>
+                            <Grid>
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                              </Grid.ColumnDefinitions>
+                              <TextBlock Text="!" Foreground="#D97706" FontSize="15" FontWeight="Bold"
+                                         VerticalAlignment="Center"/>
+                              <StackPanel Grid.Column="1" Margin="2,0,12,0">
+                                <TextBlock Text="{Binding Subject}" FontWeight="SemiBold" FontSize="13"
+                                           Foreground="#451A03" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock FontSize="11" Foreground="#92400E" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                                  <Run Text="{Binding IssuerName, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding ExpirySummary, Mode=OneWay}"/>
+                                </TextBlock>
+                              </StackPanel>
+                              <Border Grid.Column="2" Background="#FEF3C7" CornerRadius="7" Padding="7,3" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding StatusLabel}" FontSize="10" FontWeight="SemiBold" Foreground="#B45309"/>
+                              </Border>
+                            </Grid>
+                          </Expander.Header>
+                          <StackPanel Margin="24,8,0,3">
+                            <TextBlock Text="{Binding ReasonText}" Foreground="#9A3412" FontSize="11" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Validity, StringFormat=Hiệu lực: {0}}" Foreground="#64748B"
+                                       FontSize="11" Margin="0,5,0,0"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                              <TextBlock Text="{Binding ShortSerial, StringFormat=Serial: {0}}" Foreground="#64748B" FontSize="11"/>
+                              <TextBlock Text="  ·  " Foreground="#CBD5E1"/>
+                              <TextBlock Text="{Binding ShortThumbprint, StringFormat=Thumbprint: {0}}" Foreground="#64748B" FontSize="11"/>
+                            </StackPanel>
+                          </StackPanel>
+                        </Expander>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Expander>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <Border x:Name="SigningProgressPanel" Visibility="Collapsed"
+              Background="#FFFFFF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="12" Padding="30">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="500">
+          <Border Width="58" Height="58" CornerRadius="18" Background="#EFF6FF">
+            <TextBlock x:Name="ProgressGlyph" Text="◌" FontSize="30" Foreground="#2563EB"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock x:Name="ProgressTitle" Text="Đang chuẩn bị tài liệu" FontSize="18" FontWeight="SemiBold"
+                     Foreground="#0F172A" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+          <TextBlock x:Name="ProgressDetail" Text="Vui lòng chờ trong giây lát."
+                     FontSize="13" Foreground="#64748B" TextAlignment="Center" TextWrapping="Wrap"
+                     HorizontalAlignment="Center" Margin="0,6,0,0"/>
+          <ProgressBar Height="4" Width="260" IsIndeterminate="True" Margin="0,20,0,0"/>
+          <Border x:Name="PinNotice" Visibility="Collapsed" Background="#ECFDF5" CornerRadius="8" Padding="12,8" Margin="0,16,0,0">
+            <TextBlock Text="PIN chỉ được nhập trong cửa sổ bảo mật của Viettel-CA."
+                       FontSize="11" Foreground="#047857" TextAlignment="Center"/>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <Border x:Name="CompletionPanel" Visibility="Collapsed"
+              Background="#FFFFFF" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="12" Padding="30">
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+          <Border Width="64" Height="64" CornerRadius="32" Background="#DCFCE7">
+            <TextBlock Text="✓" FontSize="34" FontWeight="Bold" Foreground="#059669"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock Text="Ký số thành công" FontSize="20" FontWeight="SemiBold"
+                     Foreground="#065F46" HorizontalAlignment="Center" Margin="0,16,0,0"/>
+          <TextBlock Text="Tài liệu đã được gửi về E-Office." FontSize="13"
+                     Foreground="#64748B" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="4" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="18,12">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Button x:Name="Refresh" Content="Làm mới USB Token" Click="Refresh_Click"
+                Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button x:Name="Cancel" Content="Đóng" Click="Cancel_Click"
+                  Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"/>
+          <Button x:Name="Sign" Content="Ký số" Click="Sign_Click" IsEnabled="False"
+                  Style="{StaticResource PrimaryButton}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
   </Grid>
 </Window>

@@ -29,8 +29,8 @@ test("UAT master data: admin selects a real document type and creates a numbered
   });
   await expect(page.getByText("uat-master-data.pdf")).toBeVisible();
 
-  const typePicker = page.getByRole("button", { name: /chọn loại văn bản/i });
-  await expect(typePicker).toHaveAttribute("aria-haspopup", "listbox");
+  const typePicker = page.getByRole("combobox").first();
+  await expect(typePicker).toBeVisible();
   await typePicker.click();
   const typeOptions = page.locator('[role="listbox"] [role="option"]');
   await expect(typeOptions).not.toHaveCount(0);

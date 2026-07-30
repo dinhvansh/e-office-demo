@@ -46,6 +46,9 @@ async function mockWorkflowAdminApi(
     if (url.pathname.endsWith('/positions')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ positions: [] }) });
     }
+    if (url.pathname.endsWith('/document-types')) {
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
+    }
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify({}) });
   });
 }
@@ -133,7 +136,7 @@ async function preparePreview(page: Page, approvalMode: unknown) {
     if (url.includes('/roles/my-permissions')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) });
     }
-    if (url.includes('/document-types?purpose=create')) {
+    if (url.includes('/document-types?purpose=sign_request')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{
         id: 7,
         name: 'Hợp đồng',

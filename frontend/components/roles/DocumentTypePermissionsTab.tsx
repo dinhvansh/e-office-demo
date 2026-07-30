@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DocumentType, DocumentTypePolicy } from '@/lib/types';
 
 type SubjectType = 'specific_user' | 'specific_department' | 'legacy_position_in_department';
@@ -415,50 +416,37 @@ export function DocumentTypePermissionsTab({ fetchJson }: { fetchJson: FetchJson
                 <>
                   <div className="space-y-2">
                     <Label>Đối tượng</Label>
-                    <select
-                      value={form.subject_type}
-                      onChange={(event) => setForm((current) => ({ ...current, subject_type: event.target.value as SubjectType, subject_id: '', scope_department_id: '' }))}
-                      className="w-full rounded-md border border-input bg-background px-3 py-2"
-                    >
-                      <option value="specific_user">Người dùng cụ thể</option>
-                      <option value="specific_department">Phòng ban</option>
-                      <option value="legacy_position_in_department">Chức danh trong phòng ban</option>
-                    </select>
+                    <Select value={form.subject_type} onValueChange={(subject_type) => setForm((current) => ({ ...current, subject_type: subject_type as SubjectType, subject_id: '', scope_department_id: '' }))}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="specific_user">Người dùng cụ thể</SelectItem><SelectItem value="specific_department">Phòng ban</SelectItem><SelectItem value="legacy_position_in_department">Chức danh trong phòng ban</SelectItem></SelectContent>
+                    </Select>
                   </div>
 
                   {form.subject_type === 'specific_user' && (
                     <div className="space-y-2">
                       <Label>Người dùng</Label>
-                      <select
-                        value={form.subject_id}
-                        onChange={(event) => setForm((current) => ({ ...current, subject_id: event.target.value }))}
-                        className="w-full rounded-md border border-input bg-background px-3 py-2"
-                      >
-                        <option value="">-- Chọn người dùng --</option>
+                      <Select value={form.subject_id || undefined} onValueChange={(subject_id) => setForm((current) => ({ ...current, subject_id }))}>
+                        <SelectTrigger><SelectValue placeholder="-- Chọn người dùng --" /></SelectTrigger>
+                        <SelectContent>
                         {users.map((user) => (
-                          <option key={user.id} value={user.id}>
-                            {user.full_name || user.email}
-                          </option>
+                          <SelectItem key={user.id} value={String(user.id)}>{user.full_name || user.email}</SelectItem>
                         ))}
-                      </select>
+                        </SelectContent>
+                      </Select>
                     </div>
                   )}
 
                   {form.subject_type === 'specific_department' && (
                     <div className="space-y-2">
                       <Label>Phòng ban</Label>
-                      <select
-                        value={form.subject_id}
-                        onChange={(event) => setForm((current) => ({ ...current, subject_id: event.target.value }))}
-                        className="w-full rounded-md border border-input bg-background px-3 py-2"
-                      >
-                        <option value="">-- Chọn phòng ban --</option>
+                      <Select value={form.subject_id || undefined} onValueChange={(subject_id) => setForm((current) => ({ ...current, subject_id }))}>
+                        <SelectTrigger><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
+                        <SelectContent>
                         {departments.map((department) => (
-                          <option key={department.id} value={department.id}>
-                            {department.name}
-                          </option>
+                          <SelectItem key={department.id} value={String(department.id)}>{department.name}</SelectItem>
                         ))}
-                      </select>
+                        </SelectContent>
+                      </Select>
                     </div>
                   )}
 
@@ -466,33 +454,25 @@ export function DocumentTypePermissionsTab({ fetchJson }: { fetchJson: FetchJson
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
                         <Label>Phòng ban</Label>
-                        <select
-                          value={form.scope_department_id}
-                          onChange={(event) => setForm((current) => ({ ...current, scope_department_id: event.target.value }))}
-                          className="w-full rounded-md border border-input bg-background px-3 py-2"
-                        >
-                          <option value="">-- Chọn phòng ban --</option>
+                        <Select value={form.scope_department_id || undefined} onValueChange={(scope_department_id) => setForm((current) => ({ ...current, scope_department_id }))}>
+                          <SelectTrigger><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
+                          <SelectContent>
                           {departments.map((department) => (
-                            <option key={department.id} value={department.id}>
-                              {department.name}
-                            </option>
+                            <SelectItem key={department.id} value={String(department.id)}>{department.name}</SelectItem>
                           ))}
-                        </select>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="space-y-2">
                         <Label>Chức danh</Label>
-                        <select
-                          value={form.subject_id}
-                          onChange={(event) => setForm((current) => ({ ...current, subject_id: event.target.value }))}
-                          className="w-full rounded-md border border-input bg-background px-3 py-2"
-                        >
-                          <option value="">-- Chọn chức danh --</option>
+                        <Select value={form.subject_id || undefined} onValueChange={(subject_id) => setForm((current) => ({ ...current, subject_id }))}>
+                          <SelectTrigger><SelectValue placeholder="-- Chọn chức danh --" /></SelectTrigger>
+                          <SelectContent>
                           {positions.map((position) => (
-                            <option key={position.id} value={position.id}>
-                              {position.name}{position.code ? ` (${position.code})` : ''}
-                            </option>
+                            <SelectItem key={position.id} value={String(position.id)}>{position.name}{position.code ? ` (${position.code})` : ''}</SelectItem>
                           ))}
-                        </select>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                   )}

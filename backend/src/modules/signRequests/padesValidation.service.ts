@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -129,7 +130,9 @@ export const classifyPadesError = (code: string) => ({
 function validatorJar(): string {
   if (process.env.PADES_VALIDATOR_JAR) return path.resolve(process.env.PADES_VALIDATOR_JAR);
   const packaged = path.resolve(process.cwd(), "bin", "pades-validator.jar");
-  if (process.env.NODE_ENV === "production") return packaged;
+  // Container images ship only the packaged jar. Test/demo containers may use
+  // NODE_ENV=test while still running that same image.
+  if (existsSync(packaged)) return packaged;
   return path.resolve(process.cwd(), "dss-validator", "target", "pades-validator-0.1.0.jar");
 }
 

@@ -11,6 +11,13 @@ import eu.europa.esig.dss.spi.signature.AdvancedSignature;
 import eu.europa.esig.dss.spi.validation.CommonCertificateVerifier;
 import eu.europa.esig.dss.token.*;
 import java.io.*;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
@@ -32,18 +39,83 @@ public final class DssBridge {
     Path source = safeInput(a.get("source")); Path output = safeOutput(a.get("output")); String requested = required(a, "thumbprint").replaceAll("[^A-Fa-f0-9]", "").toUpperCase(Locale.ROOT);
     int page = integer(a, "page", 1, 100000); float x = decimal(a, "x", 0, 100000); float y = decimal(a, "y", 0, 100000); float width = decimal(a, "width", 0.01f, 100000); float height = decimal(a, "height", 0.01f, 100000);
     int rotation = integer(a, "rotation", 0, 270); if (!(rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270)) throw new IllegalArgumentException("invalid rotation");
-    String text = new String(Base64.getDecoder().decode(required(a, "text64")), java.nio.charset.StandardCharsets.UTF_8); if (text.length() > 2000) throw new IllegalArgumentException("appearance text too long");
+    String appearanceType = a.getOrDefault("appearance-type", "TEXT_ONLY");
+    if (!Set.of("TEXT_ONLY", "IMAGE_ONLY", "IMAGE_AND_TEXT", "INVISIBLE").contains(appearanceType)) throw new IllegalArgumentException("invalid appearance type");
+    String layout = a.getOrDefault("layout", "AUTO");
+    if (!Set.of("AUTO", "LEFT_IMAGE_RIGHT_TEXT", "TOP_IMAGE_BOTTOM_TEXT").contains(layout)) throw new IllegalArgumentException("invalid appearance layout");
+    String text = new String(Base64.getDecoder().decode(a.getOrDefault("text64", "")), java.nio.charset.StandardCharsets.UTF_8); if (text.length() > 2000) throw new IllegalArgumentException("appearance text too long");
     DSSDocument input = new FileDocument(source.toFile()); int previousCount = signatureCount(input);
     try (MSCAPISignatureToken token = new MSCAPISignatureToken()) {
       DSSPrivateKeyEntry key = token.getKeys().stream().filter(k -> fingerprint(k.getCertificate().getCertificate()).equals(requested)).findFirst().orElseThrow(() -> new IllegalStateException("selected certificate/private key is unavailable"));
       PAdESSignatureParameters parameters = new PAdESSignatureParameters(); parameters.setSignatureLevel(SignatureLevel.PAdES_BASELINE_B); parameters.setDigestAlgorithm(DigestAlgorithm.SHA256); parameters.setSigningCertificate(key.getCertificate()); parameters.setCertificateChain(key.getCertificateChain()); parameters.setSignerName(key.getCertificate().getSubject().getPrettyPrintRFC2253());
       SignatureFieldParameters field = new SignatureFieldParameters(); field.setPage(page); field.setOriginX(x); field.setOriginY(y); field.setWidth(width); field.setHeight(height); field.setRotation(VisualSignatureRotation.AUTOMATIC);
-      SignatureImageTextParameters textParams = new SignatureImageTextParameters(); textParams.setText(text); textParams.setFont(new DSSJavaFont("SansSerif", java.awt.Font.PLAIN, 9)); textParams.setTextWrapping(TextWrapping.FILL_BOX_AND_LINEBREAK); textParams.setPadding(4);
-      SignatureImageParameters image = new SignatureImageParameters(); image.setFieldParameters(field); image.setTextParameters(textParams); image.setBackgroundColor(java.awt.Color.WHITE); if (a.containsKey("image")) image.setImage(new FileDocument(Path.of(a.get("image")).toFile())); parameters.setImageParameters(image);
+      if (!"INVISIBLE".equals(appearanceType)) {
+        SignatureImageParameters image = new SignatureImageParameters();
+        image.setFieldParameters(field);
+        image.setBackgroundColor(java.awt.Color.WHITE);
+        image.setImageScaling(ImageScaling.ZOOM_AND_CENTER);
+        // DSS' built-in text/image layouter rejects otherwise valid small fields.
+        // Render a single fitted image so every visual component scales to the
+        // exact rectangle while the PAdES cryptographic signature is unchanged.
+        image.setImage(new InMemoryDocument(renderAppearance(a, text, appearanceType, width, height), "appearance.png"));
+        parameters.setImageParameters(image);
+      }
       PAdESService service = new PAdESService(new CommonCertificateVerifier()); service.setPdfObjFactory(new PdfBoxDefaultObjectFactory()); ToBeSigned data = service.getDataToSign(input, parameters); SignatureValue value = token.sign(data, parameters.getDigestAlgorithm(), key); DSSDocument signed = service.signDocument(input, parameters, value); signed.save(output.toString());
       validate(source, output, previousCount, requested); byte[] result = Files.readAllBytes(output); return new Result(previousCount + 1, hex(MessageDigest.getInstance("SHA-256").digest(result)), result.length, requested);
     }
   }
+
+  private static byte[] renderAppearance(Map<String,String> args, String text, String appearanceType, float widthPt, float heightPt) throws IOException {
+    int width = Math.max(160, Math.min(1600, Math.round(widthPt * 4)));
+    int height = Math.max(80, Math.min(1200, Math.round(heightPt * 4)));
+    BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D graphics = canvas.createGraphics();
+    try {
+      graphics.setColor(Color.WHITE); graphics.fillRect(0, 0, width, height);
+      graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+      int padding = Math.max(4, Math.min(width, height) / 24);
+      BufferedImage source = null;
+      if (args.containsKey("image") && !"TEXT_ONLY".equals(appearanceType)) source = ImageIO.read(Path.of(args.get("image")).toFile());
+      boolean hasText = !"IMAGE_ONLY".equals(appearanceType) && !text.isBlank();
+      if (source != null && !hasText) { drawFitted(graphics, source, padding, padding, width - 2 * padding, height - 2 * padding); return png(canvas); }
+      int textX = padding, textY = padding, textWidth = width - 2 * padding, textHeight = height - 2 * padding;
+      if (source != null) {
+        boolean vertical = width < height * 1.5;
+        if (vertical) {
+          int imageHeight = Math.max(1, (int) (textHeight * .42)); drawFitted(graphics, source, padding, padding, textWidth, imageHeight);
+          textY += imageHeight + padding; textHeight -= imageHeight + padding;
+        } else {
+          int imageWidth = Math.max(1, (int) (textWidth * .38)); drawFitted(graphics, source, padding, padding, imageWidth, textHeight);
+          textX += imageWidth + padding; textWidth -= imageWidth + padding;
+        }
+      }
+      drawFittedText(graphics, text, textX, textY, Math.max(1, textWidth), Math.max(1, textHeight));
+      return png(canvas);
+    } finally { graphics.dispose(); }
+  }
+
+  private static void drawFitted(Graphics2D g, BufferedImage image, int x, int y, int w, int h) {
+    double scale = Math.min((double) w / image.getWidth(), (double) h / image.getHeight()); int dw = Math.max(1, (int) (image.getWidth() * scale)); int dh = Math.max(1, (int) (image.getHeight() * scale));
+    g.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, null);
+  }
+
+  private static void drawFittedText(Graphics2D g, String value, int x, int y, int w, int h) {
+    String[] lines = value.replace("\r", "").split("\n"); int count = Math.min(lines.length, 5);
+    for (int size = Math.max(5, Math.min(32, h / Math.max(1, count))); size >= 5; size--) {
+      Font font = new Font("SansSerif", Font.PLAIN, size); FontMetrics metrics = g.getFontMetrics(font); int lineHeight = metrics.getHeight();
+      if (lineHeight * count > h) continue;
+      g.setFont(font); g.setColor(Color.BLACK);
+      for (int index = 0; index < count; index++) {
+        String line = ellipsize(lines[index].trim(), metrics, w); g.drawString(line, x, y + metrics.getAscent() + index * lineHeight);
+      }
+      return;
+    }
+  }
+
+  private static String ellipsize(String value, FontMetrics metrics, int width) {
+    if (metrics.stringWidth(value) <= width) return value; String suffix = "…"; int end = value.length(); while (end > 0 && metrics.stringWidth(value.substring(0, end) + suffix) > width) end--; return value.substring(0, end) + suffix;
+  }
+  private static byte[] png(BufferedImage image) throws IOException { ByteArrayOutputStream out = new ByteArrayOutputStream(); ImageIO.write(image, "png", out); return out.toByteArray(); }
 
   private static void validate(Path source, Path output, int previousCount, String fingerprint) throws Exception {
     if (Files.size(output) <= Files.size(source)) throw new IllegalStateException("signed PDF has no incremental revision");

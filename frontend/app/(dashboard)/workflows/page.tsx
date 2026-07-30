@@ -871,17 +871,14 @@ export default function WorkflowsPage() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <span>Mỗi trang</span>
-                  <select
-                    value={itemsPerPage}
-                    onChange={(event) => { setItemsPerPage(Number(event.target.value)); setCurrentPage(1); }}
-                    className="h-9 rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-700"
-                  >
+                  <Select value={String(itemsPerPage)} onValueChange={(value) => { setItemsPerPage(Number(value)); setCurrentPage(1); }}>
+                    <SelectTrigger className="h-9 w-20 bg-white"><SelectValue /></SelectTrigger>
+                    <SelectContent>
                     {[10, 20, 30, 50].map((size) => (
-                      <option key={size} value={size}>
-                        {size}
-                      </option>
+                      <SelectItem key={size} value={String(size)}>{size}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="flex items-center justify-between gap-1 sm:justify-end">
@@ -1111,17 +1108,10 @@ export default function WorkflowsPage() {
 
             <div className="space-y-2">
               <Label>Loại bước *</Label>
-              <select
-                value={stepFormData.participant_role}
-                onChange={(e) => setStepFormData({ 
-                  ...stepFormData, 
-                  participant_role: e.target.value as 'approver' | 'signer',
-                })}
-                className="w-full px-3 py-2 border rounded-md bg-purple-50 border-purple-300 focus:border-purple-500"
-              >
-                <option value="approver">✅ Người phê duyệt</option>
-                <option value="signer">✍️ Người ký</option>
-              </select>
+              <Select value={stepFormData.participant_role} onValueChange={(participant_role) => setStepFormData({ ...stepFormData, participant_role: participant_role as 'approver' | 'signer' })}>
+                <SelectTrigger className="bg-purple-50 border-purple-300"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="approver">✅ Người phê duyệt</SelectItem><SelectItem value="signer">✍️ Người ký</SelectItem></SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground">
                 💡 Người phê duyệt: Chỉ approve trong hệ thống. Người ký: Ký trực tiếp lên văn bản.
               </p>
@@ -1129,68 +1119,57 @@ export default function WorkflowsPage() {
             {stepFormData.participant_role === 'signer' && (
               <div className="space-y-2">
                 <Label>Phương thức ký *</Label>
-                <select value={stepFormData.signature_method} onChange={(e) => setStepFormData({ ...stepFormData, signature_method: e.target.value as 'electronic' | 'usb_token' })} className="w-full px-3 py-2 border rounded-md">
-                  <option value="electronic">Ký điện tử</option>
-                  <option value="usb_token">Ký số bằng USB Token</option>
-                </select>
+                <Select value={stepFormData.signature_method} onValueChange={(signature_method) => setStepFormData({ ...stepFormData, signature_method: signature_method as 'electronic' | 'usb_token' })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="electronic">Ký điện tử</SelectItem><SelectItem value="usb_token">Ký số bằng USB Token</SelectItem></SelectContent>
+                </Select>
               </div>
             )}
             
             <div className="space-y-2">
               <Label>Loại người xử lý *</Label>
-              <select
+              <Select
                 value={stepFormData.assignee_type}
-                onChange={(e) => setStepFormData({ 
+                onValueChange={(value) => setStepFormData({
                   ...stepFormData, 
-                  assignee_type: e.target.value as StepFormData['assignee_type'],
+                  assignee_type: value as StepFormData['assignee_type'],
                   assignee_user_id: '',
                   assignee_department_id: '',
                   assignee_position_id: '',
-                  completion_mode: getDefaultCompletionModeForAssignee(e.target.value as StepFormData['assignee_type']),
+                  completion_mode: getDefaultCompletionModeForAssignee(value as StepFormData['assignee_type']),
                   min_required: '1',
                 })}
-                className="w-full px-3 py-2 border rounded-md"
               >
-                <option value="specific_user">Người dùng cụ thể</option>
-                <option value="department_manager">Trưởng phòng ban</option>
-                <option value="position_in_department">Chức danh trong phòng ban</option>
-                <option value="direct_manager">Quản lý trực tiếp</option>
-              </select>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="specific_user">Người dùng cụ thể</SelectItem><SelectItem value="department_manager">Trưởng phòng ban</SelectItem><SelectItem value="position_in_department">Chức danh trong phòng ban</SelectItem><SelectItem value="direct_manager">Quản lý trực tiếp</SelectItem></SelectContent>
+              </Select>
             </div>
 
             {stepFormData.assignee_type === 'specific_user' && (
               <div className="space-y-2">
                 <Label>Chọn người dùng *</Label>
-                <select
-                  value={stepFormData.assignee_user_id}
-                  onChange={(e) => setStepFormData({ ...stepFormData, assignee_user_id: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-md"
-                >
-                  <option value="">-- Chọn người dùng --</option>
+                <Select value={stepFormData.assignee_user_id || undefined} onValueChange={(assignee_user_id) => setStepFormData({ ...stepFormData, assignee_user_id })}>
+                  <SelectTrigger><SelectValue placeholder="-- Chọn người dùng --" /></SelectTrigger>
+                  <SelectContent>
                   {users?.map((user: any) => (
-                    <option key={user.id} value={user.id}>
-                      {user.full_name || user.email}
-                    </option>
+                    <SelectItem key={user.id} value={String(user.id)}>{user.full_name || user.email}</SelectItem>
                   ))}
-                </select>
+                  </SelectContent>
+                </Select>
               </div>
             )}
 
             {stepFormData.assignee_type === 'department_manager' && (
               <div className="space-y-2">
                 <Label>Chọn phòng ban *</Label>
-                <select
-                  value={stepFormData.assignee_department_id}
-                  onChange={(e) => setStepFormData({ ...stepFormData, assignee_department_id: e.target.value })}
-                  className="w-full px-3 py-2 border rounded-md"
-                >
-                  <option value="">-- Chọn phòng ban --</option>
+                <Select value={stepFormData.assignee_department_id || undefined} onValueChange={(assignee_department_id) => setStepFormData({ ...stepFormData, assignee_department_id })}>
+                  <SelectTrigger><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
+                  <SelectContent>
                   {departments?.map((dept: any) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </option>
+                    <SelectItem key={dept.id} value={String(dept.id)}>{dept.name}</SelectItem>
                   ))}
-                </select>
+                  </SelectContent>
+                </Select>
                 <p className="text-xs text-muted-foreground">
                   Hệ thống sẽ lấy trưởng phòng hiện tại của phòng ban này.
                 </p>
@@ -1201,33 +1180,25 @@ export default function WorkflowsPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Chọn phòng ban *</Label>
-                  <select
-                    value={stepFormData.assignee_department_id}
-                    onChange={(e) => setStepFormData({ ...stepFormData, assignee_department_id: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md"
-                  >
-                    <option value="">-- Chọn phòng ban --</option>
+                  <Select value={stepFormData.assignee_department_id || undefined} onValueChange={(assignee_department_id) => setStepFormData({ ...stepFormData, assignee_department_id })}>
+                    <SelectTrigger><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
+                    <SelectContent>
                     {departments?.map((dept: any) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
+                      <SelectItem key={dept.id} value={String(dept.id)}>{dept.name}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label>Chọn chức danh *</Label>
-                  <select
-                    value={stepFormData.assignee_position_id}
-                    onChange={(e) => setStepFormData({ ...stepFormData, assignee_position_id: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md"
-                  >
-                    <option value="">-- Chọn chức danh --</option>
+                  <Select value={stepFormData.assignee_position_id || undefined} onValueChange={(assignee_position_id) => setStepFormData({ ...stepFormData, assignee_position_id })}>
+                    <SelectTrigger><SelectValue placeholder="-- Chọn chức danh --" /></SelectTrigger>
+                    <SelectContent>
                     {positions?.map((position: any) => (
-                      <option key={position.id} value={position.id}>
-                        {position.name}
-                      </option>
+                      <SelectItem key={position.id} value={String(position.id)}>{position.name}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             )}
@@ -1240,19 +1211,17 @@ export default function WorkflowsPage() {
 
             <div className="space-y-2">
               <Label>Cách hoàn thành *</Label>
-              <select
+              <Select
                 value={stepFormData.completion_mode}
-                onChange={(e) => setStepFormData({
+                onValueChange={(completion_mode) => setStepFormData({
                   ...stepFormData,
-                  completion_mode: e.target.value as StepFormData['completion_mode'],
-                  min_required: e.target.value === 'min_n' ? stepFormData.min_required || '1' : '1',
+                  completion_mode: completion_mode as StepFormData['completion_mode'],
+                  min_required: completion_mode === 'min_n' ? stepFormData.min_required || '1' : '1',
                 })}
-                className="w-full px-3 py-2 border rounded-md"
               >
-                <option value="any_one">Một người bất kỳ</option>
-                <option value="all">Tất cả</option>
-                <option value="min_n">Tối thiểu N người</option>
-              </select>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="any_one">Một người bất kỳ</SelectItem><SelectItem value="all">Tất cả</SelectItem><SelectItem value="min_n">Tối thiểu N người</SelectItem></SelectContent>
+              </Select>
             </div>
 
             {stepFormData.completion_mode === 'min_n' && (

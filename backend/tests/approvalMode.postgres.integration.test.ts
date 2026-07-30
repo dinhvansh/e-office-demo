@@ -198,6 +198,100 @@ async function countApprovalRequestOutbox(approvalIds: number[]): Promise<number
 test('Approval Mode PostgreSQL integration', { skip: !postgresEnabled }, async (suite) => {
   await prisma.$queryRaw`SELECT 1`;
 
+  await suite.test('self-scoped authorization enforces assignee, tenant, terminal state, and admin rule', async () => {
+    const fixture = await createFixture('sequential', 2, 'authorization');
+    const foreignFixture = await createFixture('sequential', 1, 'authorization-foreign');
+    try {
+      const initial = await submit(fixture);
+      const approval = initial.approvals[0];
+      const assigned = fixture.approvers[0];
+      const sameTenantOtherUser = fixture.approvers[1];
+
+      const detail = await approvalsService.getApprovalById(
+        approval.id,
+        assigned.id,
+        fixture.tenant.id,
+      );
+      assert.equal(detail.id, approval.id);
+
+      await assert.rejects(
+        () => approvalsService.getApprovalById(approval.id, sameTenantOtherUser.id, fixture.tenant.id),
+        (error: unknown) => (error as { code?: string }).code === 'NOT_AUTHORIZED',
+      );
+      await assert.rejects(
+        () => approvalsService.getApprovalById(approval.id, assigned.id, foreignFixture.tenant.id),
+        (error: unknown) => (error as { code?: string }).code === 'ACCESS_DENIED',
+      );
+
+      // Admins follow the existing self-scoped rule: an unassigned admin cannot
+      // view or process another user's approval through these endpoints.
+      const admin = await prisma.users.create({
+        data: {
+          tenant_id: fixture.tenant.id,
+          email: `${fixture.prefix}-admin@example.test`,
+          password_hash: 'integration-test-only',
+          full_name: 'Integration Admin',
+          status: 'active',
+          role: 'Admin',
+        },
+      });
+      await assert.rejects(
+        () => approvalsService.getApprovalById(approval.id, admin.id, fixture.tenant.id),
+        (error: unknown) => (error as { code?: string }).code === 'NOT_AUTHORIZED',
+      );
+      await assert.rejects(
+        () => approvalsService.approve(approval.id, admin.id, fixture.tenant.id),
+        (error: unknown) => (error as { code?: string }).code === 'NOT_APPROVER',
+      );
+
+      await approvalsService.approve(approval.id, assigned.id, fixture.tenant.id);
+      await assert.rejects(
+        () => approvalsService.approve(approval.id, assigned.id, fixture.tenant.id),
+        (error: unknown) => (error as { code?: string }).code === 'APPROVAL_ALREADY_ACTED',
+      );
+    } finally {
+      await cleanupFixture(fixture);
+      await cleanupFixture(foreignFixture);
+    }
+  });
+
+  await suite.test('assigned approvers can reject and request information without broad RBAC permission', async () => {
+    const rejectFixture = await createFixture('sequential', 1, 'authorization-reject');
+    const infoFixture = await createFixture('sequential', 1, 'authorization-info');
+    try {
+      const rejectRun = await submit(rejectFixture);
+      const rejected = await approvalsService.reject(
+        rejectRun.approvals[0].id,
+        rejectFixture.approvers[0].id,
+        rejectFixture.tenant.id,
+        'Not approved',
+      );
+      assert.equal(rejected.status, 'rejected');
+
+      const infoRun = await submit(infoFixture);
+      const requested = await approvalsService.requestMoreInfo(
+        infoRun.approvals[0].id,
+        infoFixture.approvers[0].id,
+        infoFixture.tenant.id,
+        'Please provide more information',
+      );
+      assert.equal(requested.status, 'request_info');
+
+      await assert.rejects(
+        () => approvalsService.requestMoreInfo(
+          infoRun.approvals[0].id,
+          infoFixture.approvers[0].id,
+          infoFixture.tenant.id,
+          'Try again',
+        ),
+        (error: unknown) => (error as { code?: string }).code === 'APPROVAL_ALREADY_ACTED',
+      );
+    } finally {
+      await cleanupFixture(rejectFixture);
+      await cleanupFixture(infoFixture);
+    }
+  });
+
   await suite.test('sequential runtime, future-step denial, and ordered transitions', async () => {
     const fixture = await createFixture('sequential', 3, 'sequential');
     try {

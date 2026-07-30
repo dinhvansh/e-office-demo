@@ -3,6 +3,7 @@ import test, { afterEach } from "node:test";
 import { ApiError } from "../src/core/errors/api-error";
 import { prisma } from "../src/config/prisma";
 import { internalSigningCommandService } from "../src/modules/signRequests/internalSigningCommand.service";
+import { DEFAULT_SIGNATURE_APPEARANCE } from "../src/modules/signRequests/signatureAppearance";
 
 const originalTransaction = prisma.$transaction;
 
@@ -19,6 +20,7 @@ test("electronic signing command rejects a USB Token workflow snapshot", async (
       signRequest: { document_id: 1, workflow_type: "sequential" },
       completionConfig: null, signatureData: "data", finalSignatureData: "data",
       signatureType: "drawn", ipAddress: "127.0.0.1", userAgent: "test",
+      appearance: DEFAULT_SIGNATURE_APPEARANCE,
     }),
     (error: unknown) => error instanceof ApiError && error.code === "SIGNING_METHOD_MISMATCH",
   );

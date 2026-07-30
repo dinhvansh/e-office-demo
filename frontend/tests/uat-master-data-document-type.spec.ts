@@ -75,7 +75,7 @@ test("UAT master data: document type lifecycle persists workflow mapping and ina
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n%%EOF"),
   });
-  await page.getByRole("button", { name: /chọn loại văn bản/i }).click();
+  await page.getByRole("combobox").first().click();
   await expect(page.locator('[role="listbox"] [role="option"]', { hasText: name })).toHaveCount(0);
 
   expect((await api(page, `/document-types/${id}`, { method: "DELETE" })).status).toBe(200);

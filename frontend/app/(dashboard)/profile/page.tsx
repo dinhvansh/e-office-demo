@@ -19,6 +19,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type Profile = AuthUser & {
   signature_image_url?: string | null;
+  seal_image_url?: string | null;
+  seal_updated_at?: string | null;
 };
 
 const readAsDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
@@ -44,6 +46,7 @@ export default function ProfilePage() {
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
+  const [sealPreview, setSealPreview] = useState<string | null>(null);
   const [mediaVersion, setMediaVersion] = useState(0);
 
   const changeTab = (value: string) => {
@@ -70,6 +73,7 @@ export default function ProfilePage() {
     let active = true;
     let avatarObjectUrl: string | undefined;
     let signatureObjectUrl: string | undefined;
+    let sealObjectUrl: string | undefined;
     const load = async () => {
       if (profile?.avatar_url) {
         try {
@@ -83,14 +87,21 @@ export default function ProfilePage() {
           if (active) setSignaturePreview(signatureObjectUrl);
         } catch { if (active) setSignaturePreview(null); }
       } else setSignaturePreview(null);
+      if (profile?.seal_image_url) {
+        try {
+          sealObjectUrl = URL.createObjectURL(await fetchMedia("/users/profile/seal"));
+          if (active) setSealPreview(sealObjectUrl);
+        } catch { if (active) setSealPreview(null); }
+      } else setSealPreview(null);
     };
     void load();
     return () => {
       active = false;
       if (avatarObjectUrl) URL.revokeObjectURL(avatarObjectUrl);
       if (signatureObjectUrl) URL.revokeObjectURL(signatureObjectUrl);
+      if (sealObjectUrl) URL.revokeObjectURL(sealObjectUrl);
     };
-  }, [fetchMedia, mediaVersion, profile?.avatar_url, profile?.signature_image_url]);
+  }, [fetchMedia, mediaVersion, profile?.avatar_url, profile?.signature_image_url, profile?.seal_image_url]);
 
   const initials = useMemo(() => {
     const source = profile?.full_name || user?.full_name || user?.email || "U";
@@ -171,6 +182,34 @@ export default function ProfilePage() {
     toast.success(t("profile.signature.removed"));
   });
 
+  const handleSealUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 1024 * 1024) {
+      toast.error("Con dấu chỉ hỗ trợ PNG/JPEG tối đa 1 MiB.");
+      return;
+    }
+    try {
+      applyProfile(await fetchJson<Profile>("/users/profile/seal", {
+        method: "POST",
+        body: JSON.stringify({ image_data: await readAsDataUrl(file) }),
+      }));
+      toast.success("Đã lưu ảnh con dấu.");
+    } catch { toast.error("Không thể lưu ảnh con dấu."); }
+  };
+
+  const removeSeal = () => confirmDestructive({
+    title: "Xóa ảnh con dấu?",
+    targetName: profile?.full_name || profile?.email || "",
+    description: "Các trường ký dùng con dấu sẽ tự fallback sang ảnh chữ ký hoặc nội dung chữ.",
+    confirmLabel: "Xóa con dấu",
+    errorMessage: "Không thể xóa ảnh con dấu.",
+  }, async () => {
+    applyProfile(await fetchJson<Profile>("/users/profile/seal", { method: "DELETE" }));
+    toast.success("Đã xóa ảnh con dấu.");
+  });
+
   return (
     <div className="space-y-6">
       <PageHeader icon={User} title={t("profile.title")} description={t("profile.description")} iconColor="text-blue-600" />
@@ -208,6 +247,12 @@ export default function ProfilePage() {
               <div className="flex min-h-48 items-center justify-center rounded-lg border-2 border-dashed bg-white p-6">{signaturePreview ? <Image src={signaturePreview} alt="" width={600} height={240} unoptimized className="max-h-40 max-w-full object-contain" /> : <div className="text-center text-muted-foreground"><FileSignature className="mx-auto mb-3 h-12 w-12" /><p>{t("profile.signature.none")}</p></div>}</div>
               {profile?.signature_updated_at && <p className="text-sm text-muted-foreground">{t("profile.signature.updatedAt", { time: new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(profile.signature_updated_at)) })}</p>}
               <div className="flex flex-wrap gap-2"><Button onClick={() => setSignatureModalOpen(true)}><FileSignature className="mr-2 h-4 w-4" />{signaturePreview ? t("profile.signature.replace") : t("profile.signature.create")}</Button>{profile?.signature_image_url && <Button variant="outline" onClick={removeSignature}><Trash2 className="mr-2 h-4 w-4" />{t("profile.signature.remove")}</Button>}</div>
+            </CardContent>
+          </Card>
+          <Card className="mt-5"><CardHeader><CardTitle>Con dấu tổ chức</CardTitle><CardDescription>PNG/JPEG tối đa 1 MiB. Ảnh được kiểm tra, loại metadata và giữ đúng tỷ lệ trước khi lưu.</CardDescription></CardHeader>
+            <CardContent className="space-y-5">
+              <div className="flex min-h-40 items-center justify-center rounded-lg border-2 border-dashed bg-white p-6">{sealPreview ? <Image src={sealPreview} alt="Con dấu" width={600} height={240} unoptimized className="max-h-36 max-w-full object-contain" /> : <p className="text-muted-foreground">Chưa có ảnh con dấu.</p>}</div>
+              <div className="flex flex-wrap gap-2"><input type="file" id="seal-upload" accept="image/png,image/jpeg" onChange={handleSealUpload} className="hidden" /><Button asChild><label htmlFor="seal-upload" className="cursor-pointer"><Upload className="mr-2 h-4 w-4" />{sealPreview ? "Thay con dấu" : "Tải con dấu"}</label></Button>{profile?.seal_image_url ? <Button variant="outline" onClick={removeSeal}><Trash2 className="mr-2 h-4 w-4" />Xóa</Button> : null}</div>
             </CardContent>
           </Card>
         </TabsContent>

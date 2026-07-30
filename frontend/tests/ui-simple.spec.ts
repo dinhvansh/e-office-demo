@@ -99,20 +99,21 @@ test.describe("Document Types UI Test", () => {
     console.log(`Upload section found: ${hasUploadSection > 0}`);
     
     // Check if dropdown exists
-    const dropdowns = await page.locator('select').count();
+    const dropdowns = await page.getByRole('combobox').count();
     console.log(`Dropdowns found: ${dropdowns}`);
     
     if (dropdowns > 0) {
-      const dropdown = page.locator('select').first();
+      const dropdown = page.getByRole('combobox').first();
       await dropdown.waitFor({ state: 'visible', timeout: 5000 });
       
+      await dropdown.click();
       // Get options
-      const options = await dropdown.locator('option').count();
+      const options = await page.getByRole('option').count();
       console.log(`✅ Dropdown has ${options} options`);
       
       // Get first few option texts
       for (let i = 0; i < Math.min(3, options); i++) {
-        const text = await dropdown.locator('option').nth(i).textContent();
+        const text = await page.getByRole('option').nth(i).textContent();
         console.log(`  Option ${i}: ${text}`);
       }
       

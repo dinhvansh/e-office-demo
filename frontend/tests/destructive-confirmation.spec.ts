@@ -41,7 +41,7 @@ test('UX-006 cancel and Escape leave the target unchanged and restore focus', as
   await trigger.click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Xóa tổ chức ngoài' })).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Xóa tổ chức ngoài: Cơ quan kiểm thử' })).toBeFocused();
   expect(deleteRequests).toBe(0);
 });
 

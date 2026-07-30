@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 async function prepare(page: Page) {
   await page.route('http://127.0.0.1:4010/**', async (route) => {
     const url = route.request().url();
-    if (url.includes('/document-types?purpose=create')) {
+    if (url.includes('/document-types?purpose=sign_request')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng thử nghiệm', code: 'HD', require_digital_signing: true, require_approval: true, default_workflow_id: 12, allow_workflow_override: false, is_active: true }]) });
     }
     if (url.includes('/workflows/12')) {

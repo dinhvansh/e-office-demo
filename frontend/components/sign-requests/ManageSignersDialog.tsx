@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useDestructiveConfirmation } from '../providers/destructive-confirmation-provider';
 
 interface Signer {
@@ -327,15 +328,10 @@ export function ManageSignersDialog({
                     </div>
                     <div className="truncate text-xs text-gray-500">{signer.email}</div>
                     <div className="mt-2">
-                      <select
-                        value={signer.role || 'signer'}
-                        onChange={(event) => handleRoleChange(signer.id, event.target.value)}
-                        disabled={updateSignerMutation.isPending}
-                        className="rounded border bg-white px-2 py-1 text-xs outline-none hover:border-blue-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                      >
-                        <option value="signer">Người ký</option>
-                        <option value="approver">Người phê duyệt</option>
-                      </select>
+                      <Select value={signer.role || 'signer'} onValueChange={(role) => handleRoleChange(signer.id, role)} disabled={updateSignerMutation.isPending}>
+                        <SelectTrigger className="h-8 w-40 bg-white text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="signer">Người ký</SelectItem><SelectItem value="approver">Người phê duyệt</SelectItem></SelectContent>
+                      </Select>
                     </div>
                   </div>
 
@@ -450,15 +446,10 @@ export function ManageSignersDialog({
 
                 <div>
                   <Label htmlFor="new-role-internal" className="text-xs">Vai trò *</Label>
-                  <select
-                    id="new-role-internal"
-                    value={newRole}
-                    onChange={(event) => setNewRole(event.target.value)}
-                    className="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none hover:border-gray-400 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  >
-                    <option value="signer">Người ký</option>
-                    <option value="approver">Người phê duyệt</option>
-                  </select>
+                  <Select value={newRole} onValueChange={setNewRole}>
+                    <SelectTrigger id="new-role-internal" className="bg-white"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="signer">Người ký</SelectItem><SelectItem value="approver">Người phê duyệt</SelectItem></SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -553,15 +544,10 @@ export function ManageSignersDialog({
 
                 <div>
                   <Label htmlFor="new-role-external" className="text-xs">Vai trò *</Label>
-                  <select
-                    id="new-role-external"
-                    value={newRole}
-                    onChange={(event) => setNewRole(event.target.value)}
-                    className="h-10 w-full rounded-md border bg-white px-3 text-sm outline-none hover:border-blue-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  >
-                    <option value="signer">Người ký</option>
-                    <option value="approver">Người phê duyệt</option>
-                  </select>
+                  <Select value={newRole} onValueChange={setNewRole}>
+                    <SelectTrigger id="new-role-external" className="bg-white"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="signer">Người ký</SelectItem><SelectItem value="approver">Người phê duyệt</SelectItem></SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>

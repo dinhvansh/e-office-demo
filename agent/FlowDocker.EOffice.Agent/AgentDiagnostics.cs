@@ -32,6 +32,13 @@ public static class AgentDiagnostics
 
     public static void WriteError(string code) => Write($"error code={SafeStage(code)}");
 
+    public static void WriteFailureDetail(string detail)
+    {
+        var safe = new string(detail.Where(character => char.IsLetterOrDigit(character) || character is ' ' or '_' or '-' or '.' or ':' or ',' or '(' or ')').ToArray());
+        if (string.IsNullOrWhiteSpace(safe)) safe = "unavailable";
+        Write($"failure_detail value={safe[..Math.Min(safe.Length, 300)]}");
+    }
+
     private static string SafeStage(string value)
     {
         var safe = new string(value.Where(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-').ToArray());

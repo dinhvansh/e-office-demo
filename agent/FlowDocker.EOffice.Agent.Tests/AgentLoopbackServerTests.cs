@@ -102,7 +102,7 @@ public class AgentLoopbackServerTests
             source);
         Assert.Matches(
             new Regex(
-                @"</GroupBox>\s*<StackPanel Grid.Row=""4""",
+                @"</ScrollViewer>[\s\S]*</Border>\s*</Grid>\s*<Border Grid.Row=""4""",
                 RegexOptions.CultureInvariant),
             source);
     }

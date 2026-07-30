@@ -40,8 +40,10 @@ test("UAT users: admin creates a user through the UI with organizational assignm
   await dialog.locator("#email").fill(email);
   await dialog.locator("#password").fill("UatUser1A");
   await dialog.locator("#full_name").fill(`UAT User ${suffix}`);
-  await dialog.locator("#department_id").selectOption(String(department.body.data.id));
-  await dialog.locator("#position_id").selectOption(String(position.body.data.position.id));
+  await dialog.locator("#department_id").click();
+  await page.getByRole("option", { name: department.body.data.name }).click();
+  await dialog.locator("#position_id").click();
+  await page.getByRole("option", { name: new RegExp(position.body.data.position.name) }).click();
   await dialog.getByText("User", { exact: true }).click();
   await dialog.getByRole("button", { name: "Tạo" }).click();
   await expect(page.getByText(email, { exact: true })).toBeVisible();
@@ -86,23 +88,44 @@ test("UAT users: admin creates a user through the UI with organizational assignm
   ]));
   await unionContext.close();
 
+  const documentTypes = await callApi(page, "/document-types?purpose=sign_request");
+  expect(documentTypes.status).toBe(200);
+  const digitalDocumentType = documentTypes.body.data.find(
+    (item: { require_approval: boolean; require_digital_signing: boolean }) =>
+      item.require_digital_signing && !item.require_approval,
+  );
+  expect(digitalDocumentType).toBeTruthy();
   const workflowDocument = await callApi(page, "/documents", {
     method: "POST",
-    body: JSON.stringify({ file_name: `user-reference-${suffix}.txt`, file_base64: Buffer.from(`user reference ${suffix}`).toString("base64") }),
+    body: JSON.stringify({
+      file_name: `user-reference-${suffix}.pdf`,
+      file_base64: "JVBERi0xLjQKJeLjz9MKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL1Jlc291cmNlczw8L0ZvbnQ8PC9GMSA1IDAgUj4+Pj4vTWVkaWFCb3hbMCAwIDYxMiA3OTJdL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ0Pj4Kc3RyZWFtCkJUCi9GMSA0OCBUZgoxMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjEgMCBvYmoKPDwvVHlwZS9DYXRhbG9nL1BhZ2VzIDIgMCBSPj4KZW5kb2JqCjUgMCBvYmoKPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhPj4KZW5kb2JqCnRyYWlsZXI8PC9Sb290IDEgMCBSPj4KJSVFT0YK",
+      mime_type: "application/pdf",
+      document_type_id: digitalDocumentType.id,
+      create_sign_request: true,
+      signers: [{ email, name: `UAT User ${suffix}`, order: 1, type: "manual" }],
+    }),
   });
   expect(workflowDocument.status).toBe(201);
-  const signRequest = await callApi(page, "/sign-requests", {
-    method: "POST",
-    body: JSON.stringify({ document_id: workflowDocument.body.data.document.id, title: `User reference ${suffix}`, workflow_type: "sequential", signers: [{ email, name: `UAT User ${suffix}` }] }),
-  });
-  expect(signRequest.status).toBe(201);
+  const signRequestId = workflowDocument.body.data.document.sign_request_id;
+  expect(signRequestId).toBeTruthy();
 
   const updated = await callApi(page, `/users/${created.id}`, {
     method: "PUT",
     body: JSON.stringify({ full_name: `UAT User Updated ${suffix}`, status: "inactive" }),
   });
-  expect(updated.status).toBe(200);
-  expect(updated.body.data).toMatchObject({ full_name: `UAT User Updated ${suffix}`, status: "inactive" });
+  expect(updated.status).toBe(400);
+  expect(updated.body.error?.message ?? updated.body.error).toContain("Reassign pending approval and signing tasks");
+  expect((await callApi(page, `/sign-requests/${signRequestId}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ reason: "UAT cleanup before user deactivation" }),
+  })).status).toBe(200);
+  const deactivated = await callApi(page, `/users/${created.id}`, {
+    method: "PUT",
+    body: JSON.stringify({ full_name: `UAT User Updated ${suffix}`, status: "inactive" }),
+  });
+  expect(deactivated.status).toBe(200);
+  expect(deactivated.body.data).toMatchObject({ full_name: `UAT User Updated ${suffix}`, status: "inactive" });
   const reactivated = await callApi(page, `/users/${created.id}`, { method: "PUT", body: JSON.stringify({ status: "active" }) });
   expect(reactivated.status).toBe(200);
   expect(reactivated.body.data.status).toBe("active");
@@ -125,10 +148,5 @@ test("UAT users: admin creates a user through the UI with organizational assignm
   expect(referencedDepartmentDeletion.body.error).toMatchObject({ code: "DEPARTMENT_HAS_USERS" });
   const deleted = await callApi(page, `/users/${created.id}`, { method: "DELETE" });
   expect(deleted.status).toBe(400);
-  expect((await callApi(page, `/sign-requests/${signRequest.body.data.sign_request.id}`, { method: "DELETE" })).status).toBe(200);
-  expect((await callApi(page, `/users/${created.id}`, { method: "DELETE" })).status).toBe(200);
-  expect((await callApi(page, `/roles/${roleA.body.data.id}`, { method: "DELETE" })).status).toBe(200);
-  expect((await callApi(page, `/roles/${roleB.body.data.id}`, { method: "DELETE" })).status).toBe(200);
-  expect((await callApi(page, `/departments/${department.body.data.id}`, { method: "DELETE" })).status).toBe(200);
-  expect((await callApi(page, `/positions/${position.body.data.position.id}`, { method: "DELETE" })).status).toBe(200);
+  expect(deleted.body.error).toContain("Cannot delete user with signing assignments");
 });

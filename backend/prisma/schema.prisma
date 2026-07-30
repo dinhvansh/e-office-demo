@@ -43,6 +43,8 @@ model users {
   signature_image_path String?
   signature_type       String?
   signature_updated_at DateTime?
+  seal_image_path      String?
+  seal_updated_at      DateTime?
   department_id Int?
   manager_id    Int?       // Quản lý trực tiếp
   position_id   Int?       // Chức danh
@@ -561,6 +563,7 @@ model sign_request_fields {
   label             String?
   placeholder       String?
   read_only         Boolean   @default(false)
+  appearance_config Json?
 
   created_at        DateTime  @default(now())
 

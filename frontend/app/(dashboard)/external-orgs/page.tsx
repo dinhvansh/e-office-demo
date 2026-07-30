@@ -137,7 +137,7 @@ export default function ExternalOrgsPage() {
     const data = {
       name: formData.get('name') as string,
       code: formData.get('code') as string,
-      category: formData.get('category') as string,
+      category: formData.get('category') === 'none' ? '' : formData.get('category') as string,
       address: formData.get('address') as string,
       phone: formData.get('phone') as string,
       email: formData.get('email') as string,
@@ -423,19 +423,15 @@ export default function ExternalOrgsPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="category">Loại</Label>
-              <select
-                id="category"
-                name="category"
-                defaultValue={editingOrg?.category || ''}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="">-- Chọn loại --</option>
+              <Select key={editingOrg?.id ?? 'new'} name="category" defaultValue={editingOrg?.category || 'none'}>
+                <SelectTrigger id="category"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                <SelectItem value="none">-- Chọn loại --</SelectItem>
                 {CATEGORIES.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </option>
+                  <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
                 ))}
-              </select>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label htmlFor="address">Địa chỉ</Label>

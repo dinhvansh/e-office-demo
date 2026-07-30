@@ -3,6 +3,7 @@ import test from 'node:test';
 import { usersRepository } from '../src/modules/users/users.repository';
 import { usersService } from '../src/modules/users/users.service';
 import { storageService } from '../src/core/storage/storage.service';
+import sharp from 'sharp';
 
 const transparentPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
@@ -95,6 +96,97 @@ test('profile media rejects unsupported image content before writing storage', a
     await assert.rejects(
       usersService.uploadAvatar(9, 5, Buffer.from('not an image').toString('base64')),
       (error: any) => error?.code === 'PROFILE_IMAGE_INVALID',
+    );
+    assert.equal(putCalled, false);
+  } finally {
+    usersRepository.findById = originalFind;
+    storageService.put = originalPut;
+  }
+});
+
+test('organization seal is sanitized into a tenant-owned PNG object', async () => {
+  const originalFind = usersRepository.findById;
+  const originalUpdate = usersRepository.update;
+  const originalPut = storageService.put;
+  const originalDelete = storageService.delete;
+  let current: any = {
+    id: 10, tenant_id: 6, avatar_url: null, signature_image_path: null,
+    seal_image_path: null, password_hash: 'secret',
+  };
+  try {
+    usersRepository.findById = async (id: number, tenantId: number | null) =>
+      id === 10 && tenantId === 6 ? { ...current } : null;
+    usersRepository.update = async (_id: number, data: any) => {
+      current = { ...current, ...data };
+      return { ...current };
+    };
+    storageService.put = async (input) => {
+      assert.match(input.key, /^storage\/6\/profiles\/10\/seal-/);
+      assert.equal(input.contentType, 'image/png');
+      return { key: input.key, sizeBytes: input.body.byteLength, contentType: input.contentType };
+    };
+    storageService.delete = async () => undefined;
+
+    const result = await usersService.uploadSeal(10, 6, transparentPng);
+    assert.equal(result.seal_image_url, '/users/profile/seal');
+    assert.equal((result as any).seal_image_path, undefined);
+    await assert.rejects(usersService.uploadSeal(10, 7, transparentPng));
+  } finally {
+    usersRepository.findById = originalFind;
+    usersRepository.update = originalUpdate;
+    storageService.put = originalPut;
+    storageService.delete = originalDelete;
+  }
+});
+
+test('signature profile accepts JPEG bytes and stores only a sanitized PNG', async () => {
+  const originalFind = usersRepository.findById;
+  const originalUpdate = usersRepository.update;
+  const originalPut = storageService.put;
+  const originalDelete = storageService.delete;
+  let storedBytes: Buffer | undefined;
+  try {
+    usersRepository.findById = async () => ({
+      id: 11, tenant_id: 8, signature_image_path: null, password_hash: 'secret',
+    } as any);
+    usersRepository.update = async (_id: number, data: any) => ({
+      id: 11, tenant_id: 8, ...data,
+    } as any);
+    storageService.put = async (input) => {
+      storedBytes = Buffer.from(input.body);
+      assert.equal(input.contentType, 'image/png');
+      return { key: input.key, sizeBytes: input.body.byteLength, contentType: input.contentType };
+    };
+    storageService.delete = async () => undefined;
+
+    const jpeg = await sharp({
+      create: { width: 4, height: 2, channels: 3, background: '#ffffff' },
+    }).jpeg().toBuffer();
+    await usersService.uploadSignature(11, 8, jpeg.toString('base64'), 'uploaded');
+    assert.equal((await sharp(storedBytes!).metadata()).format, 'png');
+  } finally {
+    usersRepository.findById = originalFind;
+    usersRepository.update = originalUpdate;
+    storageService.put = originalPut;
+    storageService.delete = originalDelete;
+  }
+});
+
+test('signature profile rejects oversized input before storage', async () => {
+  const originalFind = usersRepository.findById;
+  const originalPut = storageService.put;
+  let putCalled = false;
+  try {
+    usersRepository.findById = async () => ({
+      id: 12, tenant_id: 8, signature_image_path: null,
+    } as any);
+    storageService.put = async (input) => {
+      putCalled = true;
+      return { key: input.key, sizeBytes: input.body.byteLength };
+    };
+    await assert.rejects(
+      usersService.uploadSignature(12, 8, Buffer.alloc(1024 * 1024 + 1).toString('base64'), 'uploaded'),
+      (error: any) => error?.code === 'PROFILE_IMAGE_TOO_LARGE',
     );
     assert.equal(putCalled, false);
   } finally {

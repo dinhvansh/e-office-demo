@@ -2,6 +2,7 @@ import { signRequestFieldsRepository, CreateFieldData } from './signRequestField
 import { signRequestsRepository } from './signRequests.repository';
 import { ApiError } from '../../core/errors/api-error';
 import { authorizationService } from '../authorization/authorization.service';
+import { parseSignatureAppearance, type SignatureAppearanceConfig } from './signatureAppearance';
 
 export interface FieldInput {
   id?: number;
@@ -16,6 +17,7 @@ export interface FieldInput {
   label?: string;
   placeholder?: string;
   read_only?: boolean;
+  appearance_config?: SignatureAppearanceConfig;
 }
 
 export interface ValidationResult {
@@ -197,6 +199,24 @@ export class SignRequestFieldsService {
     tenantId: number,
     userId: number
   ): Promise<void> {
+    for (const field of fields) {
+      const width = field.widthPct ?? 0.2;
+      const height = field.heightPct ?? 0.08;
+      if (
+        field.pageIndex < 0
+        || field.xPct < 0
+        || field.yPct < 0
+        || width <= 0
+        || height <= 0
+        || field.xPct + width > 1
+        || field.yPct + height > 1
+      ) {
+        throw ApiError.badRequest('Signature field must stay within the PDF page', 'FIELD_BOUNDS_INVALID');
+      }
+      if (field.type === 'signature' && width * height > 0.5) {
+        throw ApiError.badRequest('Signature field cannot cover most of the PDF page', 'FIELD_BOUNDS_TOO_LARGE');
+      }
+    }
     // Get sign request
     const signRequest = await signRequestsRepository.findById(signRequestId, tenantId);
 
@@ -253,6 +273,7 @@ export class SignRequestFieldsService {
       label: field.label || null,
       placeholder: field.placeholder || null,
       read_only: field.read_only !== undefined ? field.read_only : false,
+      appearance_config: parseSignatureAppearance(field.appearance_config),
     }));
 
     // Bulk upsert

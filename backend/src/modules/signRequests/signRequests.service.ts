@@ -25,6 +25,7 @@ import { signRequestDraftService, type CreateDraftSignRequestInput } from "./sig
 import { signerManagementService } from "./signerManagement.service";
 import { signRequestLifecycleService } from "./signRequestLifecycle.service";
 import { internalSigningCommandService } from "./internalSigningCommand.service";
+import { DEFAULT_SIGNATURE_APPEARANCE, type SignatureAppearanceConfig } from "./signatureAppearance";
 import { documentsService } from "../documents/documents.service";
 import bcrypt from "bcrypt";
 
@@ -863,7 +864,8 @@ class SignRequestsService {
     signatureData: string | Record<string, string>,  // Support both formats
     signatureType: string,
     ipAddress: string,
-    userAgent: string
+    userAgent: string,
+    appearance: SignatureAppearanceConfig = DEFAULT_SIGNATURE_APPEARANCE,
   ) {
     // Get sign request
     const signRequest = await this.getSignRequest(signRequestId, tenantId);
@@ -946,6 +948,7 @@ class SignRequestsService {
       signatureType,
       ipAddress,
       userAgent,
+      appearance,
     });
 
     // Check if all signers have signed

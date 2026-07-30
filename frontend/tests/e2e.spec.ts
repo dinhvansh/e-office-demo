@@ -82,18 +82,39 @@ test.describe("WP Sign smoke suite", () => {
     const authHeaders = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
     const marker = `external-otp-${Date.now()}`;
     const email = `${marker}@example.test`;
+    const documentTypesResponse = await request.get(`${API_BASE}/document-types?purpose=sign_request`, {
+      headers: authHeaders,
+    });
+    expect(documentTypesResponse.ok()).toBeTruthy();
+    const documentTypes = (await documentTypesResponse.json()).data as Array<{
+      id: number;
+      require_approval: boolean;
+      require_digital_signing: boolean;
+    }>;
+    const documentTypeId = documentTypes.find((item) => item.require_digital_signing && !item.require_approval)?.id;
+    expect(documentTypeId).toBeTruthy();
     const upload = await request.post(`${API_BASE}/documents`, {
       headers: authHeaders,
-      data: { file_name: `${marker}.pdf`, file_base64: "JVBERi0xLjQKJeLjz9MKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL1Jlc291cmNlczw8L0ZvbnQ8PC9GMSA1IDAgUj4+Pj4vTWVkaWFCb3hbMCAwIDYxMiA3OTJdL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ0Pj4Kc3RyZWFtCkJUCi9GMSA0OCBUZgoxMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKNSAwIG9iago8PC9UeXBlL0ZvbnQvU3VidHlwZS9UeXBlMS9CYXNlRm9udC9IZWx2ZXRpY2E+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMjczIDAwMDAwIG4NCjAwMDAwMDAyMjQgMDAwMDAwIG4NCjAwMDAwMDAxNSAwMDAwMCBuDQowMDAwMDAwMTI1IDAwMDAwIG4NCjAwMDAwMDAzMjIgMDAwMDAwIG4NCnRyYWlsZXI8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgo0MDIKJSVFT0YK" },
+      data: {
+        file_name: `${marker}.pdf`,
+        file_base64: "JVBERi0xLjQKJeLjz9MKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL1Jlc291cmNlczw8L0ZvbnQ8PC9GMSA1IDAgUj4+Pj4vTWVkaWFCb3hbMCAwIDYxMiA3OTJdL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ0Pj4Kc3RyZWFtCkJUCi9GMSA0OCBUZgoxMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKNSAwIG9iago8PC9UeXBlL0ZvbnQvU3VidHlwZS9UeXBlMS9CYXNlRm9udC9IZWx2ZXRpY2E+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMjczIDAwMDAwIG4NCjAwMDAwMDAyMjQgMDAwMDAwIG4NCjAwMDAwMDAxNSAwMDAwMCBuDQowMDAwMDAwMTI1IDAwMDAwIG4NCjAwMDAwMDAzMjIgMDAwMDAwIG4NCnRyYWlsZXI8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgo0MDIKJSVFT0YK",
+        document_type_id: documentTypeId,
+        create_sign_request: true,
+        signers: [{ email, name: "External OTP UAT", order: 1, type: "manual" }],
+      },
     });
     expect(upload.ok()).toBeTruthy();
-    const documentId = (await upload.json()).data.document.id as number;
-    const created = await request.post(`${API_BASE}/sign-requests`, {
+    const uploadedDocument = (await upload.json()).data.document;
+    const signRequestId = uploadedDocument.sign_request_id as number;
+    const currentResponse = await request.get(`${API_BASE}/sign-requests/${signRequestId}`, { headers: authHeaders });
+    expect(currentResponse.ok()).toBeTruthy();
+    const createdSignRequest = (await currentResponse.json()).data.sign_request;
+    const signerId = createdSignRequest.signers.find((candidate: { email: string }) => candidate.email === email)?.id as number;
+    const fields = await request.post(`${API_BASE}/sign-requests/${signRequestId}/fields`, {
       headers: authHeaders,
-      data: { document_id: documentId, title: marker, workflow_type: "sequential", signers: [{ email, name: "External OTP UAT" }] },
+      data: { fields: [{ assigned_signer_id: signerId, type: 'signature', pageIndex: 0, xPct: 0.1, yPct: 0.1, widthPct: 0.25, heightPct: 0.1, required: true }] },
     });
-    expect(created.ok()).toBeTruthy();
-    const signRequestId = (await created.json()).data.sign_request.id as number;
+    expect(fields.ok()).toBeTruthy();
     const sent = await request.post(`${API_BASE}/sign-requests/${signRequestId}/send`, { headers: authHeaders });
     expect(sent.ok()).toBeTruthy();
     const sentData = await sent.json();
@@ -111,8 +132,9 @@ test.describe("WP Sign smoke suite", () => {
     expect(otp).toMatch(/^\d{6}$/);
     if (!otp) throw new Error("Expected a six-digit OTP in email content");
     await page.getByLabel(/Mã OTP/).fill(otp);
-    await page.getByRole("button", { name: /Xác thực OTP/ }).click();
-    await expect(page.locator("p.text-green-900", { hasText: "Xác thực thành công" })).toBeVisible();
+    await page.getByRole("button", { name: /Xác thực và tiếp tục/ }).click();
+    await expect(page.getByText("Đã xác thực", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tạo chữ ký" })).toBeVisible();
     const signing = await page.evaluate(async ({ signingToken, oneTimePassword }) => {
       const response = await fetch(`http://127.0.0.1:4010/public/sign/${signingToken}/sign`, {
         method: "POST",

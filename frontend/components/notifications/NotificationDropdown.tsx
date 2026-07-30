@@ -14,6 +14,7 @@ interface NotificationDropdownProps {
   onMarkAsRead: (id: number) => void;
   onMarkAllAsRead: () => void;
   onDelete: (id: number) => void;
+  onClose: () => void;
 }
 
 export function NotificationDropdown({
@@ -24,6 +25,7 @@ export function NotificationDropdown({
   onMarkAsRead,
   onMarkAllAsRead,
   onDelete,
+  onClose,
 }: NotificationDropdownProps) {
   if (loading) {
     return (
@@ -99,7 +101,7 @@ export function NotificationDropdown({
 
       {/* Footer */}
       <div className="p-3 border-t bg-gray-50">
-        <Link href="/notifications">
+        <Link href="/notifications" onClick={onClose}>
           <Button variant="ghost" size="sm" className="w-full text-sm text-blue-600 hover:text-blue-700">
             Xem tất cả thông báo
           </Button>

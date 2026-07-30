@@ -101,7 +101,7 @@ test('UX-009 create request keeps form input after failure and prevents duplicat
   let shouldFail = true;
   await page.route('http://127.0.0.1:4010/**', async (route) => {
     const url = route.request().url();
-    if (url.includes('/document-types?purpose=create')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng kiểm thử', code: 'HD', require_digital_signing: true, require_approval: false, default_workflow_id: null, allow_workflow_override: false, is_active: true }]) });
+    if (url.includes('/document-types?purpose=sign_request')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng kiểm thử', code: 'HD', require_digital_signing: true, require_approval: false, default_workflow_id: null, allow_workflow_override: false, is_active: true }]) });
     if (url.includes('/documents') && route.request().method() === 'POST') { createAttempts += 1; if (shouldFail) await new Promise(resolve => setTimeout(resolve, 500)); return route.fulfill({ status: shouldFail ? 500 : 200, contentType: 'application/json', body: JSON.stringify(shouldFail ? { error: { message: 'create internals' } } : { document: { sign_request_id: 42 } }) }); }
     if (url.includes('/document-types') || url.includes('/workflows') || url.includes('/external-orgs')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
@@ -110,9 +110,12 @@ test('UX-009 create request keeps form input after failure and prevents duplicat
   await page.locator('#file-upload').setInputFiles({ name: 'hop-dong.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: 'Hợp đồng kiểm thử (HD)' }).click();
-  for (let step = 0; step < 3; step += 1) {
-    await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
-  }
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm người ký', exact: true }).click();
+  await page.getByLabel('Email *').fill('signer@example.test');
+  await page.getByLabel('Họ tên *').fill('Người ký kiểm thử');
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   const submit = page.getByRole('button', { name: 'Tiếp tục sang editor' });
   await submit.click({ force: true });
   await expect(submit).toBeDisabled();

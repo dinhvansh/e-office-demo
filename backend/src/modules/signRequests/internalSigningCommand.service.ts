@@ -5,6 +5,7 @@ import { signingProgressService } from "./signingProgress.service";
 import { findNextWaitingSigningOrder } from "./signingOrder.policy";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { signerSigningMethod } from "./signingMethod.policy";
+import type { SignatureAppearanceConfig } from "./signatureAppearance";
 
 interface PersistInternalSignatureInput {
   signRequestId: number;
@@ -18,11 +19,12 @@ interface PersistInternalSignatureInput {
   signatureType: string;
   ipAddress: string;
   userAgent: string;
+  appearance: SignatureAppearanceConfig;
 }
 
 class InternalSigningCommandService {
   async persistSignature(input: PersistInternalSignatureInput) {
-    const { signRequestId, tenantId, userId, signer, signRequest, completionConfig, signatureData, finalSignatureData, signatureType, ipAddress, userAgent } = input;
+    const { signRequestId, tenantId, userId, signer, signRequest, completionConfig, signatureData, finalSignatureData, signatureType, ipAddress, userAgent, appearance } = input;
     await prisma.$transaction(async (tx) => {
       if (signerSigningMethod(input.signer.signing_method) !== "electronic") {
         throw ApiError.conflict("This workflow task requires USB Token signing", "SIGNING_METHOD_MISMATCH");
@@ -32,6 +34,15 @@ class InternalSigningCommandService {
         data: { status: "signed", signing_method: "electronic", signed_at: new Date(), signature_data: finalSignatureData, signature_type: signatureType, ip_address: ipAddress, user_agent: userAgent, ...(typeof signatureData === "object" ? { position_data: signatureData as Prisma.InputJsonValue } : {}) },
       });
       if (signed.count !== 1) throw ApiError.conflict("Signer is no longer active", "CONCURRENT_MODIFICATION");
+
+      await tx.sign_request_fields.updateMany({
+        where: {
+          sign_request_id: signRequestId,
+          assigned_signer_id: signer.id,
+          type: "signature",
+        },
+        data: { appearance_config: appearance as Prisma.InputJsonValue },
+      });
 
       let transactionSigners = await tx.signers.findMany({ where: { sign_request_id: signRequestId } });
       if (signer.signing_order) {

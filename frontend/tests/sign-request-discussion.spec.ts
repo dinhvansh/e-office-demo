@@ -12,7 +12,42 @@ test('Document flow exposes the discussion target used by comment notifications'
   const token = (await login.json()).data.tokens.accessToken as string;
   const requests = await request.get(`${apiBase}/sign-requests`, { headers: { Authorization: `Bearer ${token}` } });
   expect(requests.ok()).toBeTruthy();
-  const signRequest = (await requests.json()).data.sign_requests[0] as { document?: { id?: number } } | undefined;
+  const signRequests = (await requests.json()).data.sign_requests as Array<{
+    status?: string;
+    document?: { id?: number; status?: string; sign_request_id?: number | null };
+  }>;
+  let signRequest = signRequests.find((candidate) =>
+    candidate.document?.id
+    && candidate.document.sign_request_id
+    && !['completed', 'cancelled', 'archived'].includes(candidate.status ?? '')
+    && !['completed', 'cancelled', 'archived'].includes(candidate.document?.status ?? ''),
+  );
+  if (!signRequest) {
+    const documentTypes = await request.get(`${apiBase}/document-types?purpose=sign_request`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(documentTypes.ok()).toBeTruthy();
+    const digitalType = (await documentTypes.json()).data.find(
+      (item: { require_digital_signing: boolean; require_approval: boolean }) =>
+        item.require_digital_signing && !item.require_approval,
+    );
+    expect(digitalType).toBeTruthy();
+    const created = await request.post(`${apiBase}/documents`, {
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      data: {
+        title: `Discussion ${Date.now()}`,
+        document_type_id: digitalType.id,
+        file_name: "discussion.pdf",
+        file_base64: "JVBERi0xLjQKJeLjz9MKMyAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbXSAwIFI+L0NvdW50IDA+PgplbmRvYmoKJSVFT0YK",
+        mime_type: "application/pdf",
+        create_sign_request: true,
+        signers: [{ email, name: "Discussion owner", order: 1, type: "manual" }],
+      },
+    });
+    expect(created.ok()).toBeTruthy();
+    const document = (await created.json()).data.document;
+    signRequest = { status: "draft", document: { id: document.id, status: document.status, sign_request_id: document.sign_request_id } };
+  }
   expect(signRequest?.document?.id).toBeTruthy();
 
   await page.goto('/login');

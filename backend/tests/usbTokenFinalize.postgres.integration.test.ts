@@ -8,6 +8,7 @@ import { storageService } from "../src/core/storage/storage.service";
 import { padesValidationService, type PadesValidationReport } from "../src/modules/signRequests/padesValidation.service";
 import { usbTokenSigningFinalizeService } from "../src/modules/signRequests/usbTokenSigningFinalize.service";
 import { usbTokenSigningSessionService } from "../src/modules/signRequests/usbTokenSigningSession.service";
+import { DEFAULT_SIGNATURE_APPEARANCE } from "../src/modules/signRequests/signatureAppearance";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 const hash = (bytes: Buffer) => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -92,8 +93,8 @@ test("USB Token finalization PostgreSQL concurrency and idempotency", { skip: !e
     const signer = await prisma.signers.create({ data: { sign_request_id: request.id, user_id: user.id, email: user.email, name: user.full_name, signing_order: 1, is_internal: true, status: "pending", signing_method: "usb_token" } });
     await prisma.sign_request_fields.create({ data: { sign_request_id: request.id, document_id: document.id, assigned_signer_id: signer.id, type: "signature", page: 1, x: 0.1, y: 0.1, width: 0.3, height: 0.1 } });
     try {
-      const first = await usbTokenSigningSessionService.create({ signRequestId: request.id, tenantId: tenant.id, userId: user.id, appearance: {} });
-      const resumed = await usbTokenSigningSessionService.create({ signRequestId: request.id, tenantId: tenant.id, userId: user.id, appearance: {} });
+      const first = await usbTokenSigningSessionService.create({ signRequestId: request.id, tenantId: tenant.id, userId: user.id, appearance: DEFAULT_SIGNATURE_APPEARANCE });
+      const resumed = await usbTokenSigningSessionService.create({ signRequestId: request.id, tenantId: tenant.id, userId: user.id, appearance: DEFAULT_SIGNATURE_APPEARANCE });
       assert.equal(resumed.session.id, first.session.id);
       assert.equal(resumed.reused, true);
       assert.ok(first.activationToken);

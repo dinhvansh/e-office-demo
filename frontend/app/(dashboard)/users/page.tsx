@@ -17,6 +17,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { toast } from 'sonner';
 import { ApproveRejectDialog } from '@/components/users/ApproveRejectDialog';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface User {
   id: number;
@@ -214,17 +215,10 @@ export default function UsersPage() {
               className="pl-10"
             />
           </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-4 py-2 border border-input rounded-md bg-background focus:ring-2 focus:ring-ring"
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="active">Hoạt động</option>
-            <option value="inactive">Không hoạt động</option>
-            <option value="pending">Chờ duyệt</option>
-            <option value="rejected">Đã từ chối</option>
-          </select>
+          <Select value={statusFilter || 'all'} onValueChange={(value) => setStatusFilter(value === 'all' ? '' : value)}>
+            <SelectTrigger className="w-52"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">Tất cả trạng thái</SelectItem><SelectItem value="active">Hoạt động</SelectItem><SelectItem value="inactive">Không hoạt động</SelectItem><SelectItem value="pending">Chờ duyệt</SelectItem><SelectItem value="rejected">Đã từ chối</SelectItem></SelectContent>
+          </Select>
         </div>
       </Card>
 
@@ -534,38 +528,26 @@ export default function UsersPage() {
 
             <div className="space-y-2">
               <Label htmlFor="department_id">Phòng ban</Label>
-              <select
-                id="department_id"
-                value={formData.department_id}
-                onChange={(e) => setFormData({ ...formData, department_id: e.target.value })}
-                className="w-full px-3 py-2 border border-input rounded-md bg-background focus:ring-2 focus:ring-ring"
-                required
-              >
-                <option value="">-- Chọn phòng ban --</option>
+              <Select value={formData.department_id || undefined} onValueChange={(department_id) => setFormData({ ...formData, department_id })} required>
+                <SelectTrigger id="department_id"><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
+                <SelectContent>
                 {departments.map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name}
-                  </option>
+                  <SelectItem key={dept.id} value={String(dept.id)}>{dept.name}</SelectItem>
                 ))}
-              </select>
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="position_id">Chức danh</Label>
-              <select
-                id="position_id"
-                value={formData.position_id}
-                onChange={(e) => setFormData({ ...formData, position_id: e.target.value })}
-                className="w-full px-3 py-2 border border-input rounded-md bg-background focus:ring-2 focus:ring-ring"
-                required
-              >
-                <option value="">-- Chọn chức danh --</option>
+              <Select value={formData.position_id || undefined} onValueChange={(position_id) => setFormData({ ...formData, position_id })} required>
+                <SelectTrigger id="position_id"><SelectValue placeholder="-- Chọn chức danh --" /></SelectTrigger>
+                <SelectContent>
                 {positions.map((pos: any) => (
-                  <option key={pos.id} value={pos.id}>
-                    {pos.name} ({pos.code})
-                  </option>
+                  <SelectItem key={pos.id} value={String(pos.id)}>{pos.name} ({pos.code})</SelectItem>
                 ))}
-              </select>
+                </SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground">
                 Chức danh công việc của nhân viên
               </p>
@@ -573,19 +555,14 @@ export default function UsersPage() {
 
             <div className="space-y-2">
               <Label htmlFor="manager_id">Quản lý trực tiếp</Label>
-              <select
-                id="manager_id"
-                value={formData.manager_id}
-                onChange={(e) => setFormData({ ...formData, manager_id: e.target.value })}
-                className="w-full px-3 py-2 border border-input rounded-md bg-background focus:ring-2 focus:ring-ring"
-              >
-                <option value="">-- Không có --</option>
+              <Select value={formData.manager_id || 'none'} onValueChange={(manager_id) => setFormData({ ...formData, manager_id: manager_id === 'none' ? '' : manager_id })}>
+                <SelectTrigger id="manager_id"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="none">-- Không có --</SelectItem>
                 {users.filter((u: User) => u.id !== editingUser?.id).map((user: User) => (
-                  <option key={user.id} value={user.id}>
-                    {user.full_name || user.email}
-                  </option>
+                  <SelectItem key={user.id} value={String(user.id)}>{user.full_name || user.email}</SelectItem>
                 ))}
-              </select>
+                </SelectContent>
+              </Select>
               <p className="text-xs text-muted-foreground">
                 Dùng cho workflow &quot;Quản lý trực tiếp&quot;
               </p>

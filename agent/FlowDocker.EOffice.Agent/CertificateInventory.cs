@@ -45,6 +45,29 @@ public sealed record RejectedCertificate(
     IReadOnlyList<string> ReasonCodes)
 {
     public string ReasonText => string.Join(" ", ReasonCodes.Select(CertificateRejectionMessage.For));
+    public string IssuerName => DistinguishedNamePart(Issuer, "CN") ?? Issuer;
+    public string ExpirySummary =>
+        $"{StatusLabel} {Validity.Split('–', StringSplitOptions.TrimEntries).LastOrDefault()}".Trim();
+    public string StatusLabel => ReasonCodes.FirstOrDefault() switch
+    {
+        CertificateRejectionCode.Expired => "Hết hạn",
+        CertificateRejectionCode.NotYetValid => "Chưa hiệu lực",
+        CertificateRejectionCode.PrivateKeyNotFound => "Thiếu khóa bí mật",
+        CertificateRejectionCode.KeyUsageInvalid => "Sai mục đích sử dụng",
+        CertificateRejectionCode.DevelopmentCertificateBlocked => "Chứng thư phát triển",
+        CertificateRejectionCode.ProviderUnavailable => "Provider không khả dụng",
+        _ => "Không hợp lệ"
+    };
+    public string ShortSerial => Compact(Serial);
+    public string ShortThumbprint => Compact(Thumbprint);
+
+    private static string? DistinguishedNamePart(string distinguishedName, string key) =>
+        distinguishedName.Split(',')
+            .Select(value => value.Trim())
+            .FirstOrDefault(value => value.StartsWith($"{key}=", StringComparison.OrdinalIgnoreCase))?[(key.Length + 1)..];
+
+    private static string Compact(string value) =>
+        value.Length <= 12 ? value : $"{value[..4]}…{value[^5..]}";
 }
 
 public static class CertificateRejectionMessage
@@ -65,6 +88,52 @@ public sealed record CertificateInventory(
     IReadOnlyList<SigningCertificate> Valid,
     IReadOnlyList<RejectedCertificate> Rejected,
     int EnumeratedCount);
+
+public sealed class CertificateInventoryLoader
+{
+    private readonly object _gate = new();
+    private readonly Func<CertificateInventory> _load;
+    private Task<CertificateInventory>? _current;
+
+    public CertificateInventoryLoader(Func<CertificateInventory> load)
+    {
+        _load = load;
+    }
+
+    public bool IsLoading
+    {
+        get
+        {
+            lock (_gate) return _current is { IsCompleted: false };
+        }
+    }
+
+    public async Task<CertificateInventory> LoadAsync(
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        Task<CertificateInventory> operation;
+        lock (_gate)
+        {
+            operation = _current ??= Task.Run(_load, CancellationToken.None);
+        }
+
+        try
+        {
+            return await operation.WaitAsync(timeout, cancellationToken);
+        }
+        finally
+        {
+            if (operation.IsCompleted)
+            {
+                lock (_gate)
+                {
+                    if (ReferenceEquals(_current, operation)) _current = null;
+                }
+            }
+        }
+    }
+}
 
 public enum BackgroundCertificateDecision
 {

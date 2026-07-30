@@ -45,15 +45,41 @@ const assertSupportedImage = async (buffer: Buffer) => {
   }
 };
 
+const sanitizeSignatureAsset = async (source: Buffer) => {
+  try {
+    const metadata = await sharp(source, { failOn: 'error', limitInputPixels: 16_000_000 }).metadata();
+    if (!metadata.format || !['jpeg', 'png'].includes(metadata.format)) {
+      throw ApiError.badRequest('Only PNG and JPEG images are supported', 'SIGNATURE_IMAGE_TYPE_UNSUPPORTED');
+    }
+    if (!metadata.width || !metadata.height || metadata.width > 4096 || metadata.height > 4096) {
+      throw ApiError.badRequest('Image dimensions exceed the allowed limit', 'SIGNATURE_IMAGE_DIMENSIONS_INVALID');
+    }
+    return sharp(source, { failOn: 'error', limitInputPixels: 16_000_000 })
+      .rotate()
+      .resize(600, 240, {
+        fit: 'contain',
+        withoutEnlargement: true,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      })
+      .png()
+      .toBuffer();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw ApiError.badRequest('Invalid image data', 'PROFILE_IMAGE_INVALID');
+  }
+};
+
 export const usersService = {
   async getProfile(userId: number, tenantId: number) {
     const user = await this.getUserById(userId, tenantId);
     const safeUser = { ...user };
     delete safeUser.signature_image_path;
+    delete safeUser.seal_image_path;
     return {
       ...safeUser,
       avatar_url: user.avatar_url ? '/users/profile/avatar' : null,
       signature_image_url: user.signature_image_path ? '/users/profile/signature' : null,
+      seal_image_url: user.seal_image_path ? '/users/profile/seal' : null,
     };
   },
 
@@ -105,12 +131,7 @@ export const usersService = {
     const existing = await usersRepository.findById(userId, tenantId);
     if (!existing) throw ApiError.notFound('User not found', 'USER_NOT_FOUND');
     const source = decodeProfileImage(imageData, 1024 * 1024);
-    await assertSupportedImage(source);
-    const output = await sharp(source).rotate().resize(600, 240, {
-      fit: 'contain',
-      withoutEnlargement: true,
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-    }).png().toBuffer();
+    const output = await sanitizeSignatureAsset(source);
     const key = `storage/${tenantId}/profiles/${userId}/signature-${randomUUID()}.png`;
     await storageService.put({ key, body: output, contentType: 'image/png' });
     try {
@@ -145,6 +166,38 @@ export const usersService = {
     const user = await usersRepository.findById(userId, tenantId);
     if (!user?.signature_image_path) throw ApiError.notFound('Signature not found', 'SIGNATURE_NOT_FOUND');
     return { bytes: await readStoredFile(storageService, user.signature_image_path), contentType: 'image/png' };
+  },
+
+  async uploadSeal(userId: number, tenantId: number, imageData: string) {
+    const existing = await usersRepository.findById(userId, tenantId);
+    if (!existing) throw ApiError.notFound('User not found', 'USER_NOT_FOUND');
+    const output = await sanitizeSignatureAsset(decodeProfileImage(imageData, 1024 * 1024));
+    const key = `storage/${tenantId}/profiles/${userId}/seal-${randomUUID()}.png`;
+    await storageService.put({ key, body: output, contentType: 'image/png' });
+    try {
+      await usersRepository.update(userId, { seal_image_path: key, seal_updated_at: new Date() });
+    } catch (error) {
+      await storageService.delete(key).catch(() => undefined);
+      throw error;
+    }
+    if (existing.seal_image_path && existing.seal_image_path !== key) {
+      await storageService.delete(existing.seal_image_path).catch(() => undefined);
+    }
+    return this.getProfile(userId, tenantId);
+  },
+
+  async deleteSeal(userId: number, tenantId: number) {
+    const existing = await usersRepository.findById(userId, tenantId);
+    if (!existing) throw ApiError.notFound('User not found', 'USER_NOT_FOUND');
+    await usersRepository.update(userId, { seal_image_path: null, seal_updated_at: null });
+    if (existing.seal_image_path) await storageService.delete(existing.seal_image_path).catch(() => undefined);
+    return this.getProfile(userId, tenantId);
+  },
+
+  async getSeal(userId: number, tenantId: number) {
+    const user = await usersRepository.findById(userId, tenantId);
+    if (!user?.seal_image_path) throw ApiError.notFound('Seal not found', 'SEAL_NOT_FOUND');
+    return { bytes: await readStoredFile(storageService, user.seal_image_path), contentType: 'image/png' };
   },
 
   validateOrganizationalFields(data: {

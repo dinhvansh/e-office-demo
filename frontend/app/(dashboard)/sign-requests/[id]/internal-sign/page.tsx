@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, PenTool, Check, FileText, XCircle } from 'lucide-react';
 import SignatureCanvas from 'react-signature-canvas';
 import InternalSigningSidebar from '@/components/signing/InternalSigningSidebar';
@@ -15,6 +16,11 @@ import { DocumentDownloadMenu } from '@/components/documents/document-download-m
 import type { SignFieldType } from '@/lib/sign-field.helper';
 import { toast } from 'sonner';
 import { UsbTokenSigningPanel } from '@/components/signing/UsbTokenSigningPanel';
+import {
+  DEFAULT_SIGNER_APPEARANCE,
+  SignatureAppearancePicker,
+  type SignatureAppearanceConfig,
+} from '@/components/signing/SignatureAppearancePicker';
 
 
 interface SignatureField {
@@ -27,6 +33,7 @@ interface SignatureField {
   widthPct: number;
   heightPct: number;
   assigned_signer_id?: number;
+  appearance_config?: SignatureAppearanceConfig;
 }
 
 interface SigningData {
@@ -84,6 +91,9 @@ export default function InternalSigningPage() {
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
   const [completedFields, setCompletedFields] = useState<number[]>([]);
   const [fieldSignatures, setFieldSignatures] = useState<Record<number, string>>({});
+  const [appearance, setAppearance] = useState<SignatureAppearanceConfig>({ ...DEFAULT_SIGNER_APPEARANCE });
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const appearanceInitialized = useRef(false);
 
   const fetchSigningData = useCallback(async (forceRefresh = false) => {
     // Guard: only fetch once unless force refresh
@@ -113,6 +123,11 @@ export default function InternalSigningPage() {
 
 
       setMyFields(fieldsForMe);
+      if (!appearanceInitialized.current) {
+        const suggestedAppearance = fieldsForMe.find((field: SignatureField) => field.type === 'signature')?.appearance_config;
+        if (suggestedAppearance) setAppearance(suggestedAppearance);
+        appearanceInitialized.current = true;
+      }
 
       // Load PDF - use signed version if available
       if (result.sign_request.document.file_path) {
@@ -197,7 +212,8 @@ export default function InternalSigningPage() {
         method: 'POST',
         body: JSON.stringify({
           field_signatures: fieldSignatures,
-          signature_type: 'drawn'
+          signature_type: 'drawn',
+          appearance,
         })
       });
       
@@ -513,7 +529,7 @@ export default function InternalSigningPage() {
                   {/* Submit Button */}
                   <div className="flex flex-col gap-2 pt-4 border-t">
                     <Button
-                      onClick={handleSubmit}
+                      onClick={() => setAppearanceOpen(true)}
                       disabled={submitting || rejecting || completedFields.length < myFields.length}
                       className="w-full bg-green-600 hover:bg-green-700"
                     >
@@ -587,6 +603,28 @@ export default function InternalSigningPage() {
                       Hủy
                     </Button>
                   </div>
+                  <Dialog open={appearanceOpen} onOpenChange={setAppearanceOpen}>
+                    <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>Chọn cách hiển thị chữ ký</DialogTitle>
+                        <DialogDescription>Chọn một mẫu đề xuất hoặc tùy chỉnh phần hiển thị trên PDF trước khi ký.</DialogDescription>
+                      </DialogHeader>
+                      <SignatureAppearancePicker
+                        value={appearance}
+                        onChange={setAppearance}
+                        signerName={mySigner.name}
+                        digital={false}
+                        disabled={submitting || rejecting}
+                      />
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setAppearanceOpen(false)}>Hủy</Button>
+                        <Button onClick={() => {
+                          setAppearanceOpen(false);
+                          void handleSubmit();
+                        }} disabled={submitting || rejecting}>Xác nhận và ký</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                   </>
                   )}
                 </div>

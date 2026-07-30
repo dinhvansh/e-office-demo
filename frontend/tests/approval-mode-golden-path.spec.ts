@@ -75,7 +75,8 @@ async function addStepInUi(page: Page, workflowName: string, stepName: string, u
   await managerDialog.getByRole('button', { name: 'Thêm bước mới' }).click();
   const stepDialog = page.getByRole('dialog', { name: 'Thêm bước phê duyệt' });
   await stepDialog.getByPlaceholder('VD: Phê duyệt cấp trưởng phòng').fill(stepName);
-  await stepDialog.locator('select').nth(2).selectOption(String(user.id));
+  await stepDialog.getByRole('combobox').nth(2).click();
+  await page.getByRole('option', { name: user.full_name || user.email }).click();
   const responsePromise = page.waitForResponse((response) =>
     response.url().includes('/workflows/') && response.url().endsWith('/steps') && response.request().method() === 'POST');
   await stepDialog.getByRole('button', { name: 'Thêm', exact: true }).click();
@@ -176,6 +177,7 @@ async function createAndSubmitDocument(
       file_name: `${title}.pdf`,
       file_base64: validPdf,
       mime_type: 'application/pdf',
+      create_sign_request: true,
     },
   });
   expect(created.response.ok()).toBeTruthy();
@@ -233,9 +235,6 @@ async function approveInUi(page: Page, approvalId: number, documentTitle: string
   await expect(page.getByText(documentTitle, { exact: false }).first()).toBeVisible();
   await page.goto(`/approvals/${approvalId}`);
   await page.getByRole('button', { name: 'Phê duyệt' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('tab', { name: 'Gõ tên' }).click();
-  await dialog.getByRole('button', { name: /Xác nhận/ }).click();
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
   await expect(page).toHaveURL(/\/my-tasks/);
 }
@@ -289,7 +288,10 @@ test.describe.serial('Approval Mode golden path với API và PostgreSQL thật'
     approvals = await documentApprovals(request, adminToken, documentId);
     expect(approvals.map((item) => item.action)).toEqual(['approved', 'approved']);
     expect(await workflowInstance(request, adminToken, documentId)).toBeNull();
-    expect(await documentStatus(request, adminToken, documentId)).toBe('completed');
+    await expect.poll(
+      () => documentStatus(request, adminToken, documentId),
+      { timeout: 30_000 },
+    ).toBe('completed');
   });
 
   test('Parallel: simultaneous My Tasks, own-assignment authorization và single completion', async ({ browser, page, request }) => {
@@ -334,7 +336,10 @@ test.describe.serial('Approval Mode golden path với API và PostgreSQL thật'
     approvals = await documentApprovals(request, adminToken, documentId);
     expect(approvals.map((item) => item.action)).toEqual(['approved', 'approved']);
     expect(await workflowInstance(request, adminToken, documentId)).toBeNull();
-    expect(await documentStatus(request, adminToken, documentId)).toBe('completed');
+    await expect.poll(
+      () => documentStatus(request, adminToken, documentId),
+      { timeout: 30_000 },
+    ).toBe('completed');
     expect(await approvalNotifications(request, tokenA, title)).toHaveLength(1);
     expect(await approvalNotifications(request, tokenB, title)).toHaveLength(1);
   });

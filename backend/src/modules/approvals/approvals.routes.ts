@@ -50,50 +50,42 @@ router.post(
 // Approval actions
 router.get(
   '/:id/comments',
-  requirePermission('approvals', 'read'),
   asyncHandler(approvalsController.listComments)
 );
 
 router.post(
   '/:id/comments',
-  requirePermission('approvals', 'update'),
   asyncHandler(approvalsController.addComment)
 );
 
 router.post(
   '/:id/approve',
-  requirePermission('approvals', 'update'),
   asyncHandler(approvalsController.approve)
 );
 
 router.post(
   '/:id/reject',
-  requirePermission('approvals', 'update'),
   asyncHandler(approvalsController.reject)
 );
 
 router.post(
   '/:id/request-info',
-  requirePermission('approvals', 'update'),
   asyncHandler(approvalsController.requestInfo)
 );
 
 router.get(
   '/:id/document/view',
-  requirePermission('approvals', 'read'),
   asyncHandler(approvalsController.viewDocument)
 );
 
 router.get(
   '/:id/document/download',
-  requirePermission('approvals', 'read'),
   asyncHandler(approvalsController.downloadDocument)
 );
 
 // Get approval by ID (MUST be last among GET routes)
 router.get(
   '/:id',
-  requirePermission('approvals', 'read'),
   asyncHandler(approvalsController.getById)
 );
 

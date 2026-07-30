@@ -21,6 +21,12 @@ public class InstallerScriptTests
         Assert.Contains("Excludes: \"*.pdb\"", InstallerScript());
 
     [Fact]
+    public void InstallerUsesTheFlowDockerApplicationIcon() =>
+        Assert.Contains(
+            "SetupIconFile=..\\FlowDocker.EOffice.Agent\\Assets\\flowdocker-agent.ico",
+            InstallerScript());
+
+    [Fact]
     public void BackgroundSigningHotfixHasAnUpgradeVersion() =>
         Assert.Contains("#define AppVersion \"0.2.1\"", InstallerScript());
 

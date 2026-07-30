@@ -15,6 +15,13 @@ public class AgentFailureTests
     [InlineData("Token is locked", "TOKEN_LOCKED")]
     [InlineData("Provider timed out", "MIDDLEWARE_TIMEOUT")]
     [InlineData("session_expired", "SESSION_EXPIRED")]
+    [InlineData("RESULT_UPLOAD_FAILED", "RESULT_UPLOAD_FAILED")]
+    [InlineData("Upload kết quả thất bại: 503", "RESULT_UPLOAD_FAILED")]
+    [InlineData("CERTIFICATE_NOT_FOUND", "CERTIFICATE_NOT_FOUND")]
+    [InlineData("CERTIFICATE_EXPIRED", "CERTIFICATE_EXPIRED")]
+    [InlineData("PRIVATE_KEY_NOT_FOUND", "PRIVATE_KEY_NOT_FOUND")]
+    [InlineData("KEY_USAGE_INVALID", "KEY_USAGE_INVALID")]
+    [InlineData("PROVIDER_UNAVAILABLE", "PROVIDER_UNAVAILABLE")]
     public void MapsProviderMessagesToBackendFailureTaxonomy(string message, string expected) =>
         Assert.Equal(expected, AgentFailure.CodeFor(new InvalidOperationException(message)));
 

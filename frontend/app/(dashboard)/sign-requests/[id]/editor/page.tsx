@@ -26,7 +26,32 @@ interface Field {
   placeholder?: string;
   assigned_signer_id?: number | null;
   signer_name?: string;
+  appearance_config?: SignatureAppearanceConfig;
 }
+
+interface SignatureAppearanceConfig {
+  appearanceType: 'TEXT_ONLY' | 'IMAGE_ONLY' | 'IMAGE_AND_TEXT' | 'INVISIBLE';
+  useSignerImage: boolean;
+  useSeal: boolean;
+  showSignerName: boolean;
+  showPosition: boolean;
+  showSigningTime: boolean;
+  showIssuer: boolean;
+  customLabel: string | null;
+  layout: 'AUTO' | 'LEFT_IMAGE_RIGHT_TEXT' | 'TOP_IMAGE_BOTTOM_TEXT';
+}
+
+const DEFAULT_APPEARANCE: SignatureAppearanceConfig = {
+  appearanceType: 'IMAGE_AND_TEXT',
+  useSignerImage: true,
+  useSeal: false,
+  showSignerName: true,
+  showPosition: true,
+  showSigningTime: true,
+  showIssuer: true,
+  customLabel: null,
+  layout: 'AUTO',
+};
 
 interface Signer {
   id: number;
@@ -424,6 +449,7 @@ export default function SignRequestEditorPage() {
                           placeholder: getDefaultFieldPlaceholder(selectedFieldType),
                           label: getDefaultFieldLabel(selectedFieldType),
                           assigned_signer_id: selectedSigner,
+                          appearance_config: selectedFieldType === 'signature' ? { ...DEFAULT_APPEARANCE } : undefined,
                         };
                         setFields((currentFields) => [...currentFields, newField]);
                         toast.success('Đã thêm vị trí');
@@ -457,7 +483,8 @@ export default function SignRequestEditorPage() {
                   {fields.map((field, index) => {
                     const signer = signers.find((item) => item.id === field.assigned_signer_id);
                     return (
-                      <div key={index} className="flex flex-col gap-3 rounded-lg border bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div key={index} className="rounded-lg border bg-slate-50 p-3">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0">
                           <div className="text-sm font-medium">{getResolvedFieldLabel(field)}</div>
                           <div className="mt-1 text-xs text-slate-500">
@@ -467,6 +494,12 @@ export default function SignRequestEditorPage() {
                         <Button variant="ghost" size="sm" onClick={() => handleDeleteField(index)} disabled={isReadOnly} className="w-full sm:w-auto">
                           Xóa
                         </Button>
+                        </div>
+                        {field.type === 'signature' ? (
+                          <p className="mt-3 border-t pt-3 text-xs text-slate-500">
+                            Người ký sẽ chọn mẫu và cách hiển thị chữ ký khi thực hiện ký.
+                          </p>
+                        ) : null}
                       </div>
                     );
                   })}

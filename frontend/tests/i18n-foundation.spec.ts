@@ -41,6 +41,9 @@ async function prepare(page: Page, storedLocale?: string) {
     if (url.pathname.endsWith("/workflows")) {
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ workflows: [] }) });
     }
+    if (url.pathname.endsWith("/document-types")) {
+      return route.fulfill({ contentType: "application/json", body: "[]" });
+    }
     if (url.pathname.endsWith("/users") || url.pathname.endsWith("/departments")) {
       return route.fulfill({ contentType: "application/json", body: "[]" });
     }
@@ -89,14 +92,14 @@ test("default vi switches to en across sidebar/archive/workflow and persists aft
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.getByRole("heading", { name: "Lưu trữ", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Khôi phục" })).toBeVisible();
-  await expect(page.locator("aside").getByText("Tổng quan", { exact: true })).toBeVisible();
+  await expect(page.locator("aside").getByText("Tổng quan", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.locator("main").getByText(/Trạng thái trước: Đã hủy/)).toBeVisible();
 
   await switchToEnglish(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Archive", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
-  await expect(page.locator("aside").getByText("Overview", { exact: true })).toBeVisible();
+  await expect(page.locator("aside").getByText("Overview", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.locator("main").getByText(/Previous status: Cancelled/)).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("esign.locale"))).toBe("en");
 
@@ -106,7 +109,7 @@ test("default vi switches to en across sidebar/archive/workflow and persists aft
   await expect(dialog.getByLabel("Approval mode")).toContainText("Sequential approval");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator("aside").getByText("Overview", { exact: true })).toBeVisible();
+  await expect(page.locator("aside").getByText("Overview", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("invalid persisted locale falls back to vi", async ({ page }) => {

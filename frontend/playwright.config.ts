@@ -10,6 +10,9 @@ const browserChannel = process.env.PLAYWRIGHT_BROWSER_CHANNEL || undefined;
 
 export default defineConfig({
   testDir: "./tests",
+  // UX-011 intentionally runs against a server with missing runtime config.
+  // Use playwright.ux011.config.ts instead of the configured integration stack.
+  testIgnore: "ux011-config-guard.spec.ts",
   timeout: 60_000,
   expect: {
     timeout: 5_000,

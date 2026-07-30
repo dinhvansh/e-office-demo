@@ -23,6 +23,10 @@ out/
 backend/dss-validator/target/
 *.tsbuildinfo
 
+# Agent release artifacts are built locally or published as release assets, never source-controlled.
+agent/publish/
+agent/artifacts/
+
 # Logs
 *.log
 npm-debug.log*

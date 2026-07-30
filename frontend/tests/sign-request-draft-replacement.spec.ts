@@ -22,27 +22,28 @@ test.describe('Sign-request replacement draft', () => {
     expect(login.ok()).toBeTruthy();
     const token = (await login.json()).data.tokens.accessToken as string;
     const me = (await api(request, '/auth/me', token)).body.data.user as { email: string; full_name?: string };
-    const types = (await api(request, '/document-types?purpose=create', token)).body.data as Array<{ id: number; require_approval: boolean }>;
-    const typeId = types.find((item) => !item.require_approval)?.id;
+    const types = (await api(request, '/document-types?purpose=sign_request', token)).body.data as Array<{ id: number; require_approval: boolean; require_digital_signing: boolean }>;
+    const typeId = types.find((item) => item.require_digital_signing && !item.require_approval)?.id;
     expect(typeId).toBeTruthy();
 
     const document = await api(request, '/documents', token, {
       title: `Replacement draft ${Date.now()}`,
       document_type_id: typeId,
+      create_sign_request: true,
+      signers: [{ email: me.email, name: me.full_name || me.email, order: 1, type: 'manual' }],
       file_name: 'replacement-draft.pdf',
       file_base64: validPdf,
       mime_type: 'application/pdf',
     });
     expect(document.response.ok()).toBeTruthy();
-    const documentId = document.body.data.document.id as number;
-    const created = await api(request, '/sign-requests', token, {
-      document_id: documentId,
-      title: `Replacement draft ${Date.now()}`,
-      workflow_type: 'sequential',
-      signers: [{ email: me.email, name: me.full_name || me.email, role: 'signer', signing_order: 1 }],
+    const signRequestId = document.body.data.document.sign_request_id as number;
+    const current = await api(request, `/sign-requests/${signRequestId}`, token);
+    expect(current.response.ok()).toBeTruthy();
+    const signerId = current.body.data.sign_request.signers[0].id as number;
+    const fields = await api(request, `/sign-requests/${signRequestId}/fields`, token, {
+      fields: [{ assigned_signer_id: signerId, type: 'signature', pageIndex: 0, xPct: 0.1, yPct: 0.1, widthPct: 0.25, heightPct: 0.1, required: true }],
     });
-    expect(created.response.ok()).toBeTruthy();
-    const signRequestId = created.body.data.sign_request.id as number;
+    expect(fields.response.ok()).toBeTruthy();
     expect((await api(request, `/sign-requests/${signRequestId}/send`, token, {})).response.ok()).toBeTruthy();
 
     await page.goto('/login');
@@ -65,24 +66,19 @@ test.describe('Sign-request replacement draft', () => {
     expect(login.ok()).toBeTruthy();
     const token = (await login.json()).data.tokens.accessToken as string;
     const me = (await api(request, '/auth/me', token)).body.data.user as { email: string; full_name?: string };
-    const types = (await api(request, '/document-types?purpose=create', token)).body.data as Array<{ id: number; require_approval: boolean }>;
-    const typeId = types.find((item) => !item.require_approval)?.id;
+    const types = (await api(request, '/document-types?purpose=sign_request', token)).body.data as Array<{ id: number; require_approval: boolean; require_digital_signing: boolean }>;
+    const typeId = types.find((item) => item.require_digital_signing && !item.require_approval)?.id;
     const document = await api(request, '/documents', token, {
       title: `Field delete ${Date.now()}`,
       document_type_id: typeId,
+      create_sign_request: true,
+      signers: [{ email: me.email, name: me.full_name || me.email, order: 1, type: 'manual' }],
       file_name: 'field-delete.pdf',
       file_base64: validPdf,
       mime_type: 'application/pdf',
     });
     expect(document.response.ok()).toBeTruthy();
-    const created = await api(request, '/sign-requests', token, {
-      document_id: document.body.data.document.id,
-      title: `Field delete ${Date.now()}`,
-      workflow_type: 'sequential',
-      signers: [{ email: me.email, name: me.full_name || me.email, role: 'signer', signing_order: 1 }],
-    });
-    expect(created.response.ok()).toBeTruthy();
-    const signRequestId = created.body.data.sign_request.id as number;
+    const signRequestId = document.body.data.document.sign_request_id as number;
 
     await page.goto('/login');
     await page.getByLabel('Email').fill(email!);
@@ -90,10 +86,10 @@ test.describe('Sign-request replacement draft', () => {
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
     await expect(page).toHaveURL(/\/$/);
     await page.goto(`/sign-requests/create?signRequestId=${signRequestId}`);
-    await expect(page.getByRole('heading', { name: /Người ký ngoài và thông tin bổ sung/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Người ký và thông tin bổ sung/ })).toBeVisible();
     await page.getByRole('button', { name: /Tài liệu/ }).click();
     await page.getByRole('button', { name: /Người tham gia/ }).click();
-    await expect(page.getByRole('heading', { name: /Người ký ngoài và thông tin bổ sung/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Người ký và thông tin bổ sung/ })).toBeVisible();
     await page.goto(`/sign-requests/${signRequestId}/editor`);
     await expect(page.getByText('Page 1 / 1')).toBeVisible();
     await page.locator('canvas').click({ position: { x: 180, y: 180 }, force: true });

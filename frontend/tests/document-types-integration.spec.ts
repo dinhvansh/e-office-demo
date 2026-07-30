@@ -23,74 +23,58 @@ async function authenticate(api: APIRequestContext) {
 }
 
 test.describe("Document Types + Numbering Integration", () => {
-  test("UI: Document types dropdown loads and displays correctly", async ({ page }) => {
-    // Login
+  async function login(page: import("@playwright/test").Page) {
     await page.goto("/login");
     await page.getByLabel("Email").fill(creds.email);
-    await page.getByLabel("Mật khẩu").fill(creds.password);
-    await page.getByRole("button", { name: /đăng nhập/i }).click();
-    
-    // Wait for login to complete and navigate to documents
-    await page.waitForURL(/\/(dashboard)?/, { timeout: 10000 });
+    await page.locator('input[type="password"]').fill(creds.password);
+    await page.locator('button[type="submit"]').click();
+    await expect(page).toHaveURL(/\/$/);
+  }
+
+  test("UI: Document types dropdown loads and displays correctly", async ({ page }) => {
+    await login(page);
     
     // Navigate to documents page
     await page.goto("/documents");
     await page.waitForLoadState('networkidle');
     
     // Check if document type dropdown exists
-    const dropdown = page.locator('select').first();
+    const dropdown = page.getByRole('combobox').first();
     await expect(dropdown).toBeVisible();
-    
-    // Check if dropdown has options (should have at least 8 document types + placeholder)
-    const options = await dropdown.locator('option').count();
-    expect(options).toBeGreaterThan(8); // 8 types + 1 placeholder
-    
-    // Verify placeholder text
-    const firstOption = dropdown.locator('option').first();
-    await expect(firstOption).toHaveText(/Chọn loại văn bản/i);
+    await expect(dropdown).toHaveText(/Tất cả loại văn bản/i);
+
+    await dropdown.click();
+    // The shared Select renders its placeholder in the trigger, not as an option.
+    const options = await page.getByRole('option').count();
+    expect(options).toBeGreaterThanOrEqual(8);
   });
 
   test("UI: Upload document with document type shows document number", async ({ page }) => {
-    // Login
-    await page.goto("/login");
-    await page.getByLabel("Email").fill(creds.email);
-    await page.getByLabel("Mật khẩu").fill(creds.password);
-    await page.getByRole("button", { name: /đăng nhập/i }).click();
-    
-    // Wait for login to complete and navigate to documents
-    await page.waitForURL(/\/(dashboard)?/, { timeout: 10000 });
+    await login(page);
     
     // Navigate to documents page
     await page.goto("/documents");
     await page.waitForLoadState('networkidle');
-    
+
+    // Configuration controls are intentionally revealed only after a PDF is selected.
+    const pdfBase64 = "JVBERi0xLjQKMSAwIG9iago8PAovVHlwZSAvQ2F0YWxvZwovUGFnZXMgMiAwIFIKPj4KZW5kb2JqCjIgMCBvYmoKPDwKL1R5cGUgL1BhZ2VzCi9LaWRzIFszIDAgUl0KL0NvdW50IDEKL01lZGlhQm94IFswIDAgNjEyIDc5Ml0KPj4KZW5kb2JqCjMgMCBvYmoKPDwKL1R5cGUgL1BhZ2UKL1BhcmVudCAyIDAgUgovQ29udGVudHMgNCAwIFIKPj4KZW5kb2JqCjQgMCBvYmoKPDwKL0xlbmd0aCAzMwo+PgpzdHJlYW0KQlQKL0YxIDEyIFRmCjEwMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDUKMDAwMDAwMDAwMCA2NTUzNSBmCjAwMDAwMDAwMDkgMDAwMDAgbgowMDAwMDAwMDU4IDAwMDAwIG4KMDAwMDAwMDEzNiAwMDAwMCBuCjAwMDAwMDAxOTYgMDAwMDAgbgp0cmFpbGVyCjw8Ci9TaXplIDUKL1Jvb3QgMSAwIFIKPj4Kc3RhcnR4cmVmCjI3OAolJUVPRg==";
+    const buffer = Buffer.from(pdfBase64, 'base64');
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'test.pdf',
+      mimeType: 'application/pdf',
+      buffer,
+    });
+
     // Select document type (first real option, skip placeholder)
-    const dropdown = page.locator('select').first();
-    await dropdown.selectOption({ index: 1 }); // Select first document type
-    
+    const dropdown = page.getByRole('combobox').first();
+    await dropdown.click();
+    await page.getByRole('option').first().click();
+
     // Fill file name
     await page.getByPlaceholder(/Hợp đồng đối tác/i).fill('Test Document from Playwright');
     
-    // Upload file (create a simple PDF base64)
-    const pdfBase64 = "JVBERi0xLjQKMSAwIG9iago8PAovVHlwZSAvQ2F0YWxvZwovUGFnZXMgMiAwIFIKPj4KZW5kb2JqCjIgMCBvYmoKPDwKL1R5cGUgL1BhZ2VzCi9LaWRzIFszIDAgUl0KL0NvdW50IDEKL01lZGlhQm94IFswIDAgNjEyIDc5Ml0KPj4KZW5kb2JqCjMgMCBvYmoKPDwKL1R5cGUgL1BhZ2UKL1BhcmVudCAyIDAgUgovQ29udGVudHMgNCAwIFIKPj4KZW5kb2JqCjQgMCBvYmoKPDwKL0xlbmd0aCAzMwo+PgpzdHJlYW0KQlQKL0YxIDEyIFRmCjEwMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDUKMDAwMDAwMDAwMCA2NTUzNSBmCjAwMDAwMDAwMDkgMDAwMDAgbgowMDAwMDAwMDU4IDAwMDAwIG4KMDAwMDAwMDEzNiAwMDAwMCBuCjAwMDAwMDAxOTYgMDAwMDAgbgp0cmFpbGVyCjw8Ci9TaXplIDUKL1Jvb3QgMSAwIFIKPj4Kc3RhcnR4cmVmCjI3OAolJUVPRg==";
-    
-    // Create a file from base64
-    const buffer = Buffer.from(pdfBase64, 'base64');
-    const file = new File([buffer], 'test.pdf', { type: 'application/pdf' });
-    
-    // Set file input
-    const fileInput = page.locator('input[type="file"]');
-    await fileInput.setInputFiles({
-      name: 'test.pdf',
-      mimeType: 'application/pdf',
-      buffer: buffer,
-    });
-    
     // Click upload button
     await page.getByRole('button', { name: /Tải tài liệu/i }).click();
-    
-    // Wait for upload to complete (button text changes)
-    await expect(page.getByRole('button', { name: /Tải tài liệu/i })).toBeVisible({ timeout: 10000 });
     
     // Check if document appears in table with document number
     // The document number should be in format like "001/2025" or similar

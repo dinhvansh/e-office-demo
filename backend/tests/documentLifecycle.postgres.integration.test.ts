@@ -416,7 +416,7 @@ test("Delete, Cancel and Archive lifecycle PostgreSQL integration", { skip: !ena
         documentsService.deleteDocument(document.id, fixture.tenant.id, fixture.admin.id),
         ["DOCUMENT_DELETE_DENIED", "DOCUMENT_DELETE_DENIED_STATUS"],
       );
-      await expectApiError(documentLifecycleService.archive(document, fixture.admin.id), ["DOCUMENT_ARCHIVE_DENIED_STATUS"]);
+      await expectApiError(documentLifecycleService.archive(document, fixture.admin.id), ["DOCUMENT_DISPOSAL_REASON_REQUIRED"]);
       await expectApiError(signRequestsService.deleteSignRequest(request.id, fixture.tenant.id, fixture.admin.id));
 
       const retained = await prisma.documents.findUniqueOrThrow({ where: { id: document.id } });

@@ -7,7 +7,7 @@ import { FlowTimeline } from '@/components/flow/FlowTimeline';
 import { FlowActivities } from '@/components/flow/FlowActivities';
 import SimplePDFViewer from '@/components/pdf/SimplePDFViewer';
 import { Button } from '@/components/ui/button';
-import { ArchiveX, ArrowLeft, Check, ChevronsUpDown, FileText, Download, RefreshCw, Share2, Trash2, History, UserRound, Info, XCircle } from 'lucide-react';
+import { ArchiveX, ArrowLeft, Check, ChevronsUpDown, FileText, Download, PenLine, RefreshCw, Share2, Trash2, History, UserRound, Info, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -175,6 +175,8 @@ function UserAvatar({ user }: { user: ShareUserOption }) {
   return (
     <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xs font-semibold text-primary">
       {user.avatar_url && !imageFailed ? (
+        // The authenticated avatar endpoint is dynamic and already serves a small profile thumbnail.
+        // eslint-disable-next-line @next/next/no-img-element
         <img src={user.avatar_url} alt="" className="h-full w-full object-cover" onError={() => setImageFailed(true)} />
       ) : getInitials(user.full_name, user.email) || <UserRound className="h-4 w-4" />}
     </span>
@@ -512,6 +514,16 @@ export default function DocumentFlowPage() {
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-9 px-3 text-sm"><ArrowLeft className="mr-2 h-4 w-4" />Quay lại</Button>
       <DocumentDownloadMenu documentId={Number(documentId)} documentNumber={document.document_number} originalFileName={document.original_file_name} status={document.status} signedFilePath={document.signed_file_path} archived={isArchived} />
+      {canManageSignRequest && document.status === 'draft' ? (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => router.push(`/sign-requests/${document.sign_request_id}/editor`)}
+        >
+          <PenLine className="mr-2 h-4 w-4" />
+          Thiết lập vị trí ký
+        </Button>
+      ) : null}
       {canRemind ? <Button variant="outline" size="sm" onClick={() => remindMutation.mutate()} disabled={remindMutation.isPending}><RefreshCw className={`mr-2 h-4 w-4 ${remindMutation.isPending ? 'animate-spin' : ''}`} />{remindMutation.isPending ? 'Đang nhắc...' : 'Nhắc nhở'}</Button> : null}
       {canCancel ? <Button variant="outline" size="sm" className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setCancelDialogOpen(true)} disabled={cancelMutation.isPending}><XCircle className="mr-2 h-4 w-4" />{cancelMutation.isPending ? 'Đang hủy...' : 'Hủy request'}</Button> : null}
       {canDelete ? <Button variant="destructive" size="sm" onClick={() => setDeleteConfirmOpen(true)} disabled={deleteMutation.isPending}><Trash2 className="mr-2 h-4 w-4" />{deleteMutation.isPending ? 'Đang xóa...' : 'Xóa request'}</Button> : null}

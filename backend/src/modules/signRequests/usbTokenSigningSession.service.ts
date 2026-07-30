@@ -8,17 +8,11 @@ import { storageService } from "../../core/storage/storage.service";
 import { normalizeStoredFieldBox, pctToPdfBox } from "./coordinate.helper";
 import { canSignerActInOrder } from "./signingOrder.policy";
 import { canUseUsbTokenForRequest, signerSigningMethod } from "./signingMethod.policy";
+import sharp from "sharp";
+import { parseSignatureAppearance, resolveActualAppearanceType, type SignatureAppearanceConfig } from "./signatureAppearance";
 
 const ACTIVE_STATUSES = ["issued", "activated", "uploading"];
 const SESSION_TTL_MS = 10 * 60 * 1000;
-
-export type UsbTokenAppearanceInput = {
-  signature_image_data?: string;
-  signer_name?: string;
-  signer_title?: string;
-  display_date?: string;
-  display_text?: string;
-};
 
 type CanonicalValue = null | boolean | number | string | CanonicalValue[] | { [key: string]: CanonicalValue };
 
@@ -32,28 +26,12 @@ function sha256(value: string | Uint8Array): string {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
 
-function normalizeAppearance(input: UsbTokenAppearanceInput): UsbTokenAppearanceInput {
-  const trim = (value: string | undefined, max: number) => value?.trim().slice(0, max) || undefined;
-  const image = input.signature_image_data?.trim();
-  if (image && (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=\r\n]+$/i.test(image) || Buffer.byteLength(image, "utf8") > 5 * 1024 * 1024)) {
-    throw ApiError.badRequest("Invalid signature image", "INVALID_APPEARANCE_IMAGE");
-  }
-  return {
-    ...(image ? { signature_image_data: image } : {}),
-    ...(trim(input.signer_name, 200) ? { signer_name: trim(input.signer_name, 200) } : {}),
-    ...(trim(input.signer_title, 200) ? { signer_title: trim(input.signer_title, 200) } : {}),
-    ...(trim(input.display_date, 40) ? { display_date: trim(input.display_date, 40) } : {}),
-    ...(trim(input.display_text, 1000) ? { display_text: trim(input.display_text, 1000) } : {}),
-  };
-}
-
 export class UsbTokenSigningSessionService {
-  async create(input: { signRequestId: number; tenantId: number; userId: number; appearance: UsbTokenAppearanceInput }) {
-    const appearance = normalizeAppearance(input.appearance);
+  async create(input: { signRequestId: number; tenantId: number; userId: number; appearance: SignatureAppearanceConfig }) {
     await this.expireSessions({ tenantId: input.tenantId, signRequestId: input.signRequestId, initiatedBy: input.userId });
     // Enforce the workflow snapshot before exposing even a previously-created
     // session. The browser never chooses this method.
-    const preparation = await this.prepareSession(input, appearance);
+    const preparation = await this.prepareSession(input);
     const existing = await prisma.usb_token_signing_sessions.findFirst({
       where: { tenant_id: input.tenantId, sign_request_id: input.signRequestId, initiated_by: input.userId, status: { in: ACTIVE_STATUSES } },
       orderBy: { created_at: "desc" },
@@ -173,7 +151,7 @@ export class UsbTokenSigningSessionService {
     return signer;
   }
 
-  private async prepareSession(input: { signRequestId: number; tenantId: number; userId: number }, appearance: UsbTokenAppearanceInput) {
+  private async prepareSession(input: { signRequestId: number; tenantId: number; userId: number; appearance: SignatureAppearanceConfig }) {
     const signRequest = await prisma.sign_requests.findFirst({
       where: { id: input.signRequestId, tenant_id: input.tenantId, status: { in: ["pending", "in_progress"] } },
       include: { signers: { orderBy: { signing_order: "asc" } }, document: true },
@@ -192,6 +170,7 @@ export class UsbTokenSigningSessionService {
     const fields = await prisma.sign_request_fields.findMany({ where: { sign_request_id: input.signRequestId, assigned_signer_id: signer.id, type: "signature" }, orderBy: { id: "asc" } });
     if (fields.length !== 1) throw ApiError.badRequest("USB Token signing requires exactly one assigned signature field", "USB_TOKEN_FIELD_CONFIGURATION_REQUIRED");
     const field = fields[0];
+    const appearance = await this.resolveAppearance(input.tenantId, input.userId, input.appearance);
     const sourceStorageKey = signRequest.document.signed_file_path || signRequest.document.file_path;
     if (!sourceStorageKey.toLowerCase().endsWith(".pdf")) throw ApiError.badRequest("USB Token signing is available only for PDF documents", "USB_TOKEN_PDF_REQUIRED");
     const sourceBytes = await readStoredFile(storageService, sourceStorageKey);
@@ -229,6 +208,57 @@ export class UsbTokenSigningSessionService {
       tenant_id: input.tenantId,
     };
     return { signer, document: signRequest.document, field, sourceStorageKey, sourceBytes, sourceSha256: sha256(sourceBytes), manifest, manifestSha256: sha256(canonicalize(manifest)) };
+  }
+
+  private async resolveAppearance(tenantId: number, userId: number, value: unknown) {
+    const config = parseSignatureAppearance(value);
+    const user = await prisma.users.findFirst({
+      where: { id: userId, tenant_id: tenantId },
+      include: { position: { select: { name: true } } },
+    });
+    if (!user) throw ApiError.forbidden("Signer profile is unavailable", "SIGNER_PROFILE_NOT_FOUND");
+
+    const images: Buffer[] = [];
+    const selectedKeys = [
+      config.useSignerImage ? user.signature_image_path : null,
+      config.useSeal ? user.seal_image_path : null,
+    ].filter((key): key is string => Boolean(key));
+    for (const key of selectedKeys) {
+      try {
+        if (!key.startsWith(`storage/${tenantId}/profiles/${userId}/`)) continue;
+        const source = await readStoredFile(storageService, key);
+        const metadata = await sharp(source, { failOn: "error" }).metadata();
+        if (metadata.format !== "png" || !metadata.width || !metadata.height || metadata.width > 1200 || metadata.height > 1200) continue;
+        images.push(await sharp(source).resize(600, 240, { fit: "contain", withoutEnlargement: true }).png().toBuffer());
+      } catch {
+        // A missing/corrupt optional profile image must never block signing.
+      }
+    }
+    let image: Buffer | undefined;
+    if (images.length === 1) image = images[0];
+    if (images.length > 1) {
+      image = await sharp({
+        create: { width: 1200, height: 240, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0 } },
+      }).composite([
+        { input: images[0], left: 0, top: 0 },
+        { input: images[1], left: 600, top: 0 },
+      ]).png().toBuffer();
+    }
+    const actualType = resolveActualAppearanceType(config.appearanceType, Boolean(image));
+    return {
+      appearance_type: actualType,
+      requested_appearance_type: config.appearanceType,
+      layout: config.layout,
+      label: config.customLabel || "ĐÃ KÝ SỐ",
+      show_signer_name: config.showSignerName,
+      signer_name: config.showSignerName ? (user.full_name || undefined) : undefined,
+      signer_position: config.showPosition ? (user.position?.name || undefined) : undefined,
+      show_signing_time: config.showSigningTime,
+      show_issuer: config.showIssuer,
+      ...(actualType !== "TEXT_ONLY" && actualType !== "INVISIBLE" && image
+        ? { signature_image_data: `data:image/png;base64,${image.toString("base64")}` }
+        : {}),
+    };
   }
 
   private async expireSessions(where: { tenantId: number; signRequestId: number; initiatedBy?: number; signerId?: number }) {

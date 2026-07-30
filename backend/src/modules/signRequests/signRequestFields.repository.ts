@@ -1,6 +1,7 @@
-import { sign_request_fields, sign_requests, signers } from '@prisma/client';
+import { Prisma, sign_request_fields, sign_requests, signers } from '@prisma/client';
 import { DbClient, prisma } from '../../config/prisma';
 import { normalizeStoredFieldBox } from './coordinate.helper';
+import { parseSignatureAppearance, type SignatureAppearanceConfig } from './signatureAppearance';
 
 
 export interface CreateFieldData {
@@ -17,6 +18,7 @@ export interface CreateFieldData {
   label?: string | null;
   placeholder?: string | null;
   read_only?: boolean;
+  appearance_config?: Prisma.InputJsonValue | null;
 }
 
 export interface UpdateFieldData {
@@ -31,6 +33,7 @@ export interface UpdateFieldData {
   label?: string | null;
   placeholder?: string | null;
   read_only?: boolean;
+  appearance_config?: Prisma.InputJsonValue | null;
 }
 
 export interface SignRequestFieldDto {
@@ -52,6 +55,7 @@ export interface SignRequestFieldDto {
   label?: string | null;
   placeholder?: string | null;
   read_only: boolean;
+  appearance_config: SignatureAppearanceConfig;
   created_at: Date;
   assigned_signer?: Pick<signers, 'id' | 'name' | 'email' | 'role'> | signers | null;
   sign_request?: sign_requests | null;
@@ -84,6 +88,7 @@ export class SignRequestFieldsRepository {
       label: field.label,
       placeholder: field.placeholder,
       read_only: field.read_only,
+      appearance_config: parseSignatureAppearance(field.appearance_config),
       created_at: field.created_at,
       assigned_signer: field.assigned_signer,
       sign_request: field.sign_request,

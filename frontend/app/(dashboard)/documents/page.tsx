@@ -834,21 +834,21 @@ export default function DocumentsPage() {
               />
             </div>
             <div className="sm:w-48">
-              <select
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              <Select
                 value={documentTypeFilter}
-                onChange={(e) => {
-                  setDocumentTypeFilter(e.target.value);
+                onValueChange={(documentType) => {
+                  setDocumentTypeFilter(documentType);
                   setPage(1);
                 }}
               >
-                <option value="all">Tất cả loại văn bản</option>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                <SelectItem value="all">Tất cả loại văn bản</SelectItem>
                 {documentTypesData?.map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
+                  <SelectItem key={type.id} value={String(type.id)}>{type.name}</SelectItem>
                 ))}
-              </select>
+                </SelectContent>
+              </Select>
             </div>
           </div>
           {isLoading ? (
@@ -1065,19 +1065,16 @@ export default function DocumentsPage() {
                     {/* Items per page selector */}
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-muted-foreground">Số dòng:</span>
-                      <select
-                        className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-                        value={limit}
-                        onChange={(e) => {
-                          setLimit(Number(e.target.value));
+                      <Select
+                        value={String(limit)}
+                        onValueChange={(value) => {
+                          setLimit(Number(value));
                           setPage(1); // Reset to first page
                         }}
                       >
-                        <option value={10}>10</option>
-                        <option value={20}>20</option>
-                        <option value={30}>30</option>
-                        <option value={50}>50</option>
-                      </select>
+                        <SelectTrigger className="h-8 w-20"><SelectValue /></SelectTrigger>
+                        <SelectContent>{[10, 20, 30, 50].map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
+                      </Select>
                     </div>
 
                     {/* Page navigation */}
@@ -1247,19 +1244,14 @@ export default function DocumentsPage() {
                 <Label htmlFor="approval-workflow">
                   Quy trình phê duyệt <span className="text-red-500">*</span>
                 </Label>
-                <select
-                  id="approval-workflow"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  value={selectedWorkflowForApproval || ""}
-                  onChange={(e) => setSelectedWorkflowForApproval(e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">-- Chọn quy trình --</option>
+                <Select value={selectedWorkflowForApproval ? String(selectedWorkflowForApproval) : undefined} onValueChange={(workflowId) => setSelectedWorkflowForApproval(Number(workflowId))}>
+                  <SelectTrigger id="approval-workflow"><SelectValue placeholder="-- Chọn quy trình --" /></SelectTrigger>
+                  <SelectContent>
                   {activeWorkflows.map((workflow) => (
-                    <option key={workflow.id} value={workflow.id}>
-                      {workflow.name} ({workflow.steps?.length || 0} bước)
-                    </option>
+                    <SelectItem key={workflow.id} value={String(workflow.id)}>{workflow.name} ({workflow.steps?.length || 0} bước)</SelectItem>
                   ))}
-                </select>
+                  </SelectContent>
+                </Select>
                 <p className="text-xs text-muted-foreground">
                   Văn bản sẽ được gửi đến người phê duyệt theo quy trình đã chọn
                 </p>

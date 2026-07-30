@@ -13,6 +13,7 @@ Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+SetupIconFile=..\FlowDocker.EOffice.Agent\Assets\flowdocker-agent.ico
 UninstallDisplayIcon={app}\FlowDocker.EOffice.Agent.exe
 
 [Files]

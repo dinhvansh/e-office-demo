@@ -7,6 +7,7 @@ import * as path from 'path';
 import { storageService } from '../../core/storage/storage.service';
 import { readStoredFile } from '../../core/storage/fileStorage';
 import { normalizeStoredFieldBox, pctToPdfBox } from './coordinate.helper';
+import { parseSignatureAppearance, resolveActualAppearanceType } from './signatureAppearance';
 
 type PdfFieldValue =
   | Prisma.sign_request_field_valuesGetPayload<{ include: { field: true; signer: true } }>
@@ -326,6 +327,9 @@ export class PdfGenerationService {
     const fieldHeight = pdfBox.height;
 
     if (field.type === 'signature' && typeof fieldValue.value === 'string' && fieldValue.value) {
+      const config = parseSignatureAppearance(field.appearance_config);
+      let actualType = resolveActualAppearanceType(config.appearanceType, true);
+      if (actualType === 'INVISIBLE') return;
       try {
         // Extract base64 data
         const base64Data = fieldValue.value.replace(/^data:image\/\w+;base64,/, '');
@@ -339,17 +343,70 @@ export class PdfGenerationService {
           image = await pdfDoc.embedJpg(imageBytes);
         }
 
-        // Draw image
-        page.drawImage(image, {
-          x: x + this.fieldPaddingPt,
-          y: y + this.fieldPaddingPt,
-          width: Math.max(0, fieldWidth - this.fieldPaddingPt * 2),
-          height: Math.max(0, fieldHeight - this.fieldPaddingPt * 2),
-        });
+        if (actualType !== 'TEXT_ONLY') {
+          const stackVertically = actualType === 'IMAGE_AND_TEXT'
+            && (config.layout === 'TOP_IMAGE_BOTTOM_TEXT'
+              || (config.layout === 'AUTO' && fieldHeight > fieldWidth));
+          const availableWidth = Math.max(
+            1,
+            fieldWidth * (actualType === 'IMAGE_AND_TEXT' && !stackVertically ? 0.5 : 1) - this.fieldPaddingPt * 2,
+          );
+          const availableHeight = Math.max(
+            1,
+            fieldHeight * (actualType === 'IMAGE_AND_TEXT' && stackVertically ? 0.5 : 1) - this.fieldPaddingPt * 2,
+          );
+          const scale = Math.min(availableWidth / image.width, availableHeight / image.height);
+          const imageWidth = image.width * scale;
+          const imageHeight = image.height * scale;
+          page.drawImage(image, {
+            x: x + this.fieldPaddingPt + Math.max(0, (availableWidth - imageWidth) / 2),
+            y: y + this.fieldPaddingPt
+              + (stackVertically ? fieldHeight * 0.5 : 0)
+              + Math.max(0, (availableHeight - imageHeight) / 2),
+            width: imageWidth,
+            height: imageHeight,
+          });
+        }
+        if (actualType !== 'IMAGE_ONLY') {
+          const lines = [
+            config.customLabel || 'ĐÃ XÁC NHẬN ĐIỆN TỬ',
+            config.showSignerName ? (fieldValue.signer.name || fieldValue.signer.email) : '',
+            config.showSigningTime ? `Thời gian: ${(fieldValue.signer.signed_at || new Date()).toLocaleString('vi-VN')}` : '',
+          ].filter(Boolean);
+          const stackVertically = actualType === 'IMAGE_AND_TEXT'
+            && (config.layout === 'TOP_IMAGE_BOTTOM_TEXT'
+              || (config.layout === 'AUTO' && fieldHeight > fieldWidth));
+          const textX = actualType === 'IMAGE_AND_TEXT' && !stackVertically
+            ? x + fieldWidth * 0.5
+            : x + this.fieldPaddingPt;
+          const textY = y + (stackVertically ? 0 : 0);
+          const textWidth = Math.max(1, x + fieldWidth - textX - this.fieldPaddingPt);
+          const textHeight = stackVertically ? fieldHeight * 0.5 : fieldHeight;
+          const fontSize = Math.max(5, Math.min(9, (textHeight - 4) / Math.max(lines.length * 1.3, 1)));
+          lines.slice(0, Math.max(1, Math.floor(textHeight / (fontSize * 1.3)))).forEach((line, lineIndex) => {
+            let display = line;
+            while (display.length > 1 && font.widthOfTextAtSize(display, fontSize) > textWidth) display = display.slice(0, -1);
+            page.drawText(display, {
+              x: textX,
+              y: textY + textHeight - this.fieldPaddingPt - fontSize * (lineIndex + 1) * 1.2,
+              size: fontSize,
+              font,
+              color: lineIndex === 0 ? rgb(0, 0.45, 0.25) : rgb(0.1, 0.1, 0.1),
+            });
+          });
+        }
 
         console.log(`[PDF Generation] Drew signature for ${fieldValue.signer.name} on page ${field.page}`);
       } catch (error: unknown) {
         console.error(`[PDF Generation] Failed to draw signature: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        actualType = 'TEXT_ONLY';
+        page.drawText('ĐÃ XÁC NHẬN ĐIỆN TỬ', {
+          x: x + this.fieldPaddingPt,
+          y: y + Math.max(this.fieldPaddingPt, fieldHeight / 2 - 5),
+          size: Math.min(9, Math.max(5, fieldHeight * 0.18)),
+          font,
+          color: rgb(0, 0.45, 0.25),
+        });
       }
     } else if (field.type === 'text' || field.type === 'date') {
       // Noto Sans is embedded above, so preserve Unicode text verbatim.

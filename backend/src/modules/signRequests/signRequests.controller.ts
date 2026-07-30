@@ -6,6 +6,7 @@ import { toDocumentAttachmentDTO } from "../documents/documents.dto";
 import { signRequestFieldsService } from "./signRequestFields.service";
 import { toUsbTokenSessionDTO, usbTokenSigningSessionService } from "./usbTokenSigningSession.service";
 import { usbTokenSigningFinalizeService } from "./usbTokenSigningFinalize.service";
+import { signatureAppearanceSchema } from "./signatureAppearance";
 
 const signerSchema = z.object({
   email: z.string().email(),
@@ -26,13 +27,6 @@ const createSchema = z.object({
 const idSchema = z.coerce.number().int().positive();
 const rejectInternalSchema = z.object({
   comment: z.string().trim().min(1, "Comment is required"),
-});
-const usbTokenAppearanceSchema = z.object({
-  signature_image_data: z.string().max(5 * 1024 * 1024).optional(),
-  signer_name: z.string().max(200).optional(),
-  signer_title: z.string().max(200).optional(),
-  display_date: z.string().max(40).optional(),
-  display_text: z.string().max(1000).optional(),
 });
 const draftConfigSchema = z.object({
   signers: z.array(
@@ -323,6 +317,7 @@ export class SignRequestsController {
         label: z.string().nullable().optional(),
         placeholder: z.string().nullable().optional(),
         read_only: z.boolean().optional(),
+        appearance_config: signatureAppearanceSchema.optional(),
       })
     );
     const fields = fieldsSchema.parse(req.body.fields);
@@ -341,6 +336,7 @@ export class SignRequestsController {
         label: field.label ?? undefined,
         placeholder: field.placeholder ?? undefined,
         read_only: field.read_only,
+        appearance_config: field.appearance_config,
       })),
       req.auth!.tenantId,
       req.auth!.userId,
@@ -424,7 +420,7 @@ export class SignRequestsController {
 
   createUsbTokenSession = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params.id);
-    const body = z.object({ appearance: usbTokenAppearanceSchema }).parse(req.body);
+    const body = z.object({ appearance: signatureAppearanceSchema }).strict().parse(req.body ?? {});
     const result = await usbTokenSigningSessionService.create({
       signRequestId: id,
       tenantId: req.auth!.tenantId,
@@ -491,7 +487,8 @@ export class SignRequestsController {
       signature_data: z.string().min(1).optional(),
       field_signatures: z.record(z.string()).optional(),
       signature_type: z.enum(['drawn', 'uploaded', 'typed']),
-    }).refine(data => data.signature_data || data.field_signatures, {
+      appearance: signatureAppearanceSchema,
+    }).strict().refine(data => data.signature_data || data.field_signatures, {
       message: "Either signature_data or field_signatures must be provided"
     });
     
@@ -504,7 +501,8 @@ export class SignRequestsController {
       body.signature_data || body.field_signatures!,
       body.signature_type,
       req.ip || 'unknown',
-      req.get('user-agent') || 'unknown'
+      req.get('user-agent') || 'unknown',
+      body.appearance,
     );
     
     res.json(ok(result));

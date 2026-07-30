@@ -16,6 +16,9 @@ router.delete('/profile/avatar', usersController.deleteAvatar);
 router.get('/profile/signature', usersController.getSignature);
 router.post('/profile/signature', usersController.uploadSignature);
 router.delete('/profile/signature', usersController.deleteSignature);
+router.get('/profile/seal', usersController.getSeal);
+router.post('/profile/seal', usersController.uploadSeal);
+router.delete('/profile/seal', usersController.deleteSeal);
 router.post('/change-password', usersController.changePassword);
 router.get('/directory', usersController.getDirectoryUsers);
 

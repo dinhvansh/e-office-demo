@@ -3,8 +3,8 @@ import { expect, test, type APIRequestContext, type Browser, type BrowserContext
 const apiBase = process.env.PLAYWRIGHT_API_BASE_URL;
 const adminEmail = process.env.PLAYWRIGHT_EMAIL;
 const password = process.env.PLAYWRIGHT_PASSWORD;
-const peerEmail = process.env.PLAYWRIGHT_WORKFLOW_PEER_EMAIL ?? 'workflow-peer@acme.local';
-const viewerEmail = process.env.PLAYWRIGHT_VIEWER_EMAIL ?? 'viewer.matrix@acme.local';
+const peerEmail = process.env.PLAYWRIGHT_WORKFLOW_PEER_EMAIL ?? `workflow-peer-${Date.now()}@acme.local`;
+const viewerEmail = process.env.PLAYWRIGHT_VIEWER_EMAIL ?? 'legal@acme.local';
 const pdf = 'JVBERi0xLjQKJeLjz9MKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL1Jlc291cmNlczw8L0ZvbnQ8PC9GMSA1IDAgUj4+Pj4vTWVkaWFCb3hbMCAwIDYxMiA3OTJdL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ0Pj4Kc3RyZWFtCkJUCi9GMSA0OCBUZgoxMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJvdW50IDE+PgplbmRvYmoKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKNSAwIG9iago8PC9UeXBlL0ZvbnQvU3VidHlwZS9UeXBlMS9CYXNlRm9udC9IZWx2ZXRpY2E+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMjczIDAwMDAwIG4NCjAwMDAwMDAyMjQgMDAwMDAwIG4NCjAwMDAwMDAxNSAwMDAwMCBuDQowMDAwMDAwMTI1IDAwMDAwIG4NCjAwMDAwMDAzMjIgMDAwMDAgbg0KdHJhaWxlcgo8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgo0MDIKJSVFT0YK';
 
 const validPdf = 'JVBERi0xLjQKJeLjz9MKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL1Jlc291cmNlczw8L0ZvbnQ8PC9GMSA1IDAgUj4+Pj4vTWVkaWFCb3hbMCAwIDYxMiA3OTJdL0NvbnRlbnRzIDQgMCBSPj4KZW5kb2JqCjQgMCBvYmoKPDwvTGVuZ3RoIDQ0Pj4Kc3RyZWFtCkJUCi9GMSA0OCBUZgoxMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKNSAwIG9iago8PC9UeXBlL0ZvbnQvU3VidHlwZS9UeXBlMS9CYXNlRm9udC9IZWx2ZXRpY2E+PgplbmRvYmoKeHJlZgowIDYKMDAwMDAwMDAwMCA2NTUzNSBmDQowMDAwMDAwMjczIDAwMDAwIG4NCjAwMDAwMDAyMjQgMDAwMDAwIG4NCjAwMDAwMDAxNSAwMDAwMCBuDQowMDAwMDAwMTI1IDAwMDAwIG4NCjAwMDAwMDAzMjIgMDAwMDAgbg0KdHJhaWxlcgo8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgo0MDIKJSVFT0YK';
@@ -13,6 +13,53 @@ async function token(request: APIRequestContext, email: string) {
   const response = await request.post(`${apiBase}/auth/login`, { data: { email, password } });
   expect(response.ok()).toBeTruthy();
   return (await response.json()).data.tokens.accessToken as string;
+}
+async function ensurePeerToken(request: APIRequestContext, adminToken: string) {
+  const loginResponse = await request.post(`${apiBase}/auth/login`, { data: { email: peerEmail, password } });
+  if (loginResponse.ok()) return (await loginResponse.json()).data.tokens.accessToken as string;
+
+  const roles = await api(request, '/roles', { token: adminToken });
+  const adminRole = roles.body.data.find((role: { name: string }) => role.name === 'Admin');
+  expect(adminRole).toBeTruthy();
+  const departments = await api(request, '/departments', { token: adminToken });
+  const departmentId = departments.body.data[0]?.id;
+  expect(departmentId).toBeTruthy();
+  const positions = await api(request, '/positions', { token: adminToken });
+  let positionId = positions.body.data[0]?.id;
+  if (!positionId) {
+    const createdPosition = await api(request, '/positions', {
+      method: 'POST',
+      token: adminToken,
+      data: { name: `Workflow Peer Position ${Date.now()}`, code: `WPP${Date.now().toString().slice(-6)}`, level: 1 },
+    });
+    expect(createdPosition.response.ok(), JSON.stringify(createdPosition.body)).toBeTruthy();
+    positionId = createdPosition.body.data.position.id;
+  }
+  expect(positionId).toBeTruthy();
+  const created = await api(request, '/users', {
+    method: 'POST',
+    token: adminToken,
+    data: {
+      email: peerEmail,
+      password,
+      full_name: 'Workflow Peer',
+      department_id: departmentId,
+      position_id: positionId,
+      role_ids: [adminRole.id],
+    },
+  });
+  if (!created.response.ok()) {
+    const existing = await api(request, `/users?search=${encodeURIComponent(peerEmail)}`, { token: adminToken });
+    const peer = existing.body.data.find((user: { email: string }) => user.email === peerEmail);
+    expect(peer, JSON.stringify(created.body)).toBeTruthy();
+    const updated = await api(request, `/users/${peer.id}`, {
+      method: 'PUT',
+      token: adminToken,
+      data: { password, status: 'active', role_ids: [adminRole.id] },
+    });
+    expect(updated.response.ok(), JSON.stringify(updated.body)).toBeTruthy();
+  }
+  return token(request, peerEmail);
 }
 async function login(page: Page, email: string) {
   await page.goto('/login');
@@ -44,7 +91,7 @@ async function configureAndCreate(request: APIRequestContext, label: string, app
   }
   const type = await api(request, '/document-types', { method: 'POST', token: adminToken, data: { code: `GP${Date.now().toString().slice(-7)}`, name: `${label} type`, require_numbering: true, numbering_pattern: 'GP-{SEQ}/{YEAR}', require_approval: true, require_digital_signing: true, default_workflow_id: workflowId, allow_workflow_override: false } });
   expect(type.response.status()).toBe(201);
-  const document = await api(request, '/documents', { method: 'POST', token: adminToken, data: { title: `${label} request`, document_type_id: type.body.data.id, require_digital_signing: true, file_name: `${label}.pdf`, file_base64: validPdf, mime_type: 'application/pdf' } });
+  const document = await api(request, '/documents', { method: 'POST', token: adminToken, data: { title: `${label} request`, document_type_id: type.body.data.id, require_digital_signing: true, create_sign_request: true, signers: signerUsers.map((s, index) => ({ email: s.email, name: s.name, order: index + 1, type: 'manual' })), file_name: `${label}.pdf`, file_base64: validPdf, mime_type: 'application/pdf' } });
   expect(document.response.ok()).toBeTruthy();
   const documentId = document.body.data.document.id as number;
   let signRequestId = document.body.data.document.sign_request_id as number | undefined;
@@ -59,6 +106,25 @@ async function configureAndCreate(request: APIRequestContext, label: string, app
       expect(added.response.ok()).toBeTruthy();
     }
   }
+  const configured = await api(request, `/sign-requests/${signRequestId}`, { token: adminToken });
+  const configuredSigners = configured.body.data.sign_request.signers as Array<{ id: number }>;
+  const savedFields = await api(request, `/sign-requests/${signRequestId}/fields`, {
+    method: 'POST',
+    token: adminToken,
+    data: {
+      fields: configuredSigners.map((signer, index) => ({
+        assigned_signer_id: signer.id,
+        type: 'signature',
+        pageIndex: 0,
+        xPct: 0.1,
+        yPct: 0.1 + (index * 0.12),
+        widthPct: 0.25,
+        heightPct: 0.1,
+        required: true,
+      })),
+    },
+  });
+  expect(savedFields.response.ok()).toBeTruthy();
   const sent = await api(request, `/sign-requests/${signRequestId}/send`, { method: 'POST', token: adminToken });
   expect(sent.response.ok()).toBeTruthy();
   return { adminToken, me, documentId, signRequestId: signRequestId!, typeId: type.body.data.id as number, workflowId };
@@ -67,11 +133,8 @@ async function approveInUi(page: Page, approvalId: number, evidence: string) {
   await page.goto(`/my-tasks`);
   await expect(page.getByRole('heading', { name: 'Công việc của tôi' })).toBeVisible();
   await page.goto(`/approvals/${approvalId}`);
-  await expect(page.getByRole('button', { name: 'Phê duyệt' })).toBeVisible();
-  await page.getByRole('button', { name: 'Phê duyệt' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('tab', { name: 'Gõ tên' }).click();
-  await dialog.getByRole('button', { name: /Xác nhận/ }).click();
+  await expect(page.getByRole('button', { name: 'Phê duyệt', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Phê duyệt', exact: true }).click();
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
   await expect(page).toHaveURL(/\/my-tasks/);
   await page.screenshot({ path: `../docs/qa/evidence/${evidence}`, fullPage: true });
@@ -80,9 +143,14 @@ async function signInUi(page: Page, signRequestId: number, evidence: string) {
   await page.goto('/my-tasks');
   await expect(page.getByRole('heading', { name: 'Công việc của tôi' })).toBeVisible();
   await page.goto(`/sign-requests/${signRequestId}/internal-sign`);
-  const submit = page.getByRole('button', { name: /Hoàn tất ký/ });
+  await page.getByRole('button', { name: 'Ký tại đây, bắt buộc' }).click();
+  const signatureDialog = page.getByRole('dialog');
+  await signatureDialog.getByRole('tab', { name: 'Gõ tên' }).click();
+  await signatureDialog.getByRole('button', { name: /Xác nhận/ }).click();
+  const submit = page.getByRole('button', { name: 'Ký (1/1)' });
   await expect(submit).toBeEnabled();
   await submit.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận và ký' }).click();
   await expect(page.getByText(/Đã ký thành công|Chờ ký/).first()).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `../docs/qa/evidence/${evidence}`, fullPage: true });
 }
@@ -163,7 +231,7 @@ test.describe.serial('Golden Path browser evidence', () => {
   });
 
   test('Golden Path 2: two UI approvals and sequential internal signers', async ({ browser, page, request }) => {
-    const admin = await token(request, adminEmail!); const peer = await token(request, peerEmail);
+    const admin = await token(request, adminEmail!); const peer = await ensurePeerToken(request, admin);
     const adminMe = (await api(request, '/auth/me', { token: admin })).body.data.user;
     const peerMe = (await api(request, '/auth/me', { token: peer })).body.data.user;
     const fixture = await configureAndCreate(request, `GP2 ${Date.now()}`, [adminMe.id, peerMe.id], [{ id: adminMe.id, email: adminEmail!, name: adminMe.full_name || adminEmail! }, { id: peerMe.id, email: peerEmail, name: peerMe.full_name || peerEmail }]);

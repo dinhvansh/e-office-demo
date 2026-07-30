@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { DocumentType, DocumentTypePolicy } from '@/lib/types';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type VisibilityScope =
   | 'private'
@@ -971,22 +972,22 @@ export default function DocumentTypesPage() {
                       Việc tạo hoặc chỉnh sửa workflow được thực hiện ở màn <span className="font-medium text-slate-700">Quy trình phê duyệt</span>.
                     </p>
                     <input type="hidden" name="default_workflow_id" value={defaultWorkflowId || ''} />
-                    <select
-                      value={defaultWorkflowId || ''}
-                      onChange={(event) => {
-                        const value = event.target.value ? parseInt(event.target.value, 10) : null;
+                    <Select
+                      value={defaultWorkflowId ? String(defaultWorkflowId) : 'none'}
+                      onValueChange={(workflowId) => {
+                        const value = workflowId === 'none' ? null : parseInt(workflowId, 10);
                         setDefaultWorkflowId(value);
                         if (!value) setAllowWorkflowOverride(false);
                       }}
-                      className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                     >
-                      <option value="">-- Không gán mặc định (người dùng tự chọn/tự tạo khi lập hồ sơ) --</option>
+                      <SelectTrigger className="h-12"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                      <SelectItem value="none">-- Không gán mặc định (người dùng tự chọn/tự tạo khi lập hồ sơ) --</SelectItem>
                       {workflows.map((workflow: any) => (
-                        <option key={workflow.id} value={workflow.id}>
-                          {workflow.name} ({workflow.steps?.length || 0} bước)
-                        </option>
+                        <SelectItem key={workflow.id} value={String(workflow.id)}>{workflow.name} ({workflow.steps?.length || 0} bước)</SelectItem>
                       ))}
-                    </select>
+                      </SelectContent>
+                    </Select>
                     <p className="mt-2 text-xs text-slate-500">
                       💡 Để trống nếu loại văn bản này không khóa một luồng cố định, và người dùng sẽ tự chọn hoặc tự tạo luồng khi tạo trình ký.
                     </p>
@@ -1035,18 +1036,18 @@ export default function DocumentTypesPage() {
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <label className="block text-sm font-medium text-slate-700">Phạm vi truy cập mặc định</label>
-                    <select
+                    <Select
                       value={forcePrivateOnCreate ? 'private' : defaultVisibilityScope}
                       disabled={forcePrivateOnCreate}
-                      onChange={(event) => setDefaultVisibilityScope(event.target.value as VisibilityScope)}
-                      className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm disabled:bg-slate-100 disabled:text-slate-500 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                      onValueChange={(scope) => setDefaultVisibilityScope(scope as VisibilityScope)}
                     >
+                      <SelectTrigger className="h-12"><SelectValue /></SelectTrigger>
+                      <SelectContent>
                       {visibilityOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
+                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                       ))}
-                    </select>
+                      </SelectContent>
+                    </Select>
                     {forcePrivateOnCreate && (
                       <p className="text-xs text-amber-700">
                         Đang ghi đè về Riêng tư vì đã bật “Luôn để riêng tư khi mới tạo”.
@@ -1091,44 +1092,44 @@ export default function DocumentTypesPage() {
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">Đối tượng</label>
-                  <select
+                  <Select
                     value={aclTemplateForm.subject_type}
-                    onChange={(event) =>
+                    onValueChange={(subjectType) =>
                       setAclTemplateForm((current) => ({
                         ...current,
-                        subject_type: event.target.value as AclSubjectType,
+                        subject_type: subjectType as AclSubjectType,
                         subject_id: '',
                         scope_department_id: '',
                       }))
                     }
-                    className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   >
+                    <SelectTrigger className="h-12"><SelectValue /></SelectTrigger>
+                    <SelectContent>
                     {aclSubjectOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">Phạm vi</label>
-                  <select
+                  <Select
                     value={aclTemplateForm.scope}
-                    onChange={(event) =>
+                    onValueChange={(scope) =>
                       setAclTemplateForm((current) => ({
                         ...current,
-                        scope: event.target.value as AclScope,
+                        scope: scope as AclScope,
                       }))
                     }
-                    className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   >
+                    <SelectTrigger className="h-12"><SelectValue /></SelectTrigger>
+                    <SelectContent>
                     {aclScopeOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
+                      <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
@@ -1159,54 +1160,42 @@ export default function DocumentTypesPage() {
               {aclTemplateForm.subject_type === 'specific_user' && (
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">Người dùng cụ thể</label>
-                  <select
-                    value={aclTemplateForm.subject_id}
-                    onChange={(event) => setAclTemplateForm((current) => ({ ...current, subject_id: event.target.value }))}
-                    className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="">-- Chọn người dùng --</option>
+                  <Select value={aclTemplateForm.subject_id || undefined} onValueChange={(subject_id) => setAclTemplateForm((current) => ({ ...current, subject_id }))}>
+                    <SelectTrigger className="h-12"><SelectValue placeholder="-- Chọn người dùng --" /></SelectTrigger>
+                    <SelectContent>
                     {permissionUsers.map((user: any) => (
-                      <option key={user.id} value={user.id}>
-                        {user.full_name || user.email}
-                      </option>
+                      <SelectItem key={user.id} value={String(user.id)}>{user.full_name || user.email}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
 
               {aclTemplateForm.subject_type === 'specific_department' && (
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">Phòng ban cụ thể</label>
-                  <select
-                    value={aclTemplateForm.subject_id}
-                    onChange={(event) => setAclTemplateForm((current) => ({ ...current, subject_id: event.target.value }))}
-                    className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="">-- Chọn phòng ban --</option>
+                  <Select value={aclTemplateForm.subject_id || undefined} onValueChange={(subject_id) => setAclTemplateForm((current) => ({ ...current, subject_id }))}>
+                    <SelectTrigger className="h-12"><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
+                    <SelectContent>
                     {permissionDepartments.map((department: any) => (
-                      <option key={department.id} value={department.id}>
-                        {department.name}
-                      </option>
+                      <SelectItem key={department.id} value={String(department.id)}>{department.name}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
 
               {aclTemplateForm.subject_type === 'specific_role' && (
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">Vai trò cụ thể</label>
-                  <select
-                    value={aclTemplateForm.subject_id}
-                    onChange={(event) => setAclTemplateForm((current) => ({ ...current, subject_id: event.target.value }))}
-                    className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="">-- Chọn vai trò --</option>
+                  <Select value={aclTemplateForm.subject_id || undefined} onValueChange={(subject_id) => setAclTemplateForm((current) => ({ ...current, subject_id }))}>
+                    <SelectTrigger className="h-12"><SelectValue placeholder="-- Chọn vai trò --" /></SelectTrigger>
+                    <SelectContent>
                     {permissionRoles.map((role: any) => (
-                      <option key={role.id} value={role.id}>
-                        {role.name}
-                      </option>
+                      <SelectItem key={role.id} value={String(role.id)}>{role.name}</SelectItem>
                     ))}
-                  </select>
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
 
@@ -1334,14 +1323,10 @@ export default function DocumentTypesPage() {
                 </div>
                 <div className="space-y-2">
                   <label className="block text-sm font-medium text-slate-700">Effect</label>
-                  <select
-                    value={advancedPolicyForm.effect}
-                    onChange={(event) => setAdvancedPolicyForm((current) => ({ ...current, effect: event.target.value as 'ALLOW' | 'DENY' }))}
-                    className="h-12 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="ALLOW">ALLOW</option>
-                    <option value="DENY">DENY</option>
-                  </select>
+                  <Select value={advancedPolicyForm.effect} onValueChange={(effect) => setAdvancedPolicyForm((current) => ({ ...current, effect: effect as 'ALLOW' | 'DENY' }))}>
+                    <SelectTrigger className="h-12"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="ALLOW">ALLOW</SelectItem><SelectItem value="DENY">DENY</SelectItem></SelectContent>
+                  </Select>
                 </div>
               </div>
 

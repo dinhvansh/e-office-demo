@@ -11,6 +11,24 @@ import {
   uiStateForSession,
 } from '../lib/usb-token-signing-flow';
 
+function findNativeSelects(directory: string): string[] {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const target = path.join(directory, entry.name);
+    if (entry.isDirectory()) return findNativeSelects(target);
+    if (!/\.(tsx|jsx)$/.test(entry.name)) return [];
+    return /<(select|option)\b/.test(fs.readFileSync(target, 'utf8')) ? [target] : [];
+  });
+}
+
+test('all application dropdowns use the shared Select component', () => {
+  const sourceRoots = [
+    path.join(process.cwd(), 'app'),
+    path.join(process.cwd(), 'components'),
+  ];
+
+  expect(sourceRoots.flatMap(findNativeSelects)).toEqual([]);
+});
+
 test('USB signing states stop polling at every terminal state', () => {
   for (const status of ['imported', 'failed', 'cancelled', 'expired'])
     expect(shouldPollSession(status)).toBe(false);
@@ -42,6 +60,34 @@ test('runtime USB screen exposes one-click signing without a method selector', (
   expect(source).toContain('SUCCESS_POPUP_DURATION_MS = 1500');
   expect(source).not.toContain('sessionStorage');
   expect(source).not.toContain('flowdocker-eoffice-sign://start');
+});
+
+test('the signer chooses a structured appearance at signing time and media remains server-owned', () => {
+  const editor = fs.readFileSync(path.join(process.cwd(), 'app/(dashboard)/sign-requests/[id]/editor/page.tsx'), 'utf8');
+  const signingPage = fs.readFileSync(path.join(process.cwd(), 'app/(dashboard)/sign-requests/[id]/internal-sign/page.tsx'), 'utf8');
+  const profile = fs.readFileSync(path.join(process.cwd(), 'app/(dashboard)/profile/page.tsx'), 'utf8');
+  const usbPanel = fs.readFileSync(path.join(process.cwd(), 'components/signing/UsbTokenSigningPanel.tsx'), 'utf8');
+  const picker = fs.readFileSync(path.join(process.cwd(), 'components/signing/SignatureAppearancePicker.tsx'), 'utf8');
+
+  for (const type of ['TEXT_ONLY', 'IMAGE_ONLY', 'IMAGE_AND_TEXT', 'INVISIBLE'])
+    expect(picker).toContain(type);
+  for (const layout of ['AUTO', 'LEFT_IMAGE_RIGHT_TEXT', 'TOP_IMAGE_BOTTOM_TEXT'])
+    expect(picker).toContain(layout);
+  expect(picker).not.toContain('<select');
+  expect(picker).toContain('<SelectTrigger');
+  expect(editor).not.toContain('SignatureAppearanceEditor');
+  expect(signingPage).toContain('<SignatureAppearancePicker');
+  expect(signingPage).toContain('appearance,');
+  expect(editor).toContain('Người ký sẽ chọn mẫu và cách hiển thị chữ ký khi thực hiện ký');
+  expect(signingPage).toContain('Xác nhận và ký');
+  expect(profile).toContain('/users/profile/signature');
+  expect(profile).toContain('/users/profile/seal');
+  expect(profile).toContain("['image/png', 'image/jpeg']");
+  expect(usbPanel).toContain('body: JSON.stringify({ appearance })');
+  expect(usbPanel).toContain('Tiếp tục ký');
+  expect(usbPanel).toContain('Vẽ hoặc thay chữ ký tay');
+  expect(usbPanel).toContain("/users/profile/signature");
+  expect(usbPanel).not.toMatch(/signature_image_data|rawHtml|filePath/);
 });
 
 test('Agent-ready flow probes and starts through loopback with session reference only', async () => {
