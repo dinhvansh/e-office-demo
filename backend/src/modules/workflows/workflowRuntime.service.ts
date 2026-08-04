@@ -1,4 +1,4 @@
-import { WorkflowInstanceStepStatus, WorkflowInstanceStatus, WorkflowParticipantType, WorkflowStepType, WorkflowTaskStatus } from "@prisma/client";
+import { WorkflowAssignmentType, WorkflowInstanceStepStatus, WorkflowInstanceStatus, WorkflowParticipantType, WorkflowStepType, WorkflowTaskStatus } from "@prisma/client";
 import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { requireWorkflowStepType } from "./workflowStepType";
@@ -49,7 +49,7 @@ class WorkflowRuntimeService {
 
     const workflow = await tx.workflows.findFirst({
       where: { id: input.workflowId, tenant_id: input.tenantId, is_active: true },
-      include: { steps: { orderBy: { step_order: "asc" } } },
+      include: { steps: { orderBy: { step_order: "asc" }, include: { assignments: true } } },
     });
     if (!workflow) throw ApiError.notFound("Workflow not found", "WORKFLOW_NOT_FOUND");
     if (workflow.approval_mode !== "sequential") {
@@ -83,16 +83,46 @@ class WorkflowRuntimeService {
           orderBy: [{ signing_order: "asc" }, { id: "asc" }],
         })
       : [];
-    const reservedSignerIds = new Set<number>();
-    const stepPlans = workflow.steps.map((step) => {
+    const stepPlans: Array<{
+      step: (typeof workflow.steps)[number];
+      type: WorkflowStepType;
+      participants: Array<{
+        assignmentId: number;
+        userId: number | null;
+        external?: ExternalParticipantInput;
+        signer: (typeof existingSigners)[number] | null;
+      }>;
+    }> = [];
+    for (const step of workflow.steps) {
       const type = requireWorkflowStepType(step);
-      const userId = step.assignee_user_id ?? (step.approver_type === "user" ? step.approver_id : null);
-      let signer = null as (typeof existingSigners)[number] | null;
-      let external = input.externalParticipants?.[step.id];
+      if (step.assignments.length === 0) {
+        throw ApiError.badRequest("Workflow step has no assignment", "WORKFLOW_ASSIGNMENT_REQUIRED");
+      }
+      const resolvedUsers = new Map<number, number>();
+      let external: ExternalParticipantInput | undefined;
+      let externalAssignmentId: number | null = null;
+      for (const assignment of step.assignments) {
+        if (assignment.assignment_type === WorkflowAssignmentType.USER && assignment.user_id) resolvedUsers.set(assignment.user_id, assignment.id);
+        if (assignment.assignment_type === WorkflowAssignmentType.MANAGER) {
+          const creator = await tx.users.findFirst({ where: { id: input.userId, tenant_id: input.tenantId, status: "active" }, select: { manager_id: true } });
+          if (creator?.manager_id) resolvedUsers.set(creator.manager_id, assignment.id);
+        }
+        if (assignment.assignment_type === WorkflowAssignmentType.DEPARTMENT && assignment.department_id) {
+          const department = await tx.departments.findFirst({ where: { id: assignment.department_id, tenant_id: input.tenantId }, select: { manager_id: true } });
+          if (department?.manager_id) resolvedUsers.set(department.manager_id, assignment.id);
+        }
+        if (assignment.assignment_type === WorkflowAssignmentType.POSITION && assignment.position_id) {
+          const members = await tx.users.findMany({ where: { tenant_id: input.tenantId, position_id: assignment.position_id, status: "active" }, select: { id: true } });
+          members.forEach((member) => resolvedUsers.set(member.id, assignment.id));
+        }
+        if (assignment.assignment_type === WorkflowAssignmentType.EXTERNAL_PLACEHOLDER) {
+          externalAssignmentId = assignment.id;
+          external = input.externalParticipants?.[step.id];
+        }
+      }
       if (type === WorkflowStepType.EXTERNAL_SIGN) {
-        signer = existingSigners.find((item) => !reservedSignerIds.has(item.id) && !item.is_internal && item.signing_order === step.step_order)
-          ?? existingSigners.find((item) => !reservedSignerIds.has(item.id) && !item.is_internal)
-          ?? null;
+        const signer = existingSigners.find((item) => !item.is_internal && item.signing_order === step.step_order)
+          ?? existingSigners.find((item) => !item.is_internal) ?? null;
         if (!external && signer?.email && signer.name) {
           const positionData = signer.position_data && typeof signer.position_data === "object" ? signer.position_data as Record<string, unknown> : null;
           external = {
@@ -101,23 +131,29 @@ class WorkflowRuntimeService {
             organization: typeof positionData?.organization === "string" ? positionData.organization : undefined,
           };
         }
-      } else if (type !== WorkflowStepType.APPROVAL && userId) {
-        signer = existingSigners.find((item) => !reservedSignerIds.has(item.id) && item.is_internal && item.user_id === userId && item.signing_order === step.step_order)
-          ?? existingSigners.find((item) => !reservedSignerIds.has(item.id) && item.is_internal && item.user_id === userId)
-          ?? null;
+        if (!externalAssignmentId) throw ApiError.badRequest("External step requires an external placeholder", "EXTERNAL_ASSIGNMENT_REQUIRED");
+        stepPlans.push({ step, type, participants: [{ assignmentId: externalAssignmentId, userId: null, external, signer }] });
+        continue;
       }
-      if (signer) reservedSignerIds.add(signer.id);
-      return { step, type, userId, external, signer };
-    });
-    const userIds = [...new Set(stepPlans.flatMap((plan) => plan.userId ? [plan.userId] : []))];
+      if (resolvedUsers.size === 0) throw ApiError.badRequest("Workflow assignment resolved no active participant", "WORKFLOW_PARTICIPANT_INVALID");
+      stepPlans.push({
+        step,
+        type,
+        participants: [...resolvedUsers].map(([userId, assignmentId]) => ({
+          assignmentId,
+          userId,
+          signer: type === WorkflowStepType.APPROVAL ? null : existingSigners.find((item) => item.is_internal && item.user_id === userId && item.signing_order === step.step_order)
+            ?? existingSigners.find((item) => item.is_internal && item.user_id === userId) ?? null,
+        })),
+      });
+    }
+    const userIds = [...new Set(stepPlans.flatMap((plan) => plan.participants.flatMap((participant) => participant.userId ? [participant.userId] : [])))];
     const users = userIds.length ? await tx.users.findMany({ where: { tenant_id: input.tenantId, id: { in: userIds }, status: "active" }, select: { id: true, email: true, full_name: true } }) : [];
     const usersById = new Map(users.map((user) => [user.id, user]));
     if (users.length !== userIds.length) throw ApiError.badRequest("Workflow participant is missing or inactive", "WORKFLOW_PARTICIPANT_INVALID");
     for (const plan of stepPlans) {
-      if (plan.type !== WorkflowStepType.EXTERNAL_SIGN && !plan.userId) {
-        throw ApiError.badRequest("Workflow step has no internal participant", "WORKFLOW_PARTICIPANT_INVALID");
-      }
-      if (plan.type === WorkflowStepType.EXTERNAL_SIGN && (!plan.external?.name.trim() || !plan.external.email.trim())) {
+      const external = plan.participants[0]?.external;
+      if (plan.type === WorkflowStepType.EXTERNAL_SIGN && (!external?.name.trim() || !external.email.trim())) {
         throw ApiError.badRequest("External workflow participant is required", "EXTERNAL_PARTICIPANT_REQUIRED");
       }
       if (plan.type !== WorkflowStepType.APPROVAL && !document.sign_request_id) {
@@ -159,38 +195,40 @@ class WorkflowRuntimeService {
           activated_at: activeStep ? new Date() : null,
         },
       });
-      const external = plan.external;
-      const participant = await tx.workflow_instance_participants.create({
-        data: {
-          tenant_id: input.tenantId,
-          workflow_instance_id: instance.id,
-          workflow_instance_step_id: instanceStep.id,
-          participant_type: plan.type === WorkflowStepType.EXTERNAL_SIGN ? WorkflowParticipantType.EXTERNAL_SIGNER : WorkflowParticipantType.INTERNAL_USER,
-          user_id: plan.userId,
-          external_name: external?.name,
-          external_email: external?.email,
-          external_organization: external?.organization,
-          role_label: plan.step.step_name,
-        },
-      });
-      const task = await tx.workflow_tasks.create({
-        data: {
-          tenant_id: input.tenantId,
-          workflow_instance_id: instance.id,
-          workflow_instance_step_id: instanceStep.id,
-          workflow_instance_participant_id: participant.id,
-          status: activeStep ? WorkflowTaskStatus.ACTIVE : WorkflowTaskStatus.PENDING,
-          activated_at: activeStep ? new Date() : null,
-          due_at: plan.step.due_in_days ? new Date(Date.now() + plan.step.due_in_days * 86400000) : null,
-          sign_request_id: plan.type === WorkflowStepType.APPROVAL ? null : document.sign_request_id,
-        },
-      });
-      if (plan.type !== WorkflowStepType.APPROVAL && document.sign_request_id) {
+      for (const participantPlan of plan.participants) {
+        const external = participantPlan.external;
+        const participant = await tx.workflow_instance_participants.create({
+          data: {
+            tenant_id: input.tenantId,
+            workflow_instance_id: instance.id,
+            workflow_instance_step_id: instanceStep.id,
+            participant_type: plan.type === WorkflowStepType.EXTERNAL_SIGN ? WorkflowParticipantType.EXTERNAL_SIGNER : WorkflowParticipantType.INTERNAL_USER,
+            user_id: participantPlan.userId,
+            external_name: external?.name,
+            external_email: external?.email,
+            external_organization: external?.organization,
+            role_label: plan.step.step_name,
+            source_assignment_id: participantPlan.assignmentId,
+          },
+        });
+        const task = await tx.workflow_tasks.create({
+          data: {
+            tenant_id: input.tenantId,
+            workflow_instance_id: instance.id,
+            workflow_instance_step_id: instanceStep.id,
+            workflow_instance_participant_id: participant.id,
+            status: activeStep ? WorkflowTaskStatus.ACTIVE : WorkflowTaskStatus.PENDING,
+            activated_at: activeStep ? new Date() : null,
+            due_at: plan.step.due_in_days ? new Date(Date.now() + plan.step.due_in_days * 86400000) : null,
+            sign_request_id: plan.type === WorkflowStepType.APPROVAL ? null : document.sign_request_id,
+          },
+        });
+        if (plan.type !== WorkflowStepType.APPROVAL && document.sign_request_id) {
         const signerStatus = activeStep ? "pending" : "waiting_signing";
         const signingMethod = plan.type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic";
-        if (plan.signer) {
+        if (participantPlan.signer) {
           const bound = await tx.signers.updateMany({
-            where: { id: plan.signer.id, sign_request_id: document.sign_request_id, workflow_task_id: null },
+            where: { id: participantPlan.signer.id, sign_request_id: document.sign_request_id, workflow_task_id: null },
             data: { workflow_task_id: task.id, signing_order: plan.step.step_order, signing_method: signingMethod, status: signerStatus },
           });
           if (bound.count !== 1) throw ApiError.conflict("Signer is already bound to another workflow task", "SIGNER_TASK_ALREADY_BOUND");
@@ -209,8 +247,8 @@ class WorkflowRuntimeService {
               position_data: external.organization ? { organization: external.organization } : undefined,
             },
           });
-        } else if (plan.userId) {
-          const user = usersById.get(plan.userId)!;
+        } else if (participantPlan.userId) {
+          const user = usersById.get(participantPlan.userId)!;
           await tx.signers.create({
             data: {
               sign_request_id: document.sign_request_id,
@@ -226,8 +264,8 @@ class WorkflowRuntimeService {
             },
           });
         }
-      }
-      if (plan.type === WorkflowStepType.APPROVAL && plan.userId) {
+        }
+        if (plan.type === WorkflowStepType.APPROVAL && participantPlan.userId) {
         await tx.document_approvals.create({
           data: {
             document_id: input.documentId,
@@ -235,11 +273,12 @@ class WorkflowRuntimeService {
             workflow_step_id: plan.step.id,
             workflow_instance_id: instance.id,
             workflow_task_id: task.id,
-            approver_user_id: plan.userId,
+            approver_user_id: participantPlan.userId,
             action: activeStep ? "pending" : "waiting",
             due_date: task.due_at,
           },
         });
+        }
       }
     }
     await tx.documents.update({ where: { id: input.documentId }, data: { status: stepPlans[0].type === WorkflowStepType.APPROVAL ? "pending_approval" : "pending_signature" } });
@@ -292,6 +331,14 @@ class WorkflowRuntimeService {
       if (task.status !== WorkflowTaskStatus.ACTIVE) throw ApiError.conflict("Workflow task is not active", "WORKFLOW_TASK_NOT_ACTIVE");
       const updated = await tx.workflow_tasks.updateMany({ where: { id: taskId, tenant_id: tenantId, status: WorkflowTaskStatus.ACTIVE }, data: { status: WorkflowTaskStatus.COMPLETED, completed_at: new Date(), completion_key: completionKey } });
       if (updated.count !== 1) return tx.workflow_tasks.findUniqueOrThrow({ where: { id: taskId } });
+      await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "workflow_instance", aggregate_id: String(task.workflow_instance_id), event_type: "workflow.task.completed", payload: { taskId }, deduplication_key: `workflow-task-completed:${taskId}:${completionKey}` } });
+      const remainingTasks = await tx.workflow_tasks.count({
+        where: {
+          workflow_instance_step_id: task.workflow_instance_step_id,
+          status: { in: [WorkflowTaskStatus.PENDING, WorkflowTaskStatus.ACTIVE] },
+        },
+      });
+      if (remainingTasks > 0) return tx.workflow_tasks.findUniqueOrThrow({ where: { id: taskId } });
       await tx.workflow_instance_steps.update({ where: { id: task.workflow_instance_step_id }, data: { status: WorkflowInstanceStepStatus.COMPLETED, completed_at: new Date() } });
       const next = await tx.workflow_instance_steps.findFirst({ where: { workflow_instance_id: task.workflow_instance_id, status: WorkflowInstanceStepStatus.PENDING }, orderBy: { step_order: "asc" }, include: { participants: true } });
       if (next) {
@@ -322,7 +369,6 @@ class WorkflowRuntimeService {
           }
         }
       }
-      await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "workflow_instance", aggregate_id: String(task.workflow_instance_id), event_type: "workflow.task.completed", payload: { taskId }, deduplication_key: `workflow-task-completed:${taskId}:${completionKey}` } });
       return tx.workflow_tasks.findUniqueOrThrow({ where: { id: taskId } });
   }
 

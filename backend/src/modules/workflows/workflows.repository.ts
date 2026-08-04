@@ -13,6 +13,7 @@ export class WorkflowsRepository {
         document_type: true,
         steps: {
           orderBy: { step_order: 'asc' },
+          include: { assignments: true },
         },
         _count: {
           select: {
@@ -31,6 +32,7 @@ export class WorkflowsRepository {
         document_type: true,
         steps: {
           orderBy: { step_order: 'asc' },
+          include: { assignments: true },
         },
       },
     });
@@ -46,6 +48,7 @@ export class WorkflowsRepository {
       include: {
         steps: {
           orderBy: { step_order: 'asc' },
+          include: { assignments: true },
         },
       },
     });
@@ -96,12 +99,14 @@ export class WorkflowsRepository {
     return prisma.workflow_steps.findMany({
       where: { workflow_id: workflowId },
       orderBy: { step_order: 'asc' },
+      include: { assignments: true },
     });
   }
 
   async findStepById(stepId: number) {
     return prisma.workflow_steps.findUnique({
       where: { id: stepId },
+      include: { assignments: true },
     });
   }
 
