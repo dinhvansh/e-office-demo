@@ -72,6 +72,10 @@ frontend/test-results/
 frontend/playwright-report/
 frontend/blob-report/
 
+# Local Playwright CLI traces/screenshots and generated evidence.
+.playwright-cli/
+output/
+
 # Prisma
 backend/prisma/migrations/*_dev/
 
