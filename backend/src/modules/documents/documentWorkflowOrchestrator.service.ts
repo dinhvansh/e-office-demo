@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { WorkflowStepType, type Prisma } from "@prisma/client";
 import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { documentsRepository } from "./documents.repository";
@@ -8,12 +8,13 @@ import type { CreateDocumentInput } from "./documents.service";
 import { isWorkflowAssigneeType, resolveAssigneeType } from "../workflows/workflowStepAssignment";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { normalizeSignerEmail, signerIdentityKey } from "../signRequests/signerIdentity.policy";
-import { requireWorkflowStepType } from "../workflows/workflowStepType";
+import { legacyFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
 
 type CustomizedStepInput = {
   step_name?: string;
   approver_type: string;
   approver_id: number;
+  step_type?: WorkflowStepType;
   participant_role?: string;
   signature_method?: "electronic" | "usb_token";
   due_in_days: number;
@@ -610,6 +611,8 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (let i = 0; i < normalizedSteps.length; i += 1) {
+      const stepType = normalizedSteps[i].step_type ?? requireWorkflowStepType(normalizedSteps[i]);
+      const legacy = legacyFieldsForStepType(stepType);
       await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
@@ -617,9 +620,9 @@ class DocumentWorkflowOrchestratorService {
           step_name: normalizedSteps[i].step_name || `Buoc ${i + 1}`,
           approver_type: normalizedSteps[i].approver_type,
           approver_id: normalizedSteps[i].approver_id,
-          participant_role: normalizedSteps[i].participant_role || "approver",
-          signature_method: normalizedSteps[i].signature_method,
-          step_type: requireWorkflowStepType(normalizedSteps[i]),
+          participant_role: legacy.participant_role,
+          signature_method: legacy.signature_method,
+          step_type: stepType,
           due_in_days: normalizedSteps[i].due_in_days,
           is_required: true,
         },

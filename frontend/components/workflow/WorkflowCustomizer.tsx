@@ -13,8 +13,7 @@ interface WorkflowStepInput {
   step_name: string;
   approver_type: string;
   approver_id: number | null;
-  participant_role: 'approver' | 'signer';
-  signature_method: 'electronic' | 'usb_token';
+  step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
   due_in_days: number;
   order: number;
 }
@@ -30,8 +29,7 @@ function normalizeTemplateStep(step: any, index: number): WorkflowStepInput {
     step_name: step.step_name || `Bước ${index + 1}`,
     approver_type: 'user',
     approver_id: step.approver_type === 'user' ? step.approver_id || null : null,
-    participant_role: step.participant_role === 'signer' ? 'signer' : 'approver',
-    signature_method: step.signature_method === 'usb_token' ? 'usb_token' : 'electronic',
+    step_type: step.step_type || (step.participant_role === 'signer' ? (step.signature_method === 'usb_token' ? 'USB_TOKEN_SIGN' : 'INTERNAL_ELECTRONIC_SIGN') : 'APPROVAL'),
     due_in_days: step.due_in_days || 3,
     order: index + 1,
   };
@@ -42,8 +40,7 @@ function normalizeStep(step: Partial<WorkflowStepInput>, index: number): Workflo
     step_name: step.step_name || `Bước ${index + 1}`,
     approver_type: 'user',
     approver_id: typeof step.approver_id === 'number' && step.approver_id > 0 ? step.approver_id : null,
-    participant_role: step.participant_role === 'signer' ? 'signer' : 'approver',
-    signature_method: step.signature_method === 'usb_token' ? 'usb_token' : 'electronic',
+    step_type: step.step_type || 'APPROVAL',
     due_in_days: typeof step.due_in_days === 'number' && step.due_in_days > 0 ? step.due_in_days : 3,
     order: typeof step.order === 'number' && step.order > 0 ? step.order : index + 1,
   };
@@ -127,8 +124,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
         step_name: `Bước ${current.length + 1}`,
         approver_type: 'user',
         approver_id: null,
-        participant_role: 'approver',
-        signature_method: 'electronic',
+        step_type: 'APPROVAL',
         due_in_days: 3,
         order: current.length + 1,
       },
@@ -219,16 +215,15 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                       className="h-11 rounded-lg border border-slate-300 px-3 text-sm"
                     />
 
-                    <Select value={step.participant_role} onValueChange={(participantRole) => handleUpdateStep(index, 'participant_role', participantRole as 'approver' | 'signer')}>
+                    <Select value={step.step_type} onValueChange={(stepType) => handleUpdateStep(index, 'step_type', stepType as WorkflowStepInput['step_type'])}>
                       <SelectTrigger className="h-11 bg-white"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="approver">Người phê duyệt</SelectItem><SelectItem value="signer">Người ký</SelectItem></SelectContent>
+                      <SelectContent>
+                        <SelectItem value="APPROVAL">Phê duyệt</SelectItem>
+                        <SelectItem value="INTERNAL_ELECTRONIC_SIGN">Ký điện tử nội bộ</SelectItem>
+                        <SelectItem value="USB_TOKEN_SIGN">Ký số bằng USB Token</SelectItem>
+                        <SelectItem value="EXTERNAL_SIGN">Ký ngoài hệ thống</SelectItem>
+                      </SelectContent>
                     </Select>
-                    {step.participant_role === 'signer' && (
-                      <Select value={step.signature_method} onValueChange={(signatureMethod) => handleUpdateStep(index, 'signature_method', signatureMethod as 'electronic' | 'usb_token')}>
-                        <SelectTrigger className="h-11 bg-white" aria-label="Phương thức ký"><SelectValue /></SelectTrigger>
-                        <SelectContent><SelectItem value="electronic">Ký điện tử</SelectItem><SelectItem value="usb_token">Ký số bằng USB Token</SelectItem></SelectContent>
-                      </Select>
-                    )}
                   </div>
 
                   <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_120px_auto]">
@@ -242,11 +237,11 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                         onChange={(value) =>
                           handleUpdateStep(index, 'approver_id', typeof value === 'string' ? parseInt(value, 10) : value)
                         }
-                        placeholder={step.participant_role === 'signer' ? '-- Chọn người ký --' : '-- Chọn người phê duyệt --'}
+                        placeholder={step.step_type === 'APPROVAL' ? '-- Chọn người phê duyệt --' : '-- Chọn người ký --'}
                       />
                       {!hasApprover && (
                         <p className="mt-1 text-xs text-amber-700">
-                          Chưa chọn {step.participant_role === 'signer' ? 'người ký' : 'người phê duyệt'} cho bước này.
+                          Chưa chọn {step.step_type === 'APPROVAL' ? 'người phê duyệt' : 'người ký'} cho bước này.
                         </p>
                       )}
                     </div>
@@ -269,7 +264,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                   <div className="flex items-center gap-4 text-xs text-slate-500">
                     <div className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5" />
-                      <span>{step.participant_role === 'signer' ? (step.signature_method === 'usb_token' ? 'Bước ký số USB Token' : 'Bước ký điện tử') : 'Bước phê duyệt'}</span>
+                      <span>{step.step_type === 'USB_TOKEN_SIGN' ? 'Bước ký số USB Token' : step.step_type === 'INTERNAL_ELECTRONIC_SIGN' ? 'Bước ký điện tử nội bộ' : step.step_type === 'EXTERNAL_SIGN' ? 'Bước ký ngoài hệ thống' : 'Bước phê duyệt'}</span>
                     </div>
                   </div>
                 </div>

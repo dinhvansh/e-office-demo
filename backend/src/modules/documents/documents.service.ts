@@ -1,4 +1,4 @@
-import { Prisma, documents } from "@prisma/client";
+import { Prisma, WorkflowStepType, documents } from "@prisma/client";
 import { promises as fs } from "fs";
 import path from "node:path";
 import crypto from "crypto";
@@ -26,7 +26,7 @@ import { documentLifecycleService } from "./documentLifecycle.service";
 import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 import { notificationsService } from "../notifications/notifications.service";
 import { NotificationType } from "../notifications/notifications.types";
-import { requireWorkflowStepType } from "../workflows/workflowStepType";
+import { legacyFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
 
 export interface CreateDocumentInput {
   fileName: string;
@@ -677,6 +677,7 @@ class DocumentsService {
       step_name?: string;
       approver_type: string;
       approver_id: number;
+      step_type?: WorkflowStepType;
       participant_role?: string; // ✅ Add participant_role
       signature_method?: "electronic" | "usb_token";
       due_in_days: number;
@@ -1287,6 +1288,7 @@ class DocumentsService {
       step_name?: string;
       approver_type: string;
       approver_id: number;
+      step_type?: WorkflowStepType;
       signature_method?: "electronic" | "usb_token";
       participant_role?: string; // ✅ Add participant_role
       due_in_days: number;
@@ -1331,6 +1333,8 @@ class DocumentsService {
 
     // Create custom steps
     for (let i = 0; i < customSteps.length; i++) {
+      const stepType = customSteps[i].step_type ?? requireWorkflowStepType(customSteps[i]);
+      const legacy = legacyFieldsForStepType(stepType);
       await prisma.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
@@ -1338,12 +1342,9 @@ class DocumentsService {
           step_name: customSteps[i].step_name || `Bước ${i + 1}`,
           approver_type: customSteps[i].approver_type,
           approver_id: customSteps[i].approver_id,
-          participant_role: customSteps[i].participant_role || 'approver', // ✅ Add participant_role
-          signature_method: customSteps[i].signature_method,
-          step_type: requireWorkflowStepType({
-            participant_role: customSteps[i].participant_role || 'approver',
-            signature_method: customSteps[i].signature_method,
-          }),
+          participant_role: legacy.participant_role,
+          signature_method: legacy.signature_method,
+          step_type: stepType,
           due_in_days: customSteps[i].due_in_days,
           is_required: true,
         },
