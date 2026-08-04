@@ -909,7 +909,12 @@ class DocumentsService {
     try {
     if (intakeMode === 'revision' && sourceDocument) {
       const sourceAcl = await prisma.document_permissions.findMany({ where: { document_id: sourceDocument.id } });
-      if (sourceAcl.length > 0) await prisma.document_permissions.createMany({ data: sourceAcl.map(({ id, document_id, ...permission }) => ({ ...permission, document_id: document.id })) });
+      if (sourceAcl.length > 0) await prisma.document_permissions.createMany({ data: sourceAcl.map((sourcePermission) => {
+        const permission = { ...sourcePermission };
+        delete permission.id;
+        delete permission.document_id;
+        return { ...permission, document_id: document.id };
+      }) });
     } else if (input.detailPermissions && input.detailPermissions.length > 0) {
       for (const permission of input.detailPermissions) {
         await permissionsService.grantPermission(

@@ -41,8 +41,8 @@ export const documentValidityReminderService = {
           },
         });
         enqueued += 1;
-      } catch (error: any) {
-        if (error?.code !== 'P2002') throw error;
+      } catch (error: unknown) {
+        if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002')) throw error;
       }
     }
     return enqueued;

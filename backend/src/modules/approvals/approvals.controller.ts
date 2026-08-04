@@ -55,7 +55,7 @@ export class ApprovalsController {
       req.auth!.userId,
       req.auth!.tenantId
     );
-    res.json(ok({ comments: comments.map((comment: any) => ({ ...comment, attachments: (comment.attachments || []).map(toDocumentAttachmentDTO) })) }));
+    res.json(ok({ comments: comments.map((comment) => ({ ...comment, attachments: (comment.attachments || []).map(toDocumentAttachmentDTO) })) }));
   };
 
   addComment = async (req: Request, res: Response): Promise<void> => {

@@ -94,7 +94,8 @@ export const departmentsService = {
       if (managerId && supportIds.includes(managerId)) throw new Error('Trưởng phòng không thể đồng thời là Quản lý hỗ trợ.');
       await Promise.all(supportIds.map(userId => this.validateManager(tenantId, userId, id)));
     }
-    const { support_manager_ids, ...departmentData } = data;
+    const departmentData = { ...data };
+    delete departmentData.support_manager_ids;
     return departmentsRepository.update(id, tenantId, departmentData, supportIds);
   },
 
