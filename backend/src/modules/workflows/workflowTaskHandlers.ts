@@ -12,6 +12,16 @@ async function assertType(taskId: number, tenantId: number, expected: WorkflowSt
   return task;
 }
 
+async function bindSignRequest(taskId: number, tenantId: number, signRequestId: number, expected: WorkflowStepType) {
+  const task = await assertType(taskId, tenantId, expected);
+  const request = await prisma.sign_requests.findFirst({ where: { id: signRequestId, tenant_id: tenantId }, select: { id: true } });
+  if (!request) throw ApiError.notFound("Sign request not found", "SIGN_REQUEST_NOT_FOUND");
+  if (task.sign_request_id === signRequestId) return task;
+  const changed = await prisma.workflow_tasks.updateMany({ where: { id: taskId, tenant_id: tenantId, sign_request_id: null }, data: { sign_request_id: signRequestId } });
+  if (changed.count !== 1) throw ApiError.conflict("Workflow task is already bound to another sign request", "SIGN_REQUEST_TASK_ALREADY_BOUND");
+  return prisma.workflow_tasks.findUniqueOrThrow({ where: { id: taskId } });
+}
+
 export class ApprovalTaskHandler {
   complete(context: HandlerContext) { return workflowRuntimeService.completeTask(context.taskId, context.tenantId, context.completionKey); }
   reject(taskId: number, tenantId: number, reason: string) { return workflowRuntimeService.rejectTask(taskId, tenantId, reason); }
@@ -19,10 +29,7 @@ export class ApprovalTaskHandler {
 
 export class InternalElectronicSignTaskHandler {
   async bindSignRequest(taskId: number, tenantId: number, signRequestId: number) {
-    const task = await assertType(taskId, tenantId, WorkflowStepType.INTERNAL_ELECTRONIC_SIGN);
-    const request = await prisma.sign_requests.updateMany({ where: { id: signRequestId, tenant_id: tenantId, workflow_task_id: null }, data: { workflow_task_id: task.id } });
-    if (request.count !== 1) throw ApiError.conflict("Sign request is already bound to another workflow task", "SIGN_REQUEST_TASK_ALREADY_BOUND");
-    return prisma.sign_requests.findUniqueOrThrow({ where: { id: signRequestId } });
+    return bindSignRequest(taskId, tenantId, signRequestId, WorkflowStepType.INTERNAL_ELECTRONIC_SIGN);
   }
   async complete(context: HandlerContext) { await assertType(context.taskId, context.tenantId, WorkflowStepType.INTERNAL_ELECTRONIC_SIGN); return workflowRuntimeService.completeTask(context.taskId, context.tenantId, context.completionKey); }
   reject(taskId: number, tenantId: number, reason: string) { return workflowRuntimeService.rejectTask(taskId, tenantId, reason); }
@@ -30,10 +37,7 @@ export class InternalElectronicSignTaskHandler {
 
 export class UsbTokenTaskHandler {
   async bindSignRequest(taskId: number, tenantId: number, signRequestId: number) {
-    const task = await assertType(taskId, tenantId, WorkflowStepType.USB_TOKEN_SIGN);
-    const request = await prisma.sign_requests.updateMany({ where: { id: signRequestId, tenant_id: tenantId, workflow_task_id: null }, data: { workflow_task_id: task.id } });
-    if (request.count !== 1) throw ApiError.conflict("Sign request is already bound to another workflow task", "SIGN_REQUEST_TASK_ALREADY_BOUND");
-    return prisma.sign_requests.findUniqueOrThrow({ where: { id: signRequestId } });
+    return bindSignRequest(taskId, tenantId, signRequestId, WorkflowStepType.USB_TOKEN_SIGN);
   }
   async complete(context: HandlerContext) { await assertType(context.taskId, context.tenantId, WorkflowStepType.USB_TOKEN_SIGN); return workflowRuntimeService.completeTask(context.taskId, context.tenantId, context.completionKey); }
   reject(taskId: number, tenantId: number, reason: string) { return workflowRuntimeService.rejectTask(taskId, tenantId, reason); }
@@ -41,10 +45,7 @@ export class UsbTokenTaskHandler {
 
 export class ExternalSignTaskHandler {
   async bindSignRequest(taskId: number, tenantId: number, signRequestId: number) {
-    const task = await assertType(taskId, tenantId, WorkflowStepType.EXTERNAL_SIGN);
-    const request = await prisma.sign_requests.updateMany({ where: { id: signRequestId, tenant_id: tenantId, workflow_task_id: null }, data: { workflow_task_id: task.id } });
-    if (request.count !== 1) throw ApiError.conflict("Sign request is already bound to another workflow task", "SIGN_REQUEST_TASK_ALREADY_BOUND");
-    return prisma.sign_requests.findUniqueOrThrow({ where: { id: signRequestId } });
+    return bindSignRequest(taskId, tenantId, signRequestId, WorkflowStepType.EXTERNAL_SIGN);
   }
   async complete(context: HandlerContext) { await assertType(context.taskId, context.tenantId, WorkflowStepType.EXTERNAL_SIGN); return workflowRuntimeService.completeTask(context.taskId, context.tenantId, context.completionKey); }
   reject(taskId: number, tenantId: number, reason: string) { return workflowRuntimeService.rejectTask(taskId, tenantId, reason); }

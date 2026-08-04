@@ -14,6 +14,7 @@ import { workflowStateService } from "../workflows/workflowState.service";
 import { isSigningSessionValid } from "./signingSession.service";
 import { assertPublicSigningActionable } from "./publicSigningLifecycle.policy";
 import { canUseElectronicSigningForRequest } from "../signRequests/signingMethod.policy";
+import { workflowRuntimeService } from "../workflows/workflowRuntime.service";
 
 export interface PublicSigningCommandInput {
   invitationToken: string;
@@ -153,6 +154,24 @@ export class PublicSigningCommandService {
             });
           }
         }
+      }
+      const task = await tx.workflow_tasks.findFirst({
+        where: {
+          tenant_id: signer.sign_request.tenant_id,
+          sign_request_id: signer.sign_request_id,
+          status: "ACTIVE",
+          workflow_instance_step: { step_type: "EXTERNAL_SIGN" },
+          participant: { external_email: { equals: signer.email, mode: "insensitive" } },
+        },
+        select: { id: true },
+      });
+      if (task) {
+        await workflowRuntimeService.completeTaskInTransaction(
+          tx,
+          task.id,
+          signer.sign_request.tenant_id,
+          `external-signer:${signer.id}`,
+        );
       }
       return { updated, allSigned };
     });

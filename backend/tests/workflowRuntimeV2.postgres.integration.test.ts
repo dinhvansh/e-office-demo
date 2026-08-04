@@ -12,6 +12,8 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
   const owner = await prisma.users.create({ data: { tenant_id: tenant.id, email: `${prefix}-owner@test.local`, password_hash: "test-only", status: "active" } });
   const approver = await prisma.users.create({ data: { tenant_id: tenant.id, email: `${prefix}-approver@test.local`, password_hash: "test-only", status: "active" } });
   const document = await prisma.documents.create({ data: { tenant_id: tenant.id, owner_id: owner.id, file_path: `${prefix}.pdf`, original_file_name: `${prefix}.pdf`, title: prefix, status: "draft" } });
+  const signRequest = await prisma.sign_requests.create({ data: { tenant_id: tenant.id, document_id: document.id, status: "draft" } });
+  await prisma.documents.update({ where: { id: document.id }, data: { sign_request_id: signRequest.id } });
   const workflow = await prisma.workflows.create({ data: { tenant_id: tenant.id, name: prefix, approval_mode: "sequential", is_active: true, created_by: owner.id } });
   const steps = await prisma.workflow_steps.createMany({ data: [
     { workflow_id: workflow.id, step_order: 1, step_name: "Approve", approver_type: "user", approver_id: approver.id, assignee_type: "specific_user", assignee_user_id: approver.id, participant_role: "approver", step_type: "APPROVAL", due_in_days: 2 },
@@ -26,9 +28,9 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
     const approval = await prisma.document_approvals.findFirstOrThrow({ where: { workflow_task_id: task.id } });
     await workflowRuntimeService.completeApproval({ approvalId: approval.id, tenantId: tenant.id, userId: approver.id });
     const next = await prisma.workflow_tasks.findFirstOrThrow({ where: { workflow_instance_id: instance.id, status: "ACTIVE" } });
-    const signRequest = await prisma.sign_requests.create({ data: { tenant_id: tenant.id, document_id: document.id, status: "draft" } });
     await workflowTaskHandlers.internalElectronicSign.bindSignRequest(next.id, tenant.id, signRequest.id);
-    await assert.rejects(() => workflowTaskHandlers.internalElectronicSign.bindSignRequest(next.id, tenant.id, signRequest.id));
+    const rebound = await workflowTaskHandlers.internalElectronicSign.bindSignRequest(next.id, tenant.id, signRequest.id);
+    assert.equal(rebound.sign_request_id, signRequest.id);
     await workflowRuntimeService.completeTask(next.id, tenant.id, "sign-1");
     await workflowRuntimeService.completeTask(next.id, tenant.id, "sign-1");
     const completed = await prisma.workflow_instances.findUniqueOrThrow({ where: { id: instance.id } });

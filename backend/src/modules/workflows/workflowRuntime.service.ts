@@ -31,7 +31,7 @@ class WorkflowRuntimeService {
   private async submitInTransaction(tx: RuntimeDb, input: SubmitInput) {
     const document = await tx.documents.findFirst({
       where: { id: input.documentId, tenant_id: input.tenantId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, sign_request_id: true },
     });
     if (!document) throw ApiError.notFound("Document not found", "DOCUMENT_NOT_FOUND");
 
@@ -65,6 +65,9 @@ class WorkflowRuntimeService {
       }
       if (plan.type === WorkflowStepType.EXTERNAL_SIGN && !input.externalParticipants?.[plan.step.id]) {
         throw ApiError.badRequest("External workflow participant is required", "EXTERNAL_PARTICIPANT_REQUIRED");
+      }
+      if (plan.type !== WorkflowStepType.APPROVAL && !document.sign_request_id) {
+        throw ApiError.badRequest("Signing workflow requires a sign request", "SIGN_REQUEST_REQUIRED");
       }
     }
 
@@ -125,6 +128,7 @@ class WorkflowRuntimeService {
           status: activeStep ? WorkflowTaskStatus.ACTIVE : WorkflowTaskStatus.PENDING,
           activated_at: activeStep ? new Date() : null,
           due_at: plan.step.due_in_days ? new Date(Date.now() + plan.step.due_in_days * 86400000) : null,
+          sign_request_id: plan.type === WorkflowStepType.APPROVAL ? null : document.sign_request_id,
         },
       });
       if (plan.type === WorkflowStepType.APPROVAL && plan.userId) {
@@ -171,7 +175,7 @@ class WorkflowRuntimeService {
     });
   }
 
-  private async completeTaskInTransaction(tx: RuntimeDb, taskId: number, tenantId: number, completionKey: string) {
+  async completeTaskInTransaction(tx: RuntimeDb, taskId: number, tenantId: number, completionKey: string) {
       const task = await tx.workflow_tasks.findFirst({ where: { id: taskId, tenant_id: tenantId }, include: { workflow_instance_step: true, workflow_instance: true } });
       if (!task) throw ApiError.notFound("Workflow task not found", "WORKFLOW_TASK_NOT_FOUND");
       if (task.status === WorkflowTaskStatus.COMPLETED) return task;

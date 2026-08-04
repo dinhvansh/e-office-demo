@@ -356,7 +356,7 @@ class ApprovalsService {
       throw ApiError.badRequest('Workflow has no steps', 'WORKFLOW_NO_STEPS');
     }
 
-    if (workflow.steps.every((step) => step.step_type !== null)) {
+    if (workflow.steps.every((step) => step.step_type != null)) {
       const instance = await workflowRuntimeService.submit({ tenantId, documentId, workflowId, userId });
       return {
         instance,
