@@ -22,6 +22,7 @@ const updateWorkflowSchema = z.object({
 
 const createStepSchema = z.object({
   step_name: z.string().min(1),
+  step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
   approver_type: z.enum(['user', 'role', 'department', 'manager', 'position']).optional(),
   approver_id: z.coerce.number().int().positive().optional(),
   approver_user_id: z.coerce.number().int().positive().optional(),
@@ -42,6 +43,7 @@ const createStepSchema = z.object({
 
 const updateStepSchema = z.object({
   step_name: z.string().min(1).optional(),
+  step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
   approver_type: z.enum(['user', 'role', 'department', 'manager', 'position']).optional(),
   approver_id: z.coerce.number().int().positive().optional(),
   approver_user_id: z.coerce.number().int().positive().optional(),

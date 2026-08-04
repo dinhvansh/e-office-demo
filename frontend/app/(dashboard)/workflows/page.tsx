@@ -44,6 +44,7 @@ interface WorkflowStep {
   min_required?: number | null;
   participant_role: 'approver' | 'signer';
   signature_method?: 'electronic' | 'usb_token';
+  step_type?: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN' | null;
   approver_name?: string | null;
 }
 
@@ -77,8 +78,7 @@ interface StepFormData {
   assignee_position_id: string;
   completion_mode: 'any_one' | 'all' | 'min_n';
   min_required: string;
-  participant_role: 'approver' | 'signer';
-  signature_method: 'electronic' | 'usb_token';
+  step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
 }
 
 const DEFAULT_STEP_FORM_DATA: StepFormData = {
@@ -89,8 +89,7 @@ const DEFAULT_STEP_FORM_DATA: StepFormData = {
   assignee_position_id: '',
   completion_mode: 'all',
   min_required: '1',
-  participant_role: 'approver',
-  signature_method: 'electronic',
+  step_type: 'APPROVAL',
 };
 
 export default function WorkflowsPage() {
@@ -239,8 +238,7 @@ export default function WorkflowsPage() {
         step_name: stepFormData.step_name,
         assignee_type: stepFormData.assignee_type,
         completion_mode: stepFormData.completion_mode,
-        participant_role: stepFormData.participant_role,
-        signature_method: stepFormData.signature_method,
+        step_type: stepFormData.step_type,
       };
 
       if (stepFormData.completion_mode === 'min_n') {
@@ -459,7 +457,7 @@ export default function WorkflowsPage() {
   };
 
   const getApprovalFlowSteps = (workflow: WorkflowData) => workflow.steps
-    .filter((step) => step.participant_role !== 'signer')
+    .filter((step) => step.step_type === 'APPROVAL' || (!step.step_type && step.participant_role !== 'signer'))
     .sort((first, second) => first.step_order - second.step_order)
     .map((step, index) => {
       const assignedUser = Array.isArray(users)
@@ -1028,11 +1026,8 @@ export default function WorkflowsPage() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{step.step_name}</span>
-                          <Badge 
-                            variant={step.participant_role === 'signer' ? 'default' : 'secondary'}
-                            className={step.participant_role === 'signer' ? 'bg-purple-500 text-white' : 'bg-blue-500 text-white'}
-                          >
-                            {step.participant_role === 'signer' ? '✍️ Người ký' : '✅ Người phê duyệt'}
+                          <Badge variant="secondary" className="bg-blue-500 text-white">
+                            {step.step_type === 'USB_TOKEN_SIGN' ? 'Ký số USB Token' : step.step_type === 'INTERNAL_ELECTRONIC_SIGN' ? 'Ký điện tử nội bộ' : step.step_type === 'EXTERNAL_SIGN' ? 'Ký ngoài hệ thống' : 'Phê duyệt'}
                           </Badge>
                         </div>
                         <div className="text-sm text-muted-foreground flex items-center gap-1">
@@ -1108,23 +1103,19 @@ export default function WorkflowsPage() {
 
             <div className="space-y-2">
               <Label>Loại bước *</Label>
-              <Select value={stepFormData.participant_role} onValueChange={(participant_role) => setStepFormData({ ...stepFormData, participant_role: participant_role as 'approver' | 'signer' })}>
+              <Select value={stepFormData.step_type} onValueChange={(step_type) => setStepFormData({ ...stepFormData, step_type: step_type as StepFormData['step_type'] })}>
                 <SelectTrigger className="bg-purple-50 border-purple-300"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="approver">✅ Người phê duyệt</SelectItem><SelectItem value="signer">✍️ Người ký</SelectItem></SelectContent>
+                <SelectContent>
+                  <SelectItem value="APPROVAL">Phê duyệt</SelectItem>
+                  <SelectItem value="INTERNAL_ELECTRONIC_SIGN">Ký điện tử nội bộ</SelectItem>
+                  <SelectItem value="USB_TOKEN_SIGN">Ký số bằng USB Token</SelectItem>
+                  <SelectItem value="EXTERNAL_SIGN">Ký ngoài hệ thống</SelectItem>
+                </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                💡 Người phê duyệt: Chỉ approve trong hệ thống. Người ký: Ký trực tiếp lên văn bản.
+                Loại bước quyết định handler runtime; người dùng không tự chọn phương thức khi xử lý.
               </p>
             </div>
-            {stepFormData.participant_role === 'signer' && (
-              <div className="space-y-2">
-                <Label>Phương thức ký *</Label>
-                <Select value={stepFormData.signature_method} onValueChange={(signature_method) => setStepFormData({ ...stepFormData, signature_method: signature_method as 'electronic' | 'usb_token' })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="electronic">Ký điện tử</SelectItem><SelectItem value="usb_token">Ký số bằng USB Token</SelectItem></SelectContent>
-                </Select>
-              </div>
-            )}
             
             <div className="space-y-2">
               <Label>Loại người xử lý *</Label>

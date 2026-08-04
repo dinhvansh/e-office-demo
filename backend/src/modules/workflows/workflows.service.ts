@@ -1,7 +1,7 @@
 import { ApiError } from '../../core/errors/api-error';
 import { workflowsRepository } from './workflows.repository';
 import { prisma } from '../../config/prisma';
-import { Prisma } from '@prisma/client';
+import { Prisma, WorkflowStepType } from '@prisma/client';
 import {
   getDefaultCompletionMode,
   isWorkflowAssigneeType,
@@ -12,7 +12,7 @@ import {
   type WorkflowCompletionMode,
 } from './workflowStepAssignment';
 import { normalizeWorkflowApprovalMode, type WorkflowApprovalMode } from './workflowApprovalMode';
-import { requireWorkflowStepType } from './workflowStepType';
+import { legacyFieldsForStepType, requireWorkflowStepType } from './workflowStepType';
 
 type WorkflowStepPreviewInput = {
   approver_type: string | null;
@@ -277,6 +277,7 @@ class WorkflowsService {
     workflowId: number,
     data: {
       step_name: string;
+      step_type?: WorkflowStepType;
       approver_type?: string;
       approver_id?: number;
       approver_user_id?: number;
@@ -308,6 +309,8 @@ class WorkflowsService {
       ? Math.max(...existingSteps.map((step) => step.step_order)) + 1
       : 1;
 
+    const stepType = data.step_type ?? requireWorkflowStepType(data);
+    const legacy = legacyFieldsForStepType(stepType);
     return workflowsRepository.createStep({
       workflow_id: workflowId,
       step_order: nextOrder,
@@ -320,8 +323,9 @@ class WorkflowsService {
       assignee_position_id: assignment.assignee_position_id,
       completion_mode: assignment.completion_mode,
       min_required: assignment.min_required,
-      participant_role: data.participant_role || 'approver',
-      signature_method: data.signature_method || 'electronic',
+      participant_role: legacy.participant_role,
+      signature_method: legacy.signature_method ?? undefined,
+      step_type: stepType,
       due_in_days: data.due_in_days,
       is_required: data.is_required,
       conditions: toInputJsonValue(data.conditions),
@@ -332,6 +336,7 @@ class WorkflowsService {
     stepId: number,
     data: {
       step_name?: string;
+      step_type?: WorkflowStepType;
       approver_type?: string;
       approver_id?: number;
       approver_user_id?: number;
@@ -389,6 +394,8 @@ class WorkflowsService {
       await this.validateWorkflowStepAssignment(assignment, tenantId);
     }
 
+    const stepType = data.step_type ?? requireWorkflowStepType({ step_type: step.step_type, participant_role: data.participant_role ?? step.participant_role, signature_method: data.signature_method ?? step.signature_method });
+    const legacy = legacyFieldsForStepType(stepType);
     return workflowsRepository.updateStep(stepId, {
       step_name: data.step_name,
       approver_type: assignment?.approver_type,
@@ -399,13 +406,9 @@ class WorkflowsService {
       assignee_position_id: assignment?.assignee_position_id,
       completion_mode: assignment?.completion_mode,
       min_required: assignment?.min_required,
-      participant_role: data.participant_role,
-      signature_method: data.signature_method,
-      step_type: requireWorkflowStepType({
-        step_type: step.step_type,
-        participant_role: data.participant_role ?? step.participant_role,
-        signature_method: data.signature_method ?? step.signature_method,
-      }),
+      participant_role: legacy.participant_role,
+      signature_method: legacy.signature_method ?? undefined,
+      step_type: stepType,
       due_in_days: data.due_in_days,
       is_required: data.is_required,
       conditions: toInputJsonValue(data.conditions),

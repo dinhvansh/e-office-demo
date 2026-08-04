@@ -45,3 +45,12 @@ export function requireWorkflowStepType(input: LegacyWorkflowStepInput & { step_
   }
   return result.stepType;
 }
+
+export function legacyFieldsForStepType(stepType: WorkflowStepType) {
+  switch (stepType) {
+    case WorkflowStepType.APPROVAL: return { participant_role: "approver", signature_method: null };
+    case WorkflowStepType.INTERNAL_ELECTRONIC_SIGN: return { participant_role: "signer", signature_method: "electronic" };
+    case WorkflowStepType.USB_TOKEN_SIGN: return { participant_role: "signer", signature_method: "usb_token" };
+    case WorkflowStepType.EXTERNAL_SIGN: return { participant_role: "external_signer", signature_method: "electronic" };
+  }
+}
