@@ -28,6 +28,7 @@ import { internalSigningCommandService } from "./internalSigningCommand.service"
 import { DEFAULT_SIGNATURE_APPEARANCE, type SignatureAppearanceConfig } from "./signatureAppearance";
 import { documentsService } from "../documents/documents.service";
 import bcrypt from "bcrypt";
+import { findStaleManualDuplicateIds } from "./signerIdentity.policy";
 
 export interface SignerInput {
   email: string;
@@ -1558,6 +1559,21 @@ class SignRequestsService {
             } as Prisma.InputJsonValue)
           : undefined,
       });
+    }
+
+    // Legacy drafts could contain the same internal user twice: once seeded
+    // from a workflow signer step and once submitted as a manual signer.
+    // Keep the workflow-backed row (it has the method snapshot) and remove
+    // only the stale method-less manual duplicate. Two intentional workflow
+    // signer steps remain untouched because both carry a signing method.
+    const internalAfterUpdate = await prisma.signers.findMany({
+      where: { sign_request_id: signRequestId, is_internal: true, user_id: { not: null } },
+      include: { usb_token_signing_sessions: { select: { id: true } } },
+    });
+    const staleManualDuplicateIds = findStaleManualDuplicateIds(internalAfterUpdate);
+    if (staleManualDuplicateIds.length > 0) {
+      await prisma.sign_request_fields.deleteMany({ where: { assigned_signer_id: { in: staleManualDuplicateIds } } });
+      await prisma.signers.deleteMany({ where: { id: { in: staleManualDuplicateIds } } });
     }
 
     return this.getSignRequest(signRequestId, tenantId);

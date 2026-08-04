@@ -7,6 +7,7 @@ import { signersRepository } from "../signers/signers.repository";
 import type { CreateDocumentInput } from "./documents.service";
 import { isWorkflowAssigneeType, resolveAssigneeType } from "../workflows/workflowStepAssignment";
 import { workflowStateService } from "../workflows/workflowState.service";
+import { normalizeSignerEmail, signerIdentityKey } from "../signRequests/signerIdentity.policy";
 
 type CustomizedStepInput = {
   step_name?: string;
@@ -375,16 +376,23 @@ class DocumentWorkflowOrchestratorService {
       },
       select: { id: true, email: true },
     });
-    const internalUserMap = new Map(internalUsers.map((user) => [user.email, user.id]));
+    const internalUserMap = new Map(internalUsers.map((user) => [normalizeSignerEmail(user.email), user.id]));
 
     const currentSigners = await db.signers.findMany({ where: { sign_request_id: signRequestId } });
+    const existingSignerKeys = new Set(
+      currentSigners.map((signer) => signerIdentityKey({ user_id: signer.user_id, email: signer.email, is_internal: signer.is_internal }))
+    );
     const maxExistingOrder = currentSigners.reduce(
       (maxOrder, signer) => Math.max(maxOrder, signer.signing_order || 0),
       workflowSignerCount
     );
 
     for (const signer of signers) {
-      const internalUserId = internalUserMap.get(signer.email) || null;
+      const internalUserId = internalUserMap.get(normalizeSignerEmail(signer.email)) || null;
+      const signerKey = signerIdentityKey({ user_id: internalUserId, email: signer.email, is_internal: !!internalUserId });
+      // A workflow signer is authoritative. Never add the same identity again
+      // just because a stale UI/API client also submitted it as a manual signer.
+      if (existingSignerKeys.has(signerKey)) continue;
       await db.signers.create({ data: {
         sign_request: { connect: { id: signRequestId } },
         email: signer.email,
@@ -395,6 +403,7 @@ class DocumentWorkflowOrchestratorService {
         is_internal: !!internalUserId,
         ...(internalUserId ? { user: { connect: { id: internalUserId } } } : {}),
       }});
+      existingSignerKeys.add(signerKey);
     }
   }
 

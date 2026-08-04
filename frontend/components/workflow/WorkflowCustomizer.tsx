@@ -57,6 +57,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
   const { fetchJson } = useAuth();
   const [steps, setSteps] = useState<WorkflowStepInput[]>([]);
   const stepsRef = useRef<WorkflowStepInput[]>([]);
+  const initializedSourceRef = useRef<string | null>(null);
 
   const syncSteps = useCallback((nextSteps: WorkflowStepInput[] | null, emit = true) => {
     const normalized = (nextSteps || []).map((step, index) => normalizeStep(step, index));
@@ -97,24 +98,27 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
   );
 
   useEffect(() => {
-    if (restoredSteps?.length) {
-      if (!areStepsEqual(stepsRef.current, restoredSteps)) {
-        syncSteps(restoredSteps, false);
-      }
-      return;
-    }
+    const sourceKey = `${defaultWorkflowId || 'custom'}:${restoredSteps?.length ? 'restored' : 'template'}`;
+    if (initializedSourceRef.current === sourceKey) return;
 
-    if (!templateSteps.length) {
-      if (stepsRef.current.length > 0) {
-        syncSteps(null);
+    const timer = window.setTimeout(() => {
+      if (restoredSteps?.length) {
+        if (!areStepsEqual(stepsRef.current, restoredSteps)) syncSteps(restoredSteps, false);
+        initializedSourceRef.current = sourceKey;
+        return;
       }
-      return;
-    }
 
-    if (!areStepsEqual(stepsRef.current, templateSteps)) {
+      if (!templateSteps.length) {
+        if (stepsRef.current.length > 0) syncSteps(null);
+        initializedSourceRef.current = sourceKey;
+        return;
+      }
+
       syncSteps(templateSteps);
-    }
-  }, [restoredSteps, syncSteps, templateSteps]);
+      initializedSourceRef.current = sourceKey;
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [defaultWorkflowId, restoredSteps, syncSteps, templateSteps]);
 
   const handleAddStep = () => {
     updateSteps((current) => [
