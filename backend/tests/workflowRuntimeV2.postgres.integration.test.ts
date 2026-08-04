@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../src/config/prisma";
 import { workflowRuntimeService } from "../src/modules/workflows/workflowRuntime.service";
+import { workflowTaskHandlers } from "../src/modules/workflows/workflowTaskHandlers";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 
@@ -24,6 +25,9 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
     const task = await prisma.workflow_tasks.findFirstOrThrow({ where: { workflow_instance_id: instance.id, status: "ACTIVE" } });
     await workflowRuntimeService.completeTask(task.id, tenant.id, "approval-1");
     const next = await prisma.workflow_tasks.findFirstOrThrow({ where: { workflow_instance_id: instance.id, status: "ACTIVE" } });
+    const signRequest = await prisma.sign_requests.create({ data: { tenant_id: tenant.id, document_id: document.id, status: "draft" } });
+    await workflowTaskHandlers.internalElectronicSign.bindSignRequest(next.id, tenant.id, signRequest.id);
+    await assert.rejects(() => workflowTaskHandlers.internalElectronicSign.bindSignRequest(next.id, tenant.id, signRequest.id));
     await workflowRuntimeService.completeTask(next.id, tenant.id, "sign-1");
     await workflowRuntimeService.completeTask(next.id, tenant.id, "sign-1");
     const completed = await prisma.workflow_instances.findUniqueOrThrow({ where: { id: instance.id } });
@@ -32,6 +36,7 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
     assert.deepEqual(events.map((event) => event.event_type).sort(), ["workflow.started", "workflow.task.completed", "workflow.task.completed"].sort());
   } finally {
     await prisma.outbox_events.deleteMany({ where: { tenant_id: tenant.id } });
+    await prisma.sign_requests.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.workflow_tasks.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.workflow_instance_participants.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.workflow_instance_steps.deleteMany({ where: { tenant_id: tenant.id } });

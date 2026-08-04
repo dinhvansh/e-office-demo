@@ -212,6 +212,7 @@ model sign_requests {
   archived_at                DateTime?
   archived_by                Int?
   archive_reason             String?
+  workflow_task_id           Int?                         @unique
   previous_status            String?
   tenant                     tenants                      @relation(fields: [tenant_id], references: [id])
   document                   documents                    @relation("document_all_sign_requests", fields: [document_id], references: [id])
@@ -220,6 +221,7 @@ model sign_requests {
   fields                     sign_request_fields[]
   comments                   sign_request_comments[]
   usb_token_signing_sessions usb_token_signing_sessions[]
+  workflow_task              workflow_tasks?              @relation(fields: [workflow_task_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id, archived_at])
 }
@@ -736,6 +738,7 @@ model workflow_tasks {
   workflow_instance      workflow_instances             @relation(fields: [workflow_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
   workflow_instance_step workflow_instance_steps        @relation(fields: [workflow_instance_step_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
   participant            workflow_instance_participants @relation(fields: [workflow_instance_participant_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  sign_request           sign_requests?
 
   @@unique([workflow_instance_step_id, workflow_instance_participant_id])
   @@index([tenant_id, workflow_instance_id, status])
