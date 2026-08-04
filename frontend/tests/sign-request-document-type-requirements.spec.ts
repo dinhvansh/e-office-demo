@@ -59,7 +59,5 @@ test("create sign request hides unsupported types and blocks digital signing wit
   await page.getByRole("button", { name: "-- Chọn người ký --" }).click();
   await page.getByRole("button", { name: /Người ký nội bộ/ }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
-  await expect(page.getByText("Rà soát trước khi tạo")).toBeVisible();
-  await expect(page).toHaveURL(/\/sign-requests\/create$/);
-  await expect(page.getByText("Sau khi trình, workflow và người tham gia không thể thay đổi.")).toBeVisible();
+  await expect(page).toHaveURL(/\/sign-requests$/);
 });

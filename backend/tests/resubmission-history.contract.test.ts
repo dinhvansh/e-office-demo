@@ -9,8 +9,7 @@ const read = (relativePath: string) => fs.readFileSync(path.join(backendRoot, re
 
 test("resubmit preserves run 1 approval/runtime history and creates a numbered run 2", () => {
   const resubmission = read("src/modules/signRequests/signRequests.service.ts");
-  const repository = read("src/modules/approvals/approvals.repository.ts");
-  const approvalsService = read("src/modules/approvals/approvals.service.ts");
+  const workflowRuntime = read("src/modules/workflows/workflowRuntime.service.ts");
   const schema = read("prisma/schema.prisma");
 
   const prepareResubmission = resubmission.slice(
@@ -19,12 +18,12 @@ test("resubmit preserves run 1 approval/runtime history and creates a numbered r
   );
 
   // submit -> partial approval -> cancel/reject -> resubmit must leave the old
-  // rows intact; the approval service creates the next monotonically numbered run.
+  // rows intact; Runtime V2 creates the next monotonically numbered run.
   assert.doesNotMatch(prepareResubmission, /document_approvals\.deleteMany/);
   assert.doesNotMatch(prepareResubmission, /workflow_instances\.deleteMany/);
   assert.match(prepareResubmission, /workflow_instances\.updateMany/);
-  assert.match(repository, /run_number: \(latest\?\.run_number \|\| 0\) \+ 1/);
-  assert.match(approvalsService, /workflow_instance_id: createdInstance\.id/);
+  assert.match(workflowRuntime, /const runNumber = \(previous\?\.run_number \?\? 0\) \+ 1/);
+  assert.match(workflowRuntime, /workflow_instance_id: instance\.id/);
   assert.match(schema, /workflow_instance_id\s+Int/);
   assert.match(schema, /@@unique\(\[document_id, run_number\]\)/);
 });

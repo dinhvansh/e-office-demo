@@ -26,7 +26,7 @@ import { documentLifecycleService } from "./documentLifecycle.service";
 import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 import { notificationsService } from "../notifications/notifications.service";
 import { NotificationType } from "../notifications/notifications.types";
-import { legacyFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
+import { persistenceFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
 
 export interface CreateDocumentInput {
   fileName: string;
@@ -1334,7 +1334,7 @@ class DocumentsService {
     // Create custom steps
     for (let i = 0; i < customSteps.length; i++) {
       const stepType = customSteps[i].step_type ?? requireWorkflowStepType(customSteps[i]);
-      const legacy = legacyFieldsForStepType(stepType);
+        const legacy = persistenceFieldsForStepType(stepType);
       await prisma.workflow_steps.create({
         data: {
           workflow_id: workflow.id,

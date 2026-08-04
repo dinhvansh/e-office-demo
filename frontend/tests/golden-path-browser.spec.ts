@@ -86,28 +86,28 @@ async function configureAndCreate(request: APIRequestContext, label: string, app
   expect(workflow.response.ok()).toBeTruthy();
   const workflowId = workflow.body.data.workflow.id as number;
   for (const [index, userId] of Array.from(approvalUsers.entries())) {
-    const step = await api(request, `/workflows/${workflowId}/steps`, { method: 'POST', token: adminToken, data: { step_name: `${label} approval ${index + 1}`, assignee_type: 'specific_user', assignee_user_id: userId, completion_mode: 'all', participant_role: 'approver' } });
+    const step = await api(request, `/workflows/${workflowId}/steps`, { method: 'POST', token: adminToken, data: { step_name: `${label} approval ${index + 1}`, assignee_type: 'specific_user', assignee_user_id: userId, completion_mode: 'all', step_type: 'APPROVAL' } });
     expect(step.response.ok()).toBeTruthy();
   }
+  for (const [index, signer] of signerUsers.entries()) {
+    const step = await api(request, `/workflows/${workflowId}/steps`, { method: 'POST', token: adminToken, data: { step_name: `${label} signer ${index + 1}`, assignee_type: 'specific_user', assignee_user_id: signer.id, completion_mode: 'all', step_type: 'INTERNAL_ELECTRONIC_SIGN' } });
+    expect(step.response.ok(), JSON.stringify(step.body)).toBeTruthy();
+  }
+  const activated = await api(request, `/workflows/${workflowId}`, { method: 'PUT', token: adminToken, data: { is_active: true } });
+  expect(activated.response.ok(), JSON.stringify(activated.body)).toBeTruthy();
   const type = await api(request, '/document-types', { method: 'POST', token: adminToken, data: { code: `GP${Date.now().toString().slice(-7)}`, name: `${label} type`, require_numbering: true, numbering_pattern: 'GP-{SEQ}/{YEAR}', require_approval: true, require_digital_signing: true, default_workflow_id: workflowId, allow_workflow_override: false } });
   expect(type.response.status()).toBe(201);
-  const document = await api(request, '/documents', { method: 'POST', token: adminToken, data: { title: `${label} request`, document_type_id: type.body.data.id, require_digital_signing: true, create_sign_request: true, signers: signerUsers.map((s, index) => ({ email: s.email, name: s.name, order: index + 1, type: 'manual' })), file_name: `${label}.pdf`, file_base64: validPdf, mime_type: 'application/pdf' } });
-  expect(document.response.ok()).toBeTruthy();
+  const document = await api(request, '/documents', { method: 'POST', token: adminToken, data: { title: `${label} request`, document_type_id: type.body.data.id, require_digital_signing: true, create_sign_request: true, file_name: `${label}.pdf`, file_base64: validPdf, mime_type: 'application/pdf' } });
+  expect(document.response.ok(), JSON.stringify(document.body)).toBeTruthy();
   const documentId = document.body.data.document.id as number;
-  let signRequestId = document.body.data.document.sign_request_id as number | undefined;
-  if (!signRequestId) {
-    const created = await api(request, '/sign-requests', { method: 'POST', token: adminToken, data: { document_id: documentId, title: `${label} signing`, workflow_type: 'sequential', signers: signerUsers.map((s, index) => ({ email: s.email, name: s.name, role: 'signer', signing_order: index + 1 })) } });
-    expect(created.response.ok()).toBeTruthy(); signRequestId = created.body.data.sign_request.id;
-  }
-  const current = await api(request, `/sign-requests/${signRequestId}`, { token: adminToken });
-  for (const signer of signerUsers) {
-    if (!current.body.data.sign_request.signers.some((s: { email: string }) => s.email === signer.email)) {
-      const added = await api(request, `/sign-requests/${signRequestId}/signers`, { method: 'POST', token: adminToken, data: { email: signer.email, name: signer.name, role: 'signer', is_internal: true } });
-      expect(added.response.ok()).toBeTruthy();
-    }
-  }
+  const signRequestId = document.body.data.document.sign_request_id as number | undefined;
+  expect(signRequestId, 'Runtime V2 must create the sign request from the workflow snapshot').toBeTruthy();
   const configured = await api(request, `/sign-requests/${signRequestId}`, { token: adminToken });
-  const configuredSigners = configured.body.data.sign_request.signers as Array<{ id: number }>;
+  const configuredSigners = configured.body.data.sign_request.signers as Array<{ id: number; email: string; signing_order: number }>;
+  expect(configuredSigners).toHaveLength(signerUsers.length);
+  expect(
+    [...configuredSigners].sort((left, right) => left.signing_order - right.signing_order).map((signer) => signer.email),
+  ).toEqual(signerUsers.map((signer) => signer.email));
   const savedFields = await api(request, `/sign-requests/${signRequestId}/fields`, {
     method: 'POST',
     token: adminToken,
@@ -150,8 +150,13 @@ async function signInUi(page: Page, signRequestId: number, evidence: string) {
   const submit = page.getByRole('button', { name: 'Ký (1/1)' });
   await expect(submit).toBeEnabled();
   await submit.click();
+  const signResponsePromise = page.waitForResponse((response) =>
+    response.request().method() === 'POST' && response.url().endsWith(`/sign-requests/${signRequestId}/sign-internal`),
+  );
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận và ký' }).click();
-  await expect(page.getByText(/Đã ký thành công|Chờ ký/).first()).toBeVisible({ timeout: 15_000 });
+  const signResponse = await signResponsePromise;
+  expect(signResponse.ok(), await signResponse.text()).toBeTruthy();
+  await expect(page.getByText(/Đã ký thành công/).first()).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `../docs/qa/evidence/${evidence}`, fullPage: true });
 }
 

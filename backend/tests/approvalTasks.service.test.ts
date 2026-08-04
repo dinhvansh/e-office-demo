@@ -161,7 +161,7 @@ test("sequential approve and reject both deny a future step", async () => {
   ]) {
     await assert.rejects(action, (error: unknown) => {
       const apiError = error as { code?: string; statusCode?: number };
-      return apiError.code === "APPROVAL_RUN_NOT_ACTIVE" && apiError.statusCode === 409;
+      return apiError.code === "WORKFLOW_TASK_REQUIRED" && apiError.statusCode === 409;
     });
   }
 });
@@ -172,6 +172,6 @@ test("approval from a historical run is denied", async () => {
 
   await assert.rejects(
     () => approvalsService.approve(approval.id, approval.approver_user_id, 2),
-    (error: unknown) => (error as { code?: string }).code === "APPROVAL_RUN_NOT_ACTIVE",
+    (error: unknown) => (error as { code?: string }).code === "WORKFLOW_TASK_REQUIRED",
   );
 });

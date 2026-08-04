@@ -83,7 +83,6 @@ test('workflow mới chỉ dùng tuần tự và không cho chọn parallel', as
   await dialog.getByRole('button', { name: 'Lưu' }).click();
   await expect.poll(() => submittedPayload).toMatchObject({
     name: 'Quy trình tuần tự',
-    approval_mode: 'sequential',
   });
 });
 

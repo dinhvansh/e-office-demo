@@ -36,6 +36,7 @@ async function seedWorkflows() {
       assignee_user_id: userId,
       completion_mode: 'all',
       participant_role: 'approver',
+      step_type: 'APPROVAL',
     });
 
     console.log('\n📋 Creating workflows...');

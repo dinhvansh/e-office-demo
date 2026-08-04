@@ -349,7 +349,7 @@ class WorkflowRuntimeService {
         for (const participant of next.participants) await tx.workflow_tasks.updateMany({ where: { workflow_instance_step_id: next.id, workflow_instance_participant_id: participant.id, status: WorkflowTaskStatus.PENDING }, data: { status: WorkflowTaskStatus.ACTIVE, activated_at: new Date() } });
         await tx.signers.updateMany({ where: { workflow_task: { workflow_instance_step_id: next.id }, status: "waiting_signing" }, data: { status: "pending" } });
         await tx.document_approvals.updateMany({ where: { workflow_instance_id: task.workflow_instance_id, workflow_task: { workflow_instance_step_id: next.id }, action: "waiting" }, data: { action: "pending" } });
-        await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: next.step_type === WorkflowStepType.APPROVAL ? "pending_approval" : "in_progress" } });
+        await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: next.step_type === WorkflowStepType.APPROVAL ? "pending_approval" : "pending_signature" } });
       } else {
         await tx.workflow_instances.update({ where: { id: task.workflow_instance_id }, data: { runtime_status: WorkflowInstanceStatus.COMPLETED, status: "completed", completed_at: new Date() } });
         const document = await tx.documents.findUniqueOrThrow({ where: { id: task.workflow_instance.document_id }, select: { sign_request_id: true } });

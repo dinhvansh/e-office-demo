@@ -542,7 +542,7 @@ model workflows {
 }
 
 model workflow_steps {
-  id                     Int               @id @default(autoincrement())
+  id                     Int              @id @default(autoincrement())
   workflow_id            Int
   step_order             Int
   step_name              String
@@ -553,17 +553,17 @@ model workflow_steps {
   assignee_user_id       Int?
   assignee_department_id Int?
   assignee_position_id   Int?
-  completion_mode        String            @default("all")
+  completion_mode        String           @default("all")
   min_required           Int?
   participant_role       String? // 'approver' | 'signer' - Vai trò của người tham gia
-  signature_method       String            @default("electronic") // 'electronic' | 'usb_token'
-  due_in_days            Int               @default(3)
-  is_required            Boolean           @default(true)
-  is_parallel            Boolean           @default(false) // true = gửi cùng lúc với bước trước, false = chờ bước trước xong
+  signature_method       String           @default("electronic") // 'electronic' | 'usb_token'
+  due_in_days            Int              @default(3)
+  is_required            Boolean          @default(true)
+  is_parallel            Boolean          @default(false) // true = gửi cùng lúc với bước trước, false = chờ bước trước xong
   conditions             Json?
-  // V2 source of truth; nullable during the additive schema phase.
-  step_type              WorkflowStepType?
-  created_at             DateTime          @default(now())
+  // Runtime V2 source of truth.
+  step_type              WorkflowStepType
+  created_at             DateTime         @default(now())
 
   workflow                workflows                   @relation(fields: [workflow_id], references: [id], onDelete: Cascade)
   approvals               document_approvals[]

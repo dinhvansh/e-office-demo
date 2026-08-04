@@ -12,7 +12,7 @@ import {
   type WorkflowCompletionMode,
 } from './workflowStepAssignment';
 import { normalizeWorkflowApprovalMode, type WorkflowApprovalMode } from './workflowApprovalMode';
-import { legacyFieldsForStepType, requireWorkflowStepType } from './workflowStepType';
+import { persistenceFieldsForStepType, requireWorkflowStepType } from './workflowStepType';
 
 type WorkflowStepPreviewInput = {
   approver_type: string | null;
@@ -358,7 +358,7 @@ class WorkflowsService {
       ? Math.max(...existingSteps.map((step) => step.step_order)) + 1
       : 1;
 
-    const legacy = legacyFieldsForStepType(stepType);
+    const legacy = persistenceFieldsForStepType(stepType);
     const step = await workflowsRepository.createStep({
       workflow_id: workflowId,
       step_order: nextOrder,
@@ -414,7 +414,7 @@ class WorkflowsService {
 
     await this.getWorkflow(step.workflow_id, tenantId);
 
-    const stepType = data.step_type ?? requireWorkflowStepType({ step_type: step.step_type, participant_role: data.participant_role ?? step.participant_role, signature_method: data.signature_method ?? step.signature_method });
+    const stepType = data.step_type ?? requireWorkflowStepType({ step_type: step.step_type });
     const shouldUpdateAssignment = stepType === WorkflowStepType.EXTERNAL_SIGN ||
       data.approver_type !== undefined ||
       data.approver_id !== undefined ||
@@ -444,7 +444,7 @@ class WorkflowsService {
       await this.validateWorkflowStepAssignment(assignment, tenantId);
     }
 
-    const legacy = legacyFieldsForStepType(stepType);
+    const legacy = persistenceFieldsForStepType(stepType);
     const updated = await workflowsRepository.updateStep(stepId, {
       step_name: data.step_name,
       approver_type: assignment?.approver_type,
@@ -633,10 +633,7 @@ class WorkflowsService {
     assignment: ReturnType<typeof normalizeWorkflowStepAssignment>,
     tenantId: number,
   ) {
-    if (assignment.completion_mode === 'min_n' && (!assignment.min_required || assignment.min_required < 1)) {
-      throw ApiError.badRequest('Minimum required must be at least 1', 'INVALID_MIN_REQUIRED');
-    }
-
+    void tenantId;
     if (assignment.assignee_type === 'specific_user' && !assignment.assignee_user_id) {
       throw ApiError.badRequest('Specific user is required', 'ASSIGNEE_USER_REQUIRED');
     }
@@ -653,23 +650,6 @@ class WorkflowsService {
         );
       }
 
-      if (assignment.completion_mode === 'min_n' && assignment.min_required) {
-        const matchedCount = await prisma.users.count({
-          where: {
-            tenant_id: tenantId,
-            department_id: assignment.assignee_department_id,
-            position_id: assignment.assignee_position_id,
-            status: 'active',
-          },
-        });
-
-        if (assignment.min_required > matchedCount) {
-          throw ApiError.badRequest(
-            'Minimum required exceeds matching users in the selected department and position',
-            'MIN_REQUIRED_EXCEEDS_MATCHES',
-          );
-        }
-      }
     }
   }
 }

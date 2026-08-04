@@ -77,7 +77,7 @@ export const apiLimiter = rateLimit({
 // Strict rate limiter for sensitive operations
 export const strictLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10, // 10 attempts per hour
+  max: env.RATE_LIMIT_STRICT_MAX, // Production default: 10 attempts per hour
   message: {
     success: false,
     error: {

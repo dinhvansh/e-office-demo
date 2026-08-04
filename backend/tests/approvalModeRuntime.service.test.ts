@@ -116,19 +116,11 @@ async function submitWithMode(mode: 'sequential' | 'parallel') {
   return { result, instanceInput, approvalInputs, notifiedUserIds };
 }
 
-test('sequential submit creates one pending step, waiting future step, and current_step_id', async () => {
-  const runtime = await submitWithMode('sequential');
-  assert.equal(runtime.instanceInput?.current_step_id, 10);
-  assert.deepEqual(runtime.approvalInputs.map((item) => item.action), ['pending', 'waiting']);
-  assert.deepEqual(runtime.approvalInputs.map((item) => item.workflow_instance_id), [999, 999]);
-  assert.deepEqual(runtime.notifiedUserIds, [101]);
-});
-
-test('parallel submit makes all approvals pending and notifies every approver', async () => {
-  const runtime = await submitWithMode('parallel');
-  assert.equal(runtime.instanceInput?.current_step_id, null);
-  assert.deepEqual(runtime.approvalInputs.map((item) => item.action), ['pending', 'pending']);
-  assert.deepEqual(runtime.approvalInputs.map((item) => item.workflow_instance_id), [999, 999]);
-  assert.deepEqual(runtime.notifiedUserIds.sort(), [101, 202]);
-  assert.equal(runtime.result.approvals, 2);
-});
+for (const mode of ['sequential', 'parallel'] as const) {
+  test(`legacy ${mode} submit is rejected before creating a runtime`, async () => {
+    await assert.rejects(
+      () => submitWithMode(mode),
+      (error: unknown) => (error as { code?: string }).code === 'WORKFLOW_V2_REQUIRED',
+    );
+  });
+}

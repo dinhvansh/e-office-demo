@@ -13,15 +13,21 @@ test("Documents: displays the document type returned by the list API", async ({ 
   expect(login.ok()).toBeTruthy();
   const token = (await login.json()).data.tokens.accessToken as string;
 
-  const response = await request.get(`${apiBase}/documents?page=1&limit=10`, {
+  const suffix = `${test.info().workerIndex}-${Date.now()}`;
+  const typeName = `Document list type ${suffix}`;
+  const typeResponse = await request.post(`${apiBase}/document-types`, {
     headers: { Authorization: `Bearer ${token}` },
+    data: { code: `DL${Date.now().toString().slice(-8)}`, name: typeName, require_numbering: false, require_approval: false, require_digital_signing: false },
   });
-  expect(response.ok()).toBeTruthy();
-  const payload = await response.json();
-  const document = (payload.data.documents as Array<{ document_type?: string | null }>).find(
-    ({ document_type }) => typeof document_type === "string" && document_type.length > 0,
-  );
-  expect(document?.document_type).toBeTruthy();
+  expect(typeResponse.status()).toBe(201);
+  const documentTypeId = (await typeResponse.json()).data.id as number;
+  const title = `Document list ${suffix}`;
+  const validPdf = "JVBERi0xLjQKMSAwIG9iago8PAovVHlwZSAvQ2F0YWxvZwovUGFnZXMgMiAwIFIKPj4KZW5kb2JqCjIgMCBvYmoKPDwKL1R5cGUgL1BhZ2VzCi9LaWRzIFszIDAgUl0KL0NvdW50IDEKL01lZGlhQm94IFswIDAgNjEyIDc5Ml0KPj4KZW5kb2JqCjMgMCBvYmoKPDwKL1R5cGUgL1BhZ2UKL1BhcmVudCAyIDAgUgovQ29udGVudHMgNCAwIFIKPj4KZW5kb2JqCjQgMCBvYmoKPDwKL0xlbmd0aCAzMwo+PgpzdHJlYW0KQlQKL0YxIDEyIFRmCjEwMCA3MDAgVGQKKFRlc3QpIFRqCkVUCmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDUKMDAwMDAwMDAwMCA2NTUzNSBmCjAwMDAwMDAwMDkgMDAwMDAgbgowMDAwMDAwMDU4IDAwMDAwIG4KMDAwMDAwMDEzNiAwMDAwMCBuCjAwMDAwMDAxOTYgMDAwMDAgbgp0cmFpbGVyCjw8Ci9TaXplIDUKL1Jvb3QgMSAwIFIKPj4Kc3RhcnR4cmVmCjI3OAolJUVPRg==";
+  const created = await request.post(`${apiBase}/documents`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { title, document_type_id: documentTypeId, file_name: `${title}.pdf`, file_base64: validPdf, mime_type: "application/pdf" },
+  });
+  expect(created.status(), await created.text()).toBe(201);
 
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
@@ -30,5 +36,7 @@ test("Documents: displays the document type returned by the list API", async ({ 
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/documents");
-  await expect(page.locator("tbody").getByText(document!.document_type!, { exact: true }).first()).toBeVisible();
+  const row = page.locator("tbody tr").filter({ hasText: title });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(typeName, { exact: true })).toBeVisible();
 });

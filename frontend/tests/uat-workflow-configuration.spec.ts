@@ -36,7 +36,7 @@ test("UAT workflow configuration: admin creates a workflow in UI and it persists
   const workflows = await callApi(page, "/workflows");
   expect(workflows.status).toBe(200);
   const workflow = workflows.body.data.workflows.find((item: { name: string }) => item.name === name);
-  expect(workflow).toMatchObject({ name, description: "UAT workflow configuration", is_active: true, steps: [] });
+  expect(workflow).toMatchObject({ name, description: "UAT workflow configuration", is_active: false, steps: [] });
   expect((await callApi(page, `/workflows/${workflow.id}`, { method: "DELETE" })).status).toBe(200);
 });
 

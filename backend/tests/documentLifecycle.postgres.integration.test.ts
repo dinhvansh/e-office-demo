@@ -75,6 +75,7 @@ async function createTenantFixture(label: string) {
           assignee_type: "specific_user",
           assignee_user_id: approver.id,
           participant_role: "approver",
+          step_type: "APPROVAL",
         },
       },
     },
@@ -122,9 +123,11 @@ async function createRunWithApproval(
   const run = await prisma.workflow_instances.create({
     data: {
       document_id: documentId,
+      tenant_id: fixture.tenant.id,
       workflow_id: fixture.workflow.id,
       run_number: runNumber,
       status: runStatus,
+      runtime_status: runStatus === "in_progress" ? "ACTIVE" : runStatus === "completed" ? "COMPLETED" : runStatus === "rejected" ? "REJECTED" : "CANCELLED",
       current_step_id: runStatus === "in_progress" ? fixture.step.id : null,
       completed_at: runStatus === "in_progress" ? null : new Date(),
     },

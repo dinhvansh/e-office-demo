@@ -19,11 +19,6 @@ import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  DEFAULT_APPROVAL_MODE,
-  normalizeApprovalMode,
-  type ApprovalMode,
-} from '@/lib/workflow-approval-mode';
 import { useI18n } from '@/components/providers/i18n-provider';
 import { WorkflowListFlowSummary } from '@/components/workflow/WorkflowListFlowSummary';
 import { WorkflowPreview } from '@/components/workflow/WorkflowPreview';
@@ -52,7 +47,6 @@ interface WorkflowData {
   name: string;
   description: string | null;
   is_active: boolean;
-  approval_mode?: ApprovalMode | null;
   steps: WorkflowStep[];
   document_type?: { id: number; name: string; code?: string | null } | null;
 }
@@ -60,13 +54,11 @@ interface WorkflowData {
 interface WorkflowFormData {
   name: string;
   description: string;
-  approval_mode: ApprovalMode;
 }
 
 const DEFAULT_WORKFLOW_FORM_DATA: WorkflowFormData = {
   name: '',
   description: '',
-  approval_mode: DEFAULT_APPROVAL_MODE,
 };
 
 interface StepFormData {
@@ -125,10 +117,7 @@ export default function WorkflowsPage() {
     queryKey: ['workflows'],
     queryFn: async () => {
       const data = await fetchJson<{ workflows: WorkflowData[] }>('/workflows');
-      return data.workflows.map((workflow) => ({
-        ...workflow,
-        approval_mode: normalizeApprovalMode(workflow.approval_mode),
-      }));
+      return data.workflows;
     },
   });
 
@@ -339,7 +328,6 @@ export default function WorkflowsPage() {
     setWorkflowFormData({
       name: workflow.name,
       description: workflow.description || '',
-      approval_mode: normalizeApprovalMode(workflow.approval_mode),
     });
     setIsWorkflowDialogOpen(true);
   };

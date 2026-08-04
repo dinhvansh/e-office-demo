@@ -8,7 +8,7 @@ import type { CreateDocumentInput } from "./documents.service";
 import { isWorkflowAssigneeType, resolveAssigneeType } from "../workflows/workflowStepAssignment";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { normalizeSignerEmail, signerIdentityKey } from "../signRequests/signerIdentity.policy";
-import { legacyFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
+import { persistenceFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
 
 type CustomizedStepInput = {
   step_name?: string;
@@ -617,7 +617,7 @@ class DocumentWorkflowOrchestratorService {
 
     for (let i = 0; i < normalizedSteps.length; i += 1) {
       const stepType = normalizedSteps[i].step_type ?? requireWorkflowStepType(normalizedSteps[i]);
-      const legacy = legacyFieldsForStepType(stepType);
+      const legacy = persistenceFieldsForStepType(stepType);
       const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,

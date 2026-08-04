@@ -33,28 +33,18 @@ test("create workflow defaults approval_mode to sequential", async () => {
   assert.equal(created?.approval_mode, "sequential");
 });
 
-test("create workflow accepts parallel approval_mode", async () => {
-  let created: Record<string, unknown> | undefined;
-  workflowsRepository.create = async (data: Parameters<typeof originalCreate>[0]) => {
-    created = data as unknown as Record<string, unknown>;
-    return data as never;
-  };
-  await workflowsService.createWorkflow({ name: "Parallel", approval_mode: "parallel" }, 7, 11);
-  assert.equal(created?.approval_mode, "parallel");
+test("workflow CRUD rejects parallel approval_mode", async () => {
+  workflowsRepository.create = async () => { throw new Error("repository must not be called"); };
+  await assert.rejects(
+    workflowsService.createWorkflow({ name: "Parallel", approval_mode: "parallel" }, 7, 11),
+    (error: unknown) => (error as { code?: string }).code === "WORKFLOW_APPROVAL_MODE_INVALID",
+  );
+  workflowsRepository.findById = async () => ({ id: 5, tenant_id: 7, name: "Workflow", approval_mode: "sequential", steps: [] }) as never;
+  await assert.rejects(
+    workflowsService.updateWorkflow(5, { approval_mode: "parallel" }, 7),
+    (error: unknown) => (error as { code?: string }).code === "WORKFLOW_APPROVAL_MODE_INVALID",
+  );
 });
-
-for (const [from, to] of [["sequential", "parallel"], ["parallel", "sequential"]] as const) {
-  test(`update workflow changes ${from} to ${to}`, async () => {
-    workflowsRepository.findById = async () => ({ id: 5, tenant_id: 7, name: "Workflow", approval_mode: from, steps: [] }) as never;
-    let updated: Record<string, unknown> | undefined;
-    workflowsRepository.update = async (_id, data) => {
-      updated = data as unknown as Record<string, unknown>;
-      return data as never;
-    };
-    await workflowsService.updateWorkflow(5, { approval_mode: to }, 7);
-    assert.equal(updated?.approval_mode, to);
-  });
-}
 
 test("workflow CRUD rejects an invalid approval_mode", async () => {
   workflowsRepository.create = async () => {

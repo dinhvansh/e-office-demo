@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, WorkflowStepType } from "@prisma/client";
 import * as crypto from "crypto";
 import { prisma } from "../../config/prisma";
 import { storageService } from "../../core/storage/storage.service";
@@ -1235,6 +1235,7 @@ class SignRequestsService {
       approver_id?: number | null;
       participant_role?: string;
       signature_method?: string;
+      step_type?: WorkflowStepType;
       due_in_days?: number;
       order?: number;
     }>
@@ -1244,8 +1245,9 @@ class SignRequestsService {
         step_name: step.step_name?.trim() || `Bước ${index + 1}`,
         approver_type: "user",
         approver_id: step.approver_id || null,
-        participant_role: step.participant_role === "signer" ? "signer" : "approver",
-        signature_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
+        step_type: step.step_type ?? (step.participant_role === "signer"
+          ? step.signature_method === "usb_token" ? WorkflowStepType.USB_TOKEN_SIGN : WorkflowStepType.INTERNAL_ELECTRONIC_SIGN
+          : WorkflowStepType.APPROVAL),
         due_in_days: step.due_in_days && step.due_in_days > 0 ? step.due_in_days : 3,
         order: step.order && step.order > 0 ? step.order : index + 1,
       }))
@@ -1306,22 +1308,32 @@ class SignRequestsService {
       });
 
       for (const step of normalizedSteps) {
-        await tx.workflow_steps.create({
+        const createdStep = await tx.workflow_steps.create({
           data: {
             workflow_id: workflow.id,
             step_order: step.order,
             step_name: step.step_name,
             approver_type: "user",
             approver_id: step.approver_id,
-            participant_role: step.participant_role,
-            signature_method: step.signature_method,
+            step_type: step.step_type,
+            participant_role: step.step_type === WorkflowStepType.APPROVAL ? "approver" : "signer",
+            signature_method: step.step_type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic",
             due_in_days: step.due_in_days,
             is_required: true,
           },
         });
+        await tx.workflow_step_assignments.create({
+          data: {
+            tenant_id: tenantId,
+            workflow_step_id: createdStep.id,
+            assignment_type: "USER",
+            user_id: step.approver_id,
+            role_label: step.step_name,
+          },
+        });
       }
 
-      const signerSteps = normalizedSteps.filter((step) => step.participant_role === "signer");
+      const signerSteps = normalizedSteps.filter((step) => step.step_type !== WorkflowStepType.APPROVAL);
       const signerUsers = signerSteps
         .map((step) => {
           const user = step.approver_id ? userMap.get(step.approver_id) : null;
@@ -1331,7 +1343,7 @@ class SignRequestsService {
                 email: user.email,
                 name: user.full_name || user.email,
                 order: step.order,
-                signatureMethod: step.signature_method,
+                signatureMethod: step.step_type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" as const : "electronic" as const,
               }
             : null;
         })

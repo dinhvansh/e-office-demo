@@ -38,6 +38,8 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
     assert.equal(await prisma.workflow_instance_steps.count({ where: { workflow_instance_id: instance.id, step_order: 2, status: "PENDING" } }), 1);
     await workflowRuntimeService.completeApproval({ approvalId: approvals.find((item) => item.approver_user_id === secondApprover.id)!.id, tenantId: tenant.id, userId: secondApprover.id });
     const next = await prisma.workflow_tasks.findFirstOrThrow({ where: { workflow_instance_id: instance.id, status: "ACTIVE" } });
+    const awaitingSignature = await prisma.documents.findUniqueOrThrow({ where: { id: document.id }, select: { status: true } });
+    assert.equal(awaitingSignature.status, "pending_signature");
     const runtimeSigner = await prisma.signers.findFirstOrThrow({ where: { workflow_task_id: next.id } });
     assert.equal(runtimeSigner.user_id, owner.id);
     assert.equal(runtimeSigner.status, "pending");
