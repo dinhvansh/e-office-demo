@@ -12,7 +12,7 @@ interface PersistInternalSignatureInput {
   signRequestId: number;
   tenantId: number;
   userId: number;
-  signer: { id: number; signing_order: number | null; signing_method?: string | null };
+  signer: { id: number; signing_order: number | null; signing_method?: string | null; workflow_task_id?: number | null };
   signRequest: { document_id: number; workflow_type: string };
   completionConfig: { completionMode: "all" | "any_one" | "min_n"; minRequired: number } | null;
   signatureData: string | Record<string, string>;
@@ -67,7 +67,9 @@ class InternalSigningCommandService {
       await tx.audit_logs.create({ data: { document_id: signRequest.document_id, event: "sign.internal_signed", user_id: userId, ip: ipAddress, ua: userAgent } });
       await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNATURE_SUBMITTED", payload: { sign_request_id: signRequestId, signer_id: signer.id, is_internal: true }, deduplication_key: `signature-submitted:${signRequestId}:${signer.id}` } });
       if (allSignedInTransaction) await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNED_ARTIFACT_REQUESTED", payload: { sign_request_id: signRequestId, document_id: signRequest.document_id }, deduplication_key: `signed-artifact:${signRequestId}` } });
-      const task = await tx.workflow_tasks.findFirst({ where: { tenant_id: tenantId, sign_request_id: signRequestId, status: "ACTIVE", workflow_instance_step: { step_type: "INTERNAL_ELECTRONIC_SIGN" }, participant: { user_id: userId } }, select: { id: true } });
+      const task = signer.workflow_task_id
+        ? await tx.workflow_tasks.findFirst({ where: { id: signer.workflow_task_id, tenant_id: tenantId, status: "ACTIVE", workflow_instance_step: { step_type: "INTERNAL_ELECTRONIC_SIGN" } }, select: { id: true } })
+        : null;
       if (task) await workflowRuntimeService.completeTaskInTransaction(tx, task.id, tenantId, `signer:${signer.id}`);
     });
   }

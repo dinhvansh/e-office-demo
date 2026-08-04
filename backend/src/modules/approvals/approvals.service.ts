@@ -994,6 +994,16 @@ class ApprovalsService {
       );
     }
 
+    if (approval.workflow_task_id) {
+      await workflowRuntimeService.rejectApproval({
+        approvalId,
+        tenantId,
+        userId,
+        comment: comment?.trim() || 'Từ chối',
+      });
+      return { message: 'Document rejected.', status: 'rejected' };
+    }
+
     const approvalMode = normalizeWorkflowApprovalMode(approval.workflow.approval_mode);
     const activeRun = await prisma.workflow_instances.findFirst({
       where: { id: approval.workflow_instance_id, document_id: approval.document_id, status: 'in_progress' },

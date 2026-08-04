@@ -61,7 +61,7 @@ class DocumentWorkflowOrchestratorService {
       const workflow = await this.resolveWorkflowSnapshot(input, tx);
 
       const approverSteps = workflow?.steps.filter(
-        (step) => step.participant_role === "approver" || !step.participant_role
+        (step) => requireWorkflowStepType(step) === WorkflowStepType.APPROVAL
       ) || [];
       if (input.documentType?.require_approval && approverSteps.length === 0) {
         throw ApiError.badRequest(
@@ -120,18 +120,14 @@ class DocumentWorkflowOrchestratorService {
         })
       : null;
 
-    const approverSteps =
-      documentWorkflow?.steps.filter(
-        (step) => step.participant_role === "approver" || !step.participant_role
-      ) || [];
-
     if (documentType?.require_approval && !documentWorkflow) {
       throw ApiError.badRequest("Workflow is required for approval flow", "WORKFLOW_REQUIRED");
     }
 
-    if (approverSteps.length > 0) {
-      await this.moveToApprovalPhase(signRequestId, tenantId, userId, signRequest.document_id, documentWorkflow!.id);
-      return { phase: "approval" as const };
+    if (documentWorkflow) {
+      await this.moveToApprovalPhase(signRequestId, tenantId, userId, signRequest.document_id, documentWorkflow.id);
+      const firstType = requireWorkflowStepType(documentWorkflow.steps[0]);
+      return { phase: firstType === WorkflowStepType.APPROVAL ? ("approval" as const) : ("signing" as const) };
     }
 
     const activation = await this.activateSigningPhase(signRequestId, tenantId);
@@ -171,7 +167,7 @@ class DocumentWorkflowOrchestratorService {
     });
 
     const approverSteps = documentWorkflow?.steps.filter(
-      (step) => step.participant_role === "approver" || !step.participant_role
+      (step) => requireWorkflowStepType(step) === WorkflowStepType.APPROVAL
     ) || [];
     if (documentType.require_approval && approverSteps.length === 0) {
       throw ApiError.badRequest(
@@ -326,12 +322,16 @@ class DocumentWorkflowOrchestratorService {
       assignee_position_id?: number | null;
       participant_role: string | null;
       signature_method?: string | null;
+      step_type?: WorkflowStepType | null;
     }>,
     tenantId: number,
     ownerId: number,
     db: DbClient,
   ) {
-    const signerSteps = steps.filter((step) => step.participant_role === "signer");
+    const signerSteps = steps.filter((step) => {
+      const type = requireWorkflowStepType(step);
+      return type === WorkflowStepType.INTERNAL_ELECTRONIC_SIGN || type === WorkflowStepType.USB_TOKEN_SIGN;
+    });
 
     for (const step of signerSteps) {
       const resolvedSigners = await this.resolveSignerCandidatesFromStep(step, tenantId, ownerId, db);
@@ -346,7 +346,7 @@ class DocumentWorkflowOrchestratorService {
           is_internal: !!resolvedSigner.userId,
           // This is the runtime snapshot. A later template edit cannot change a
           // task that is already running.
-          signing_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
+          signing_method: requireWorkflowStepType(step) === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic",
         };
 
         if (resolvedSigner.userId) {

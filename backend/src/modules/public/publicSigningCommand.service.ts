@@ -28,6 +28,41 @@ export interface PublicSigningCommandInput {
 }
 
 export class PublicSigningCommandService {
+  async reject(input: { invitationToken: string; signingSession?: string; reason: string; ipAddress?: string; userAgent?: string }) {
+    const signer = await prisma.signers.findUnique({
+      where: { signing_token: input.invitationToken },
+      include: { sign_request: true },
+    });
+    if (!signer) throw ApiError.notFound("Invalid signing link");
+    assertPublicSigningActionable(signer);
+    if (!isSigningSessionValid(input.signingSession, signer.id, signer.sign_request_id, signer.otp)) {
+      throw ApiError.unauthorized("OTP verification is required", "SIGNING_SESSION_INVALID");
+    }
+    if (!signer.workflow_task_id) throw ApiError.conflict("External signer is not bound to a workflow task", "SIGNER_TASK_NOT_BOUND");
+    return prisma.$transaction(async (tx) => {
+      const changed = await tx.signers.updateMany({
+        where: { id: signer.id, status: { notIn: ["signed", "completed", "rejected", "cancelled"] } },
+        data: {
+          status: "rejected",
+          signed_at: new Date(),
+          ip_address: input.ipAddress,
+          user_agent: input.userAgent,
+          otp: null,
+          otp_expire: null,
+          otp_sent_at: null,
+          otp_verified_at: null,
+          otp_attempt_count: 0,
+        },
+      });
+      if (changed.count !== 1) throw ApiError.conflict("Signing request was already processed", "CONCURRENT_MODIFICATION");
+      await tx.sign_request_comments.create({
+        data: { tenant_id: signer.sign_request.tenant_id, sign_request_id: signer.sign_request_id, body: `Người ký bên ngoài từ chối: ${input.reason}` },
+      });
+      await workflowRuntimeService.rejectTaskInTransaction(tx, signer.workflow_task_id!, signer.sign_request.tenant_id, input.reason);
+      return { rejected: true };
+    });
+  }
+
   async submit(input: PublicSigningCommandInput): Promise<{ allSigned: boolean }> {
     const signer = await prisma.signers.findUnique({
       where: { signing_token: input.invitationToken },
@@ -155,16 +190,12 @@ export class PublicSigningCommandService {
           }
         }
       }
-      const task = await tx.workflow_tasks.findFirst({
-        where: {
-          tenant_id: signer.sign_request.tenant_id,
-          sign_request_id: signer.sign_request_id,
-          status: "ACTIVE",
-          workflow_instance_step: { step_type: "EXTERNAL_SIGN" },
-          participant: { external_email: { equals: signer.email, mode: "insensitive" } },
-        },
-        select: { id: true },
-      });
+      const task = signer.workflow_task_id
+        ? await tx.workflow_tasks.findFirst({
+            where: { id: signer.workflow_task_id, tenant_id: signer.sign_request.tenant_id, status: "ACTIVE", workflow_instance_step: { step_type: "EXTERNAL_SIGN" } },
+            select: { id: true },
+          })
+        : null;
       if (task) {
         await workflowRuntimeService.completeTaskInTransaction(
           tx,

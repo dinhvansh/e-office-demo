@@ -55,6 +55,10 @@ const submitSignatureSchema = z.object({
     .default([]),
 });
 
+const rejectSignatureSchema = z.object({
+  reason: z.string().trim().min(1).max(1000),
+});
+
 export class PublicSignController {
   getSigningPage = async (req: Request, res: Response): Promise<void> => {
     const { token } = req.params;
@@ -281,6 +285,20 @@ export class PublicSignController {
       all_signed: result.allSigned,
       message: "Document signed successfully",
     }));
+  };
+
+  rejectSignature = async (req: Request, res: Response): Promise<void> => {
+    const { token } = req.params;
+    const body = rejectSignatureSchema.parse(req.body);
+    const signingSession = parseCookies(req.headers.cookie)[SIGNING_SESSION_COOKIE];
+    const result = await publicSigningCommandService.reject({
+      invitationToken: token,
+      signingSession,
+      reason: body.reason,
+      ipAddress: req.ip || req.socket.remoteAddress,
+      userAgent: req.headers["user-agent"],
+    });
+    res.json(ok(result));
   };
 
 }

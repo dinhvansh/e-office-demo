@@ -29,6 +29,7 @@ import { DEFAULT_SIGNATURE_APPEARANCE, type SignatureAppearanceConfig } from "./
 import { documentsService } from "../documents/documents.service";
 import bcrypt from "bcrypt";
 import { findStaleManualDuplicateIds } from "./signerIdentity.policy";
+import { workflowRuntimeService } from "../workflows/workflowRuntime.service";
 
 export interface SignerInput {
   email: string;
@@ -1061,6 +1062,30 @@ class SignRequestsService {
         "Chưa đến lượt bạn xử lý tài liệu này",
         "SIGNER_NOT_ACTIVE"
       );
+    }
+
+    if (signer.workflow_task_id) {
+      await prisma.$transaction(async (tx) => {
+        const changed = await tx.signers.updateMany({
+          where: { id: signer.id, sign_request_id: signRequestId, status: "pending" },
+          data: {
+            status: "rejected",
+            signed_at: new Date(),
+            ip_address: ipAddress,
+            user_agent: userAgent,
+            position_data: {
+              ...(typeof signer.position_data === "object" && signer.position_data ? signer.position_data as Record<string, unknown> : {}),
+              rejection_reason: reason,
+              rejected_at: new Date().toISOString(),
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (changed.count !== 1) throw ApiError.conflict("Signer was already processed", "CONCURRENT_MODIFICATION");
+        await tx.sign_request_comments.create({ data: { tenant_id: tenantId, sign_request_id: signRequestId, user_id: userId, body: `Từ chối ký: ${reason}` } });
+        await workflowRuntimeService.rejectTaskInTransaction(tx, signer.workflow_task_id!, tenantId, reason);
+      });
+      await auditService.record({ tenantId, documentId: signRequest.document_id, event: "sign.rejected", userId, ip: ipAddress, ua: userAgent });
+      return { success: true, message: "Đã từ chối ký tài liệu", status: "rejected" };
     }
 
     await signersRepository.update(signer.id, {

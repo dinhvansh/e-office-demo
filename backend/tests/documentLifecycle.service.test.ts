@@ -27,7 +27,7 @@ test("active request must cancel before archive and revoked signer credentials s
     document: { id: 10, tenant_id: 2, sign_request_id: 20, status: "in_progress" },
     request: { id: 20, document_id: 10, status: "in_progress" },
     signer: { id: 30, status: "otp_sent", otp: "123456" as string | null, otp_expire: new Date() as Date | null, signing_token: "old-token" as string | null },
-    runs: [{ id: 40, status: "completed" }, { id: 41, status: "in_progress" }],
+    runs: [{ id: 40, status: "completed", runtime_status: "COMPLETED" }, { id: 41, status: "in_progress", runtime_status: "ACTIVE" }],
     auditEvents: [] as string[],
   };
 
@@ -43,12 +43,18 @@ test("active request must cancel before archive and revoked signer credentials s
     signers: {
       updateMany: async ({ data }: { data: Record<string, unknown> }) => { Object.assign(state.signer, data); return { count: 1 }; },
     },
+    usb_token_signing_sessions: { updateMany: async () => ({ count: 0 }) },
+    workflow_tasks: { updateMany: async () => ({ count: 1 }) },
+    workflow_instance_steps: { updateMany: async () => ({ count: 1 }) },
     workflow_instances: {
-      findMany: async () => state.runs.filter((run) => run.status === "in_progress").map(({ id }) => ({ id })),
+      findMany: async () => state.runs.filter((run) => run.runtime_status === "ACTIVE").map(({ id }) => ({ id })),
+      findFirst: async () => null,
+      findUnique: async ({ where }: { where: { id: number } }) => state.runs.find((run) => run.id === where.id) || null,
       count: async () => state.runs.filter((run) => run.status === "in_progress").length,
-      updateMany: async ({ where, data }: { where: { id: { in: number[] } }; data: Record<string, unknown> }) => {
-        state.runs.filter((run) => where.id.in.includes(run.id)).forEach((run) => Object.assign(run, data));
-        return { count: where.id.in.length };
+      updateMany: async ({ where, data }: { where: { id: number; runtime_status?: string }; data: Record<string, unknown> }) => {
+        const run = state.runs.find((item) => item.id === where.id && (!where.runtime_status || item.runtime_status === where.runtime_status));
+        if (run) Object.assign(run, data);
+        return { count: run ? 1 : 0 };
       },
     },
     audit_logs: {

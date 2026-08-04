@@ -31,7 +31,19 @@ class WorkflowRuntimeService {
   private async submitInTransaction(tx: RuntimeDb, input: SubmitInput) {
     const document = await tx.documents.findFirst({
       where: { id: input.documentId, tenant_id: input.tenantId },
-      select: { id: true, status: true, sign_request_id: true },
+      select: {
+        id: true,
+        status: true,
+        sign_request_id: true,
+        document_type: {
+          select: {
+            require_approval: true,
+            require_digital_signing: true,
+            default_workflow_id: true,
+            allow_workflow_override: true,
+          },
+        },
+      },
     });
     if (!document) throw ApiError.notFound("Document not found", "DOCUMENT_NOT_FOUND");
 
@@ -44,6 +56,20 @@ class WorkflowRuntimeService {
       throw ApiError.badRequest("V2 runtime currently supports sequential workflows only", "WORKFLOW_MODE_UNSUPPORTED");
     }
     if (workflow.steps.length === 0) throw ApiError.badRequest("Workflow has no steps", "WORKFLOW_NO_STEPS");
+    const workflowTypes = workflow.steps.map((step) => requireWorkflowStepType(step));
+    const documentType = document.document_type;
+    if (documentType?.default_workflow_id && !documentType.allow_workflow_override) {
+      const sourceWorkflowId = workflow.is_template ? workflow.id : workflow.based_on_template;
+      if (sourceWorkflowId !== documentType.default_workflow_id) {
+        throw ApiError.badRequest("Document type requires its default workflow", "WORKFLOW_OVERRIDE_NOT_ALLOWED");
+      }
+    }
+    if (documentType?.require_approval && !workflowTypes.includes(WorkflowStepType.APPROVAL)) {
+      throw ApiError.badRequest("Document type requires an approval step", "APPROVAL_STEP_REQUIRED");
+    }
+    if (documentType?.require_digital_signing && workflowTypes.every((type) => type === WorkflowStepType.APPROVAL)) {
+      throw ApiError.badRequest("Document type requires a signing step", "SIGNER_REQUIRED");
+    }
 
     const active = await tx.workflow_instances.findFirst({
       where: { tenant_id: input.tenantId, document_id: input.documentId, runtime_status: WorkflowInstanceStatus.ACTIVE },
@@ -51,19 +77,47 @@ class WorkflowRuntimeService {
     });
     if (active) throw ApiError.conflict("Document already has an active workflow", "WORKFLOW_ALREADY_EXISTS");
 
+    const existingSigners = document.sign_request_id
+      ? await tx.signers.findMany({
+          where: { sign_request_id: document.sign_request_id, role: "signer" },
+          orderBy: [{ signing_order: "asc" }, { id: "asc" }],
+        })
+      : [];
+    const reservedSignerIds = new Set<number>();
     const stepPlans = workflow.steps.map((step) => {
       const type = requireWorkflowStepType(step);
       const userId = step.assignee_user_id ?? (step.approver_type === "user" ? step.approver_id : null);
-      return { step, type, userId };
+      let signer = null as (typeof existingSigners)[number] | null;
+      let external = input.externalParticipants?.[step.id];
+      if (type === WorkflowStepType.EXTERNAL_SIGN) {
+        signer = existingSigners.find((item) => !reservedSignerIds.has(item.id) && !item.is_internal && item.signing_order === step.step_order)
+          ?? existingSigners.find((item) => !reservedSignerIds.has(item.id) && !item.is_internal)
+          ?? null;
+        if (!external && signer?.email && signer.name) {
+          const positionData = signer.position_data && typeof signer.position_data === "object" ? signer.position_data as Record<string, unknown> : null;
+          external = {
+            name: signer.name,
+            email: signer.email,
+            organization: typeof positionData?.organization === "string" ? positionData.organization : undefined,
+          };
+        }
+      } else if (type !== WorkflowStepType.APPROVAL && userId) {
+        signer = existingSigners.find((item) => !reservedSignerIds.has(item.id) && item.is_internal && item.user_id === userId && item.signing_order === step.step_order)
+          ?? existingSigners.find((item) => !reservedSignerIds.has(item.id) && item.is_internal && item.user_id === userId)
+          ?? null;
+      }
+      if (signer) reservedSignerIds.add(signer.id);
+      return { step, type, userId, external, signer };
     });
     const userIds = [...new Set(stepPlans.flatMap((plan) => plan.userId ? [plan.userId] : []))];
-    const users = userIds.length ? await tx.users.findMany({ where: { tenant_id: input.tenantId, id: { in: userIds }, status: "active" }, select: { id: true } }) : [];
+    const users = userIds.length ? await tx.users.findMany({ where: { tenant_id: input.tenantId, id: { in: userIds }, status: "active" }, select: { id: true, email: true, full_name: true } }) : [];
+    const usersById = new Map(users.map((user) => [user.id, user]));
     if (users.length !== userIds.length) throw ApiError.badRequest("Workflow participant is missing or inactive", "WORKFLOW_PARTICIPANT_INVALID");
     for (const plan of stepPlans) {
       if (plan.type !== WorkflowStepType.EXTERNAL_SIGN && !plan.userId) {
         throw ApiError.badRequest("Workflow step has no internal participant", "WORKFLOW_PARTICIPANT_INVALID");
       }
-      if (plan.type === WorkflowStepType.EXTERNAL_SIGN && !input.externalParticipants?.[plan.step.id]) {
+      if (plan.type === WorkflowStepType.EXTERNAL_SIGN && (!plan.external?.name.trim() || !plan.external.email.trim())) {
         throw ApiError.badRequest("External workflow participant is required", "EXTERNAL_PARTICIPANT_REQUIRED");
       }
       if (plan.type !== WorkflowStepType.APPROVAL && !document.sign_request_id) {
@@ -105,7 +159,7 @@ class WorkflowRuntimeService {
           activated_at: activeStep ? new Date() : null,
         },
       });
-      const external = input.externalParticipants?.[plan.step.id];
+      const external = plan.external;
       const participant = await tx.workflow_instance_participants.create({
         data: {
           tenant_id: input.tenantId,
@@ -131,6 +185,48 @@ class WorkflowRuntimeService {
           sign_request_id: plan.type === WorkflowStepType.APPROVAL ? null : document.sign_request_id,
         },
       });
+      if (plan.type !== WorkflowStepType.APPROVAL && document.sign_request_id) {
+        const signerStatus = activeStep ? "pending" : "waiting_signing";
+        const signingMethod = plan.type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic";
+        if (plan.signer) {
+          const bound = await tx.signers.updateMany({
+            where: { id: plan.signer.id, sign_request_id: document.sign_request_id, workflow_task_id: null },
+            data: { workflow_task_id: task.id, signing_order: plan.step.step_order, signing_method: signingMethod, status: signerStatus },
+          });
+          if (bound.count !== 1) throw ApiError.conflict("Signer is already bound to another workflow task", "SIGNER_TASK_ALREADY_BOUND");
+        } else if (plan.type === WorkflowStepType.EXTERNAL_SIGN && external) {
+          await tx.signers.create({
+            data: {
+              sign_request_id: document.sign_request_id,
+              workflow_task_id: task.id,
+              email: external.email.trim().toLowerCase(),
+              name: external.name.trim(),
+              role: "signer",
+              signing_order: plan.step.step_order,
+              is_internal: false,
+              status: signerStatus,
+              signing_method: "electronic",
+              position_data: external.organization ? { organization: external.organization } : undefined,
+            },
+          });
+        } else if (plan.userId) {
+          const user = usersById.get(plan.userId)!;
+          await tx.signers.create({
+            data: {
+              sign_request_id: document.sign_request_id,
+              workflow_task_id: task.id,
+              user_id: user.id,
+              email: user.email,
+              name: user.full_name || user.email,
+              role: "signer",
+              signing_order: plan.step.step_order,
+              is_internal: true,
+              status: signerStatus,
+              signing_method: signingMethod,
+            },
+          });
+        }
+      }
       if (plan.type === WorkflowStepType.APPROVAL && plan.userId) {
         await tx.document_approvals.create({
           data: {
@@ -146,7 +242,10 @@ class WorkflowRuntimeService {
         });
       }
     }
-    await tx.documents.update({ where: { id: input.documentId }, data: { status: stepPlans[0].type === WorkflowStepType.APPROVAL ? "pending_approval" : "in_progress" } });
+    await tx.documents.update({ where: { id: input.documentId }, data: { status: stepPlans[0].type === WorkflowStepType.APPROVAL ? "pending_approval" : "pending_signature" } });
+    if (document.sign_request_id) {
+      await tx.sign_requests.update({ where: { id: document.sign_request_id }, data: { status: "pending" } });
+    }
     await tx.outbox_events.create({
       data: {
         tenant_id: input.tenantId,
@@ -175,6 +274,17 @@ class WorkflowRuntimeService {
     });
   }
 
+  async rejectApproval(input: { approvalId: number; tenantId: number; userId: number; comment: string }) {
+    return prisma.$transaction(async (tx) => {
+      const approval = await tx.document_approvals.findFirst({ where: { id: input.approvalId, approver_user_id: input.userId, document: { tenant_id: input.tenantId } } });
+      if (!approval) throw ApiError.notFound("Approval not found", "APPROVAL_NOT_FOUND");
+      if (!approval.workflow_task_id) throw ApiError.conflict("Approval is not bound to a V2 workflow task", "APPROVAL_TASK_NOT_BOUND");
+      const changed = await tx.document_approvals.updateMany({ where: { id: input.approvalId, action: "pending" }, data: { action: "rejected", comment: input.comment, acted_at: new Date() } });
+      if (changed.count !== 1) throw ApiError.conflict("Approval was already processed", "CONCURRENT_MODIFICATION");
+      return this.rejectTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, input.comment);
+    });
+  }
+
   async completeTaskInTransaction(tx: RuntimeDb, taskId: number, tenantId: number, completionKey: string) {
       const task = await tx.workflow_tasks.findFirst({ where: { id: taskId, tenant_id: tenantId }, include: { workflow_instance_step: true, workflow_instance: true } });
       if (!task) throw ApiError.notFound("Workflow task not found", "WORKFLOW_TASK_NOT_FOUND");
@@ -187,17 +297,40 @@ class WorkflowRuntimeService {
       if (next) {
         await tx.workflow_instance_steps.update({ where: { id: next.id }, data: { status: WorkflowInstanceStepStatus.ACTIVE, activated_at: new Date() } });
         for (const participant of next.participants) await tx.workflow_tasks.updateMany({ where: { workflow_instance_step_id: next.id, workflow_instance_participant_id: participant.id, status: WorkflowTaskStatus.PENDING }, data: { status: WorkflowTaskStatus.ACTIVE, activated_at: new Date() } });
+        await tx.signers.updateMany({ where: { workflow_task: { workflow_instance_step_id: next.id }, status: "waiting_signing" }, data: { status: "pending" } });
         await tx.document_approvals.updateMany({ where: { workflow_instance_id: task.workflow_instance_id, workflow_task: { workflow_instance_step_id: next.id }, action: "waiting" }, data: { action: "pending" } });
         await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: next.step_type === WorkflowStepType.APPROVAL ? "pending_approval" : "in_progress" } });
       } else {
         await tx.workflow_instances.update({ where: { id: task.workflow_instance_id }, data: { runtime_status: WorkflowInstanceStatus.COMPLETED, status: "completed", completed_at: new Date() } });
+        const document = await tx.documents.findUniqueOrThrow({ where: { id: task.workflow_instance.document_id }, select: { sign_request_id: true } });
+        if (document.sign_request_id) {
+          const signerCount = await tx.signers.count({ where: { sign_request_id: document.sign_request_id, role: "signer" } });
+          if (signerCount === 0) {
+            await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: "generating_artifact" } });
+            await tx.sign_requests.update({ where: { id: document.sign_request_id }, data: { status: "generating_artifact" } });
+            await tx.outbox_events.createMany({
+              data: [{
+                tenant_id: tenantId,
+                aggregate_type: "sign_request",
+                aggregate_id: String(document.sign_request_id),
+                event_type: "SIGNED_ARTIFACT_REQUESTED",
+                payload: { sign_request_id: document.sign_request_id, document_id: task.workflow_instance.document_id, approval_only: true },
+                deduplication_key: `signed-artifact:${document.sign_request_id}`,
+              }],
+              skipDuplicates: true,
+            });
+          }
+        }
       }
       await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "workflow_instance", aggregate_id: String(task.workflow_instance_id), event_type: "workflow.task.completed", payload: { taskId }, deduplication_key: `workflow-task-completed:${taskId}:${completionKey}` } });
       return tx.workflow_tasks.findUniqueOrThrow({ where: { id: taskId } });
   }
 
   async rejectTask(taskId: number, tenantId: number, reason: string) {
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction((tx) => this.rejectTaskInTransaction(tx, taskId, tenantId, reason));
+  }
+
+  async rejectTaskInTransaction(tx: RuntimeDb, taskId: number, tenantId: number, reason: string) {
       const task = await tx.workflow_tasks.findFirst({ where: { id: taskId, tenant_id: tenantId } });
       if (!task) throw ApiError.notFound("Workflow task not found", "WORKFLOW_TASK_NOT_FOUND");
       if (task.status === WorkflowTaskStatus.REJECTED) return task;
@@ -208,19 +341,29 @@ class WorkflowRuntimeService {
       await tx.workflow_instances.update({ where: { id: task.workflow_instance_id }, data: { runtime_status: WorkflowInstanceStatus.REJECTED, status: "rejected", completed_at: new Date() } });
       await tx.workflow_tasks.updateMany({ where: { workflow_instance_id: task.workflow_instance_id, tenant_id: tenantId, status: { in: [WorkflowTaskStatus.PENDING, WorkflowTaskStatus.ACTIVE] } }, data: { status: WorkflowTaskStatus.CANCELLED, cancelled_at: new Date() } });
       await tx.workflow_instance_steps.updateMany({ where: { workflow_instance_id: task.workflow_instance_id, tenant_id: tenantId, status: { in: [WorkflowInstanceStepStatus.PENDING, WorkflowInstanceStepStatus.ACTIVE] } }, data: { status: WorkflowInstanceStepStatus.CANCELLED } });
+      const instance = await tx.workflow_instances.findUniqueOrThrow({ where: { id: task.workflow_instance_id }, select: { document_id: true } });
+      const document = await tx.documents.findUniqueOrThrow({ where: { id: instance.document_id }, select: { sign_request_id: true } });
+      await tx.documents.update({ where: { id: instance.document_id }, data: { status: "rejected" } });
+      if (document.sign_request_id) {
+        await tx.sign_requests.update({ where: { id: document.sign_request_id }, data: { status: "rejected", cancellation_reason: reason } });
+        await tx.signers.updateMany({ where: { sign_request_id: document.sign_request_id, status: { in: ["draft", "pending", "waiting_signing", "otp_sent"] } }, data: { status: "cancelled", otp: null, otp_expire: null, signing_token: null } });
+        await tx.usb_token_signing_sessions.updateMany({ where: { sign_request_id: document.sign_request_id, status: { in: ["issued", "activated", "uploading", "received", "validating"] } }, data: { status: "cancelled", cancelled_at: new Date(), version: { increment: 1 } } });
+      }
       await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "workflow_instance", aggregate_id: String(task.workflow_instance_id), event_type: "workflow.task.rejected", payload: { taskId, reason }, deduplication_key: `workflow-task-rejected:${taskId}:${reason}` } });
+      await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "document", aggregate_id: String(instance.document_id), event_type: "DOCUMENT_REJECTED", payload: { document_id: instance.document_id, task_id: taskId }, deduplication_key: `document-rejected:${instance.document_id}` } });
       return tx.workflow_tasks.findUniqueOrThrow({ where: { id: taskId } });
-    });
   }
 
   async cancel(instanceId: number, tenantId: number) {
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction((tx) => this.cancelInTransaction(tx, instanceId, tenantId));
+  }
+
+  async cancelInTransaction(tx: RuntimeDb, instanceId: number, tenantId: number) {
       const result = await tx.workflow_instances.updateMany({ where: { id: instanceId, tenant_id: tenantId, runtime_status: WorkflowInstanceStatus.ACTIVE }, data: { runtime_status: WorkflowInstanceStatus.CANCELLED, status: "cancelled", cancelled_at: new Date() } });
       if (result.count === 0) return tx.workflow_instances.findFirst({ where: { id: instanceId, tenant_id: tenantId } });
       await tx.workflow_tasks.updateMany({ where: { workflow_instance_id: instanceId, tenant_id: tenantId, status: { in: [WorkflowTaskStatus.PENDING, WorkflowTaskStatus.ACTIVE] } }, data: { status: WorkflowTaskStatus.CANCELLED, cancelled_at: new Date() } });
       await tx.workflow_instance_steps.updateMany({ where: { workflow_instance_id: instanceId, tenant_id: tenantId, status: { in: [WorkflowInstanceStepStatus.PENDING, WorkflowInstanceStepStatus.ACTIVE] } }, data: { status: WorkflowInstanceStepStatus.CANCELLED } });
       return tx.workflow_instances.findUnique({ where: { id: instanceId } });
-    });
   }
 }
 
