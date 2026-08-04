@@ -83,6 +83,7 @@ class WorkflowRuntimeService {
           orderBy: [{ signing_order: "asc" }, { id: "asc" }],
         })
       : [];
+    const reservedSignerIds = new Set<number>();
     const stepPlans: Array<{
       step: (typeof workflow.steps)[number];
       type: WorkflowStepType;
@@ -121,8 +122,9 @@ class WorkflowRuntimeService {
         }
       }
       if (type === WorkflowStepType.EXTERNAL_SIGN) {
-        const signer = existingSigners.find((item) => !item.is_internal && item.signing_order === step.step_order)
-          ?? existingSigners.find((item) => !item.is_internal) ?? null;
+        const signer = existingSigners.find((item) => !reservedSignerIds.has(item.id) && !item.is_internal && item.signing_order === step.step_order)
+          ?? existingSigners.find((item) => !reservedSignerIds.has(item.id) && !item.is_internal) ?? null;
+        if (signer) reservedSignerIds.add(signer.id);
         if (!external && signer?.email && signer.name) {
           const positionData = signer.position_data && typeof signer.position_data === "object" ? signer.position_data as Record<string, unknown> : null;
           external = {
@@ -142,10 +144,11 @@ class WorkflowRuntimeService {
         participants: [...resolvedUsers].map(([userId, assignmentId]) => ({
           assignmentId,
           userId,
-          signer: type === WorkflowStepType.APPROVAL ? null : existingSigners.find((item) => item.is_internal && item.user_id === userId && item.signing_order === step.step_order)
-            ?? existingSigners.find((item) => item.is_internal && item.user_id === userId) ?? null,
+          signer: type === WorkflowStepType.APPROVAL ? null : existingSigners.find((item) => !reservedSignerIds.has(item.id) && item.is_internal && item.user_id === userId && item.signing_order === step.step_order)
+            ?? existingSigners.find((item) => !reservedSignerIds.has(item.id) && item.is_internal && item.user_id === userId) ?? null,
         })),
       });
+      stepPlans.at(-1)?.participants.forEach((participant) => { if (participant.signer) reservedSignerIds.add(participant.signer.id); });
     }
     const userIds = [...new Set(stepPlans.flatMap((plan) => plan.participants.flatMap((participant) => participant.userId ? [participant.userId] : [])))];
     const users = userIds.length ? await tx.users.findMany({ where: { tenant_id: input.tenantId, id: { in: userIds }, status: "active" }, select: { id: true, email: true, full_name: true } }) : [];

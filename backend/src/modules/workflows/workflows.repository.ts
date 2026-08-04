@@ -61,6 +61,7 @@ export class WorkflowsRepository {
     document_type_id?: number;
     created_by?: number;
     approval_mode?: WorkflowApprovalMode;
+    is_active?: boolean;
   }) {
     return prisma.workflows.create({
       data,

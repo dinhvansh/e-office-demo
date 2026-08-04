@@ -185,7 +185,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
         </Button>
       </div>
 
-      {steps.some((step) => !step.approver_id) && (
+      {steps.some((step) => step.step_type !== 'EXTERNAL_SIGN' && !step.approver_id) && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
           Còn bước chưa chọn người phụ trách. Vui lòng chọn đủ người phê duyệt hoặc người ký trước khi sang editor.
         </div>
@@ -193,7 +193,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
 
       <div className="space-y-3">
         {steps.map((step, index) => {
-          const hasApprover = !!step.approver_id;
+          const hasApprover = step.step_type === 'EXTERNAL_SIGN' || !!step.approver_id;
 
           return (
             <div
@@ -215,7 +215,10 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                       className="h-11 rounded-lg border border-slate-300 px-3 text-sm"
                     />
 
-                    <Select value={step.step_type} onValueChange={(stepType) => handleUpdateStep(index, 'step_type', stepType as WorkflowStepInput['step_type'])}>
+                    <Select value={step.step_type} onValueChange={(stepType) => {
+                      handleUpdateStep(index, 'step_type', stepType as WorkflowStepInput['step_type']);
+                      if (stepType === 'EXTERNAL_SIGN') handleUpdateStep(index, 'approver_id', null);
+                    }}>
                       <SelectTrigger className="h-11 bg-white"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="APPROVAL">Phê duyệt</SelectItem>
@@ -228,6 +231,11 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
 
                   <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_120px_auto]">
                     <div>
+                      {step.step_type === 'EXTERNAL_SIGN' ? (
+                        <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+                          Người ký bên ngoài sẽ được nhập khi tạo trình ký; workflow không lưu email cố định.
+                        </div>
+                      ) : <>
                       <SearchableSelect
                         options={users.map((user: any) => ({
                           value: user.id,
@@ -244,6 +252,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                           Chưa chọn {step.step_type === 'APPROVAL' ? 'người phê duyệt' : 'người ký'} cho bước này.
                         </p>
                       )}
+                      </>}
                     </div>
 
                     <input

@@ -70,6 +70,23 @@ export class DocumentFlowService {
           orderBy: { run_number: 'desc' },
           include: {
             workflow: true,
+            instance_steps: {
+              orderBy: { step_order: 'asc' },
+              include: {
+                participants: {
+                  include: {
+                    user: { select: { id: true, email: true, full_name: true } },
+                    tasks: {
+                      include: {
+                        approval_detail: true,
+                        signer: true,
+                        usb_token_sessions: { select: { id: true, status: true }, take: 1 },
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
         approvals: {
@@ -191,7 +208,35 @@ export class DocumentFlowService {
     ];
     let fallbackSignerOrder = Math.max(0, ...configuredOrders);
 
-    // Add approval steps
+    // Runtime V2 snapshots are the timeline authority. Domain tables remain
+    // attached details only (approval comments, signer result, USB session).
+    if (currentWorkflowInstance?.runtime_status && currentWorkflowInstance.instance_steps.length > 0) {
+      for (const instanceStep of currentWorkflowInstance.instance_steps) {
+        for (const participant of instanceStep.participants) {
+          for (const task of participant.tasks) {
+            const isApproval = instanceStep.step_type === 'APPROVAL';
+            const actor = participant.user
+              ? { id: participant.user.id, name: participant.user.full_name || participant.user.email, email: participant.user.email }
+              : participant.external_email
+                ? { id: 0, name: participant.external_name || participant.external_email, email: participant.external_email }
+                : null;
+            steps.push({
+              id: task.approval_detail ? `approval-${task.approval_detail.id}` : `task-${task.id}`,
+              type: isApproval ? 'approval' : 'signing',
+              order: instanceStep.step_order,
+              sign_request_id: task.sign_request_id || undefined,
+              user: actor,
+              status: this.mapRuntimeTaskStatus(task.status, isApproval),
+              started_at: task.activated_at?.toISOString(),
+              completed_at: task.completed_at?.toISOString(),
+              comment: task.approval_detail?.comment || undefined,
+              signer_kind: isApproval ? undefined : participant.participant_type === 'EXTERNAL_SIGNER' ? 'external' : 'internal',
+            });
+          }
+        }
+      }
+    } else {
+    // Compatibility read for historical demo rows created before Runtime V2.
     if (document.workflow_instance && document.approvals) {
       for (const approval of document.approvals) {
         steps.push({
@@ -237,6 +282,7 @@ export class DocumentFlowService {
           signer_kind: signer.is_internal ? 'internal' : 'external',
         });
       }
+    }
     }
 
     // Prisma relation queries do not guarantee a combined ordering. The
@@ -373,6 +419,15 @@ export class DocumentFlowService {
         return 'info_requested';
       default:
         return 'pending';
+    }
+  }
+
+  private mapRuntimeTaskStatus(status: string, isApproval: boolean): FlowStep['status'] {
+    switch (status) {
+      case 'COMPLETED': return isApproval ? 'approved' : 'signed';
+      case 'REJECTED': return 'rejected';
+      case 'ACTIVE': return 'in_progress';
+      default: return 'pending';
     }
   }
 

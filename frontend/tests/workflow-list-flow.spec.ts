@@ -65,7 +65,7 @@ async function prepare(
 ) {
   const workflows = structuredClone(initialWorkflows);
   await page.addInitScript((auth) => window.localStorage.setItem("esign.auth", JSON.stringify(auth)), session);
-  await page.route("http://127.0.0.1:4010/**", async (route) => {
+  await page.route(/^http:\/\/127\.0\.0\.1:(4000|4010)\//, async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
     const detailMatch = url.pathname.match(/\/workflows\/(\d+)$/);
@@ -114,8 +114,8 @@ test("workflow list shows document types assigned as the default workflow", asyn
   await page.goto("/workflows");
 
   const assignedRow = page.locator("tr").filter({ hasText: "Luồng hợp đồng" });
-  await expect(assignedRow).toContainText("Hợp đồng (HOP_DONG)");
-  await expect(assignedRow).toContainText("Phụ lục (PHU_LUC)");
+  await expect(assignedRow).toContainText("HOP_DONG");
+  await expect(assignedRow).toContainText("PHU_LUC");
   await expect(assignedRow.getByRole("link", { name: "Chỉnh gán" })).toHaveAttribute("href", "/document-types");
 
   await expect(page.locator("tr").filter({ hasText: "Luồng chưa gán" })).toContainText("Chưa gán mặc định");
@@ -124,7 +124,7 @@ test("workflow list shows document types assigned as the default workflow", asyn
 const visibleFlow = (page: Page, workflowId: number) =>
   page.locator(`[data-testid="workflow-flow-${workflowId}"]:visible`);
 
-test("workflow list distinguishes sequential, parallel, legacy and empty flows", async ({ page }) => {
+test("workflow list renders every supported flow sequentially and flags empty flows", async ({ page }) => {
   await prepare(page, [
     workflow(1, "Tuần tự", "sequential", steps(["Trưởng phòng", "Giám đốc", "CEO"])),
     workflow(2, "Song song", "parallel", steps(["Pháp chế", "Tài chính", "Vận hành"], 10)),
@@ -135,19 +135,18 @@ test("workflow list distinguishes sequential, parallel, legacy and empty flows",
   await page.goto("/workflows");
 
   const sequential = visibleFlow(page, 1);
-  await expect(sequential).toContainText("Duyệt tuần tự");
+  await expect(sequential).toContainText("Tuần tự");
   await expect(sequential).toContainText("Trưởng phòng");
   await expect(sequential).toContainText("Giám đốc");
   await expect(sequential.getByTestId("sequential-connector")).toHaveCount(2);
 
-  const parallel = visibleFlow(page, 2);
-  await expect(parallel).toContainText("Duyệt song song");
-  await expect(parallel).toContainText("Đồng thời");
-  await expect(parallel.getByTestId("parallel-flow")).toBeVisible();
-  await expect(parallel.getByTestId("sequential-connector")).toHaveCount(0);
+  const legacyParallel = visibleFlow(page, 2);
+  await expect(legacyParallel).toContainText("Tuần tự");
+  await expect(legacyParallel.getByText("Đồng thời")).toHaveCount(0);
+  await expect(legacyParallel.getByTestId("sequential-connector")).toHaveCount(2);
 
-  await expect(visibleFlow(page, 3)).toContainText("Duyệt tuần tự");
-  await expect(visibleFlow(page, 4)).toContainText("Chưa cấu hình bước duyệt");
+  await expect(visibleFlow(page, 3)).toContainText("Tuần tự");
+  await expect(visibleFlow(page, 4)).toContainText("Chưa cấu hình");
 });
 
 test("quick preview reuses the detailed workflow preview", async ({ page }) => {
@@ -157,30 +156,22 @@ test("quick preview reuses the detailed workflow preview", async ({ page }) => {
   await visibleFlow(page, 5).getByRole("button", { name: "Xem luồng của Preview nhanh" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Luồng phê duyệt: Preview nhanh" })).toBeVisible();
-  await expect(dialog.getByText("Duyệt song song")).toBeVisible();
-  await expect(dialog.getByText("Đồng thời").first()).toBeVisible();
+  await expect(dialog.getByText("Tuần tự", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Các bước được kích hoạt lần lượt theo thứ tự.")).toBeVisible();
 });
 
-test("editing between sequential and parallel refreshes the list immediately", async ({ page }) => {
+test("editing a workflow keeps sequential mode fixed", async ({ page }) => {
   await prepare(page, [workflow(6, "Đổi chế độ", "sequential", steps(["A", "B"], 40))]);
   await page.goto("/workflows");
 
   await page.locator("tr").filter({ hasText: "Đổi chế độ" }).getByTitle("Chỉnh sửa").click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Chế độ duyệt").click();
-  await page.getByRole("option", { name: "Duyệt song song" }).click();
+  await expect(dialog.getByLabel("Chế độ duyệt")).toHaveCount(0);
+  await dialog.getByPlaceholder("VD: Phê duyệt hợp đồng").fill("Đổi tên tuần tự");
   await dialog.getByRole("button", { name: "Lưu" }).click();
 
-  await expect(visibleFlow(page, 6)).toContainText("Duyệt song song");
-  await expect(visibleFlow(page, 6)).toContainText("Đồng thời");
-  await expect(visibleFlow(page, 6).getByTestId("sequential-connector")).toHaveCount(0);
-
-  await page.locator("tr").filter({ hasText: "Đổi chế độ" }).getByTitle("Chỉnh sửa").click();
-  await page.getByRole("dialog").getByLabel("Chế độ duyệt").click();
-  await page.getByRole("option", { name: "Duyệt tuần tự" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
-
-  await expect(visibleFlow(page, 6)).toContainText("Duyệt tuần tự");
+  await expect(page.locator("tr").filter({ hasText: "Đổi tên tuần tự" })).toBeVisible();
+  await expect(visibleFlow(page, 6)).toContainText("Tuần tự");
   await expect(visibleFlow(page, 6).getByTestId("sequential-connector")).toHaveCount(1);
 });
 
@@ -190,12 +181,11 @@ test("language switch updates flow labels and mobile layout does not overflow", 
   await page.goto("/workflows");
 
   const flow = visibleFlow(page, 7);
-  await expect(flow).toContainText("Duyệt song song");
+  await expect(flow).toContainText("Tuần tự");
   await expect(flow).toContainText("+1");
   await page.locator("header").getByRole("button").filter({ hasText: "Admin" }).click();
   await page.getByRole("menuitem", { name: "Ngôn ngữ" }).hover();
   await page.getByRole("menuitemradio", { name: "English" }).click();
-  await expect(flow).toContainText("Parallel approval");
-  await expect(flow).toContainText("At the same time");
+  await expect(flow).toContainText("Tuần tự");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });

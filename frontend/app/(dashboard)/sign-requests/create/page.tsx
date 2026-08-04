@@ -67,6 +67,8 @@ interface ExistingSignRequestResponse {
         approver_type: string;
         approver_id?: number | null;
         participant_role?: string | null;
+        step_type?: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN' | null;
+        signature_method?: 'electronic' | 'usb_token' | null;
         due_in_days?: number | null;
         order: number;
       }>;
@@ -260,13 +262,38 @@ export default function CreateSignRequestPage() {
     return templateWorkflowSteps;
   }, [adhocSteps, customizedSteps, templateWorkflowSteps, workflowMode]);
 
+  const externalWorkflowSteps = useMemo(
+    () => effectiveWorkflowSteps.filter((step: any) => step.step_type === 'EXTERNAL_SIGN'),
+    [effectiveWorkflowSteps],
+  );
+  const internalWorkflowSignerSteps = useMemo(
+    () => effectiveWorkflowSteps.filter((step: any) => step.step_type === 'INTERNAL_ELECTRONIC_SIGN' || step.step_type === 'USB_TOKEN_SIGN'),
+    [effectiveWorkflowSteps],
+  );
+
+  useEffect(() => {
+    if (workflowMode === 'no_approval' || workflowMode === null) return;
+    const frame = window.requestAnimationFrame(() => {
+      setSigners((current) => {
+        const next = externalWorkflowSteps.map((step: any, index: number) => ({
+          ...(current[index] || {}),
+          id: current[index]?.id || `workflow-external-${step.id || step.order || index + 1}`,
+          type: current[index]?.type || 'manual',
+          email: current[index]?.email || '',
+          name: current[index]?.name || '',
+          order: Number(step.step_order || step.order || index + 1),
+          role: 'signer',
+        })) as Signer[];
+        return JSON.stringify(current) === JSON.stringify(next) ? current : next;
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [externalWorkflowSteps, workflowMode]);
+
   const existingInternalSignerCount = useMemo(
     () => (existingSignRequestData?.sign_request?.signers || []).filter((signer) => signer.is_internal).length,
     [existingSignRequestData],
   );
-  const workflowSignerStepCount = effectiveWorkflowSteps.filter(
-    (step: any) => step.participant_role === 'signer',
-  ).length;
   const configuredInternalSignerCount =
     workflowMode === 'no_approval'
       ? internalSigners.length
@@ -274,9 +301,9 @@ export default function CreateSignRequestPage() {
       ? existingInternalSignerCount
       : isEditMode && workflowMode === 'flexible' && customizedSteps === null
         ? existingInternalSignerCount
-        : workflowSignerStepCount;
+        : internalWorkflowSignerSteps.length;
   const hasConfiguredApprovalStep = effectiveWorkflowSteps.some(
-    (step: any) => step.participant_role !== 'signer',
+    (step: any) => step.step_type === 'APPROVAL',
   );
   const hasConfiguredSigner = signers.length + configuredInternalSignerCount > 0;
 
@@ -379,6 +406,7 @@ export default function CreateSignRequestPage() {
         approver_type: 'user',
         approver_id: step.approver_id || null,
         participant_role: step.participant_role || 'approver',
+        step_type: step.step_type || (step.participant_role === 'signer' ? (step.signature_method === 'usb_token' ? 'USB_TOKEN_SIGN' : 'INTERNAL_ELECTRONIC_SIGN') : 'APPROVAL'),
         due_in_days: step.due_in_days || 3,
         order: step.order,
       })) || null;
@@ -523,7 +551,7 @@ export default function CreateSignRequestPage() {
         ...signers.map((signer, index) => ({
           email: signer.email,
           name: signer.name,
-          order: internalSigners.length + index + 1,
+          order: signer.order,
           type: signer.type,
           external_org_id: signer.externalOrgId,
         })),
@@ -833,9 +861,17 @@ export default function CreateSignRequestPage() {
                     />
                   </div>
                 )}
-                <div className="rounded-xl border border-slate-200 p-4">
-                  <SignersSection signers={signers} onChange={(value) => { setSigners(value); setHasUnsavedChanges(true); }} externalOrgs={externalOrgs || []} />
-                </div>
+                {workflowMode === 'no_approval' ? (
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <SignersSection signers={signers} onChange={(value) => { setSigners(value); setHasUnsavedChanges(true); }} externalOrgs={externalOrgs || []} />
+                  </div>
+                ) : externalWorkflowSteps.length > 0 ? (
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <SignersSection signers={signers} onChange={(value) => { setSigners(value); setHasUnsavedChanges(true); }} externalOrgs={externalOrgs || []} lockedStructure stepLabels={externalWorkflowSteps.map((step: any, index: number) => `${index + 1}. ${step.step_name || 'Người ký bên ngoài'}`)} />
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Workflow không có bước ký bên ngoài; không thể thêm người ký ngoài luồng.</div>
+                )}
                 {Object.entries(stepErrors).some(([key]) => key.startsWith('signer-')) && <p className="text-sm text-destructive" role="alert">Vui lòng hoàn thiện thông tin người ký.</p>}
                 {Object.entries(stepErrors).some(([key]) => key.startsWith('internal-signer-')) && <p className="text-sm text-destructive" role="alert">Vui lòng chọn người ký nội bộ hợp lệ.</p>}
                 {stepErrors.signerRequired && <p className="text-sm text-destructive" role="alert">{stepErrors.signerRequired}</p>}
@@ -866,7 +902,7 @@ export default function CreateSignRequestPage() {
           </CardContent>
         </Card>}
 
-        {currentStep === 4 && <Card><CardContent className="space-y-4 p-6"><h3 className="text-lg font-semibold">Rà soát trước khi tạo</h3><div className="grid gap-3 text-sm sm:grid-cols-2"><p><strong>Tài liệu:</strong> {file?.name || existingSignRequestData?.sign_request?.document?.original_file_name}</p><p><strong>Loại văn bản:</strong> {selectedDocType?.name || 'Chưa chọn'}</p><p><strong>Workflow:</strong> {workflowMode === 'no_approval' ? 'Không cần phê duyệt' : workflowMode === 'adhoc' ? `${adhocSteps?.length || 0} bước tùy chỉnh` : workflowMode || 'Chưa cấu hình'}</p><p><strong>Người ký:</strong> {hasConfiguredSigner ? `${signers.length} bên ngoài, ${configuredInternalSignerCount} nội bộ` : 'Chưa có'}</p></div><p className="text-sm text-muted-foreground">Kiểm tra lại thông tin. Khi xác nhận, hệ thống sẽ tạo trình ký và chuyển tới editor để đặt trường ký.</p></CardContent></Card>}
+        {currentStep === 4 && <Card><CardContent className="space-y-4 p-6"><h3 className="text-lg font-semibold">Rà soát trước khi tạo</h3><div className="grid gap-3 text-sm sm:grid-cols-2"><p><strong>Tài liệu:</strong> {file?.name || existingSignRequestData?.sign_request?.document?.original_file_name}</p><p><strong>Loại văn bản:</strong> {selectedDocType?.name || 'Chưa chọn'}</p><p><strong>Workflow:</strong> {workflowMode === 'no_approval' ? 'Không cần phê duyệt' : workflowMode === 'adhoc' ? `${adhocSteps?.length || 0} bước tùy chỉnh` : workflowMode || 'Chưa cấu hình'}</p><p><strong>Người ký:</strong> {hasConfiguredSigner ? `${signers.length} bên ngoài, ${configuredInternalSignerCount} nội bộ` : 'Chưa có'}</p></div><div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Sau khi trình, workflow và người tham gia không thể thay đổi. Mọi thao tác sẽ chạy theo task đã được chốt.</div></CardContent></Card>}
 
         <div className="sticky bottom-20 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:static sm:mx-0 sm:flex-row sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
           <Button

@@ -27,9 +27,11 @@ interface SignersSectionProps {
   signers: Signer[];
   onChange: (signers: Signer[]) => void;
   externalOrgs: any[]; // Pass from parent to avoid multiple API calls
+  lockedStructure?: boolean;
+  stepLabels?: string[];
 }
 
-export function SignersSection({ signers, onChange, externalOrgs }: SignersSectionProps) {
+export function SignersSection({ signers, onChange, externalOrgs, lockedStructure = false, stepLabels = [] }: SignersSectionProps) {
   const isLoadingOrgs = false; // Data already loaded by parent
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
 
@@ -107,7 +109,7 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
             </p>
           )}
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+        {!lockedStructure && <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
           <Button
             type="button"
             variant="outline"
@@ -128,7 +130,7 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
             <Building2 className="w-4 h-4 mr-1" />
             Thêm tổ chức
           </Button>
-        </div>
+        </div>}
       </div>
 
       {/* Signers list */}
@@ -136,20 +138,20 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
         {signers.map((signer, index) => (
           <div
             key={signer.id}
-            draggable={true}
+            draggable={!lockedStructure}
             onDragStart={() => handleDragStart(index)}
             onDragOver={(e) => handleDragOver(e, index)}
             onDragEnd={handleDragEnd}
-            className={`border rounded-lg p-3 space-y-3 bg-white cursor-move hover:bg-purple-50 hover:border-purple-300 transition-all ${
+            className={`border rounded-lg p-3 space-y-3 bg-white hover:bg-purple-50 hover:border-purple-300 transition-all ${!lockedStructure ? 'cursor-move' : ''} ${
               draggedIndex === index ? 'opacity-50 scale-95' : ''
             }`}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-start gap-2">
                 {/* ✅ Drag Handle */}
-                <div className="flex-shrink-0 text-gray-400 hover:text-gray-600">
+                {!lockedStructure && <div className="flex-shrink-0 text-gray-400 hover:text-gray-600">
                   <GripVertical className="w-5 h-5" />
-                </div>
+                </div>}
                 
                 {/* Order Input */}
                 <div className="flex-shrink-0">
@@ -159,6 +161,7 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
                     value={signer.order}
                     onChange={(e) => updateSigner(signer.id, "order", parseInt(e.target.value) || 1)}
                     className="w-12 h-7 text-center border-2 border-purple-300 rounded-md font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-purple-50"
+                    disabled={lockedStructure}
                     title="Thứ tự ký"
                   />
                 </div>
@@ -169,20 +172,20 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
                   <Building2 className="h-4 w-4 text-purple-600" />
                 )}
                 <span className="text-sm font-medium text-purple-600">
-                  {signer.type === "manual" ? "Người ký" : "Tổ chức"}
+                  {stepLabels[index] || (signer.type === "manual" ? "Người ký" : "Tổ chức")}
                 </span>
                 <span className="hidden text-xs text-muted-foreground sm:inline">
                   (Ký qua email, không cần đăng nhập)
                 </span>
               </div>
-              <Button
+              {!lockedStructure && <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 onClick={() => removeSigner(signer.id)}
               >
                 <Trash2 className="h-4 w-4 text-red-500" />
-              </Button>
+              </Button>}
             </div>
 
             {signer.type === "manual" ? (
@@ -232,7 +235,6 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
                       if (!value) return;
                       const orgId = parseInt(value);
                       const org = externalOrgs?.find((o: any) => o.id === orgId);
-                      console.log("🔍 Selected org ID:", orgId, "Found:", org, "Current signer:", signer);
                       if (org) {
                         // Update all fields at once
                         const updated = signers.map((s) => 
@@ -245,7 +247,6 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
                               }
                             : s
                         );
-                        console.log("🔄 Updated signers:", updated);
                         onChange(updated);
                       }
                     }}
@@ -290,7 +291,7 @@ export function SignersSection({ signers, onChange, externalOrgs }: SignersSecti
         ))}
       </div>
 
-      {signers.length === 0 && (
+      {signers.length === 0 && !lockedStructure && (
         <div className="text-center py-6 text-sm text-muted-foreground bg-purple-50 rounded-lg border border-purple-200">
           <p className="font-medium">Chưa có người ký bên ngoài</p>
           <p className="text-xs mt-1">Click &quot;Thêm người ký&quot; hoặc &quot;Thêm tổ chức&quot; để thêm đối tác/khách hàng</p>

@@ -35,8 +35,8 @@ const createSchema = z
     
     customized_steps: z.array(z.object({
       step_name: z.string().optional(),
-      approver_type: z.enum(['user', 'role', 'department', 'manager']),
-      approver_id: z.number(),
+      approver_type: z.enum(['user', 'role', 'department', 'manager']).optional(),
+      approver_id: z.number().optional(),
       step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
       participant_role: z.enum(['approver', 'signer']).optional(), // ✅ Add participant_role
       signature_method: z.enum(['electronic', 'usb_token']).optional(),

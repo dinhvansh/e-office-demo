@@ -249,6 +249,7 @@ class WorkflowsService {
       approval_mode: normalizeWorkflowApprovalMode(data.approval_mode),
       tenant_id: tenantId,
       created_by: userId,
+      is_active: false,
     });
   }
 
@@ -265,6 +266,11 @@ class WorkflowsService {
   ) {
     // Check if workflow exists
     const workflow = await this.getWorkflow(id, tenantId);
+    if (data.is_active === true) {
+      if (!workflow.steps.length) throw ApiError.badRequest('Workflow must have at least one step before activation', 'WORKFLOW_NO_STEPS');
+      const invalidStep = workflow.steps.find((step) => !step.step_type || step.assignments.length === 0);
+      if (invalidStep) throw ApiError.badRequest('Every workflow step requires a V2 type and assignment before activation', 'WORKFLOW_STEP_INVALID');
+    }
 
     // If changing name, check uniqueness
     if (data.name && data.name !== workflow.name) {

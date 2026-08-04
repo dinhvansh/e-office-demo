@@ -20,7 +20,6 @@ import { Switch } from '@/components/ui/switch';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  approvalModeTranslationKeys,
   DEFAULT_APPROVAL_MODE,
   normalizeApprovalMode,
   type ApprovalMode,
@@ -40,7 +39,7 @@ interface WorkflowStep {
   assignee_user_id?: number | null;
   assignee_department_id?: number | null;
   assignee_position_id?: number | null;
-  completion_mode?: 'any_one' | 'all' | 'min_n';
+  completion_mode?: 'all';
   min_required?: number | null;
   participant_role: 'approver' | 'signer';
   signature_method?: 'electronic' | 'usb_token';
@@ -76,7 +75,7 @@ interface StepFormData {
   assignee_user_id: string;
   assignee_department_id: string;
   assignee_position_id: string;
-  completion_mode: 'any_one' | 'all' | 'min_n';
+  completion_mode: 'all';
   min_required: string;
   step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
 }
@@ -236,23 +235,16 @@ export default function WorkflowsPage() {
 
       const payload: any = {
         step_name: stepFormData.step_name,
-        assignee_type: stepFormData.assignee_type,
-        completion_mode: stepFormData.completion_mode,
+        completion_mode: 'all',
         step_type: stepFormData.step_type,
       };
 
-      if (stepFormData.completion_mode === 'min_n') {
-        payload.min_required = parseInt(stepFormData.min_required || '1', 10);
-      }
-
-      if (stepFormData.assignee_type === 'specific_user' && stepFormData.assignee_user_id) {
+      if (stepFormData.step_type !== 'EXTERNAL_SIGN') payload.assignee_type = stepFormData.assignee_type;
+      if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'specific_user' && stepFormData.assignee_user_id) {
         payload.assignee_user_id = parseInt(stepFormData.assignee_user_id, 10);
-      } else if (stepFormData.assignee_type === 'department_manager' && stepFormData.assignee_department_id) {
+      } else if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'department_manager' && stepFormData.assignee_department_id) {
         payload.assignee_department_id = parseInt(stepFormData.assignee_department_id, 10);
-      } else if (stepFormData.assignee_type === 'position_in_department') {
-        if (stepFormData.assignee_department_id) {
-          payload.assignee_department_id = parseInt(stepFormData.assignee_department_id, 10);
-        }
+      } else if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'position_in_department') {
         if (stepFormData.assignee_position_id) {
           payload.assignee_position_id = parseInt(stepFormData.assignee_position_id, 10);
         }
@@ -480,12 +472,9 @@ export default function WorkflowsPage() {
       return { id: step.id, label };
     });
 
-  const getDefaultCompletionModeForAssignee = (type: StepFormData['assignee_type']) => {
-    return type === 'position_in_department' ? 'any_one' : 'all';
-  };
-
   const isStepFormValid = (() => {
     if (!stepFormData.step_name.trim()) return false;
+    if (stepFormData.step_type === 'EXTERNAL_SIGN') return true;
 
     switch (stepFormData.assignee_type) {
       case 'specific_user':
@@ -493,10 +482,9 @@ export default function WorkflowsPage() {
       case 'department_manager':
         return !!stepFormData.assignee_department_id;
       case 'position_in_department':
-        if (!stepFormData.assignee_department_id || !stepFormData.assignee_position_id) return false;
-        return stepFormData.completion_mode !== 'min_n' || Number(stepFormData.min_required) >= 1;
+        return !!stepFormData.assignee_position_id;
       case 'direct_manager':
-        return stepFormData.completion_mode !== 'min_n' || Number(stepFormData.min_required) >= 1;
+        return true;
       default:
         return false;
     }
@@ -706,7 +694,6 @@ export default function WorkflowsPage() {
                         <WorkflowListFlowSummary
                           workflowId={workflow.id}
                           workflowName={workflow.name}
-                          approvalMode={workflow.approval_mode}
                           steps={getApprovalFlowSteps(workflow)}
                           documentTypeName={workflow.document_type?.name}
                           onViewFlow={() => setPreviewWorkflow(workflow)}
@@ -814,7 +801,6 @@ export default function WorkflowsPage() {
                     <WorkflowListFlowSummary
                       workflowId={workflow.id}
                       workflowName={workflow.name}
-                      approvalMode={workflow.approval_mode}
                       steps={getApprovalFlowSteps(workflow)}
                       documentTypeName={workflow.document_type?.name}
                       onViewFlow={() => setPreviewWorkflow(workflow)}
@@ -959,28 +945,9 @@ export default function WorkflowsPage() {
                 rows={3}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="workflow-approval-mode">{t("workflow.approvalMode.label")}</Label>
-              <Select
-                value={workflowFormData.approval_mode}
-                onValueChange={(value) =>
-                  setWorkflowFormData({
-                    ...workflowFormData,
-                    approval_mode: normalizeApprovalMode(value),
-                  })
-                }
-              >
-                <SelectTrigger id="workflow-approval-mode" aria-label={t("workflow.approvalMode.label")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sequential">{t(approvalModeTranslationKeys.sequential.label)}</SelectItem>
-                  <SelectItem value="parallel">{t(approvalModeTranslationKeys.parallel.label)}</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-sm text-muted-foreground">
-                {t(approvalModeTranslationKeys[workflowFormData.approval_mode].description)}
-              </p>
+            <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm">
+              <p className="font-medium">Xử lý tuần tự</p>
+              <p className="mt-1 text-muted-foreground">Các bước được kích hoạt lần lượt; mọi người được gán trong một bước đều phải hoàn tất.</p>
             </div>
           </div>
           <DialogFooter>
@@ -1103,7 +1070,7 @@ export default function WorkflowsPage() {
 
             <div className="space-y-2">
               <Label>Loại bước *</Label>
-              <Select value={stepFormData.step_type} onValueChange={(step_type) => setStepFormData({ ...stepFormData, step_type: step_type as StepFormData['step_type'] })}>
+              <Select value={stepFormData.step_type} onValueChange={(step_type) => setStepFormData({ ...stepFormData, step_type: step_type as StepFormData['step_type'], assignee_user_id: '', assignee_department_id: '', assignee_position_id: '' })}>
                 <SelectTrigger className="bg-purple-50 border-purple-300"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="APPROVAL">Phê duyệt</SelectItem>
@@ -1117,7 +1084,12 @@ export default function WorkflowsPage() {
               </p>
             </div>
             
-            <div className="space-y-2">
+            {stepFormData.step_type === 'EXTERNAL_SIGN' ? (
+              <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm">
+                <p className="font-medium">Người ký bên ngoài</p>
+                <p className="mt-1 text-muted-foreground">Workflow chỉ lưu vai trò placeholder. Tên, email và tổ chức sẽ được nhập khi tạo trình ký.</p>
+              </div>
+            ) : <div className="space-y-2">
               <Label>Loại người xử lý *</Label>
               <Select
                 value={stepFormData.assignee_type}
@@ -1127,16 +1099,16 @@ export default function WorkflowsPage() {
                   assignee_user_id: '',
                   assignee_department_id: '',
                   assignee_position_id: '',
-                  completion_mode: getDefaultCompletionModeForAssignee(value as StepFormData['assignee_type']),
+                  completion_mode: 'all',
                   min_required: '1',
                 })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="specific_user">Người dùng cụ thể</SelectItem><SelectItem value="department_manager">Trưởng phòng ban</SelectItem><SelectItem value="position_in_department">Chức danh trong phòng ban</SelectItem><SelectItem value="direct_manager">Quản lý trực tiếp</SelectItem></SelectContent>
               </Select>
-            </div>
+            </div>}
 
-            {stepFormData.assignee_type === 'specific_user' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'specific_user' && (
               <div className="space-y-2">
                 <Label>Chọn người dùng *</Label>
                 <Select value={stepFormData.assignee_user_id || undefined} onValueChange={(assignee_user_id) => setStepFormData({ ...stepFormData, assignee_user_id })}>
@@ -1150,7 +1122,7 @@ export default function WorkflowsPage() {
               </div>
             )}
 
-            {stepFormData.assignee_type === 'department_manager' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'department_manager' && (
               <div className="space-y-2">
                 <Label>Chọn phòng ban *</Label>
                 <Select value={stepFormData.assignee_department_id || undefined} onValueChange={(assignee_department_id) => setStepFormData({ ...stepFormData, assignee_department_id })}>
@@ -1167,19 +1139,8 @@ export default function WorkflowsPage() {
               </div>
             )}
 
-            {stepFormData.assignee_type === 'position_in_department' && (
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Chọn phòng ban *</Label>
-                  <Select value={stepFormData.assignee_department_id || undefined} onValueChange={(assignee_department_id) => setStepFormData({ ...stepFormData, assignee_department_id })}>
-                    <SelectTrigger><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
-                    <SelectContent>
-                    {departments?.map((dept: any) => (
-                      <SelectItem key={dept.id} value={String(dept.id)}>{dept.name}</SelectItem>
-                    ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'position_in_department' && (
+              <div className="space-y-2">
                 <div className="space-y-2">
                   <Label>Chọn chức danh *</Label>
                   <Select value={stepFormData.assignee_position_id || undefined} onValueChange={(assignee_position_id) => setStepFormData({ ...stepFormData, assignee_position_id })}>
@@ -1191,45 +1152,17 @@ export default function WorkflowsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <p className="text-xs text-muted-foreground">Tất cả người dùng đang hoạt động có chức danh này phải hoàn tất bước.</p>
               </div>
             )}
 
-            {stepFormData.assignee_type === 'direct_manager' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'direct_manager' && (
               <div className="text-sm text-muted-foreground p-3 bg-blue-50 rounded-md">
                 Hệ thống sẽ lấy quản lý trực tiếp của người tạo tài liệu hoặc người gửi yêu cầu ký.
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label>Cách hoàn thành *</Label>
-              <Select
-                value={stepFormData.completion_mode}
-                onValueChange={(completion_mode) => setStepFormData({
-                  ...stepFormData,
-                  completion_mode: completion_mode as StepFormData['completion_mode'],
-                  min_required: completion_mode === 'min_n' ? stepFormData.min_required || '1' : '1',
-                })}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="any_one">Một người bất kỳ</SelectItem><SelectItem value="all">Tất cả</SelectItem><SelectItem value="min_n">Tối thiểu N người</SelectItem></SelectContent>
-              </Select>
-            </div>
-
-            {stepFormData.completion_mode === 'min_n' && (
-              <div className="space-y-2">
-                <Label>Số lượng tối thiểu *</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={stepFormData.min_required}
-                  onChange={(e) => setStepFormData({ ...stepFormData, min_required: e.target.value })}
-                  placeholder="Nhập N"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Step sẽ hoàn tất khi có ít nhất số người này xử lý xong.
-                </p>
-              </div>
-            )}
+            <div className="rounded-lg border bg-slate-50 px-4 py-3 text-sm"><strong>Cách hoàn thành:</strong> Tất cả người được gán</div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsStepDialogOpen(false)}>

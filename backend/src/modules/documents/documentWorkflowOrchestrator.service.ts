@@ -12,8 +12,8 @@ import { legacyFieldsForStepType, requireWorkflowStepType } from "../workflows/w
 
 type CustomizedStepInput = {
   step_name?: string;
-  approver_type: string;
-  approver_id: number;
+  approver_type?: string;
+  approver_id?: number;
   step_type?: WorkflowStepType;
   participant_role?: string;
   signature_method?: "electronic" | "usb_token";
@@ -529,7 +529,7 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (let i = 0; i < steps.length; i += 1) {
-      await db.workflow_steps.create({
+      const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: i + 1,
@@ -544,6 +544,9 @@ class DocumentWorkflowOrchestratorService {
           is_required: true,
         },
       });
+      await db.workflow_step_assignments.create({
+        data: { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "USER", user_id: steps[i].approver_user_id, role_label: createdStep.step_name },
+      });
     }
 
     return db.workflows.findUnique({
@@ -551,6 +554,7 @@ class DocumentWorkflowOrchestratorService {
       include: {
         steps: {
           orderBy: { step_order: "asc" },
+          include: { assignments: true },
         },
       },
     });
@@ -591,7 +595,8 @@ class DocumentWorkflowOrchestratorService {
       });
 
     for (const step of normalizedSteps) {
-      if (!step.approver_id || step.approver_id <= 0) {
+      const stepType = step.step_type ?? requireWorkflowStepType(step);
+      if (stepType !== WorkflowStepType.EXTERNAL_SIGN && (!step.approver_id || step.approver_id <= 0)) {
         throw ApiError.badRequest("Moi buoc phai co nguoi phu trach hop le", "INVALID_STEP_APPROVER");
       }
     }
@@ -613,12 +618,12 @@ class DocumentWorkflowOrchestratorService {
     for (let i = 0; i < normalizedSteps.length; i += 1) {
       const stepType = normalizedSteps[i].step_type ?? requireWorkflowStepType(normalizedSteps[i]);
       const legacy = legacyFieldsForStepType(stepType);
-      await db.workflow_steps.create({
+      const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: i + 1,
           step_name: normalizedSteps[i].step_name || `Buoc ${i + 1}`,
-          approver_type: normalizedSteps[i].approver_type,
+          approver_type: normalizedSteps[i].approver_type || (stepType === WorkflowStepType.EXTERNAL_SIGN ? "external" : "user"),
           approver_id: normalizedSteps[i].approver_id,
           participant_role: legacy.participant_role,
           signature_method: legacy.signature_method,
@@ -626,6 +631,11 @@ class DocumentWorkflowOrchestratorService {
           due_in_days: normalizedSteps[i].due_in_days,
           is_required: true,
         },
+      });
+      await db.workflow_step_assignments.create({
+        data: stepType === WorkflowStepType.EXTERNAL_SIGN
+          ? { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "EXTERNAL_PLACEHOLDER", role_label: createdStep.step_name, quantity: 1 }
+          : { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "USER", user_id: normalizedSteps[i].approver_id!, role_label: createdStep.step_name },
       });
     }
 
@@ -655,6 +665,7 @@ class DocumentWorkflowOrchestratorService {
       include: {
         steps: {
           orderBy: { step_order: "asc" },
+          include: { assignments: true },
         },
       },
     });
@@ -679,7 +690,7 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (const step of template.steps) {
-      await db.workflow_steps.create({
+      const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: step.step_order,
@@ -700,6 +711,19 @@ class DocumentWorkflowOrchestratorService {
           is_parallel: step.is_parallel,
           conditions: step.conditions as Prisma.InputJsonValue,
         },
+      });
+      if (step.assignments.length === 0) throw ApiError.badRequest("Workflow step has no V2 assignment", "WORKFLOW_ASSIGNMENT_REQUIRED");
+      await db.workflow_step_assignments.createMany({
+        data: step.assignments.map((assignment) => ({
+          tenant_id: tenantId,
+          workflow_step_id: createdStep.id,
+          assignment_type: assignment.assignment_type,
+          user_id: assignment.user_id,
+          department_id: assignment.department_id,
+          position_id: assignment.position_id,
+          role_label: assignment.role_label,
+          quantity: assignment.quantity,
+        })),
       });
     }
 
