@@ -7,128 +7,187 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum WorkflowStepType {
+  APPROVAL
+  INTERNAL_ELECTRONIC_SIGN
+  USB_TOKEN_SIGN
+  EXTERNAL_SIGN
+}
+
+enum WorkflowAssignmentType {
+  USER
+  MANAGER
+  DEPARTMENT
+  POSITION
+  EXTERNAL_PLACEHOLDER
+}
+
+enum WorkflowParticipantType {
+  INTERNAL_USER
+  EXTERNAL_SIGNER
+}
+
+enum WorkflowInstanceStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  REJECTED
+  CANCELLED
+  FAILED
+}
+
+enum WorkflowInstanceStepStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  REJECTED
+  CANCELLED
+  FAILED
+}
+
+enum WorkflowTaskStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  REJECTED
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
 model tenants {
-  id         Int         @id @default(autoincrement())
-  name       String?
-  domain     String?
-  logo_url   String?
-  plan       String?
-  status     String?
-  created_at DateTime    @default(now())
-  users      users[]
-  documents  documents[]
-  sign_requests sign_requests[]
-  sign_request_comments sign_request_comments[]
-  departments departments[]
-  positions  positions[]
-  roles      roles[]
-  document_types document_types[]
-  numbering_rules numbering_rules[]
-  external_organizations external_organizations[]
-  workflows  workflows[]
-  webhooks   webhooks[]
-  notifications notifications[]
-  settings   tenant_settings[]
-  usb_token_signing_sessions usb_token_signing_sessions[]
+  id                             Int                              @id @default(autoincrement())
+  name                           String?
+  domain                         String?
+  logo_url                       String?
+  plan                           String?
+  status                         String?
+  created_at                     DateTime                         @default(now())
+  users                          users[]
+  documents                      documents[]
+  sign_requests                  sign_requests[]
+  sign_request_comments          sign_request_comments[]
+  departments                    departments[]
+  positions                      positions[]
+  roles                          roles[]
+  document_types                 document_types[]
+  numbering_rules                numbering_rules[]
+  external_organizations         external_organizations[]
+  workflows                      workflows[]
+  webhooks                       webhooks[]
+  notifications                  notifications[]
+  settings                       tenant_settings[]
+  usb_token_signing_sessions     usb_token_signing_sessions[]
+  workflow_step_assignments      workflow_step_assignments[]
+  workflow_instances             workflow_instances[]
+  workflow_instance_steps        workflow_instance_steps[]
+  workflow_instance_participants workflow_instance_participants[]
+  workflow_tasks                 workflow_tasks[]
 }
 
 model users {
-  id            Int        @id @default(autoincrement())
-  tenant_id     Int
-  email         String     @unique
-  password_hash String
-  full_name     String?
-  phone         String?
-  avatar_url    String?
-  signature_image_path String?
-  signature_type       String?
-  signature_updated_at DateTime?
-  seal_image_path      String?
-  seal_updated_at      DateTime?
-  department_id Int?
-  manager_id    Int?       // Quản lý trực tiếp
-  position_id   Int?       // Chức danh
-  role          String?    @default("user")
-  status        String?    @default("active")
-  created_at    DateTime   @default(now())
-  tenant        tenants    @relation(fields: [tenant_id], references: [id])
-  department    departments? @relation("user_department", fields: [department_id], references: [id])
-  manager       users?     @relation("user_manager", fields: [manager_id], references: [id], onDelete: SetNull)
-  subordinates  users[]    @relation("user_manager")
-  position      positions? @relation("user_position", fields: [position_id], references: [id])
-  documents     documents[] @relation("documents_owner")
-  audit_logs    audit_logs[]
-  user_roles    user_roles[]
-  managed_departments departments[] @relation("department_manager")
-  supported_departments department_support_managers[]
-  approvals     document_approvals[]
-  signers       signers[]     @relation("signer_user") // ✅ Relation to signers
-  password_reset_tokens password_reset_tokens[]
-  refresh_sessions     refresh_sessions[]
-  notifications notifications[]
-  sign_request_comments sign_request_comments[]
-  uploaded_attachments document_attachments[] @relation("attachment_uploader")
-  initiated_usb_token_sessions usb_token_signing_sessions[] @relation("usb_token_session_initiator")
+  id                             Int                              @id @default(autoincrement())
+  tenant_id                      Int
+  email                          String                           @unique
+  password_hash                  String
+  full_name                      String?
+  phone                          String?
+  avatar_url                     String?
+  signature_image_path           String?
+  signature_type                 String?
+  signature_updated_at           DateTime?
+  seal_image_path                String?
+  seal_updated_at                DateTime?
+  department_id                  Int?
+  manager_id                     Int? // Quản lý trực tiếp
+  position_id                    Int? // Chức danh
+  role                           String?                          @default("user")
+  status                         String?                          @default("active")
+  created_at                     DateTime                         @default(now())
+  tenant                         tenants                          @relation(fields: [tenant_id], references: [id])
+  department                     departments?                     @relation("user_department", fields: [department_id], references: [id])
+  manager                        users?                           @relation("user_manager", fields: [manager_id], references: [id], onDelete: SetNull)
+  subordinates                   users[]                          @relation("user_manager")
+  position                       positions?                       @relation("user_position", fields: [position_id], references: [id])
+  documents                      documents[]                      @relation("documents_owner")
+  audit_logs                     audit_logs[]
+  user_roles                     user_roles[]
+  managed_departments            departments[]                    @relation("department_manager")
+  supported_departments          department_support_managers[]
+  workflow_step_assignments      workflow_step_assignments[]      @relation("workflow_step_assignment_user")
+  workflow_instance_participants workflow_instance_participants[] @relation("workflow_instance_participant_user")
+  workflow_instances_created     workflow_instances[]             @relation("workflow_instance_creator")
+  approvals                      document_approvals[]
+  signers                        signers[]                        @relation("signer_user") // ✅ Relation to signers
+  password_reset_tokens          password_reset_tokens[]
+  refresh_sessions               refresh_sessions[]
+  notifications                  notifications[]
+  sign_request_comments          sign_request_comments[]
+  uploaded_attachments           document_attachments[]           @relation("attachment_uploader")
+  initiated_usb_token_sessions   usb_token_signing_sessions[]     @relation("usb_token_session_initiator")
+
+  @@unique([id, tenant_id], map: "users_id_tenant_key")
 }
 
 model documents {
-  id                 Int           @id @default(autoincrement())
-  tenant_id          Int
-  owner_id           Int?
-  document_type_id   Int?
-  department_id      Int?
-  file_path          String
-  original_file_name String?
-  signed_file_path   String?
-  hash               String?
-  artifact_metadata  Json?
-  status             String?
-  version            Int           @default(1)
+  id                         Int                          @id @default(autoincrement())
+  tenant_id                  Int
+  owner_id                   Int?
+  document_type_id           Int?
+  department_id              Int?
+  file_path                  String
+  original_file_name         String?
+  signed_file_path           String?
+  hash                       String?
+  artifact_metadata          Json?
+  status                     String?
+  version                    Int                          @default(1)
   // A revision is a new immutable document lifecycle, never an overwrite of
   // the original file/artifact. root_document_id groups the family.
-  root_document_id   Int?
-  supersedes_document_id Int?
-  revision_no        Int           @default(1)
-  revision_comment   String?
-  source_kind        String        @default("native") // native | revision | external_signed_import
-  external_signature_status String?
-  document_number    String?
-  numbering_rule_id  Int?
-  title              String?
-  summary            String?
-  priority_level     String?       @default("normal")
-  confidential_level String?       @default("normal")
-  visibility_scope   String?       @default("public")
-  effective_date     DateTime?
-  expiration_date    DateTime?
-  issued_date        DateTime?
-  sign_request_id    Int?          @unique
-  created_at         DateTime      @default(now())
-  archived_at        DateTime?
-  archived_by        Int?
-  archive_reason     String?
-  previous_status    String?
-  tenant             tenants       @relation(fields: [tenant_id], references: [id])
-  owner              users?        @relation("documents_owner", fields: [owner_id], references: [id])
-  document_type      document_types? @relation(fields: [document_type_id], references: [id])
-  department         departments?  @relation(fields: [department_id], references: [id])
-  sign_request       sign_requests? @relation("document_sign_request", fields: [sign_request_id], references: [id])
-  sign_requests      sign_requests[] @relation("document_all_sign_requests")
-  audit_logs         audit_logs[]
-  tags               document_tags[]
-  permissions        document_permissions[]
-  versions           document_versions[]
-  workflow_instances workflow_instances[]
-  approvals          document_approvals[]
-  sign_fields        sign_request_fields[]
-  cc_emails          document_cc_emails[]
-  attachments        document_attachments[]
-  root_document      documents?    @relation("document_root", fields: [root_document_id], references: [id])
-  revisions          documents[]   @relation("document_root")
-  supersedes_document documents?   @relation("document_supersedes", fields: [supersedes_document_id], references: [id])
-  superseded_by      documents[]   @relation("document_supersedes")
+  root_document_id           Int?
+  supersedes_document_id     Int?
+  revision_no                Int                          @default(1)
+  revision_comment           String?
+  source_kind                String                       @default("native") // native | revision | external_signed_import
+  external_signature_status  String?
+  document_number            String?
+  numbering_rule_id          Int?
+  title                      String?
+  summary                    String?
+  priority_level             String?                      @default("normal")
+  confidential_level         String?                      @default("normal")
+  visibility_scope           String?                      @default("public")
+  effective_date             DateTime?
+  expiration_date            DateTime?
+  issued_date                DateTime?
+  sign_request_id            Int?                         @unique
+  created_at                 DateTime                     @default(now())
+  archived_at                DateTime?
+  archived_by                Int?
+  archive_reason             String?
+  previous_status            String?
+  tenant                     tenants                      @relation(fields: [tenant_id], references: [id])
+  owner                      users?                       @relation("documents_owner", fields: [owner_id], references: [id])
+  document_type              document_types?              @relation(fields: [document_type_id], references: [id])
+  department                 departments?                 @relation(fields: [department_id], references: [id])
+  sign_request               sign_requests?               @relation("document_sign_request", fields: [sign_request_id], references: [id])
+  sign_requests              sign_requests[]              @relation("document_all_sign_requests")
+  audit_logs                 audit_logs[]
+  tags                       document_tags[]
+  permissions                document_permissions[]
+  versions                   document_versions[]
+  workflow_instances         workflow_instances[]
+  approvals                  document_approvals[]
+  sign_fields                sign_request_fields[]
+  cc_emails                  document_cc_emails[]
+  attachments                document_attachments[]
+  root_document              documents?                   @relation("document_root", fields: [root_document_id], references: [id])
+  revisions                  documents[]                  @relation("document_root")
+  supersedes_document        documents?                   @relation("document_supersedes", fields: [supersedes_document_id], references: [id])
+  superseded_by              documents[]                  @relation("document_supersedes")
   usb_token_signing_sessions usb_token_signing_sessions[]
 
+  @@unique([id, tenant_id], map: "documents_id_tenant_key")
   @@index([department_id])
   @@index([sign_request_id])
   @@index([tenant_id, archived_at])
@@ -137,82 +196,82 @@ model documents {
 }
 
 model sign_requests {
-  id                  Int        @id @default(autoincrement())
-  tenant_id           Int
-  document_id         Int
-  title               String?
-  message             String?
-  workflow_type       String?
-  status              String?
-  deadline            DateTime?
-  auto_created        Boolean    @default(false)
-  cancellation_reason String?    // Lý do hủy luồng ký
-  cancelled_at        DateTime?  // Thời gian hủy
-  cancelled_by        Int?       // User ID người hủy
-  created_at          DateTime   @default(now())
-  archived_at         DateTime?
-  archived_by         Int?
-  archive_reason      String?
-  previous_status     String?
-  tenant              tenants    @relation(fields: [tenant_id], references: [id])
-  document            documents  @relation("document_all_sign_requests", fields: [document_id], references: [id])
-  linked_document     documents? @relation("document_sign_request")
-  signers             signers[]
-  fields              sign_request_fields[]
-  comments            sign_request_comments[]
+  id                         Int                          @id @default(autoincrement())
+  tenant_id                  Int
+  document_id                Int
+  title                      String?
+  message                    String?
+  workflow_type              String?
+  status                     String?
+  deadline                   DateTime?
+  auto_created               Boolean                      @default(false)
+  cancellation_reason        String? // Lý do hủy luồng ký
+  cancelled_at               DateTime? // Thời gian hủy
+  cancelled_by               Int? // User ID người hủy
+  created_at                 DateTime                     @default(now())
+  archived_at                DateTime?
+  archived_by                Int?
+  archive_reason             String?
+  previous_status            String?
+  tenant                     tenants                      @relation(fields: [tenant_id], references: [id])
+  document                   documents                    @relation("document_all_sign_requests", fields: [document_id], references: [id])
+  linked_document            documents?                   @relation("document_sign_request")
+  signers                    signers[]
+  fields                     sign_request_fields[]
+  comments                   sign_request_comments[]
   usb_token_signing_sessions usb_token_signing_sessions[]
 
   @@index([tenant_id, archived_at])
 }
 
 model sign_request_comments {
-  id              Int           @id @default(autoincrement())
+  id              Int       @id @default(autoincrement())
   tenant_id       Int
   sign_request_id Int
   user_id         Int?
   body            String
-  created_at      DateTime      @default(now())
-  updated_at      DateTime      @updatedAt
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
   edited_at       DateTime?
   deleted_at      DateTime?
   deleted_by      Int?
 
-  tenant          tenants       @relation(fields: [tenant_id], references: [id])
-  sign_request    sign_requests @relation(fields: [sign_request_id], references: [id], onDelete: Cascade)
-  user            users?        @relation(fields: [user_id], references: [id], onDelete: SetNull)
-  attachments     document_attachments[] @relation("comment_attachments")
+  tenant       tenants                @relation(fields: [tenant_id], references: [id])
+  sign_request sign_requests          @relation(fields: [sign_request_id], references: [id], onDelete: Cascade)
+  user         users?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  attachments  document_attachments[] @relation("comment_attachments")
 
   @@index([tenant_id, sign_request_id])
   @@index([user_id])
 }
 
 model signers {
-  id             Int           @id @default(autoincrement())
-  sign_request_id Int
-  user_id        Int?          // ✅ Link to internal user (if is_internal = true)
-  email          String?
-  name           String?
-  role           String?
-  signing_order  Int?          // Thứ tự ký (1, 2, 3...) cho sequential signing
-  is_internal    Boolean       @default(false) // true = internal user, false = external signer
-  status         String?
-  otp            String?
-  otp_expire     DateTime?
-  otp_sent_at    DateTime?
-  otp_verified_at DateTime?
-  otp_attempt_count Int        @default(0)
-  signed_at      DateTime?
-  position_data  Json?
-  signing_token  String?       @unique
-  signature_data String?       // Base64 image hoặc path to signature file
-  signature_type String?       // 'drawn', 'uploaded', 'typed', 'certificate'
-  signing_method String?       // 'electronic' | 'usb_token'; selected when the signer starts the task
-  ip_address     String?       // IP address khi ký
-  user_agent     String?       // Browser/device info
-  sign_request   sign_requests @relation(fields: [sign_request_id], references: [id])
-  user           users?        @relation("signer_user", fields: [user_id], references: [id]) // ✅ Relation to user
-  assigned_fields sign_request_fields[]
-  field_values   sign_request_field_values[]
+  id                         Int                          @id @default(autoincrement())
+  sign_request_id            Int
+  user_id                    Int? // ✅ Link to internal user (if is_internal = true)
+  email                      String?
+  name                       String?
+  role                       String?
+  signing_order              Int? // Thứ tự ký (1, 2, 3...) cho sequential signing
+  is_internal                Boolean                      @default(false) // true = internal user, false = external signer
+  status                     String?
+  otp                        String?
+  otp_expire                 DateTime?
+  otp_sent_at                DateTime?
+  otp_verified_at            DateTime?
+  otp_attempt_count          Int                          @default(0)
+  signed_at                  DateTime?
+  position_data              Json?
+  signing_token              String?                      @unique
+  signature_data             String? // Base64 image hoặc path to signature file
+  signature_type             String? // 'drawn', 'uploaded', 'typed', 'certificate'
+  signing_method             String? // 'electronic' | 'usb_token'; selected when the signer starts the task
+  ip_address                 String? // IP address khi ký
+  user_agent                 String? // Browser/device info
+  sign_request               sign_requests                @relation(fields: [sign_request_id], references: [id])
+  user                       users?                       @relation("signer_user", fields: [user_id], references: [id]) // ✅ Relation to user
+  assigned_fields            sign_request_fields[]
+  field_values               sign_request_field_values[]
   usb_token_signing_sessions usb_token_signing_sessions[]
 }
 
@@ -230,7 +289,7 @@ model audit_logs {
 }
 
 model license {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   tenant      String?
   license_key String?
   expire_date DateTime?
@@ -240,40 +299,44 @@ model license {
 }
 
 model departments {
-  id          Int       @id @default(autoincrement())
-  tenant_id   Int
-  code        String?   @db.VarChar(50)
-  name        String
-  parent_id   Int?
-  manager_id  Int?
-  description String?
-  is_active   Boolean   @default(true)
-  created_at  DateTime  @default(now())
-  tenant      tenants   @relation(fields: [tenant_id], references: [id])
-  parent      departments? @relation("department_hierarchy", fields: [parent_id], references: [id])
-  children    departments[] @relation("department_hierarchy")
-  manager     users?    @relation("department_manager", fields: [manager_id], references: [id])
-  users       users[]   @relation("user_department")
-  support_managers department_support_managers[]
-  documents   documents[]
+  id                        Int                           @id @default(autoincrement())
+  tenant_id                 Int
+  code                      String?                       @db.VarChar(50)
+  name                      String
+  parent_id                 Int?
+  manager_id                Int?
+  description               String?
+  is_active                 Boolean                       @default(true)
+  created_at                DateTime                      @default(now())
+  tenant                    tenants                       @relation(fields: [tenant_id], references: [id])
+  parent                    departments?                  @relation("department_hierarchy", fields: [parent_id], references: [id])
+  children                  departments[]                 @relation("department_hierarchy")
+  manager                   users?                        @relation("department_manager", fields: [manager_id], references: [id])
+  users                     users[]                       @relation("user_department")
+  workflow_step_assignments workflow_step_assignments[]   @relation("workflow_step_assignment_department")
+  support_managers          department_support_managers[]
+  documents                 documents[]
 
   @@unique([tenant_id, code], name: "departments_tenant_id_code_key")
+  @@unique([id, tenant_id], map: "departments_id_tenant_key")
 }
 
 model positions {
-  id          Int       @id @default(autoincrement())
-  tenant_id   Int
-  code        String    @db.VarChar(50)
-  name        String
-  description String?
-  level       Int?
-  is_active   Boolean   @default(true)
-  can_manage_department Boolean @default(false)
-  created_at  DateTime  @default(now())
-  tenant      tenants   @relation(fields: [tenant_id], references: [id])
-  users       users[]   @relation("user_position")
+  id                        Int                         @id @default(autoincrement())
+  tenant_id                 Int
+  code                      String                      @db.VarChar(50)
+  name                      String
+  description               String?
+  level                     Int?
+  is_active                 Boolean                     @default(true)
+  can_manage_department     Boolean                     @default(false)
+  created_at                DateTime                    @default(now())
+  tenant                    tenants                     @relation(fields: [tenant_id], references: [id])
+  users                     users[]                     @relation("user_position")
+  workflow_step_assignments workflow_step_assignments[] @relation("workflow_step_assignment_position")
 
   @@unique([tenant_id, code])
+  @@unique([id, tenant_id], map: "positions_id_tenant_key")
   @@index([tenant_id])
 }
 
@@ -290,26 +353,26 @@ model department_support_managers {
 }
 
 model roles {
-  id          Int       @id @default(autoincrement())
-  tenant_id   Int
-  name        String
-  description String?
-  is_system   Boolean   @default(false)
-  created_at  DateTime  @default(now())
-  tenant      tenants   @relation(fields: [tenant_id], references: [id])
-  user_roles  user_roles[]
+  id               Int                @id @default(autoincrement())
+  tenant_id        Int
+  name             String
+  description      String?
+  is_system        Boolean            @default(false)
+  created_at       DateTime           @default(now())
+  tenant           tenants            @relation(fields: [tenant_id], references: [id])
+  user_roles       user_roles[]
   role_permissions role_permissions[]
-  
+
   @@unique([tenant_id, name])
 }
 
 model permissions {
-  id          Int       @id @default(autoincrement())
-  resource    String
-  action      String
-  description String?
+  id               Int                @id @default(autoincrement())
+  resource         String
+  action           String
+  description      String?
   role_permissions role_permissions[]
-  
+
   @@unique([resource, action])
 }
 
@@ -318,63 +381,63 @@ model role_permissions {
   permission_id Int
   role          roles       @relation(fields: [role_id], references: [id], onDelete: Cascade)
   permission    permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade)
-  
+
   @@id([role_id, permission_id])
 }
 
 model user_roles {
   user_id     Int
   role_id     Int
-  assigned_at DateTime  @default(now())
-  user        users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  role        roles     @relation(fields: [role_id], references: [id], onDelete: Cascade)
-  
+  assigned_at DateTime @default(now())
+  user        users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  role        roles    @relation(fields: [role_id], references: [id], onDelete: Cascade)
+
   @@id([user_id, role_id])
 }
 
 model document_types {
-  id                      Int       @id @default(autoincrement())
+  id                      Int      @id @default(autoincrement())
   tenant_id               Int
   code                    String
   name                    String
   description             String?
-  require_numbering       Boolean   @default(true)
-  require_digital_signing Boolean   @default(false)
-  require_approval        Boolean   @default(false)
+  require_numbering       Boolean  @default(true)
+  require_digital_signing Boolean  @default(false)
+  require_approval        Boolean  @default(false)
   default_workflow_id     Int?
-  allow_workflow_override Boolean   @default(false)
+  allow_workflow_override Boolean  @default(false)
   category                String?
-  is_active               Boolean   @default(true)
-  created_at              DateTime  @default(now())
-  
-  tenant                  tenants   @relation(fields: [tenant_id], references: [id])
-  documents               documents[]
-  numbering_rules         numbering_rules[]
-  workflows               workflows[]
-  default_workflow        workflows? @relation("default_workflow", fields: [default_workflow_id], references: [id])
-  
+  is_active               Boolean  @default(true)
+  created_at              DateTime @default(now())
+
+  tenant           tenants           @relation(fields: [tenant_id], references: [id])
+  documents        documents[]
+  numbering_rules  numbering_rules[]
+  workflows        workflows[]
+  default_workflow workflows?        @relation("default_workflow", fields: [default_workflow_id], references: [id])
+
   @@unique([tenant_id, code])
 }
 
 model numbering_rules {
-  id                Int       @id @default(autoincrement())
-  tenant_id         Int
-  document_type_id  Int
-  pattern           String
-  reset_yearly      Boolean   @default(true)
-  last_number       Int       @default(0)
-  last_reset_year   Int?
-  is_active         Boolean   @default(true)
-  created_at        DateTime  @default(now())
-  
-  tenant            tenants   @relation(fields: [tenant_id], references: [id])
-  document_type     document_types @relation(fields: [document_type_id], references: [id])
-  
+  id               Int      @id @default(autoincrement())
+  tenant_id        Int
+  document_type_id Int
+  pattern          String
+  reset_yearly     Boolean  @default(true)
+  last_number      Int      @default(0)
+  last_reset_year  Int?
+  is_active        Boolean  @default(true)
+  created_at       DateTime @default(now())
+
+  tenant        tenants        @relation(fields: [tenant_id], references: [id])
+  document_type document_types @relation(fields: [document_type_id], references: [id])
+
   @@unique([tenant_id, document_type_id])
 }
 
 model external_organizations {
-  id             Int       @id @default(autoincrement())
+  id             Int      @id @default(autoincrement())
   tenant_id      Int
   name           String
   code           String?
@@ -383,194 +446,328 @@ model external_organizations {
   phone          String?
   email          String?
   contact_person String?
-  is_active      Boolean   @default(true)
-  created_at     DateTime  @default(now())
-  
-  tenant         tenants   @relation(fields: [tenant_id], references: [id])
-  
+  is_active      Boolean  @default(true)
+  created_at     DateTime @default(now())
+
+  tenant tenants @relation(fields: [tenant_id], references: [id])
+
   @@unique([tenant_id, code])
 }
 
 model document_tags {
   document_id Int
   tag         String
-  created_at  DateTime  @default(now())
-  
-  document    documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
-  
+  created_at  DateTime @default(now())
+
+  document documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+
   @@id([document_id, tag])
 }
 
 model document_permissions {
-  id                  Int       @id @default(autoincrement())
+  id                  Int      @id @default(autoincrement())
   document_id         Int
-  permission_source   String    @default("baseline")
+  permission_source   String   @default("baseline")
   subject_type        String
   subject_id          Int
-  scope_department_id Int       @default(0)
-  scope               String?   @db.VarChar(50)
+  scope_department_id Int      @default(0)
+  scope               String?  @db.VarChar(50)
   permissions_json    Json?
   status_limit_json   Json?
-  can_read            Boolean   @default(true)
-  can_edit            Boolean   @default(false)
-  can_approve         Boolean   @default(false)
-  can_share           Boolean   @default(false)
-  can_delete          Boolean   @default(false)
+  can_read            Boolean  @default(true)
+  can_edit            Boolean  @default(false)
+  can_approve         Boolean  @default(false)
+  can_share           Boolean  @default(false)
+  can_delete          Boolean  @default(false)
   granted_by          Int?
-  granted_at          DateTime  @default(now())
-  
-  document            documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
-  
+  granted_at          DateTime @default(now())
+
+  document documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+
   @@unique([document_id, permission_source, subject_type, subject_id, scope_department_id], name: "document_permissions_lookup_key")
 }
 
 model document_versions {
-  id          Int       @id @default(autoincrement())
-  document_id Int
-  version_no  Int
-  file_path   String
-  file_size   Int?
-  uploaded_by Int?
-  uploaded_at DateTime  @default(now())
-  comment     String?
-  sha256      String?
-  source_sha256 String?
-  signing_method String?
-  signer_id   Int?
-  sign_request_id Int?
-  usb_token_session_id String? @unique
+  id                      Int       @id @default(autoincrement())
+  document_id             Int
+  version_no              Int
+  file_path               String
+  file_size               Int?
+  uploaded_by             Int?
+  uploaded_at             DateTime  @default(now())
+  comment                 String?
+  sha256                  String?
+  source_sha256           String?
+  signing_method          String?
+  signer_id               Int?
+  sign_request_id         Int?
+  usb_token_session_id    String?   @unique
   certificate_fingerprint String?
-  signing_time DateTime?
-  validation_status String?
-  validation_summary Json?
-  
-  document    documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  signing_time            DateTime?
+  validation_status       String?
+  validation_summary      Json?
+
+  document                   documents                   @relation(fields: [document_id], references: [id], onDelete: Cascade)
   imported_usb_token_session usb_token_signing_sessions?
-  
+
   @@unique([document_id, version_no])
 }
 
 model workflows {
-  id                Int       @id @default(autoincrement())
+  id                Int      @id @default(autoincrement())
   tenant_id         Int
   name              String
   description       String?
   document_type_id  Int?
-  is_template       Boolean   @default(true)
+  is_template       Boolean  @default(true)
   created_for_doc   Int?
   based_on_template Int?
-  is_active         Boolean   @default(true)
-  approval_mode     String    @default("sequential")
+  is_active         Boolean  @default(true)
+  approval_mode     String   @default("sequential")
   created_by        Int?
-  created_at        DateTime  @default(now())
-  
-  tenant            tenants   @relation(fields: [tenant_id], references: [id])
-  document_type     document_types? @relation(fields: [document_type_id], references: [id])
-  steps             workflow_steps[]
-  instances         workflow_instances[]
-  approvals         document_approvals[]
-  as_default        document_types[] @relation("default_workflow")
-  
+  created_at        DateTime @default(now())
+
+  tenant             tenants              @relation(fields: [tenant_id], references: [id])
+  document_type      document_types?      @relation(fields: [document_type_id], references: [id])
+  steps              workflow_steps[]
+  instances          workflow_instances[]
+  template_instances workflow_instances[] @relation("workflow_instance_template")
+  approvals          document_approvals[]
+  as_default         document_types[]     @relation("default_workflow")
+
   @@unique([tenant_id, name])
 }
 
 model workflow_steps {
-  id                Int       @id @default(autoincrement())
-  workflow_id       Int
-  step_order        Int
-  step_name         String
-  approver_type     String    // 'user', 'role', 'department', 'manager'
-  approver_id       Int?
-  assignee_type     String?
-  assignee_user_id  Int?
+  id                     Int               @id @default(autoincrement())
+  workflow_id            Int
+  step_order             Int
+  step_name              String
+  description            String?
+  approver_type          String // 'user', 'role', 'department', 'manager'
+  approver_id            Int?
+  assignee_type          String?
+  assignee_user_id       Int?
   assignee_department_id Int?
-  assignee_position_id Int?
-  completion_mode   String    @default("all")
-  min_required      Int?
-  participant_role  String?   // 'approver' | 'signer' - Vai trò của người tham gia
-  signature_method  String    @default("electronic") // 'electronic' | 'usb_token'
-  due_in_days       Int       @default(3)
-  is_required       Boolean   @default(true)
-  is_parallel       Boolean   @default(false) // true = gửi cùng lúc với bước trước, false = chờ bước trước xong
-  conditions        Json?
-  created_at        DateTime  @default(now())
-  
-  workflow          workflows @relation(fields: [workflow_id], references: [id], onDelete: Cascade)
-  approvals         document_approvals[]
-  instances         workflow_instances[] @relation("current_step")
-  
+  assignee_position_id   Int?
+  completion_mode        String            @default("all")
+  min_required           Int?
+  participant_role       String? // 'approver' | 'signer' - Vai trò của người tham gia
+  signature_method       String            @default("electronic") // 'electronic' | 'usb_token'
+  due_in_days            Int               @default(3)
+  is_required            Boolean           @default(true)
+  is_parallel            Boolean           @default(false) // true = gửi cùng lúc với bước trước, false = chờ bước trước xong
+  conditions             Json?
+  // V2 source of truth; nullable during the additive schema phase.
+  step_type              WorkflowStepType?
+  created_at             DateTime          @default(now())
+
+  workflow                workflows                   @relation(fields: [workflow_id], references: [id], onDelete: Cascade)
+  approvals               document_approvals[]
+  instances               workflow_instances[]        @relation("current_step")
+  assignments             workflow_step_assignments[]
+  instance_step_snapshots workflow_instance_steps[]
+
   @@unique([workflow_id, step_order])
 }
 
 model workflow_instances {
-  id              Int       @id @default(autoincrement())
-  document_id     Int
-  workflow_id     Int
-  current_step_id Int?
-  status          String    @default("in_progress") // 'in_progress', 'completed', 'rejected', 'cancelled'
-  run_number      Int       @default(1)
-  started_at      DateTime  @default(now())
-  completed_at    DateTime?
-  
-  document        documents @relation(fields: [document_id], references: [id])
-  workflow        workflows @relation(fields: [workflow_id], references: [id])
-  current_step    workflow_steps? @relation("current_step", fields: [current_step_id], references: [id])
-  
-  approvals document_approvals[]
+  id                   Int                     @id @default(autoincrement())
+  tenant_id            Int?
+  document_id          Int
+  workflow_id          Int
+  current_step_id      Int?
+  status               String                  @default("in_progress") // 'in_progress', 'completed', 'rejected', 'cancelled'
+  run_number           Int                     @default(1)
+  started_at           DateTime                @default(now())
+  completed_at         DateTime?
+  cancelled_at         DateTime?
+  created_by           Int?
+  template_version     Int?
+  workflow_template_id Int?
+  // V2 status is nullable until runtime cutover; legacy status remains intact.
+  runtime_status       WorkflowInstanceStatus?
+  created_at           DateTime                @default(now())
+  updated_at           DateTime                @default(now()) @updatedAt
+
+  tenant            tenants?        @relation(fields: [tenant_id], references: [id])
+  document          documents       @relation(fields: [document_id], references: [id])
+  workflow          workflows       @relation(fields: [workflow_id], references: [id])
+  current_step      workflow_steps? @relation("current_step", fields: [current_step_id], references: [id])
+  workflow_template workflows?      @relation("workflow_instance_template", fields: [workflow_template_id], references: [id])
+  creator           users?          @relation("workflow_instance_creator", fields: [created_by], references: [id])
+
+  approvals      document_approvals[]
+  instance_steps workflow_instance_steps[]
+  participants   workflow_instance_participants[]
+  tasks          workflow_tasks[]
 
   @@unique([document_id, run_number])
+  @@unique([id, tenant_id], map: "workflow_instances_id_tenant_key")
   @@index([document_id, status])
+  @@index([tenant_id, document_id])
+  @@index([tenant_id, runtime_status])
 }
 
 model document_approvals {
-  id                Int       @id @default(autoincrement())
-  document_id       Int
-  workflow_id       Int
-  workflow_step_id  Int
+  id                   Int       @id @default(autoincrement())
+  document_id          Int
+  workflow_id          Int
+  workflow_step_id     Int
   workflow_instance_id Int
-  approver_user_id  Int
-  action            String    @default("pending") // 'pending', 'approved', 'rejected', 'request_info'
-  comment           String?
-  signature_data    String?   // Base64 image or signature path
-  signature_type    String?   // 'drawn', 'uploaded', 'typed', 'certificate'
-  acted_at          DateTime?
-  due_date          DateTime?
-  created_at        DateTime  @default(now())
-  
-  document          documents @relation(fields: [document_id], references: [id])
-  workflow          workflows @relation(fields: [workflow_id], references: [id])
-  workflow_step     workflow_steps @relation(fields: [workflow_step_id], references: [id])
+  approver_user_id     Int
+  action               String    @default("pending") // 'pending', 'approved', 'rejected', 'request_info'
+  comment              String?
+  signature_data       String? // Base64 image or signature path
+  signature_type       String? // 'drawn', 'uploaded', 'typed', 'certificate'
+  acted_at             DateTime?
+  due_date             DateTime?
+  created_at           DateTime  @default(now())
+
+  document          documents          @relation(fields: [document_id], references: [id])
+  workflow          workflows          @relation(fields: [workflow_id], references: [id])
+  workflow_step     workflow_steps     @relation(fields: [workflow_step_id], references: [id])
   workflow_instance workflow_instances @relation(fields: [workflow_instance_id], references: [id])
-  approver          users @relation(fields: [approver_user_id], references: [id])
+  approver          users              @relation(fields: [approver_user_id], references: [id])
 
   @@index([workflow_instance_id])
 }
 
+model workflow_step_assignments {
+  id               Int                    @id @default(autoincrement())
+  tenant_id        Int
+  workflow_step_id Int
+  assignment_type  WorkflowAssignmentType
+  user_id          Int?
+  department_id    Int?
+  position_id      Int?
+  role_label       String?
+  quantity         Int?
+  created_at       DateTime               @default(now())
+  updated_at       DateTime               @updatedAt
+
+  tenant        tenants                          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow_step workflow_steps                   @relation(fields: [workflow_step_id], references: [id], onDelete: Cascade)
+  user          users?                           @relation("workflow_step_assignment_user", fields: [user_id, tenant_id], references: [id, tenant_id])
+  department    departments?                     @relation("workflow_step_assignment_department", fields: [department_id, tenant_id], references: [id, tenant_id])
+  position      positions?                       @relation("workflow_step_assignment_position", fields: [position_id, tenant_id], references: [id, tenant_id])
+  participants  workflow_instance_participants[]
+
+  @@unique([id, tenant_id], map: "workflow_step_assignments_id_tenant_key")
+  @@index([tenant_id, workflow_step_id])
+  @@index([tenant_id, assignment_type])
+}
+
+model workflow_instance_steps {
+  id                      Int                        @id @default(autoincrement())
+  tenant_id               Int
+  workflow_instance_id    Int
+  source_workflow_step_id Int?
+  step_type               WorkflowStepType
+  step_order              Int
+  name                    String
+  description             String?
+  status                  WorkflowInstanceStepStatus @default(PENDING)
+  is_required             Boolean                    @default(true)
+  due_in_days             Int?
+  activated_at            DateTime?
+  completed_at            DateTime?
+  created_at              DateTime                   @default(now())
+  updated_at              DateTime                   @updatedAt
+
+  tenant               tenants                          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow_instance    workflow_instances               @relation(fields: [workflow_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  source_workflow_step workflow_steps?                  @relation(fields: [source_workflow_step_id], references: [id])
+  participants         workflow_instance_participants[]
+  tasks                workflow_tasks[]
+
+  @@unique([workflow_instance_id, step_order])
+  @@unique([id, tenant_id], map: "workflow_instance_steps_id_tenant_key")
+  @@index([tenant_id, workflow_instance_id, step_order])
+  @@index([tenant_id, status])
+}
+
+model workflow_instance_participants {
+  id                        Int                     @id @default(autoincrement())
+  tenant_id                 Int
+  workflow_instance_id      Int
+  workflow_instance_step_id Int
+  participant_type          WorkflowParticipantType
+  user_id                   Int?
+  external_name             String?
+  external_email            String?
+  external_organization     String?
+  role_label                String?
+  source_assignment_id      Int?
+  created_at                DateTime                @default(now())
+
+  tenant                 tenants                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow_instance      workflow_instances         @relation(fields: [workflow_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  workflow_instance_step workflow_instance_steps    @relation(fields: [workflow_instance_step_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  user                   users?                     @relation("workflow_instance_participant_user", fields: [user_id, tenant_id], references: [id, tenant_id])
+  source_assignment      workflow_step_assignments? @relation(fields: [source_assignment_id, tenant_id], references: [id, tenant_id])
+  tasks                  workflow_tasks[]
+
+  @@unique([workflow_instance_step_id, user_id])
+  @@unique([id, tenant_id], map: "workflow_instance_participants_id_tenant_key")
+  @@index([tenant_id, workflow_instance_id], map: "workflow_instance_participants_tenant_instance_idx")
+  @@index([tenant_id, workflow_instance_step_id], map: "workflow_instance_participants_tenant_step_idx")
+  @@index([tenant_id, user_id], map: "workflow_instance_participants_tenant_user_idx")
+}
+
+model workflow_tasks {
+  id                               Int                @id @default(autoincrement())
+  tenant_id                        Int
+  workflow_instance_id             Int
+  workflow_instance_step_id        Int
+  workflow_instance_participant_id Int
+  status                           WorkflowTaskStatus @default(PENDING)
+  activated_at                     DateTime?
+  completed_at                     DateTime?
+  rejected_at                      DateTime?
+  cancelled_at                     DateTime?
+  due_at                           DateTime?
+  attempt_count                    Int                @default(0)
+  completion_key                   String?
+  created_at                       DateTime           @default(now())
+  updated_at                       DateTime           @updatedAt
+
+  tenant                 tenants                        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow_instance      workflow_instances             @relation(fields: [workflow_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  workflow_instance_step workflow_instance_steps        @relation(fields: [workflow_instance_step_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  participant            workflow_instance_participants @relation(fields: [workflow_instance_participant_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+
+  @@unique([workflow_instance_step_id, workflow_instance_participant_id])
+  @@index([tenant_id, workflow_instance_id, status])
+  @@index([tenant_id, workflow_instance_participant_id, status])
+  @@index([tenant_id, status, due_at])
+}
+
 model sign_request_fields {
-  id                Int       @id @default(autoincrement())
-  sign_request_id   Int
-  document_id       Int
+  id                 Int  @id @default(autoincrement())
+  sign_request_id    Int
+  document_id        Int
   assigned_signer_id Int?
 
-  type              String    // 'signature' | 'text' | 'date' | 'checkbox'
-  page              Int
-  x                 Float
-  y                 Float
-  width             Float?
-  height            Float?
+  type   String // 'signature' | 'text' | 'date' | 'checkbox'
+  page   Int
+  x      Float
+  y      Float
+  width  Float?
+  height Float?
 
-  required          Boolean   @default(true)
+  required          Boolean @default(true)
   label             String?
   placeholder       String?
-  read_only         Boolean   @default(false)
+  read_only         Boolean @default(false)
   appearance_config Json?
 
-  created_at        DateTime  @default(now())
+  created_at DateTime @default(now())
 
-  sign_request      sign_requests @relation(fields: [sign_request_id], references: [id], onDelete: Cascade)
-  document          documents      @relation(fields: [document_id], references: [id], onDelete: Cascade)
-  assigned_signer   signers?       @relation(fields: [assigned_signer_id], references: [id], onDelete: SetNull)
-  values            sign_request_field_values[]
+  sign_request               sign_requests                @relation(fields: [sign_request_id], references: [id], onDelete: Cascade)
+  document                   documents                    @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  assigned_signer            signers?                     @relation(fields: [assigned_signer_id], references: [id], onDelete: SetNull)
+  values                     sign_request_field_values[]
   usb_token_signing_sessions usb_token_signing_sessions[]
 
   @@index([sign_request_id])
@@ -578,14 +775,14 @@ model sign_request_fields {
 }
 
 model sign_request_field_values {
-  id           Int       @id @default(autoincrement())
-  field_id     Int
-  signer_id    Int
-  value        Json
-  filled_at    DateTime  @default(now())
+  id        Int      @id @default(autoincrement())
+  field_id  Int
+  signer_id Int
+  value     Json
+  filled_at DateTime @default(now())
 
-  field        sign_request_fields @relation(fields: [field_id], references: [id], onDelete: Cascade)
-  signer       signers            @relation(fields: [signer_id], references: [id], onDelete: Cascade)
+  field  sign_request_fields @relation(fields: [field_id], references: [id], onDelete: Cascade)
+  signer signers             @relation(fields: [signer_id], references: [id], onDelete: Cascade)
 
   @@unique([field_id, signer_id], name: "field_id_signer_id")
   @@index([field_id])
@@ -599,30 +796,30 @@ model document_cc_emails {
   sent_at     DateTime?
   created_at  DateTime  @default(now())
 
-  document    documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  document documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
 
   @@index([document_id])
 }
 
 model document_attachments {
-  id          Int       @id @default(autoincrement())
-  document_id Int
-  file_name   String
-  file_path   String
-  file_size   BigInt?
-  file_type   String?
-  attachment_kind String @default("SUPPLEMENTAL")
-  status      String    @default("ACTIVE")
-  uploaded_by Int?
-  comment_id  Int?
-  withdrawn_by Int?
-  withdrawn_at DateTime?
+  id              Int       @id @default(autoincrement())
+  document_id     Int
+  file_name       String
+  file_path       String
+  file_size       BigInt?
+  file_type       String?
+  attachment_kind String    @default("SUPPLEMENTAL")
+  status          String    @default("ACTIVE")
+  uploaded_by     Int?
+  comment_id      Int?
+  withdrawn_by    Int?
+  withdrawn_at    DateTime?
   withdraw_reason String?
-  uploaded_at DateTime  @default(now())
+  uploaded_at     DateTime  @default(now())
 
-  document    documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
-  uploader    users? @relation("attachment_uploader", fields: [uploaded_by], references: [id], onDelete: SetNull)
-  comment     sign_request_comments? @relation("comment_attachments", fields: [comment_id], references: [id], onDelete: Cascade)
+  document documents              @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  uploader users?                 @relation("attachment_uploader", fields: [uploaded_by], references: [id], onDelete: SetNull)
+  comment  sign_request_comments? @relation("comment_attachments", fields: [comment_id], references: [id], onDelete: Cascade)
 
   @@index([document_id])
   @@index([comment_id])
@@ -630,46 +827,46 @@ model document_attachments {
 }
 
 model webhooks {
-  id          Int       @id @default(autoincrement())
-  tenant_id   Int
-  url         String
-  events      String[]  // Array of event names
-  secret      String?
-  active      Boolean   @default(true)
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
+  id         Int      @id @default(autoincrement())
+  tenant_id  Int
+  url        String
+  events     String[] // Array of event names
+  secret     String?
+  active     Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
-  tenant      tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  logs        webhook_logs[]
+  tenant tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  logs   webhook_logs[]
 
   @@index([tenant_id])
 }
 
 model webhook_logs {
-  id          Int       @id @default(autoincrement())
+  id          Int      @id @default(autoincrement())
   webhook_id  Int
   event       String
   payload     Json
   status_code Int?
   response    String?
   error       String?
-  sent_at     DateTime  @default(now())
+  sent_at     DateTime @default(now())
 
-  webhook     webhooks  @relation(fields: [webhook_id], references: [id], onDelete: Cascade)
+  webhook webhooks @relation(fields: [webhook_id], references: [id], onDelete: Cascade)
 
   @@index([webhook_id])
   @@index([sent_at])
 }
 
 model password_reset_tokens {
-  id          Int       @id @default(autoincrement())
-  user_id     Int
-  token       String    @unique
-  expires_at  DateTime
-  used_at     DateTime?
-  created_at  DateTime  @default(now())
+  id         Int       @id @default(autoincrement())
+  user_id    Int
+  token      String    @unique
+  expires_at DateTime
+  used_at    DateTime?
+  created_at DateTime  @default(now())
 
-  user        users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id])
   @@index([token])
@@ -677,49 +874,49 @@ model password_reset_tokens {
 }
 
 model notifications {
-  id          Int       @id @default(autoincrement())
-  tenant_id   Int
-  user_id     Int
-  type        String    @db.VarChar(50)
-  title       String    @db.VarChar(255)
-  message     String?
-  link        String?   @db.VarChar(500)
-  is_read     Boolean   @default(false)
-  read_at     DateTime?
-  created_at  DateTime  @default(now())
+  id         Int       @id @default(autoincrement())
+  tenant_id  Int
+  user_id    Int
+  type       String    @db.VarChar(50)
+  title      String    @db.VarChar(255)
+  message    String?
+  link       String?   @db.VarChar(500)
+  is_read    Boolean   @default(false)
+  read_at    DateTime?
+  created_at DateTime  @default(now())
 
-  tenant      tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  user        users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  user   users   @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id, is_read, created_at])
   @@index([tenant_id])
 }
 
 model tenant_settings {
-  id            Int       @id @default(autoincrement())
+  id            Int      @id @default(autoincrement())
   tenant_id     Int
-  setting_key   String    @db.VarChar(100)
+  setting_key   String   @db.VarChar(100)
   setting_value Json
   updated_by    Int?
-  updated_at    DateTime  @default(now()) @updatedAt
+  updated_at    DateTime @default(now()) @updatedAt
 
-  tenant        tenants   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
 
   @@unique([tenant_id, setting_key])
   @@index([tenant_id])
 }
 
 model refresh_sessions {
-  id              String   @id
-  family_id       String?
-  user_id         Int
-  tenant_id       Int
-  token_hash      String   @unique
-  expires_at      DateTime
-  revoked_at      DateTime?
-  replaced_by_id  String?
-  created_at      DateTime @default(now())
-  user            users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  id             String    @id
+  family_id      String?
+  user_id        Int
+  tenant_id      Int
+  token_hash     String    @unique
+  expires_at     DateTime
+  revoked_at     DateTime?
+  replaced_by_id String?
+  created_at     DateTime  @default(now())
+  user           users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id, revoked_at])
   @@index([family_id, revoked_at])
@@ -727,20 +924,20 @@ model refresh_sessions {
 }
 
 model outbox_events {
-  id                String   @id @default(cuid())
+  id                String    @id @default(cuid())
   tenant_id         Int?
   aggregate_type    String
   aggregate_id      String
   event_type        String
   payload           Json
-  deduplication_key String   @unique
-  status            String   @default("pending")
-  attempt_count     Int      @default(0)
-  available_at      DateTime @default(now())
+  deduplication_key String    @unique
+  status            String    @default("pending")
+  attempt_count     Int       @default(0)
+  available_at      DateTime  @default(now())
   locked_at         DateTime?
   processed_at      DateTime?
   last_error        String?
-  created_at        DateTime @default(now())
+  created_at        DateTime  @default(now())
 
   @@index([status, available_at])
   @@index([aggregate_type, aggregate_id])
@@ -750,58 +947,59 @@ model outbox_events {
 // the Windows USB-token agent. PDF bytes, PINs, private keys and plaintext
 // activation tokens are deliberately never stored here.
 model usb_token_signing_sessions {
-  id                          String   @id @default(cuid())
-  tenant_id                   Int
-  document_id                 Int
-  sign_request_id             Int
-  signer_id                   Int
-  field_id                    Int
-  initiated_by                Int
-  status                      String   @default("issued")
-  source_storage_key          String
-  source_sha256               String
-  source_size_bytes           Int
-  appearance_manifest         Json
-  appearance_manifest_sha256  String
-  activation_token_hash       String
-  agent_token_hash            String?
-  agent_token_expires_at      DateTime?
-  expires_at                  DateTime
-  result_storage_key          String?
-  result_sha256               String?
-  result_size_bytes           Int?
-  certificate_subject         String?
-  certificate_issuer          String?
-  certificate_serial          String?
-  certificate_fingerprint     String?
-  signing_time                DateTime?
-  validation_status           String?
-  validation_summary          String?
-  attempt_count               Int      @default(0)
-  version                     Int      @default(1)
-  created_at                  DateTime @default(now())
-  updated_at                  DateTime @updatedAt
-  activated_at                DateTime?
-  result_received_at          DateTime?
-  validation_started_at       DateTime?
-  imported_at                 DateTime?
-  result_version_id           Int?     @unique
-  completed_at                DateTime?
-  failed_at                   DateTime?
-  cancelled_at                DateTime?
-  error_code                  String?
-  error_message               String?
+  id                         String    @id @default(cuid())
+  tenant_id                  Int
+  document_id                Int
+  sign_request_id            Int
+  signer_id                  Int
+  field_id                   Int
+  initiated_by               Int
+  status                     String    @default("issued")
+  source_storage_key         String
+  source_sha256              String
+  source_size_bytes          Int
+  appearance_manifest        Json
+  appearance_manifest_sha256 String
+  activation_token_hash      String
+  agent_token_hash           String?
+  agent_token_expires_at     DateTime?
+  expires_at                 DateTime
+  result_storage_key         String?
+  result_sha256              String?
+  result_size_bytes          Int?
+  certificate_subject        String?
+  certificate_issuer         String?
+  certificate_serial         String?
+  certificate_fingerprint    String?
+  signing_time               DateTime?
+  validation_status          String?
+  validation_summary         String?
+  attempt_count              Int       @default(0)
+  version                    Int       @default(1)
+  created_at                 DateTime  @default(now())
+  updated_at                 DateTime  @updatedAt
+  activated_at               DateTime?
+  result_received_at         DateTime?
+  validation_started_at      DateTime?
+  imported_at                DateTime?
+  result_version_id          Int?      @unique
+  completed_at               DateTime?
+  failed_at                  DateTime?
+  cancelled_at               DateTime?
+  error_code                 String?
+  error_message              String?
 
-  tenant                      tenants             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  document                    documents           @relation(fields: [document_id], references: [id], onDelete: Cascade)
-  sign_request                sign_requests       @relation(fields: [sign_request_id], references: [id], onDelete: Cascade)
-  signer                      signers             @relation(fields: [signer_id], references: [id], onDelete: Cascade)
-  field                       sign_request_fields @relation(fields: [field_id], references: [id], onDelete: Restrict)
-  initiator                   users               @relation("usb_token_session_initiator", fields: [initiated_by], references: [id], onDelete: Restrict)
-  result_version              document_versions?  @relation(fields: [result_version_id], references: [id], onDelete: Restrict)
+  tenant         tenants             @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  document       documents           @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  sign_request   sign_requests       @relation(fields: [sign_request_id], references: [id], onDelete: Cascade)
+  signer         signers             @relation(fields: [signer_id], references: [id], onDelete: Cascade)
+  field          sign_request_fields @relation(fields: [field_id], references: [id], onDelete: Restrict)
+  initiator      users               @relation("usb_token_session_initiator", fields: [initiated_by], references: [id], onDelete: Restrict)
+  result_version document_versions?  @relation(fields: [result_version_id], references: [id], onDelete: Restrict)
 
   @@index([tenant_id, sign_request_id])
   @@index([tenant_id, signer_id])
+  @@index([agent_token_expires_at])
   @@index([expires_at])
   @@index([result_sha256])
 }
