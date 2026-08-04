@@ -116,7 +116,7 @@ class WorkflowRuntimeService {
           role_label: plan.step.step_name,
         },
       });
-      await tx.workflow_tasks.create({
+      const task = await tx.workflow_tasks.create({
         data: {
           tenant_id: input.tenantId,
           workflow_instance_id: instance.id,
@@ -127,8 +127,22 @@ class WorkflowRuntimeService {
           due_at: plan.step.due_in_days ? new Date(Date.now() + plan.step.due_in_days * 86400000) : null,
         },
       });
+      if (plan.type === WorkflowStepType.APPROVAL && plan.userId) {
+        await tx.document_approvals.create({
+          data: {
+            document_id: input.documentId,
+            workflow_id: workflow.id,
+            workflow_step_id: plan.step.id,
+            workflow_instance_id: instance.id,
+            workflow_task_id: task.id,
+            approver_user_id: plan.userId,
+            action: activeStep ? "pending" : "waiting",
+            due_date: task.due_at,
+          },
+        });
+      }
     }
-    await tx.documents.update({ where: { id: input.documentId }, data: { status: "in_progress" } });
+    await tx.documents.update({ where: { id: input.documentId }, data: { status: stepPlans[0].type === WorkflowStepType.APPROVAL ? "pending_approval" : "in_progress" } });
     await tx.outbox_events.create({
       data: {
         tenant_id: input.tenantId,
@@ -143,7 +157,21 @@ class WorkflowRuntimeService {
   }
 
   async completeTask(taskId: number, tenantId: number, completionKey: string) {
+    return prisma.$transaction((tx) => this.completeTaskInTransaction(tx, taskId, tenantId, completionKey));
+  }
+
+  async completeApproval(input: { approvalId: number; tenantId: number; userId: number; comment?: string; signatureData?: string; signatureType?: string }) {
     return prisma.$transaction(async (tx) => {
+      const approval = await tx.document_approvals.findFirst({ where: { id: input.approvalId, approver_user_id: input.userId, document: { tenant_id: input.tenantId } } });
+      if (!approval) throw ApiError.notFound("Approval not found", "APPROVAL_NOT_FOUND");
+      if (!approval.workflow_task_id) throw ApiError.conflict("Approval is not bound to a V2 workflow task", "APPROVAL_TASK_NOT_BOUND");
+      const changed = await tx.document_approvals.updateMany({ where: { id: input.approvalId, action: "pending" }, data: { action: "approved", comment: input.comment, signature_data: input.signatureData, signature_type: input.signatureType, acted_at: new Date() } });
+      if (changed.count !== 1) throw ApiError.conflict("Approval was already processed", "CONCURRENT_MODIFICATION");
+      return this.completeTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, `approval:${approval.id}`);
+    });
+  }
+
+  private async completeTaskInTransaction(tx: RuntimeDb, taskId: number, tenantId: number, completionKey: string) {
       const task = await tx.workflow_tasks.findFirst({ where: { id: taskId, tenant_id: tenantId }, include: { workflow_instance_step: true, workflow_instance: true } });
       if (!task) throw ApiError.notFound("Workflow task not found", "WORKFLOW_TASK_NOT_FOUND");
       if (task.status === WorkflowTaskStatus.COMPLETED) return task;
@@ -155,12 +183,13 @@ class WorkflowRuntimeService {
       if (next) {
         await tx.workflow_instance_steps.update({ where: { id: next.id }, data: { status: WorkflowInstanceStepStatus.ACTIVE, activated_at: new Date() } });
         for (const participant of next.participants) await tx.workflow_tasks.updateMany({ where: { workflow_instance_step_id: next.id, workflow_instance_participant_id: participant.id, status: WorkflowTaskStatus.PENDING }, data: { status: WorkflowTaskStatus.ACTIVE, activated_at: new Date() } });
+        await tx.document_approvals.updateMany({ where: { workflow_instance_id: task.workflow_instance_id, workflow_task: { workflow_instance_step_id: next.id }, action: "waiting" }, data: { action: "pending" } });
+        await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: next.step_type === WorkflowStepType.APPROVAL ? "pending_approval" : "in_progress" } });
       } else {
         await tx.workflow_instances.update({ where: { id: task.workflow_instance_id }, data: { runtime_status: WorkflowInstanceStatus.COMPLETED, status: "completed", completed_at: new Date() } });
       }
       await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "workflow_instance", aggregate_id: String(task.workflow_instance_id), event_type: "workflow.task.completed", payload: { taskId }, deduplication_key: `workflow-task-completed:${taskId}:${completionKey}` } });
       return tx.workflow_tasks.findUniqueOrThrow({ where: { id: taskId } });
-    });
   }
 
   async rejectTask(taskId: number, tenantId: number, reason: string) {

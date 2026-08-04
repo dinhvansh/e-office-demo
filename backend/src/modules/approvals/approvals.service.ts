@@ -69,6 +69,7 @@ import { workflowStateService } from '../workflows/workflowState.service';
 import { buildWorkflowStatusSummary } from '../signRequests/signRequestFlow.policy';
 import { documentsService } from '../documents/documents.service';
 import { outboxDeliveryService } from '../outbox/outboxDelivery.service';
+import { workflowRuntimeService } from '../workflows/workflowRuntime.service';
 
 async function createApprovalTaskNotification(
   db: DbClient,
@@ -355,6 +356,15 @@ class ApprovalsService {
       throw ApiError.badRequest('Workflow has no steps', 'WORKFLOW_NO_STEPS');
     }
 
+    if (workflow.steps.every((step) => step.step_type !== null)) {
+      const instance = await workflowRuntimeService.submit({ tenantId, documentId, workflowId, userId });
+      return {
+        instance,
+        approvals: await prisma.document_approvals.count({ where: { workflow_instance_id: instance.id, action: 'pending' } }),
+        message: 'Document submitted to Workflow Runtime V2.',
+      };
+    }
+
     // ✅ Filter only approver steps (not signer steps)
     const approverSteps = workflow.steps.filter(
       step => step.participant_role === 'approver' || !step.participant_role // backward compatibility
@@ -609,6 +619,11 @@ class ApprovalsService {
         `Approval already ${approval.action}`,
         'APPROVAL_ALREADY_ACTED'
       );
+    }
+
+    if (approval.workflow_task_id) {
+      await workflowRuntimeService.completeApproval({ approvalId, tenantId, userId, comment, signatureData, signatureType });
+      return { message: 'Approval completed.', status: 'approved' };
     }
 
     const approvalMode = normalizeWorkflowApprovalMode(approval.workflow.approval_mode);

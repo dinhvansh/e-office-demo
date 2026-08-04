@@ -624,6 +624,7 @@ model document_approvals {
   signature_type       String? // 'drawn', 'uploaded', 'typed', 'certificate'
   acted_at             DateTime?
   due_date             DateTime?
+  workflow_task_id     Int?      @unique
   created_at           DateTime  @default(now())
 
   document          documents          @relation(fields: [document_id], references: [id])
@@ -631,6 +632,7 @@ model document_approvals {
   workflow_step     workflow_steps     @relation(fields: [workflow_step_id], references: [id])
   workflow_instance workflow_instances @relation(fields: [workflow_instance_id], references: [id])
   approver          users              @relation(fields: [approver_user_id], references: [id])
+  workflow_task     workflow_tasks?    @relation(fields: [workflow_task_id], references: [id], onDelete: SetNull)
 
   @@index([workflow_instance_id])
 }
@@ -739,6 +741,7 @@ model workflow_tasks {
   workflow_instance_step workflow_instance_steps        @relation(fields: [workflow_instance_step_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
   participant            workflow_instance_participants @relation(fields: [workflow_instance_participant_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
   sign_request           sign_requests?
+  approval_detail        document_approvals?
 
   @@unique([workflow_instance_step_id, workflow_instance_participant_id])
   @@index([tenant_id, workflow_instance_id, status])
