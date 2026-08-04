@@ -12,6 +12,7 @@ import {
   type WorkflowCompletionMode,
 } from './workflowStepAssignment';
 import { normalizeWorkflowApprovalMode, type WorkflowApprovalMode } from './workflowApprovalMode';
+import { requireWorkflowStepType } from './workflowStepType';
 
 type WorkflowStepPreviewInput = {
   approver_type: string | null;
@@ -400,6 +401,11 @@ class WorkflowsService {
       min_required: assignment?.min_required,
       participant_role: data.participant_role,
       signature_method: data.signature_method,
+      step_type: requireWorkflowStepType({
+        step_type: step.step_type,
+        participant_role: data.participant_role ?? step.participant_role,
+        signature_method: data.signature_method ?? step.signature_method,
+      }),
       due_in_days: data.due_in_days,
       is_required: data.is_required,
       conditions: toInputJsonValue(data.conditions),

@@ -26,6 +26,7 @@ import { documentLifecycleService } from "./documentLifecycle.service";
 import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 import { notificationsService } from "../notifications/notifications.service";
 import { NotificationType } from "../notifications/notifications.types";
+import { requireWorkflowStepType } from "../workflows/workflowStepType";
 
 export interface CreateDocumentInput {
   fileName: string;
@@ -677,6 +678,7 @@ class DocumentsService {
       approver_type: string;
       approver_id: number;
       participant_role?: string; // ✅ Add participant_role
+      signature_method?: "electronic" | "usb_token";
       due_in_days: number;
       order?: number; // ✅ Add order field
     }>;
@@ -1265,6 +1267,7 @@ class DocumentsService {
           approver_id: steps[i].approver_user_id,
           assignee_type: 'specific_user',
           assignee_user_id: steps[i].approver_user_id,
+          step_type: "APPROVAL",
           completion_mode: 'all',
           due_in_days: steps[i].due_in_days,
           is_required: true,
@@ -1284,6 +1287,7 @@ class DocumentsService {
       step_name?: string;
       approver_type: string;
       approver_id: number;
+      signature_method?: "electronic" | "usb_token";
       participant_role?: string; // ✅ Add participant_role
       due_in_days: number;
       order?: number; // ✅ Add order field
@@ -1335,6 +1339,11 @@ class DocumentsService {
           approver_type: customSteps[i].approver_type,
           approver_id: customSteps[i].approver_id,
           participant_role: customSteps[i].participant_role || 'approver', // ✅ Add participant_role
+          signature_method: customSteps[i].signature_method,
+          step_type: requireWorkflowStepType({
+            participant_role: customSteps[i].participant_role || 'approver',
+            signature_method: customSteps[i].signature_method,
+          }),
           due_in_days: customSteps[i].due_in_days,
           is_required: true,
         },
@@ -1407,6 +1416,7 @@ class DocumentsService {
           completion_mode: step.completion_mode,
           min_required: step.min_required,
           participant_role: step.participant_role,
+          step_type: step.step_type ?? requireWorkflowStepType(step),
           due_in_days: step.due_in_days,
           is_required: step.is_required,
           is_parallel: step.is_parallel,

@@ -38,6 +38,7 @@ const createSchema = z
       approver_type: z.enum(['user', 'role', 'department', 'manager']),
       approver_id: z.number(),
       participant_role: z.enum(['approver', 'signer']).optional(), // ✅ Add participant_role
+      signature_method: z.enum(['electronic', 'usb_token']).optional(),
       due_in_days: z.number().min(1).max(365),
       order: z.number().int().positive().optional(), // ✅ Add order field
     })).optional(),
@@ -201,6 +202,7 @@ export class DocumentsController {
           approver_type: step.approver_type!,
           approver_id: step.approver_id!,
           participant_role: step.participant_role,
+          signature_method: step.signature_method,
           due_in_days: step.due_in_days!,
           order: step.order,
         })),

@@ -1,6 +1,8 @@
 import { prisma } from '../../config/prisma';
 import type { Prisma } from '@prisma/client';
 import type { WorkflowApprovalMode } from './workflowApprovalMode';
+import { requireWorkflowStepType } from './workflowStepType';
+import type { WorkflowStepType } from '@prisma/client';
 
 export class WorkflowsRepository {
   // Workflows
@@ -117,12 +119,16 @@ export class WorkflowsRepository {
     min_required?: number | null;
     participant_role?: string;
     signature_method?: string;
+    step_type?: WorkflowStepType | null;
     due_in_days?: number;
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;
   }) {
     return prisma.workflow_steps.create({
-      data,
+      data: {
+        ...data,
+        step_type: data.step_type ?? requireWorkflowStepType(data),
+      },
     });
   }
 
@@ -139,13 +145,17 @@ export class WorkflowsRepository {
     min_required?: number | null;
     participant_role?: string;
     signature_method?: string;
+    step_type?: WorkflowStepType | null;
     due_in_days?: number;
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;
   }) {
     return prisma.workflow_steps.update({
       where: { id: stepId },
-      data,
+      data: {
+        ...data,
+        ...(data.step_type !== undefined ? { step_type: data.step_type } : {}),
+      },
     });
   }
 

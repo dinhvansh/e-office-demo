@@ -8,6 +8,7 @@ import type { CreateDocumentInput } from "./documents.service";
 import { isWorkflowAssigneeType, resolveAssigneeType } from "../workflows/workflowStepAssignment";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { normalizeSignerEmail, signerIdentityKey } from "../signRequests/signerIdentity.policy";
+import { requireWorkflowStepType } from "../workflows/workflowStepType";
 
 type CustomizedStepInput = {
   step_name?: string;
@@ -536,6 +537,7 @@ class DocumentWorkflowOrchestratorService {
           approver_id: steps[i].approver_user_id,
           assignee_type: "specific_user",
           assignee_user_id: steps[i].approver_user_id,
+          step_type: "APPROVAL",
           completion_mode: "all",
           due_in_days: steps[i].due_in_days,
           is_required: true,
@@ -616,7 +618,8 @@ class DocumentWorkflowOrchestratorService {
           approver_type: normalizedSteps[i].approver_type,
           approver_id: normalizedSteps[i].approver_id,
           participant_role: normalizedSteps[i].participant_role || "approver",
-          signature_method: normalizedSteps[i].signature_method === "usb_token" ? "usb_token" : "electronic",
+          signature_method: normalizedSteps[i].signature_method,
+          step_type: requireWorkflowStepType(normalizedSteps[i]),
           due_in_days: normalizedSteps[i].due_in_days,
           is_required: true,
         },
@@ -687,7 +690,8 @@ class DocumentWorkflowOrchestratorService {
           completion_mode: step.completion_mode,
           min_required: step.min_required,
           participant_role: step.participant_role,
-          signature_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
+          signature_method: step.signature_method,
+          step_type: step.step_type ?? requireWorkflowStepType(step),
           due_in_days: step.due_in_days,
           is_required: step.is_required,
           is_parallel: step.is_parallel,
