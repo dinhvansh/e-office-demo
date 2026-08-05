@@ -728,8 +728,10 @@ export default function WorkflowsPage() {
                                 <Eye className="mr-2 h-4 w-4" /> Xem chi tiết
                               </DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => handleManageSteps(workflow)}>
-                                <Settings className="mr-2 h-4 w-4" /> Cấu hình bước xử lý
+                                <Settings className="mr-2 h-4 w-4" /> Chỉnh sửa
                               </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => toast.info('Chọn nguồn nhân bản từ drawer chi tiết.')}><Copy className="mr-2 h-4 w-4" /> Nhân bản quy trình</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => router.push('/document-types')}>Gán loại văn bản</DropdownMenuItem>
                               <DropdownMenuItem
                                 disabled={workflow.steps.length === 0 || toggleWorkflowMutation.isPending}
                                 onSelect={() => handleToggleWorkflow(workflow.id, workflow.is_active)}
@@ -900,17 +902,7 @@ export default function WorkflowsPage() {
           </CardContent>
         </Card>
       )}
-      {/* Read-only workflow preview */}
-      <Dialog open={!!previewWorkflow} onOpenChange={(open) => !open && setPreviewWorkflow(null)}>
-        <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {t("workflow.flow.dialogTitle", { name: previewWorkflow?.name || "" })}
-            </DialogTitle>
-          </DialogHeader>
-          {previewWorkflow && <WorkflowPreview workflowId={previewWorkflow.id} />}
-        </DialogContent>
-      </Dialog>
+      {previewWorkflow && <div className="fixed inset-0 z-50 bg-slate-950/25" onClick={() => setPreviewWorkflow(null)}><aside className="absolute right-0 top-0 flex h-full w-full max-w-[520px] flex-col bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="border-b px-6 py-5"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><p className="text-xs font-bold tracking-wide text-blue-600">CHI TIẾT QUY TRÌNH</p><h2 className="mt-1 truncate text-xl font-bold text-slate-900">{previewWorkflow.name}</h2><p className="mt-1 text-sm text-slate-500">WF-{String(previewWorkflow.id).padStart(3,'0')} · {previewWorkflow.steps.length} bước</p></div><Badge variant="outline" className={getWorkflowDisplayStatus(previewWorkflow).className}>{getWorkflowDisplayStatus(previewWorkflow).label}</Badge></div></div><div className="flex-1 overflow-y-auto p-6"><section><p className="text-xs font-bold tracking-wide text-slate-500">LOẠI VĂN BẢN ÁP DỤNG</p><div className="mt-2 flex flex-wrap gap-2">{(documentTypesByWorkflow.get(previewWorkflow.id)||[]).length ? documentTypesByWorkflow.get(previewWorkflow.id)!.map(type=><Badge key={type.id} variant="secondary">{type.code||type.name}</Badge>) : <span className="text-sm text-slate-500">Chưa gán loại văn bản</span>}</div></section><section className="mt-6 border-t pt-6"><p className="text-xs font-bold tracking-wide text-slate-500">MÔ TẢ</p><p className="mt-2 text-sm text-slate-600">{previewWorkflow.description||'Không có mô tả'}</p></section><section className="mt-6 border-t pt-6"><p className="mb-4 text-xs font-bold tracking-wide text-slate-500">LUỒNG XỬ LÝ</p><WorkflowPreview workflowId={previewWorkflow.id}/></section></div><footer className="flex justify-end gap-3 border-t p-5"><Button variant="outline" onClick={() => setPreviewWorkflow(null)}>Đóng</Button><Button onClick={() => router.push(`/workflows/${previewWorkflow.id}/configure`)}>Cấu hình quy trình</Button></footer></aside></div>}
 
       {/* Create/Edit Workflow Dialog */}
       <Dialog open={isWorkflowDialogOpen} onOpenChange={setIsWorkflowDialogOpen}>
