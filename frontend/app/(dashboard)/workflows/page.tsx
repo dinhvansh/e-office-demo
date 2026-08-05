@@ -4,7 +4,7 @@ import { KeyboardEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Workflow, Plus, Edit, Trash2, ArrowUp, ArrowDown, Users, User, Building2, Briefcase, Settings, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreHorizontal, Eye, AlertTriangle } from 'lucide-react';
+import { Workflow, Plus, Edit, Trash2, ArrowUp, ArrowDown, Users, User, Building2, Briefcase, Settings, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreHorizontal, Eye, AlertTriangle, FileText, Copy } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
 import { Button } from '@/components/ui/button';
@@ -328,7 +328,8 @@ export default function WorkflowsPage() {
   // Handlers
   const createDraftWorkflow = async () => {
     try {
-      const result: any = await fetchJson('/workflows', { method: 'POST', body: JSON.stringify({ name: 'Quy trình mới', description: '', is_active: false, approval_mode: 'sequential' }) });
+      const draftName = `Quy trình mới ${new Date().toLocaleString('sv-SE').replace(/[-: ]/g, '').slice(0, 14)}`;
+      const result: any = await fetchJson('/workflows', { method: 'POST', body: JSON.stringify({ name: draftName, description: '', is_active: false, approval_mode: 'sequential' }) });
       const workflowId = result?.workflow?.id || result?.id;
       if (!workflowId) throw new Error('Không nhận được mã quy trình mới');
       router.push(`/workflows/${workflowId}/configure`);
@@ -530,14 +531,14 @@ export default function WorkflowsPage() {
       />
 
       <Dialog open={isCreateChoiceOpen} onOpenChange={setIsCreateChoiceOpen}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader><DialogTitle>Tạo quy trình mới</DialogTitle><p className="text-sm text-slate-500">Chọn cách bắt đầu phù hợp với nhu cầu của bạn.</p></DialogHeader>
-          <div className="grid gap-3 md:grid-cols-3">
-            <button type="button" onClick={() => { setIsCreateChoiceOpen(false); void createDraftWorkflow(); }} className="rounded-lg border p-5 text-left transition hover:border-blue-400 hover:bg-blue-50"><Plus className="mb-4 h-6 w-6 text-blue-600"/><b className="block">Tạo từ đầu</b><span className="mt-1 block text-sm text-slate-500">Tạo bản nháp và thiết kế luồng Runtime V2.</span></button>
-            <button type="button" onClick={() => toast.info('Mẫu quy trình sẽ được bổ sung sau khi chọn mẫu Runtime V2 được phê duyệt.')} className="rounded-lg border p-5 text-left transition hover:border-blue-400 hover:bg-blue-50"><Workflow className="mb-4 h-6 w-6 text-violet-600"/><b className="block">Dùng mẫu có sẵn</b><span className="mt-1 block text-sm text-slate-500">Bắt đầu từ mẫu quy trình đã chuẩn hóa.</span></button>
-            <button type="button" onClick={() => toast.info('Chọn quy trình nguồn từ menu Nhân bản trong drawer chi tiết.')} className="rounded-lg border p-5 text-left transition hover:border-blue-400 hover:bg-blue-50"><Edit className="mb-4 h-6 w-6 text-emerald-600"/><b className="block">Nhân bản quy trình</b><span className="mt-1 block text-sm text-slate-500">Sao chép cấu hình từ một quy trình hiện có.</span></button>
+        <DialogContent className="max-w-[920px] overflow-hidden rounded-2xl p-0">
+          <DialogHeader className="border-b px-7 py-6"><DialogTitle className="text-2xl">Tạo quy trình mới</DialogTitle><p className="pt-1 text-base text-slate-500">Chọn cách bắt đầu phù hợp với nhu cầu của bạn.</p></DialogHeader>
+          <div className="grid gap-4 p-7 md:grid-cols-3">
+            <button type="button" onClick={() => { setIsCreateChoiceOpen(false); void createDraftWorkflow(); }} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-600"><Plus className="h-6 w-6"/></span><b className="block text-lg">Tạo từ đầu</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Tự thiết lập từng bước phê duyệt</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
+            <button type="button" onClick={() => toast.info('Mẫu quy trình sẽ được bổ sung sau khi chọn mẫu Runtime V2 được phê duyệt.')} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-violet-300 hover:bg-violet-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-600"><FileText className="h-6 w-6"/></span><b className="block text-lg">Dùng mẫu có sẵn</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Chọn quy trình mẫu và tùy chỉnh</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
+            <button type="button" onClick={() => toast.info('Chọn quy trình nguồn từ menu Nhân bản trong drawer chi tiết.')} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600"><Copy className="h-6 w-6"/></span><b className="block text-lg">Nhân bản quy trình</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Sao chép từ flow đang sử dụng</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => setIsCreateChoiceOpen(false)}>Đóng</Button></DialogFooter>
+          <DialogFooter className="border-t bg-white px-7 py-5"><Button variant="outline" onClick={() => setIsCreateChoiceOpen(false)}>Đóng</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
