@@ -913,7 +913,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `docs/DOCUMENT-TYPE-PERMISSION-REFACTOR-PLAN.md`
 - `docs/email-setup.md`
 - `docs/legal/LEGAL-REVIEW.md`
-- `docs/NEW-DOCUMENTATION-SYSTEM.md`
 - `docs/operations/file-storage.md`
 - `docs/operations/github-actions-deployment.md`
 - `docs/operations/outbox-worker.md`
