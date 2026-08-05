@@ -51,7 +51,7 @@ test('UX-005 guides document, workflow, participants and review while retaining 
   await expect(page.getByText('Loại văn bản này không yêu cầu phê duyệt.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(page.getByText('3. Người ký và thông tin bổ sung')).toBeVisible();
+  await expect(page.getByText('3. Người tham gia ký và thông tin bổ sung')).toBeVisible();
   await page.getByRole('button', { name: 'Thêm người ký', exact: true }).click();
   await page.getByRole('textbox', { name: 'Email *', exact: true }).fill('signer@example.test');
   await page.getByPlaceholder('Nguyễn Văn A').fill('Người ký Test');

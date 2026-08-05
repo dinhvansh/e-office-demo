@@ -12,6 +12,7 @@ if (!process.env.PLAYWRIGHT_PASSWORD) {
 }
 
 const API_BASE = process.env.PLAYWRIGHT_API_BASE_URL;
+const PUBLIC_API_BASE = API_BASE!.replace(/\/api\/v1$/, '');
 const creds = {
   email: process.env.PLAYWRIGHT_EMAIL,
   password: process.env.PLAYWRIGHT_PASSWORD,
@@ -135,8 +136,8 @@ test.describe("WP Sign smoke suite", () => {
     await page.getByRole("button", { name: /Xác thực và tiếp tục/ }).click();
     await expect(page.getByText("Đã xác thực", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Tạo chữ ký" })).toBeVisible();
-    const signing = await page.evaluate(async ({ signingToken, oneTimePassword }) => {
-      const response = await fetch(`http://127.0.0.1:4010/public/sign/${signingToken}/sign`, {
+    const signing = await page.evaluate(async ({ signingToken, oneTimePassword, publicApiBase }) => {
+      const response = await fetch(`${publicApiBase}/public/sign/${signingToken}/sign`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -148,13 +149,13 @@ test.describe("WP Sign smoke suite", () => {
         }),
       });
       return { status: response.status, body: await response.json() };
-    }, { signingToken: signer.signing_token, oneTimePassword: otp });
+    }, { signingToken: signer.signing_token, oneTimePassword: otp, publicApiBase: PUBLIC_API_BASE });
     expect(signing.status).toBe(200);
     await expect.poll(async () => {
       const status = await request.get(`${API_BASE}/sign-requests/${signRequestId}`, { headers: authHeaders });
       return (await status.json()).data.sign_request.status;
     }, { timeout: 30_000 }).toBe("completed");
-    const artifact = await request.get(`http://127.0.0.1:4010/public/sign/${signer.signing_token}/download-signed`);
+    const artifact = await request.get(`${PUBLIC_API_BASE}/public/sign/${signer.signing_token}/download-signed`);
     expect(artifact.ok()).toBeTruthy();
   });
 });

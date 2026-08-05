@@ -66,7 +66,10 @@ test("UAT RBAC: Viewer may read Roles but cannot manage them through direct URL 
   await page.getByLabel("Email").fill(viewerCredentials.email);
   await page.locator('input[type="password"]').fill(viewerCredentials.password);
   await page.locator('button[type="submit"]').click();
-  await expect(page).toHaveURL(/\/$/);
+  // Viewer authentication competes with browser artifact tests in the full
+  // suite; wait for the completed redirect rather than treating a busy test
+  // backend as a failed RBAC assertion.
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 
   await page.goto("/roles");
   await expect(page).toHaveURL(/\/roles$/);

@@ -7,7 +7,7 @@ async function signIn(page: import('@playwright/test').Page) {
 test('UX-009 notification loading, error, retry and empty states are accessible', async ({ page }) => {
   let attempts = 0;
   await signIn(page);
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/notifications?')) { attempts += 1; if (attempts === 1) { await new Promise(resolve => setTimeout(resolve, 300)); return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { message: 'secret backend detail' } }) }); } return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ notifications: [] }) }); }
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ documents: [], stats: {}, tenant: {}, notifications: [] }) });
@@ -30,7 +30,7 @@ test('UX-009 notification loading, error, retry and empty states are accessible'
 test('UX-009 dashboard and documents show persistent retryable errors', async ({ page }) => {
   await signIn(page);
   let failDocuments = true;
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/documents')) return route.fulfill({ status: failDocuments ? 500 : 200, contentType: 'application/json', body: JSON.stringify(failDocuments ? { error: { message: 'internal trace' } } : { documents: [] }) });
     if (url.includes('/document-types')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
@@ -54,7 +54,7 @@ test('UX-009 dashboard and documents show persistent retryable errors', async ({
 test('UX-009 My Tasks resolves loading into retryable error and empty state', async ({ page }) => {
   await signIn(page);
   let failed = true;
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/approvals/my-tasks')) return route.fulfill({ status: failed ? 500 : 200, contentType: 'application/json', body: JSON.stringify(failed ? { error: { message: 'internal task trace' } } : { tasks: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 }, statistics: {} }) });
     if (url.includes('/document-types')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
@@ -73,7 +73,7 @@ test('UX-009 approvals and sign requests show safe error and empty states', asyn
   await signIn(page);
   let failApprovals = true;
   let failRequests = true;
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/approvals/my-pending')) return route.fulfill({ status: failApprovals ? 500 : 200, contentType: 'application/json', body: JSON.stringify(failApprovals ? { error: { message: 'approval internals' } } : { approvals: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 } }) });
     if (url.includes('/sign-requests/my-requests')) return route.fulfill({ status: failRequests ? 500 : 200, contentType: 'application/json', body: JSON.stringify(failRequests ? { error: { message: 'request internals' } } : { sign_requests: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 0 } }) });
@@ -99,7 +99,7 @@ test('UX-009 create request keeps form input after failure and prevents duplicat
   await signIn(page);
   let createAttempts = 0;
   let shouldFail = true;
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/document-types?purpose=sign_request')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng kiểm thử', code: 'HD', require_digital_signing: true, require_approval: false, default_workflow_id: null, allow_workflow_override: false, is_active: true }]) });
     if (url.includes('/documents') && route.request().method() === 'POST') { createAttempts += 1; if (shouldFail) await new Promise(resolve => setTimeout(resolve, 500)); return route.fulfill({ status: shouldFail ? 500 : 200, contentType: 'application/json', body: JSON.stringify(shouldFail ? { error: { message: 'create internals' } } : { document: { sign_request_id: 42 } }) }); }
@@ -131,7 +131,7 @@ test('UX-009 create request keeps form input after failure and prevents duplicat
 test('UX-009 dashboard error is recoverable at tablet width', async ({ page }) => {
   await signIn(page);
   let fail = true;
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/documents')) return route.fulfill({ status: fail ? 500 : 200, contentType: 'application/json', body: JSON.stringify(fail ? { error: { message: 'dashboard internals' } } : { documents: [] }) });
     if (url.includes('/tenants/me')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ tenant: {} }) });

@@ -11,6 +11,7 @@ test("create sign request hides unsupported types and blocks digital signing wit
   await page.addInitScript((value) => localStorage.setItem("esign.auth", JSON.stringify(value)), session);
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
+    const method = route.request().method();
     if (url.pathname.endsWith("/document-types")) {
       expect(url.searchParams.get("purpose")).toBe("sign_request");
       return route.fulfill({ contentType: "application/json", body: JSON.stringify([
@@ -35,6 +36,9 @@ test("create sign request hides unsupported types and blocks digital signing wit
       { id: 91, full_name: "Người ký nội bộ", email: "internal@example.test", status: "active" },
     ]) });
     if (url.pathname.endsWith("/roles/my-permissions")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: [] }) });
+    if (url.pathname.endsWith("/documents") && method === "POST") {
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true, data: { document: { sign_request_id: 123 } } }) });
+    }
     return route.fulfill({ contentType: "application/json", body: "[]" });
   });
 
@@ -52,12 +56,13 @@ test("create sign request hides unsupported types and blocks digital signing wit
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
   await expect(page.getByText("Loại văn bản này cần ít nhất một người ký nội bộ hoặc bên ngoài.")).toBeVisible();
-  await expect(page.getByText("3. Người ký và thông tin bổ sung")).toBeVisible();
-  await expect(page.getByText("Chỉ cần ít nhất một người ký hợp lệ thuộc một trong hai nhóm.")).toBeVisible();
+  await expect(page.getByText("3. Người tham gia ký và thông tin bổ sung")).toBeVisible();
+  await expect(page.getByText("Người ký nội bộ được khóa theo workflow snapshot. Chỉ nhập thông tin người ký bên ngoài cho đúng bước ký ngoài đã cấu hình.")).toBeVisible();
 
   await page.getByRole("button", { name: "Thêm người ký nội bộ" }).first().click();
   await page.getByRole("button", { name: "-- Chọn người ký --" }).click();
   await page.getByRole("button", { name: /Người ký nội bộ/ }).click();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
-  await expect(page).toHaveURL(/\/sign-requests$/);
+  await expect(page.getByRole("heading", { name: "Rà soát trước khi tạo" })).toBeVisible();
+  await expect(page.getByText("Sau khi trình, workflow và người tham gia không thể thay đổi.")).toBeVisible();
 });

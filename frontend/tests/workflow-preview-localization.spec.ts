@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 async function prepare(page: Page) {
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/document-types?purpose=sign_request')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng thử nghiệm', code: 'HD', require_digital_signing: true, require_approval: true, default_workflow_id: 12, allow_workflow_override: false, is_active: true }]) });
@@ -25,24 +25,24 @@ async function prepare(page: Page) {
 }
 
 async function expectVietnamesePreview(page: Page) {
-  const title = page.getByRole('heading', { name: 'Quy trình phê duyệt' });
+  const title = page.getByRole('heading', { name: 'Luồng xử lý' });
   const preview = title.locator('xpath=../..');
   await expect(title).toBeVisible();
   await expect(preview.getByText('2 bước', { exact: true })).toBeVisible();
-  await expect(preview.getByText('Người dùng', { exact: true })).toBeVisible();
-  await expect(preview.getByText('Vai trò', { exact: true })).toBeVisible();
+  await expect(preview.getByText('Người dùng cụ thể', { exact: true })).toBeVisible();
+  await expect(preview.getByText('Vai trò legacy · cần cấu hình lại', { exact: true })).toBeVisible();
   await expect(preview.getByText('3 ngày', { exact: true })).toBeVisible();
   await expect(preview.getByText('1 ngày', { exact: true })).toBeVisible();
-  await expect(preview.getByText('Chưa có thông tin người phê duyệt')).toBeVisible();
+  await expect(preview.getByText('Chưa có thông tin người xử lý')).toBeVisible();
   await expect(preview).not.toContainText(/Quy trinh phe duyet|buoc|Nguoi dung|Vai tro|Phong ban|Quan ly|ngay/);
 }
 
 test('UX-016 shows Vietnamese workflow preview labels at desktop and 375px', async ({ page }) => {
   await prepare(page);
   await expectVietnamesePreview(page);
-  await page.getByRole('heading', { name: 'Quy trình phê duyệt' }).locator('xpath=../..').screenshot({ path: '../docs/ux/evidence/ux016-workflow-preview-desktop-after-fix.png' });
+  await page.getByRole('heading', { name: 'Luồng xử lý' }).locator('xpath=../..').screenshot({ path: '../docs/ux/evidence/ux016-workflow-preview-desktop-after-fix.png' });
 
   await page.setViewportSize({ width: 375, height: 812 });
   await expectVietnamesePreview(page);
-  await page.getByRole('heading', { name: 'Quy trình phê duyệt' }).locator('xpath=../..').screenshot({ path: '../docs/ux/evidence/ux016-workflow-preview-mobile-after-fix.png' });
+  await page.getByRole('heading', { name: 'Luồng xử lý' }).locator('xpath=../..').screenshot({ path: '../docs/ux/evidence/ux016-workflow-preview-mobile-after-fix.png' });
 });

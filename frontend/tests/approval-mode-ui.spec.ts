@@ -27,7 +27,7 @@ async function mockWorkflowAdminApi(
   workflows: WorkflowFixture[],
   onWrite?: (route: Route) => Promise<void>,
 ) {
-  await page.route(/^http:\/\/127\.0\.0\.1:(4000|4010)\//, async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
 
@@ -127,7 +127,7 @@ async function preparePreview(page: Page, approvalMode: unknown) {
   }));
 
   await authenticate(page);
-  await page.route(/^http:\/\/127\.0\.0\.1:(4000|4010)\//, async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/roles/my-permissions')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) });
@@ -165,7 +165,7 @@ async function preparePreview(page: Page, approvalMode: unknown) {
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: 'Hợp đồng (HD)' }).click();
   await page.getByRole('button', { name: /Tiếp tục/ }).click();
-  return page.getByRole('heading', { name: 'Quy trình phê duyệt' }).locator('xpath=../..');
+  return page.getByRole('heading', { name: 'Luồng xử lý' }).locator('xpath=../..');
 }
 
 test('preview tuần tự thể hiện các bước chạy lần lượt', async ({ page }) => {

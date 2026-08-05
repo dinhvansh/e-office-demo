@@ -12,7 +12,7 @@ const verifiedData = {
 
 test('UX-003 keyboard user can open typed-signature dialog after OTP verification', async ({ page }) => {
   let verified = false;
-  await page.route('http://127.0.0.1:4010/**', route => {
+  await page.route('**/public/sign/**', route => {
     const url = route.request().url();
     if (url.includes('/verify-otp')) {
       verified = true;

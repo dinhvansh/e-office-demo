@@ -6,6 +6,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/components/providers/i18n-provider';
 import { workflowPreviewKeys } from '@/lib/workflow-preview-labels';
+import { getWorkflowAssignmentLabel, resolveWorkflowStepType, WORKFLOW_STEP_UX, type WorkflowRuntimeStepType } from '@/lib/workflow-runtime-ux';
 
 interface WorkflowPreviewProps {
   workflowId: number;
@@ -19,6 +20,10 @@ type WorkflowStep = {
   approver_email?: string | null;
   due_in_days: number;
   is_required: boolean;
+  step_type?: WorkflowRuntimeStepType | null;
+  participant_role?: 'approver' | 'signer' | null;
+  signature_method?: 'electronic' | 'usb_token' | null;
+  assignee_type?: string | null;
 };
 
 type WorkflowResponse = {
@@ -75,6 +80,7 @@ export function WorkflowPreview({ workflowId }: WorkflowPreviewProps) {
 
       <div className="space-y-0">
         {steps.map((step, index) => {
+          const stepType = resolveWorkflowStepType(step);
           const stepCard = (
             <div
               className="flex h-full items-start gap-3 rounded-lg border border-gray-200 bg-white p-3 transition-colors hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900"
@@ -85,9 +91,16 @@ export function WorkflowPreview({ workflowId }: WorkflowPreviewProps) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-medium text-gray-900 dark:text-slate-100">{step.step_name}</p>
+                  <Badge variant="outline" className={WORKFLOW_STEP_UX[stepType].badgeClassName}>
+                    {WORKFLOW_STEP_UX[stepType].label}
+                  </Badge>
                 </div>
 
-                {step.approver_name && step.approver_email ? (
+                {stepType === 'EXTERNAL_SIGN' ? (
+                  <div className="mt-2 rounded border border-violet-200 bg-violet-50 p-2 text-xs text-violet-800">
+                    Người ký bên ngoài · nhập khi tạo trình ký
+                  </div>
+                ) : step.approver_name && step.approver_email ? (
                   <div className="mt-2 rounded border border-blue-100 bg-blue-50 p-2 dark:border-blue-900 dark:bg-blue-950/50">
                     <div className="flex items-center gap-2">
                       <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-blue-200 text-xs font-semibold text-blue-700 dark:bg-blue-900 dark:text-blue-200">
@@ -107,7 +120,7 @@ export function WorkflowPreview({ workflowId }: WorkflowPreviewProps) {
 
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-slate-400">
                   <User className="h-3 w-3" />
-                  <span>{t(workflowPreviewKeys.approverTypes[step.approver_type])}</span>
+                  <span>{getWorkflowAssignmentLabel(step)}</span>
                   <Clock className="ml-2 h-3 w-3" />
                   <span>{t(workflowPreviewKeys.dueInDays, { count: step.due_in_days })}</span>
                 </div>

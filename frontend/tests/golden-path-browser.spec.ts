@@ -236,6 +236,10 @@ test.describe.serial('Golden Path browser evidence', () => {
   });
 
   test('Golden Path 2: two UI approvals and sequential internal signers', async ({ browser, page, request }) => {
+    // This is the only browser test that waits for two PDF artifact jobs. Under
+    // the parallel suite, its normal UI work plus the final job can exceed the
+    // default 60 seconds without changing the Runtime V2 completion contract.
+    test.setTimeout(120_000);
     const admin = await token(request, adminEmail!); const peer = await ensurePeerToken(request, admin);
     const adminMe = (await api(request, '/auth/me', { token: admin })).body.data.user;
     const peerMe = (await api(request, '/auth/me', { token: peer })).body.data.user;

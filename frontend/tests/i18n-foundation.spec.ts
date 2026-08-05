@@ -25,7 +25,7 @@ async function prepare(page: Page, storedLocale?: string) {
     window.localStorage.setItem("esign.auth", JSON.stringify(auth));
     if (locale !== undefined) window.localStorage.setItem("esign.locale", locale);
   }, { auth: session, locale: storedLocale });
-  await page.route("http://127.0.0.1:4010/**", async (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/roles/my-permissions")) {
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: [

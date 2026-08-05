@@ -68,13 +68,14 @@ async function loadUsers(request: APIRequestContext, adminToken: string) {
 
 async function addStepInUi(page: Page, workflowName: string, stepName: string, user: TestUser) {
   const workflowRow = page.locator('tr').filter({ hasText: workflowName });
-  if (!(await page.getByRole('dialog', { name: new RegExp(`Quản lý các bước: ${workflowName}`) }).isVisible().catch(() => false))) {
-    await workflowRow.getByTitle('Quản lý các bước').click();
+  if (!(await page.getByRole('dialog', { name: new RegExp(`Cấu hình bước xử lý: ${workflowName}`) }).isVisible().catch(() => false))) {
+    await workflowRow.getByRole('button', { name: `Thêm thao tác cho ${workflowName}` }).click();
+    await page.getByRole('menuitem', { name: 'Cấu hình bước xử lý' }).click();
   }
-  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Quản lý các bước: ${workflowName}`) });
-  await managerDialog.getByRole('button', { name: 'Thêm bước mới' }).click();
-  const stepDialog = page.getByRole('dialog', { name: 'Thêm bước phê duyệt' });
-  await stepDialog.getByPlaceholder('VD: Phê duyệt cấp trưởng phòng').fill(stepName);
+  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Cấu hình bước xử lý: ${workflowName}`) });
+  await managerDialog.getByRole('button', { name: 'Thêm bước xử lý' }).click();
+  const stepDialog = page.getByRole('dialog', { name: 'Thêm bước xử lý' });
+  await stepDialog.getByPlaceholder('VD: Lãnh đạo ký số').fill(stepName);
   await stepDialog.getByRole('combobox').nth(2).click();
   await page.getByRole('option', { name: user.full_name || user.email }).click();
   const responsePromise = page.waitForResponse((response) =>
@@ -104,7 +105,7 @@ async function createWorkflowInUi(
 
   await addStepInUi(page, name, `${name} - Bước 1`, approvers[0]);
   await addStepInUi(page, name, `${name} - Bước 2`, approvers[1]);
-  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Quản lý các bước: ${name}`) });
+  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Cấu hình bước xử lý: ${name}`) });
   await expect(managerDialog.getByText(`${name} - Bước 1`, { exact: true })).toBeVisible();
   await expect(managerDialog.getByText(`${name} - Bước 2`, { exact: true })).toBeVisible();
   await managerDialog.getByRole('button', { name: 'Đóng', exact: true }).click();
@@ -147,7 +148,7 @@ async function verifyPreviewInUi(page: Page, documentType: { code: string; name:
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: `${documentType.name} (${documentType.code})` }).click();
   await page.getByRole('button', { name: /Tiếp tục/ }).click();
-  const preview = page.getByRole('heading', { name: 'Quy trình phê duyệt' }).locator('xpath=../..');
+  const preview = page.getByRole('heading', { name: 'Luồng xử lý' }).locator('xpath=../..');
   await expect(preview.getByText('Tuần tự', { exact: true })).toBeVisible();
   await expect(preview.getByText('Các bước được kích hoạt lần lượt theo thứ tự.')).toBeVisible();
 }

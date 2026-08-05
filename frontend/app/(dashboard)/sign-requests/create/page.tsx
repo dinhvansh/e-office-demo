@@ -672,7 +672,7 @@ export default function CreateSignRequestPage() {
               <p className="mt-1 text-sm text-slate-500">
                 {isEditMode
                   ? 'Nếu cần thêm hoặc bớt người ký ngoài, hãy chỉnh ở đây rồi quay lại editor.'
-                  : 'Chỉ hiển thị các loại văn bản thực sự có phê duyệt hoặc cho phép gửi ra bên ngoài để ký điện tử. Loại không cần hai luồng này sẽ không xuất hiện ở màn tạo trình ký.'}
+                  : 'Chỉ hiển thị loại văn bản yêu cầu phê duyệt hoặc yêu cầu workflow có bước ký. Phương thức ký và người tham gia được xác định bởi workflow áp dụng.'}
               </p>
             </div>
 
@@ -758,7 +758,7 @@ export default function CreateSignRequestPage() {
               {selectedDocType && (
                 <div className="flex flex-wrap gap-2 text-xs">
                   {selectedDocType.require_approval && <span className="rounded-full bg-amber-100 px-2 py-1 text-amber-800">Yêu cầu phê duyệt</span>}
-                  {selectedDocType.require_digital_signing && <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-800">Yêu cầu ký điện tử</span>}
+                  {selectedDocType.require_digital_signing && <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-800">Yêu cầu bước ký</span>}
                 </div>
               )}
               {stepErrors.file && <p className="text-sm text-destructive" role="alert">{stepErrors.file}</p>}
@@ -837,9 +837,9 @@ export default function CreateSignRequestPage() {
         {currentStep === 3 && <Card>
           <CardContent className="space-y-6 p-6">
             <div>
-              <h3 className="text-lg font-semibold">3. Người ký và thông tin bổ sung</h3>
+              <h3 className="text-lg font-semibold">3. Người tham gia ký và thông tin bổ sung</h3>
               <p className="mt-1 text-sm text-slate-500">
-                Chọn người ký nội bộ hoặc khai báo người ký bên ngoài. Chỉ cần ít nhất một người ký hợp lệ thuộc một trong hai nhóm.
+                Người ký nội bộ được khóa theo workflow snapshot. Chỉ nhập thông tin người ký bên ngoài cho đúng bước ký ngoài đã cấu hình.
               </p>
             </div>
 
@@ -848,7 +848,7 @@ export default function CreateSignRequestPage() {
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
                   <div className="flex items-start gap-2">
                     <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-600" />
-                    <p>{!selectedDocType ? 'Chọn loại văn bản trước, sau đó có thể thêm người ký nội bộ hoặc bên ngoài.' : 'Có thể để trống một nhóm nếu nhóm còn lại đã có ít nhất một người ký hợp lệ. Danh sách sẽ đi cùng luồng khi mở editor.'}</p>
+                    <p>{!selectedDocType ? 'Chọn loại văn bản trước để hệ thống tải workflow và người tham gia.' : 'Cấu trúc người tham gia được chốt từ workflow. Thông tin nhập tại đây sẽ được snapshot khi tạo trình ký và không thể thêm người ngoài luồng.'}</p>
                   </div>
                 </div>
                 {workflowMode === 'no_approval' && (

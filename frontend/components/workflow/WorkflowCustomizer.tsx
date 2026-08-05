@@ -7,6 +7,7 @@ import { Clock, Plus, Trash2, User } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { SearchableSelect } from '@/components/ui/searchable-select';
+import { WORKFLOW_STEP_UX } from '@/lib/workflow-runtime-ux';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface WorkflowStepInput {
@@ -198,7 +199,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
           return (
             <div
               key={`${defaultWorkflowId || 'custom'}-${index}`}
-              className={`rounded-xl border p-4 ${hasApprover ? 'border-slate-200 bg-white' : 'border-amber-300 bg-amber-50'}`}
+              className={`rounded-xl border p-4 ${hasApprover ? WORKFLOW_STEP_UX[step.step_type].nodeClassName : 'border-amber-300 bg-amber-50'}`}
             >
               <div className="flex items-start gap-3">
                 <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
@@ -273,7 +274,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                   <div className="flex items-center gap-4 text-xs text-slate-500">
                     <div className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5" />
-                      <span>{step.step_type === 'USB_TOKEN_SIGN' ? 'Bước ký số USB Token' : step.step_type === 'INTERNAL_ELECTRONIC_SIGN' ? 'Bước ký điện tử nội bộ' : step.step_type === 'EXTERNAL_SIGN' ? 'Bước ký ngoài hệ thống' : 'Bước phê duyệt'}</span>
+                      <span>{WORKFLOW_STEP_UX[step.step_type].label}</span>
                     </div>
                   </div>
                 </div>

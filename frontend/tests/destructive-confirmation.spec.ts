@@ -5,7 +5,7 @@ let deleteMode: 'success' | 'error' | 'pending' = 'success';
 
 async function prepare(page: Page) {
   deleteRequests = 0;
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (route.request().method() === 'DELETE' && url.includes('/external-orgs/7')) {
       deleteRequests += 1;
