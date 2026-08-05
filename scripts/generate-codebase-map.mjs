@@ -3,7 +3,12 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const outputDir = path.join(root, 'docs', 'generated');
-const ignoredDirs = new Set(['.git', '.next', 'node_modules', 'build', 'dist', 'reports', 'evidence', 'coverage', 'bin', 'obj', '.test-dist']);
+const ignoredDirs = new Set([
+  '.git', '.next', '.nyc_output', '.playwright-cli', '.test-dist',
+  'artifacts', 'backups', 'bin', 'blob-report', 'build', 'coverage',
+  'dist', 'evidence', 'node_modules', 'obj', 'output', 'playwright-report',
+  'reports', 'temp', 'test-results', 'tmp', 'uploads',
+]);
 const binaryExtensions = new Set(['.png', '.jpg', '.jpeg', '.gif', '.ico', '.pdf', '.docx', '.zip', '.jar', '.dll', '.exe', '.pdb', '.woff', '.woff2', '.ttf']);
 const rel = (value) => path.relative(root, value).split(path.sep).join('/');
 const compare = (a, b) => a.localeCompare(b, 'en');
@@ -15,7 +20,10 @@ async function walk(directory) {
     if (entry.isDirectory() && ignoredDirs.has(entry.name)) continue;
     const absolute = path.join(directory, entry.name);
     if (entry.isDirectory()) files.push(...await walk(absolute));
-    else if (entry.isFile() && !binaryExtensions.has(path.extname(entry.name).toLowerCase()) && entry.name !== '.env') files.push(rel(absolute));
+    else if (entry.isFile()
+      && !binaryExtensions.has(path.extname(entry.name).toLowerCase())
+      && !entry.name.endsWith('.tsbuildinfo')
+      && entry.name !== '.env') files.push(rel(absolute));
   }
   return files;
 }
@@ -50,7 +58,7 @@ for (const composeFile of composeFiles) {
 
 const tree = files.filter((file) => !file.startsWith('docs/generated/'));
 const outputs = new Map([
-  ['file-tree.md', heading('File tree', 'Tracked-style source inventory; generated files and ignored build/report directories are omitted.') + bullets(tree)],
+  ['file-tree.md', heading('File tree', 'Source inventory; generated files and local build, report, evidence, backup, temporary, and test-output artifacts are omitted.') + bullets(tree)],
   ['frontend-routes.md', heading('Frontend routes', 'Routes are derived from current Next.js App Router page source.') + routes.sort(compare).map((file) => `- \`${routeFromPage(file)}\` — \`${file}\``).join('\n') + '\n'],
   ['backend-modules.md', heading('Backend modules', 'Module directories present under `backend/src/modules`.') + bullets(modules)],
   ['prisma-models.md', heading('Prisma models', 'Model declarations parsed from `backend/prisma/schema.prisma`; fields and environment values are not copied.') + bullets(models)],

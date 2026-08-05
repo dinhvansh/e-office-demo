@@ -89,3 +89,5 @@ docker-compose.override.yml
 secrets/
 # Local USB signing integration-test artifacts
 backend/usb-lt-it-*/
+# Added by code-review-graph
+.code-review-graph/
