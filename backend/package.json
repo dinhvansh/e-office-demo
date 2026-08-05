@@ -11,6 +11,7 @@
     "start:dev": "ts-node-dev --transpile-only src/server.ts",
     "prisma": "prisma",
     "lint": "eslint --ext .ts src",
+    "pretest": "node -e \"require('node:fs').rmSync('.test-dist',{recursive:true,force:true})\"",
     "test": "tsc -p tsconfig.tests.json && node --env-file=tests/.env.test.example --test .test-dist/tests/*.test.js",
     "worker:outbox": "node dist/workers/outbox.worker.js",
     "test:e2e:workflow": "node scripts/e2e-workflow-refactor.js",

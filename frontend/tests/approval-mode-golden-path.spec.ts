@@ -20,13 +20,25 @@ async function api(
   path: string,
   init: { token: string; method?: string; data?: unknown },
 ) {
-  const response = await request.fetch(`${apiBase}${path}`, {
-    method: init.method,
-    data: init.data,
-    headers: authorization(init.token),
-  });
-  const body = (response.headers()['content-type'] ?? '').includes('application/json') ? await response.json() : null;
-  return { response, body };
+  const safeRead = !init.method || init.method === 'GET';
+  const attempts = safeRead ? 3 : 1;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await request.fetch(`${apiBase}${path}`, {
+        method: init.method,
+        data: init.data,
+        headers: authorization(init.token),
+      });
+      const body = (response.headers()['content-type'] ?? '').includes('application/json') ? await response.json() : null;
+      return { response, body };
+    } catch (error) {
+      const transientTransportError = error instanceof Error && /socket hang up|ECONNRESET|EPIPE/i.test(error.message);
+      if (!safeRead || !transientTransportError || attempt === attempts - 1) throw error;
+    }
+  }
+
+  throw new Error(`Unable to read ${path}`);
 }
 
 async function issueToken(request: APIRequestContext, email: string) {
@@ -68,13 +80,14 @@ async function loadUsers(request: APIRequestContext, adminToken: string) {
 
 async function addStepInUi(page: Page, workflowName: string, stepName: string, user: TestUser) {
   const workflowRow = page.locator('tr').filter({ hasText: workflowName });
-  if (!(await page.getByRole('dialog', { name: new RegExp(`Quản lý các bước: ${workflowName}`) }).isVisible().catch(() => false))) {
-    await workflowRow.getByTitle('Quản lý các bước').click();
+  if (!(await page.getByRole('dialog', { name: new RegExp(`Cấu hình bước xử lý: ${workflowName}`) }).isVisible().catch(() => false))) {
+    await workflowRow.getByRole('button', { name: `Thêm thao tác cho ${workflowName}` }).click();
+    await page.getByRole('menuitem', { name: 'Cấu hình bước xử lý' }).click();
   }
-  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Quản lý các bước: ${workflowName}`) });
-  await managerDialog.getByRole('button', { name: 'Thêm bước mới' }).click();
-  const stepDialog = page.getByRole('dialog', { name: 'Thêm bước phê duyệt' });
-  await stepDialog.getByPlaceholder('VD: Phê duyệt cấp trưởng phòng').fill(stepName);
+  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Cấu hình bước xử lý: ${workflowName}`) });
+  await managerDialog.getByRole('button', { name: 'Thêm bước xử lý' }).click();
+  const stepDialog = page.getByRole('dialog', { name: 'Thêm bước xử lý' });
+  await stepDialog.getByPlaceholder('VD: Lãnh đạo ký số').fill(stepName);
   await stepDialog.getByRole('combobox').nth(2).click();
   await page.getByRole('option', { name: user.full_name || user.email }).click();
   const responsePromise = page.waitForResponse((response) =>
@@ -94,9 +107,6 @@ async function createWorkflowInUi(
   await page.getByRole('button', { name: 'Tạo quy trình mới' }).click();
   const dialog = page.getByRole('dialog', { name: 'Tạo quy trình mới' });
   await dialog.getByPlaceholder('VD: Phê duyệt hợp đồng').fill(name);
-  const modeSelect = dialog.getByLabel('Chế độ duyệt');
-  await modeSelect.click();
-  await page.getByRole('option', { name: mode === 'parallel' ? 'Duyệt song song' : 'Duyệt tuần tự' }).click();
   const createResponse = page.waitForResponse((response) =>
     response.url().endsWith('/workflows') && response.request().method() === 'POST');
   await dialog.getByRole('button', { name: 'Lưu' }).click();
@@ -107,7 +117,7 @@ async function createWorkflowInUi(
 
   await addStepInUi(page, name, `${name} - Bước 1`, approvers[0]);
   await addStepInUi(page, name, `${name} - Bước 2`, approvers[1]);
-  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Quản lý các bước: ${name}`) });
+  const managerDialog = page.getByRole('dialog', { name: new RegExp(`Cấu hình bước xử lý: ${name}`) });
   await expect(managerDialog.getByText(`${name} - Bước 1`, { exact: true })).toBeVisible();
   await expect(managerDialog.getByText(`${name} - Bước 2`, { exact: true })).toBeVisible();
   await managerDialog.getByRole('button', { name: 'Đóng', exact: true }).click();
@@ -115,9 +125,7 @@ async function createWorkflowInUi(
   await page.reload();
   await page.locator('tr').filter({ hasText: name }).getByTitle('Chỉnh sửa').click();
   const editDialog = page.getByRole('dialog', { name: 'Chỉnh sửa quy trình' });
-  await expect(editDialog.getByLabel('Chế độ duyệt')).toContainText(
-    mode === 'parallel' ? 'Duyệt song song' : 'Duyệt tuần tự',
-  );
+  await expect(editDialog.getByText('Xử lý tuần tự')).toBeVisible();
   await editDialog.getByRole('button', { name: 'Hủy' }).click();
   return workflowId;
 }
@@ -152,13 +160,9 @@ async function verifyPreviewInUi(page: Page, documentType: { code: string; name:
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: `${documentType.name} (${documentType.code})` }).click();
   await page.getByRole('button', { name: /Tiếp tục/ }).click();
-  const preview = page.getByRole('heading', { name: 'Quy trình phê duyệt' }).locator('xpath=../..');
-  await expect(preview.getByText(mode === 'parallel' ? 'Duyệt song song' : 'Duyệt tuần tự', { exact: true })).toBeVisible();
-  if (mode === 'parallel') {
-    await expect(preview.getByText('Đồng thời', { exact: true })).toHaveCount(2);
-  } else {
-    await expect(preview.getByText('Các bước được kích hoạt lần lượt theo thứ tự.')).toBeVisible();
-  }
+  const preview = page.getByRole('heading', { name: 'Luồng xử lý' }).locator('xpath=../..');
+  await expect(preview.getByText('Tuần tự', { exact: true })).toBeVisible();
+  await expect(preview.getByText('Các bước được kích hoạt lần lượt theo thứ tự.')).toBeVisible();
 }
 
 async function createAndSubmitDocument(
@@ -180,7 +184,7 @@ async function createAndSubmitDocument(
       create_sign_request: true,
     },
   });
-  expect(created.response.ok()).toBeTruthy();
+  expect(created.response.ok(), JSON.stringify(created.body)).toBeTruthy();
   const documentId = created.body.data.document.id as number;
   const submitted = await api(request, '/approvals/submit', {
     token,
@@ -253,6 +257,8 @@ test.describe.serial('Approval Mode golden path với API và PostgreSQL thật'
 
     await login(page, adminEmail);
     const workflowId = await createWorkflowInUi(page, `${label} workflow`, 'sequential', [users.approverA, users.approverB]);
+    const activated = await api(request, `/workflows/${workflowId}`, { token: adminToken, method: 'PUT', data: { is_active: true } });
+    expect(activated.response.ok(), JSON.stringify(activated.body)).toBeTruthy();
     const persistedWorkflow = await api(request, `/workflows/${workflowId}`, { token: adminToken });
     expect(persistedWorkflow.body.data.workflow.approval_mode).toBe('sequential');
     const documentType = await createDocumentType(request, adminToken, workflowId, label);
@@ -266,7 +272,7 @@ test.describe.serial('Approval Mode golden path với API và PostgreSQL thật'
     expect(approvalB.action).toBe('waiting');
     expect(approvalA.workflow_instance_id).toBe(approvalB.workflow_instance_id);
     expect((await pendingTasks(request, tokenB)).some((item) => item.document.id === documentId)).toBeFalsy();
-    expect(await approvalNotifications(request, tokenA, title)).toHaveLength(1);
+    await expect.poll(async () => (await approvalNotifications(request, tokenA, title)).length).toBe(1);
     expect(await approvalNotifications(request, tokenB, title)).toHaveLength(0);
 
     const futureAttempt = await api(request, `/approvals/${approvalB.id}/approve`, { token: tokenB, method: 'POST', data: {} });
@@ -280,7 +286,7 @@ test.describe.serial('Approval Mode golden path với API và PostgreSQL thật'
     await browserA.context.close();
     expect((await workflowInstance(request, adminToken, documentId))?.status).toBe('in_progress');
     expect((await pendingTasks(request, tokenB)).some((item) => item.document.id === documentId)).toBeTruthy();
-    expect(await approvalNotifications(request, tokenB, title)).toHaveLength(1);
+    await expect.poll(async () => (await approvalNotifications(request, tokenB, title)).length).toBe(1);
 
     const browserB = await browserFor(browser, approverBEmail);
     await approveInUi(browserB.page, approvalB.id, title);
@@ -294,53 +300,10 @@ test.describe.serial('Approval Mode golden path với API và PostgreSQL thật'
     ).toBe('completed');
   });
 
-  test('Parallel: simultaneous My Tasks, own-assignment authorization và single completion', async ({ browser, page, request }) => {
-    const label = `E2E song song ${Date.now()}`;
-    const title = `${label} tài liệu`;
-    const adminToken = await issueToken(request, adminEmail);
-    const tokenA = await issueToken(request, approverAEmail);
-    const tokenB = await issueToken(request, approverBEmail);
-    const users = await loadUsers(request, adminToken);
-
-    await login(page, adminEmail);
-    const workflowId = await createWorkflowInUi(page, `${label} workflow`, 'parallel', [users.approverA, users.approverB]);
-    const persistedWorkflow = await api(request, `/workflows/${workflowId}`, { token: adminToken });
-    expect(persistedWorkflow.body.data.workflow.approval_mode).toBe('parallel');
-    const documentType = await createDocumentType(request, adminToken, workflowId, label);
-    await verifyPreviewInUi(page, documentType, 'parallel');
-    const documentId = await createAndSubmitDocument(request, adminToken, documentType.id, workflowId, title);
-
-    let approvals = await documentApprovals(request, adminToken, documentId);
-    const approvalA = approvals.find((item) => item.approver_user_id === users.approverA.id)!;
-    const approvalB = approvals.find((item) => item.approver_user_id === users.approverB.id)!;
-    expect(approvals.map((item) => item.action)).toEqual(['pending', 'pending']);
-    expect(new Set(approvals.map((item) => item.workflow_instance_id)).size).toBe(1);
-    expect((await pendingTasks(request, tokenA)).some((item) => item.document.id === documentId)).toBeTruthy();
-    expect((await pendingTasks(request, tokenB)).some((item) => item.document.id === documentId)).toBeTruthy();
-    expect(await approvalNotifications(request, tokenA, title)).toHaveLength(1);
-    expect(await approvalNotifications(request, tokenB, title)).toHaveLength(1);
-
-    const crossAssignmentAttempt = await api(request, `/approvals/${approvalB.id}/approve`, { token: tokenA, method: 'POST', data: {} });
-    expect([403, 404]).toContain(crossAssignmentAttempt.response.status());
-
-    const browserA = await browserFor(browser, approverAEmail);
-    await approveInUi(browserA.page, approvalA.id, title);
-    await browserA.context.close();
-    expect((await workflowInstance(request, adminToken, documentId))?.status).toBe('in_progress');
-    approvals = await documentApprovals(request, adminToken, documentId);
-    expect(approvals.find((item) => item.id === approvalB.id)?.action).toBe('pending');
-
-    const browserB = await browserFor(browser, approverBEmail);
-    await approveInUi(browserB.page, approvalB.id, title);
-    await browserB.context.close();
-    approvals = await documentApprovals(request, adminToken, documentId);
-    expect(approvals.map((item) => item.action)).toEqual(['approved', 'approved']);
-    expect(await workflowInstance(request, adminToken, documentId)).toBeNull();
-    await expect.poll(
-      () => documentStatus(request, adminToken, documentId),
-      { timeout: 30_000 },
-    ).toBe('completed');
-    expect(await approvalNotifications(request, tokenA, title)).toHaveLength(1);
-    expect(await approvalNotifications(request, tokenB, title)).toHaveLength(1);
+  test('Parallel workflow is rejected by the Runtime V2 backend', async ({ request }) => {
+    const rejectionToken = await issueToken(request, adminEmail);
+    const rejected = await api(request, '/workflows', { token: rejectionToken, method: 'POST', data: { name: `Parallel rejected ${Date.now()}`, approval_mode: 'parallel' } });
+    expect(rejected.response.status()).toBe(400);
+    expect(rejected.body.error.code).toBe('VALIDATION_ERROR');
   });
 });

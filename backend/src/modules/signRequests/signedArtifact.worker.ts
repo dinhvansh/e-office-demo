@@ -13,13 +13,14 @@ type ArtifactEvent = {
   payload: unknown;
 };
 
-function readArtifactTarget(payload: unknown): { signRequestId?: number; documentId?: number; force: boolean } {
+function readArtifactTarget(payload: unknown): { signRequestId?: number; documentId?: number; workflowInstanceId?: number; force: boolean } {
   if (!payload || typeof payload !== "object") throw new Error("Invalid signed artifact event payload");
   const record = payload as Record<string, unknown>;
   const signRequestId = record.sign_request_id;
   const documentId = record.document_id;
+  const workflowInstanceId = record.workflow_instance_id;
   const force = record.force === true;
-  if (typeof signRequestId === "number" && Number.isInteger(signRequestId) && signRequestId > 0) return { signRequestId, force };
+  if (typeof signRequestId === "number" && Number.isInteger(signRequestId) && signRequestId > 0) return { signRequestId, workflowInstanceId: typeof workflowInstanceId === "number" ? workflowInstanceId : undefined, force };
   if (typeof documentId === "number" && Number.isInteger(documentId) && documentId > 0) return { documentId, force };
   {
     throw new Error("Invalid signed artifact event payload");
@@ -83,6 +84,17 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
     include: { document: { select: { id: true, tenant_id: true, status: true, signed_file_path: true, hash: true } } },
   });
   if (!signRequest) throw new Error("Sign request not found for signed artifact event");
+
+  // Runtime V2 is the source of truth for finalization.  A stale event created
+  // by an older command path must never complete a document while its runtime
+  // still has an approval or signing task pending.
+  if (target.workflowInstanceId) {
+    const activeRuntime = await prisma.workflow_instances.findFirst({
+      where: { id: target.workflowInstanceId, document_id: signRequest.document_id, runtime_status: "ACTIVE" },
+      select: { id: true },
+    });
+    if (activeRuntime) return;
+  }
 
   // A duplicate outbox event must be a no-op once the canonical artifact is committed.
   if (!target.force && signRequest.status === "completed" && signRequest.document.signed_file_path && signRequest.document.hash) return;

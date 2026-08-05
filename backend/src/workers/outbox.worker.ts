@@ -6,6 +6,7 @@ import { DeliveryError } from "../modules/outbox/deliveryError";
 import { documentValidityReminderService } from "../modules/documents/documentValidityReminder.service";
 import { notificationsService } from "../modules/notifications/notifications.service";
 import { NotificationType } from "../modules/notifications/notifications.types";
+import { signRequestsService } from "../modules/signRequests/signRequests.service";
 
 const MAX_ATTEMPTS = 5;
 const STALE_LOCK_MS = 5 * 60 * 1000;
@@ -15,7 +16,37 @@ export function retryAt(attemptCount: number): Date {
   return new Date(Date.now() + delaySeconds * 1000);
 }
 
+async function notifyActiveWorkflowApprovers(tenantId: number, workflowInstanceId: number): Promise<void> {
+  const tasks = await prisma.workflow_tasks.findMany({
+    where: {
+      tenant_id: tenantId,
+      workflow_instance_id: workflowInstanceId,
+      status: "ACTIVE",
+    },
+    include: { approval_detail: true, participant: true, workflow_instance: { include: { document: true } } },
+  });
+  await Promise.all(tasks.filter((task) => task.approval_detail && task.participant.user_id).map((task) => notificationsService.createNotification({
+    tenantId,
+    userId: task.participant.user_id!,
+    type: NotificationType.APPROVAL_REQUEST,
+    title: "Yêu cầu phê duyệt",
+    message: `Bạn có yêu cầu phê duyệt tài liệu “${task.workflow_instance.document.title}”.`,
+    link: `/approvals/${task.approval_detail?.id ?? ""}`,
+  })));
+}
+
 export async function dispatchOutboxEvent(event: { tenant_id: number | null; event_type: string; payload: unknown }): Promise<void> {
+  if (event.event_type === "workflow.started" || event.event_type === "workflow.task.completed") {
+    if (event.tenant_id === null) throw new Error(`${event.event_type} requires a tenant`);
+    const payload = event.payload as { workflowInstanceId?: number; taskId?: number };
+    let workflowInstanceId = payload.workflowInstanceId;
+    if (!workflowInstanceId && payload.taskId) {
+      workflowInstanceId = (await prisma.workflow_tasks.findUnique({ where: { id: payload.taskId }, select: { workflow_instance_id: true } }))?.workflow_instance_id;
+    }
+    if (!workflowInstanceId) throw new Error(`${event.event_type} requires a workflow instance`);
+    await notifyActiveWorkflowApprovers(event.tenant_id, workflowInstanceId);
+    return;
+  }
   if (event.event_type === 'DOCUMENT_VALIDITY_REMINDER') {
     if (event.tenant_id === null) throw new Error('DOCUMENT_VALIDITY_REMINDER requires a tenant');
     const payload = event.payload as { document_id: number; title: string; kind: 'expiring' | 'expired'; remaining_days: number; recipient_ids: number[] };
@@ -28,6 +59,14 @@ export async function dispatchOutboxEvent(event: { tenant_id: number | null; eve
   }
   if (event.event_type === "SIGNED_ARTIFACT_REQUESTED") {
     await signedArtifactWorker.processSignedArtifactEvent(event);
+    return;
+  }
+
+  if (event.event_type === "SIGNING_STEP_ACTIVATED") {
+    if (event.tenant_id === null) throw new Error("SIGNING_STEP_ACTIVATED requires a tenant");
+    const payload = event.payload as { sign_request_id?: number };
+    if (!payload.sign_request_id) throw new Error("SIGNING_STEP_ACTIVATED requires a sign request");
+    await signRequestsService.dispatchRuntimeActivatedSigners(payload.sign_request_id, event.tenant_id);
     return;
   }
 
@@ -124,6 +163,8 @@ export async function processOutboxBatch(limit = 20): Promise<number> {
           locked_at: null,
           last_error: error instanceof DeliveryError
             ? error.message
+            : event.event_type.startsWith("workflow.") && error instanceof Error
+              ? error.message.slice(0, 500)
             : event.event_type === "SIGNED_ARTIFACT_REQUESTED"
               ? "Signed artifact generation failed"
               : "Outbox dispatch failed",

@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, WorkflowStepType } from "@prisma/client";
 import * as crypto from "crypto";
 import { prisma } from "../../config/prisma";
 import { storageService } from "../../core/storage/storage.service";
@@ -29,6 +29,8 @@ import { DEFAULT_SIGNATURE_APPEARANCE, type SignatureAppearanceConfig } from "./
 import { documentsService } from "../documents/documents.service";
 import bcrypt from "bcrypt";
 import { findStaleManualDuplicateIds } from "./signerIdentity.policy";
+import { workflowRuntimeService } from "../workflows/workflowRuntime.service";
+import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 
 export interface SignerInput {
   email: string;
@@ -509,6 +511,47 @@ class SignRequestsService {
     });
   }
 
+  /**
+   * Runs only after Runtime V2 committed a signing-step activation.  It creates
+   * an immutable external link and queues delivery through the outbox; retrying
+   * the activation event therefore cannot replace a link or send a duplicate.
+   */
+  async dispatchRuntimeActivatedSigners(signRequestId: number, tenantId: number) {
+    await prisma.$transaction(async (tx) => {
+      const signRequest = await tx.sign_requests.findFirst({
+        where: { id: signRequestId, tenant_id: tenantId },
+        include: { document: { select: { title: true, document_number: true } } },
+      });
+      if (!signRequest) throw ApiError.notFound("Sign request not found", "SIGN_REQUEST_NOT_FOUND");
+      const signers = await tx.signers.findMany({
+        where: { sign_request_id: signRequestId, status: "pending", workflow_task: { status: "ACTIVE" } },
+      });
+      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+      for (const signer of signers) {
+        if (signer.is_internal) continue;
+        const signingToken = signer.signing_token || crypto.randomBytes(32).toString("hex");
+        if (!signer.signing_token) await tx.signers.update({ where: { id: signer.id }, data: { signing_token: signingToken } });
+        await outboxDeliveryService.enqueueEmail(tx, {
+          tenantId,
+          aggregateType: "signer",
+          aggregateId: signer.id,
+          template: "sign_request",
+          data: {
+            tenantId,
+            recipientEmail: signer.email,
+            recipientName: signer.name,
+            documentTitle: signRequest.title || signRequest.document?.title || "Document",
+            documentNumber: signRequest.document?.document_number || undefined,
+            senderName: "System",
+            message: signRequest.message,
+            signUrl: `${frontendUrl}/sign/${signingToken}`,
+          },
+          deduplicationKey: `runtime-sign-request:${signer.id}`,
+        });
+      }
+    });
+  }
+
   async remindPendingParticipants(id: number, tenantId: number, userId: number) {
     const signRequest = await this.ensureCanManageSignRequest(id, tenantId, userId);
     const { emailService } = await import("../common/email.service");
@@ -755,7 +798,7 @@ class SignRequestsService {
   private async generateSignerTokens(signRequestId: number, fromDraft: boolean) {
     const signers = await signersRepository.findBySignRequest(signRequestId);
     for (const signer of signers) {
-      if (!signer.signing_token || !fromDraft) {
+      if (!signer.signing_token) {
         const token = crypto.randomBytes(32).toString("hex");
         await signersRepository.update(signer.id, { signing_token: token });
       }
@@ -1063,6 +1106,30 @@ class SignRequestsService {
       );
     }
 
+    if (signer.workflow_task_id) {
+      await prisma.$transaction(async (tx) => {
+        const changed = await tx.signers.updateMany({
+          where: { id: signer.id, sign_request_id: signRequestId, status: "pending" },
+          data: {
+            status: "rejected",
+            signed_at: new Date(),
+            ip_address: ipAddress,
+            user_agent: userAgent,
+            position_data: {
+              ...(typeof signer.position_data === "object" && signer.position_data ? signer.position_data as Record<string, unknown> : {}),
+              rejection_reason: reason,
+              rejected_at: new Date().toISOString(),
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (changed.count !== 1) throw ApiError.conflict("Signer was already processed", "CONCURRENT_MODIFICATION");
+        await tx.sign_request_comments.create({ data: { tenant_id: tenantId, sign_request_id: signRequestId, user_id: userId, body: `Từ chối ký: ${reason}` } });
+        await workflowRuntimeService.rejectTaskInTransaction(tx, signer.workflow_task_id!, tenantId, reason);
+      });
+      await auditService.record({ tenantId, documentId: signRequest.document_id, event: "sign.rejected", userId, ip: ipAddress, ua: userAgent });
+      return { success: true, message: "Đã từ chối ký tài liệu", status: "rejected" };
+    }
+
     await signersRepository.update(signer.id, {
       status: "rejected",
       signed_at: new Date(),
@@ -1210,6 +1277,7 @@ class SignRequestsService {
       approver_id?: number | null;
       participant_role?: string;
       signature_method?: string;
+      step_type?: WorkflowStepType;
       due_in_days?: number;
       order?: number;
     }>
@@ -1219,8 +1287,9 @@ class SignRequestsService {
         step_name: step.step_name?.trim() || `Bước ${index + 1}`,
         approver_type: "user",
         approver_id: step.approver_id || null,
-        participant_role: step.participant_role === "signer" ? "signer" : "approver",
-        signature_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
+        step_type: step.step_type ?? (step.participant_role === "signer"
+          ? step.signature_method === "usb_token" ? WorkflowStepType.USB_TOKEN_SIGN : WorkflowStepType.INTERNAL_ELECTRONIC_SIGN
+          : WorkflowStepType.APPROVAL),
         due_in_days: step.due_in_days && step.due_in_days > 0 ? step.due_in_days : 3,
         order: step.order && step.order > 0 ? step.order : index + 1,
       }))
@@ -1281,22 +1350,32 @@ class SignRequestsService {
       });
 
       for (const step of normalizedSteps) {
-        await tx.workflow_steps.create({
+        const createdStep = await tx.workflow_steps.create({
           data: {
             workflow_id: workflow.id,
             step_order: step.order,
             step_name: step.step_name,
             approver_type: "user",
             approver_id: step.approver_id,
-            participant_role: step.participant_role,
-            signature_method: step.signature_method,
+            step_type: step.step_type,
+            participant_role: step.step_type === WorkflowStepType.APPROVAL ? "approver" : "signer",
+            signature_method: step.step_type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic",
             due_in_days: step.due_in_days,
             is_required: true,
           },
         });
+        await tx.workflow_step_assignments.create({
+          data: {
+            tenant_id: tenantId,
+            workflow_step_id: createdStep.id,
+            assignment_type: "USER",
+            user_id: step.approver_id,
+            role_label: step.step_name,
+          },
+        });
       }
 
-      const signerSteps = normalizedSteps.filter((step) => step.participant_role === "signer");
+      const signerSteps = normalizedSteps.filter((step) => step.step_type !== WorkflowStepType.APPROVAL);
       const signerUsers = signerSteps
         .map((step) => {
           const user = step.approver_id ? userMap.get(step.approver_id) : null;
@@ -1306,7 +1385,7 @@ class SignRequestsService {
                 email: user.email,
                 name: user.full_name || user.email,
                 order: step.order,
-                signatureMethod: step.signature_method,
+                signatureMethod: step.step_type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" as const : "electronic" as const,
               }
             : null;
         })

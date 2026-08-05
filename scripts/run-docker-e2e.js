@@ -106,7 +106,7 @@ async function main() {
 
   const contents = fs.readFileSync(templatePath, "utf8");
   const values = parseEnv(contents);
-  for (const key of ["POSTGRES_PASSWORD", "DATABASE_URL", "JWT_SECRET", "REFRESH_TOKEN_SECRET", "DEMO_ADMIN_PASSWORD", "E2E_ADMIN_PASSWORD"]) {
+  for (const key of ["POSTGRES_PASSWORD", "DATABASE_URL", "JWT_SECRET", "REFRESH_TOKEN_SECRET", "DEMO_ADMIN_PASSWORD", "E2E_ADMIN_PASSWORD", "E2E_ROLE_PASSWORD"]) {
     if (!values[key]) throw new Error(`Missing ${key} in .env.test.example`);
   }
   if (storageMode === "s3") {
@@ -138,6 +138,7 @@ async function main() {
     compose("exec", "-T", "backend", "npx", "prisma", "migrate", "deploy");
     compose("exec", "-T",
       "-e", `E2E_ADMIN_PASSWORD=${values.E2E_ADMIN_PASSWORD}`,
+      "-e", `E2E_ROLE_PASSWORD=${values.E2E_ROLE_PASSWORD}`,
       "-e", "E2E_API_BASE=http://backend:4000/api/v1",
       "-e", "E2E_PUBLIC_BASE=http://backend:4000/public",
       "-e", `E2E_STORAGE_MODE=${storageMode}`,

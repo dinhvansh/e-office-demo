@@ -87,3 +87,5 @@ docker-compose.override.yml
 *.key
 *.cert
 secrets/
+# Local USB signing integration-test artifacts
+backend/usb-lt-it-*/

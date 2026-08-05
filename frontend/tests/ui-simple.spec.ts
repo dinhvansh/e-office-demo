@@ -72,7 +72,8 @@ test.describe("Document Types UI Test", () => {
     console.log(`✅ Login successful, current URL: ${page.url()}`);
     
     // Navigate to documents page explicitly
-    await page.goto("/documents", { waitUntil: 'networkidle' });
+    await page.goto("/documents");
+    await expect(page.getByRole('combobox').first()).toBeVisible();
     
     console.log("✅ Documents page loaded");
     

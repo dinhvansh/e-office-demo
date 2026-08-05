@@ -5,10 +5,10 @@ export const workflowAssigneeTypes = [
   "direct_manager",
 ] as const;
 
-export const workflowCompletionModes = ["any_one", "all", "min_n"] as const;
+export const workflowCompletionModes = ["all"] as const;
 
 export type WorkflowAssigneeType = (typeof workflowAssigneeTypes)[number];
-export type WorkflowCompletionMode = (typeof workflowCompletionModes)[number];
+export type WorkflowCompletionMode = "all" | "any_one" | "min_n";
 
 export type WorkflowStepAssignmentInput = {
   approver_type?: string;
@@ -40,7 +40,7 @@ export function isWorkflowAssigneeType(value: unknown): value is WorkflowAssigne
 }
 
 export function isWorkflowCompletionMode(value: unknown): value is WorkflowCompletionMode {
-  return workflowCompletionModes.includes(String(value) as WorkflowCompletionMode);
+  return workflowCompletionModes.includes(String(value) as "all");
 }
 
 export function normalizeWorkflowStepAssignment(
@@ -48,7 +48,7 @@ export function normalizeWorkflowStepAssignment(
 ): NormalizedWorkflowStepAssignment {
   const assigneeType = resolveAssigneeType(input);
   const completionMode = isWorkflowCompletionMode(input.completion_mode) ? input.completion_mode : "all";
-  const minRequired = completionMode === "min_n" && typeof input.min_required === "number" ? input.min_required : null;
+  const minRequired = null;
 
   if (assigneeType === "specific_user") {
     const userId = input.assignee_user_id ?? input.approver_user_id ?? input.approver_id ?? null;
@@ -125,10 +125,6 @@ export function resolveAssigneeType(input: WorkflowStepAssignmentInput): Workflo
 }
 
 export function getDefaultCompletionMode(assigneeType: WorkflowAssigneeType): WorkflowCompletionMode {
-  switch (assigneeType) {
-    case "position_in_department":
-      return "any_one";
-    default:
-      return "all";
-  }
+  void assigneeType;
+  return "all";
 }

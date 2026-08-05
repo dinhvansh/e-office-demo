@@ -8,6 +8,7 @@ import { findNextWaitingSigningOrder, canSignerActInOrder } from "./signingOrder
 import { classifyPadesError, getLtEnrichmentMode, hasLtEnrichmentConfiguration, padesValidationService, type PadesValidationReport } from "./padesValidation.service";
 import { signingProgressService } from "./signingProgress.service";
 import { workflowStateService } from "../workflows/workflowState.service";
+import { workflowRuntimeService } from "../workflows/workflowRuntime.service";
 
 const sha256 = (bytes: Uint8Array) => crypto.createHash("sha256").update(bytes).digest("hex");
 const complete = (status: string | null) => status === "signed" || status === "completed";
@@ -257,6 +258,7 @@ export class UsbTokenSigningFinalizeService {
           }
         }
         const allSigned = (await tx.signers.findMany({ where: { sign_request_id: current.sign_request_id } })).every((item) => complete(item.status));
+        const runtimeBound = Boolean(current.workflow_task_id);
         const artifactMetadata = {
           origin: "usb_token_pades", storage_key: versionKey, sha256: persistedSha,
           size_bytes: persistedBytes.byteLength, content_type: "application/pdf", preserve_exact_bytes: true,
@@ -273,8 +275,8 @@ export class UsbTokenSigningFinalizeService {
         } as Prisma.InputJsonValue;
         await workflowStateService.transitionUsbTokenSigningPair(tx, {
           documentId: current.document_id, signRequestId: current.sign_request_id,
-          documentStatus: allSigned ? "completed" : "in_progress",
-          signRequestStatus: allSigned ? "completed" : "in_progress",
+          documentStatus: allSigned && !runtimeBound ? "completed" : "in_progress",
+          signRequestStatus: allSigned && !runtimeBound ? "completed" : "in_progress",
           signedFilePath: versionKey, hash: persistedSha, artifactMetadata,
         });
         await tx.documents.update({ where: { id: current.document_id }, data: { version: versionNo } });
@@ -299,10 +301,14 @@ export class UsbTokenSigningFinalizeService {
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.result_imported", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.signer_completed", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },
           ...(nextOrder !== null ? [{ document_id: current.document_id, user_id: input.userId, event: "usb_token.next_signer_activated", ip: input.ipAddress, ua: input.userAgent, metadata: { ...auditMetadata, signing_order: nextOrder } }] : []),
-          ...(allSigned ? [{ document_id: current.document_id, user_id: input.userId, event: "usb_token.workflow_completed", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata }] : []),
+          ...(allSigned && !runtimeBound ? [{ document_id: current.document_id, user_id: input.userId, event: "usb_token.workflow_completed", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata }] : []),
         ] });
         await tx.outbox_events.create({ data: { tenant_id: input.tenantId, aggregate_type: "sign_request", aggregate_id: String(current.sign_request_id), event_type: "SIGNATURE_SUBMITTED", payload: { sign_request_id: current.sign_request_id, signer_id: current.signer_id, is_internal: true, signing_method: "usb_token" }, deduplication_key: `usb-token-signature-submitted:${current.id}` } });
-        if (allSigned) await tx.outbox_events.create({ data: { tenant_id: input.tenantId, aggregate_type: "sign_request", aggregate_id: String(current.sign_request_id), event_type: "SIGN_COMPLETED", payload: { sign_request_id: current.sign_request_id, document_id: current.document_id, signing_method: "usb_token" }, deduplication_key: `usb-token-sign-completed:${current.sign_request_id}` } });
+        if (allSigned && !runtimeBound) await tx.outbox_events.create({ data: { tenant_id: input.tenantId, aggregate_type: "sign_request", aggregate_id: String(current.sign_request_id), event_type: "SIGN_COMPLETED", payload: { sign_request_id: current.sign_request_id, document_id: current.document_id, signing_method: "usb_token" }, deduplication_key: `usb-token-sign-completed:${current.sign_request_id}` } });
+        const task = current.workflow_task_id
+          ? await tx.workflow_tasks.findFirst({ where: { id: current.workflow_task_id, tenant_id: input.tenantId, status: "ACTIVE", workflow_instance_step: { step_type: "USB_TOKEN_SIGN" } }, select: { id: true } })
+          : null;
+        if (task) await workflowRuntimeService.completeTaskInTransaction(tx, task.id, input.tenantId, `usb-session:${current.id}`);
         return { versionId: createdVersion.id, status: "imported", idempotent: false };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 

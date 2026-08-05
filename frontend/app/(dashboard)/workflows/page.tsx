@@ -2,8 +2,9 @@
 
 import { KeyboardEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Workflow, Plus, Edit, Trash2, ArrowUp, ArrowDown, Users, User, Building2, Briefcase, Settings, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { Workflow, Plus, Edit, Trash2, ArrowUp, ArrowDown, Users, User, Building2, Briefcase, Settings, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreHorizontal, Eye, AlertTriangle, FileText, Copy } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
 import { Button } from '@/components/ui/button';
@@ -16,19 +17,19 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Switch } from '@/components/ui/switch';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  approvalModeTranslationKeys,
-  DEFAULT_APPROVAL_MODE,
-  normalizeApprovalMode,
-  type ApprovalMode,
-} from '@/lib/workflow-approval-mode';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useI18n } from '@/components/providers/i18n-provider';
 import { WorkflowListFlowSummary } from '@/components/workflow/WorkflowListFlowSummary';
 import { WorkflowPreview } from '@/components/workflow/WorkflowPreview';
 import type { DocumentType } from '@/lib/types';
+import {
+  getWorkflowAssignmentLabel,
+  getWorkflowDisplayStatus,
+  resolveWorkflowStepType,
+  WORKFLOW_STEP_UX,
+} from '@/lib/workflow-runtime-ux';
 
 interface WorkflowStep {
   id: number;
@@ -40,10 +41,11 @@ interface WorkflowStep {
   assignee_user_id?: number | null;
   assignee_department_id?: number | null;
   assignee_position_id?: number | null;
-  completion_mode?: 'any_one' | 'all' | 'min_n';
+  completion_mode?: 'all';
   min_required?: number | null;
   participant_role: 'approver' | 'signer';
   signature_method?: 'electronic' | 'usb_token';
+  step_type?: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN' | null;
   approver_name?: string | null;
 }
 
@@ -52,7 +54,6 @@ interface WorkflowData {
   name: string;
   description: string | null;
   is_active: boolean;
-  approval_mode?: ApprovalMode | null;
   steps: WorkflowStep[];
   document_type?: { id: number; name: string; code?: string | null } | null;
 }
@@ -60,13 +61,11 @@ interface WorkflowData {
 interface WorkflowFormData {
   name: string;
   description: string;
-  approval_mode: ApprovalMode;
 }
 
 const DEFAULT_WORKFLOW_FORM_DATA: WorkflowFormData = {
   name: '',
   description: '',
-  approval_mode: DEFAULT_APPROVAL_MODE,
 };
 
 interface StepFormData {
@@ -75,10 +74,9 @@ interface StepFormData {
   assignee_user_id: string;
   assignee_department_id: string;
   assignee_position_id: string;
-  completion_mode: 'any_one' | 'all' | 'min_n';
+  completion_mode: 'all';
   min_required: string;
-  participant_role: 'approver' | 'signer';
-  signature_method: 'electronic' | 'usb_token';
+  step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
 }
 
 const DEFAULT_STEP_FORM_DATA: StepFormData = {
@@ -89,11 +87,11 @@ const DEFAULT_STEP_FORM_DATA: StepFormData = {
   assignee_position_id: '',
   completion_mode: 'all',
   min_required: '1',
-  participant_role: 'approver',
-  signature_method: 'electronic',
+  step_type: 'APPROVAL',
 };
 
 export default function WorkflowsPage() {
+  const router = useRouter();
   const { fetchJson, user, permissions } = useAuth();
   const { t } = useI18n();
   const canCreateWorkflows = user?.role === 'super_admin' || permissions.includes('workflows:create');
@@ -101,6 +99,7 @@ export default function WorkflowsPage() {
   
   // Workflow dialog
   const [isWorkflowDialogOpen, setIsWorkflowDialogOpen] = useState(false);
+  const [isCreateChoiceOpen, setIsCreateChoiceOpen] = useState(false);
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowData | null>(null);
   const [workflowFormData, setWorkflowFormData] = useState<WorkflowFormData>(DEFAULT_WORKFLOW_FORM_DATA);
   const [previewWorkflow, setPreviewWorkflow] = useState<WorkflowData | null>(null);
@@ -127,10 +126,7 @@ export default function WorkflowsPage() {
     queryKey: ['workflows'],
     queryFn: async () => {
       const data = await fetchJson<{ workflows: WorkflowData[] }>('/workflows');
-      return data.workflows.map((workflow) => ({
-        ...workflow,
-        approval_mode: normalizeApprovalMode(workflow.approval_mode),
-      }));
+      return data.workflows;
     },
   });
 
@@ -237,24 +233,16 @@ export default function WorkflowsPage() {
 
       const payload: any = {
         step_name: stepFormData.step_name,
-        assignee_type: stepFormData.assignee_type,
-        completion_mode: stepFormData.completion_mode,
-        participant_role: stepFormData.participant_role,
-        signature_method: stepFormData.signature_method,
+        completion_mode: 'all',
+        step_type: stepFormData.step_type,
       };
 
-      if (stepFormData.completion_mode === 'min_n') {
-        payload.min_required = parseInt(stepFormData.min_required || '1', 10);
-      }
-
-      if (stepFormData.assignee_type === 'specific_user' && stepFormData.assignee_user_id) {
+      if (stepFormData.step_type !== 'EXTERNAL_SIGN') payload.assignee_type = stepFormData.assignee_type;
+      if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'specific_user' && stepFormData.assignee_user_id) {
         payload.assignee_user_id = parseInt(stepFormData.assignee_user_id, 10);
-      } else if (stepFormData.assignee_type === 'department_manager' && stepFormData.assignee_department_id) {
+      } else if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'department_manager' && stepFormData.assignee_department_id) {
         payload.assignee_department_id = parseInt(stepFormData.assignee_department_id, 10);
-      } else if (stepFormData.assignee_type === 'position_in_department') {
-        if (stepFormData.assignee_department_id) {
-          payload.assignee_department_id = parseInt(stepFormData.assignee_department_id, 10);
-        }
+      } else if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'position_in_department') {
         if (stepFormData.assignee_position_id) {
           payload.assignee_position_id = parseInt(stepFormData.assignee_position_id, 10);
         }
@@ -338,18 +326,22 @@ export default function WorkflowsPage() {
   });
 
   // Handlers
-  const handleCreateWorkflow = () => {
-    setEditingWorkflow(null);
-    setWorkflowFormData(DEFAULT_WORKFLOW_FORM_DATA);
-    setIsWorkflowDialogOpen(true);
+  const createDraftWorkflow = async () => {
+    try {
+      const draftName = `Quy trình mới ${new Date().toLocaleString('sv-SE').replace(/[-: ]/g, '').slice(0, 14)}`;
+      const result: any = await fetchJson('/workflows', { method: 'POST', body: JSON.stringify({ name: draftName, description: '', is_active: false, approval_mode: 'sequential' }) });
+      const workflowId = result?.workflow?.id || result?.id;
+      if (!workflowId) throw new Error('Không nhận được mã quy trình mới');
+      router.push(`/workflows/${workflowId}/configure`);
+    } catch (error: any) { toast.error(error?.message || 'Không thể tạo bản nháp quy trình'); }
   };
+  const handleCreateWorkflow = () => setIsCreateChoiceOpen(true);
 
   const handleEditWorkflow = (workflow: WorkflowData) => {
     setEditingWorkflow(workflow);
     setWorkflowFormData({
       name: workflow.name,
       description: workflow.description || '',
-      approval_mode: normalizeApprovalMode(workflow.approval_mode),
     });
     setIsWorkflowDialogOpen(true);
   };
@@ -422,31 +414,6 @@ export default function WorkflowsPage() {
     }
   };
 
-  const getApproverLabel = (type?: string | null) => {
-    switch (type) {
-      case 'user': return 'Người dùng';
-      case 'department': return 'Phòng ban';
-      case 'manager': return 'Quản lý';
-      case 'position': return 'Chức danh';
-      default: return type;
-    }
-  };
-
-  const getAssignmentLabel = (type?: string | null) => {
-    switch (type) {
-      case 'specific_user':
-        return 'Người dùng cụ thể';
-      case 'department_manager':
-        return 'Trưởng phòng ban';
-      case 'position_in_department':
-        return 'Chức danh trong phòng ban';
-      case 'direct_manager':
-        return 'Quản lý trực tiếp';
-      default:
-        return getApproverLabel(type);
-    }
-  };
-
   const getCompletionLabel = (mode?: string | null, minRequired?: number | null) => {
     switch (mode) {
       case 'any_one':
@@ -458,8 +425,7 @@ export default function WorkflowsPage() {
     }
   };
 
-  const getApprovalFlowSteps = (workflow: WorkflowData) => workflow.steps
-    .filter((step) => step.participant_role !== 'signer')
+  const getWorkflowFlowSteps = (workflow: WorkflowData) => [...workflow.steps]
     .sort((first, second) => first.step_order - second.step_order)
     .map((step, index) => {
       const assignedUser = Array.isArray(users)
@@ -479,15 +445,17 @@ export default function WorkflowsPage() {
         || step.step_name
         || t("workflow.flow.stepFallback", { index: index + 1 });
 
-      return { id: step.id, label };
+      return {
+        id: step.id,
+        label,
+        stepType: resolveWorkflowStepType(step),
+        assignmentLabel: getWorkflowAssignmentLabel(step),
+      };
     });
-
-  const getDefaultCompletionModeForAssignee = (type: StepFormData['assignee_type']) => {
-    return type === 'position_in_department' ? 'any_one' : 'all';
-  };
 
   const isStepFormValid = (() => {
     if (!stepFormData.step_name.trim()) return false;
+    if (stepFormData.step_type === 'EXTERNAL_SIGN') return true;
 
     switch (stepFormData.assignee_type) {
       case 'specific_user':
@@ -495,10 +463,9 @@ export default function WorkflowsPage() {
       case 'department_manager':
         return !!stepFormData.assignee_department_id;
       case 'position_in_department':
-        if (!stepFormData.assignee_department_id || !stepFormData.assignee_position_id) return false;
-        return stepFormData.completion_mode !== 'min_n' || Number(stepFormData.min_required) >= 1;
+        return !!stepFormData.assignee_position_id;
       case 'direct_manager':
-        return stepFormData.completion_mode !== 'min_n' || Number(stepFormData.min_required) >= 1;
+        return true;
       default:
         return false;
     }
@@ -509,7 +476,7 @@ export default function WorkflowsPage() {
   );
 
   // Filter workflows
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused' | 'needs_setup'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -517,8 +484,9 @@ export default function WorkflowsPage() {
   const filteredWorkflows = Array.isArray(workflows) ? workflows.filter((workflow) => {
     const matchesStatus =
       statusFilter === 'all' ||
-      (statusFilter === 'active' && workflow.is_active) ||
-      (statusFilter === 'paused' && !workflow.is_active);
+      (statusFilter === 'active' && workflow.is_active && workflow.steps.length > 0) ||
+      (statusFilter === 'paused' && !workflow.is_active && workflow.steps.length > 0) ||
+      (statusFilter === 'needs_setup' && workflow.steps.length === 0);
 
     const matchesSearch =
       !searchQuery ||
@@ -534,8 +502,9 @@ export default function WorkflowsPage() {
   // Count by status
   const counts = {
     all: Array.isArray(workflows) ? workflows.length : 0,
-    active: Array.isArray(workflows) ? workflows.filter((w) => w.is_active).length : 0,
-    paused: Array.isArray(workflows) ? workflows.filter((w) => !w.is_active).length : 0,
+    active: Array.isArray(workflows) ? workflows.filter((w) => w.is_active && w.steps.length > 0).length : 0,
+    paused: Array.isArray(workflows) ? workflows.filter((w) => !w.is_active && w.steps.length > 0).length : 0,
+    needs_setup: Array.isArray(workflows) ? workflows.filter((w) => w.steps.length === 0).length : 0,
   };
 
   const totalItems = filteredWorkflows.length;
@@ -551,7 +520,7 @@ export default function WorkflowsPage() {
       <PageHeader
         icon={Workflow}
         title="Quản lý Quy trình Phê duyệt"
-        description="Quản lý các quy trình phê duyệt văn bản"
+        description="Quản lý và cấu hình các bước phê duyệt, ký điện tử và ký số"
         iconColor="text-blue-600"
         actions={canCreateWorkflows ? (
           <Button onClick={handleCreateWorkflow} className="bg-blue-600 hover:bg-blue-700">
@@ -561,13 +530,25 @@ export default function WorkflowsPage() {
         ) : undefined}
       />
 
+      <Dialog open={isCreateChoiceOpen} onOpenChange={setIsCreateChoiceOpen}>
+        <DialogContent className="max-w-[920px] overflow-hidden rounded-2xl p-0">
+          <DialogHeader className="border-b px-7 py-6"><DialogTitle className="text-2xl">Tạo quy trình mới</DialogTitle><p className="pt-1 text-base text-slate-500">Chọn cách bắt đầu phù hợp với nhu cầu của bạn.</p></DialogHeader>
+          <div className="grid gap-4 p-7 md:grid-cols-3">
+            <button type="button" onClick={() => { setIsCreateChoiceOpen(false); void createDraftWorkflow(); }} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-600"><Plus className="h-6 w-6"/></span><b className="block text-lg">Tạo từ đầu</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Tự thiết lập từng bước phê duyệt</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
+            <button type="button" onClick={() => toast.info('Mẫu quy trình sẽ được bổ sung sau khi chọn mẫu Runtime V2 được phê duyệt.')} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-violet-300 hover:bg-violet-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-600"><FileText className="h-6 w-6"/></span><b className="block text-lg">Dùng mẫu có sẵn</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Chọn quy trình mẫu và tùy chỉnh</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
+            <button type="button" onClick={() => toast.info('Chọn quy trình nguồn từ menu Nhân bản trong drawer chi tiết.')} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600"><Copy className="h-6 w-6"/></span><b className="block text-lg">Nhân bản quy trình</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Sao chép từ flow đang sử dụng</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
+          </div>
+          <DialogFooter className="border-t bg-white px-7 py-5"><Button variant="outline" onClick={() => setIsCreateChoiceOpen(false)}>Đóng</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Search & Filter */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         {/* Search - Left */}
         <div className="relative w-full sm:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
           <Input
-            placeholder="Tìm theo tên quy trình..."
+            placeholder="Tìm tên, mô tả hoặc loại văn bản..."
             value={searchQuery}
             onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
             className="pl-10"
@@ -602,6 +583,15 @@ export default function WorkflowsPage() {
           >
             Tạm dừng
             <Badge variant="secondary" className="ml-2 bg-white text-gray-700">{counts.paused}</Badge>
+          </Button>
+          <Button
+            size="sm"
+            variant={statusFilter === 'needs_setup' ? 'default' : 'outline'}
+            onClick={() => { setStatusFilter('needs_setup'); setCurrentPage(1); }}
+            className={statusFilter === 'needs_setup' ? 'bg-amber-600 text-white hover:bg-amber-700' : 'hover:bg-amber-50'}
+          >
+            Cần cấu hình
+            <Badge variant="secondary" className="ml-2 bg-white text-gray-700">{counts.needs_setup}</Badge>
           </Button>
         </div>
       </div>
@@ -644,22 +634,19 @@ export default function WorkflowsPage() {
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                      Quy trình
+                    <th className="w-[28%] px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Tên quy trình
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                      Mô tả
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="w-[22%] px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                       Loại văn bản áp dụng
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="w-[30%] px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                       {t("workflow.flow.column")}
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="w-[12%] px-5 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                       Trạng thái
                     </th>
-                    <th className="px-6 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    <th className="w-[8%] px-5 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
                       Thao tác
                     </th>
                   </tr>
@@ -673,15 +660,13 @@ export default function WorkflowsPage() {
                       onKeyDown={(event) => handleWorkflowCardKeyDown(event, workflow)}
                       tabIndex={0}
                     >
-                      <td className="px-6 py-4 align-top">
-                        <p className="font-semibold text-gray-900">{workflow.name}</p>
-                      </td>
-                      <td className="px-6 py-4 align-top text-sm text-gray-600">
-                        <p className="max-w-md line-clamp-2">
+                      <td className="px-5 py-4 align-top">
+                        <p className="line-clamp-2 font-semibold leading-5 text-gray-900">{workflow.name}</p>
+                        <p className="mt-1 line-clamp-1 text-xs text-gray-500">
                           {workflow.description || 'Không có mô tả'}
                         </p>
                       </td>
-                      <td className="min-w-56 px-6 py-4 align-top text-sm" onClick={stopCardNavigation}>
+                      <td className="px-5 py-4 align-top text-sm" onClick={stopCardNavigation}>
                         {(documentTypesByWorkflow.get(workflow.id) || []).length > 0 ? (
                           <div className="flex flex-wrap gap-1.5">
                             {documentTypesByWorkflow.get(workflow.id)!.map((documentType) => (
@@ -695,47 +680,36 @@ export default function WorkflowsPage() {
                             ))}
                           </div>
                         ) : (
-                          <span className="text-gray-400">Chưa gán mặc định</span>
+                          <span className="text-gray-500">Chưa gán loại văn bản</span>
                         )}
                         <Link
                           href="/document-types"
                           className="mt-2 inline-flex text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
                         >
-                          Chỉnh gán
+                          {(documentTypesByWorkflow.get(workflow.id) || []).length > 0 ? 'Chỉnh gán' : 'Gán ngay'}
                         </Link>
                       </td>
-                      <td className="min-w-80 px-6 py-4 align-top text-sm text-gray-700" onClick={stopCardNavigation}>
+                      <td className="px-5 py-4 align-top text-sm text-gray-700" onClick={stopCardNavigation}>
                         <WorkflowListFlowSummary
                           workflowId={workflow.id}
                           workflowName={workflow.name}
-                          approvalMode={workflow.approval_mode}
-                          steps={getApprovalFlowSteps(workflow)}
+                          steps={getWorkflowFlowSteps(workflow)}
                           documentTypeName={workflow.document_type?.name}
                           onViewFlow={() => setPreviewWorkflow(workflow)}
                         />
                       </td>
-                      <td className="px-6 py-4 align-top">
+                      <td className="px-5 py-4 align-top">
                         <Badge
-                          variant={workflow.is_active ? 'default' : 'secondary'}
-                          className={workflow.is_active ? 'bg-green-500 text-white' : 'bg-gray-400 text-white'}
+                          variant="outline"
+                          className={`whitespace-nowrap ${getWorkflowDisplayStatus(workflow).className}`}
                         >
-                          <span className="mr-1">•</span>
-                          {workflow.is_active ? 'Đang hoạt động' : 'Tạm dừng'}
+                          {getWorkflowDisplayStatus(workflow).label}
                         </Badge>
                       </td>
-                      <td className="px-6 py-4 align-top" onClick={stopCardNavigation}>
+                      <td className="px-5 py-4 align-top" onClick={stopCardNavigation}>
                         <div className="flex items-center justify-end gap-1">
                           <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleManageSteps(workflow)}
-                            title="Quản lý các bước"
-                            className="hover:bg-gray-100"
-                          >
-                            <Settings className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            size="sm"
+                            size="icon"
                             variant="ghost"
                             onClick={() => handleEditWorkflow(workflow)}
                             title="Chỉnh sửa"
@@ -743,20 +717,33 @@ export default function WorkflowsPage() {
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleDeleteWorkflow(workflow.id)}
-                            title="Xóa"
-                            className="hover:bg-red-50 hover:text-red-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                          <Switch
-                            checked={workflow.is_active}
-                            onCheckedChange={() => handleToggleWorkflow(workflow.id, workflow.is_active)}
-                            disabled={toggleWorkflowMutation.isPending}
-                          />
+                          <DropdownMenu modal={false}>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="icon" variant="ghost" title="Thêm thao tác" aria-label={`Thêm thao tác cho ${workflow.name}`}>
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuItem onSelect={() => setPreviewWorkflow(workflow)}>
+                                <Eye className="mr-2 h-4 w-4" /> Xem chi tiết
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => handleManageSteps(workflow)}>
+                                <Settings className="mr-2 h-4 w-4" /> Chỉnh sửa
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => toast.info('Chọn nguồn nhân bản từ drawer chi tiết.')}><Copy className="mr-2 h-4 w-4" /> Nhân bản quy trình</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => router.push('/document-types')}>Gán loại văn bản</DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={workflow.steps.length === 0 || toggleWorkflowMutation.isPending}
+                                onSelect={() => handleToggleWorkflow(workflow.id, workflow.is_active)}
+                              >
+                                {workflow.is_active ? 'Tạm dừng quy trình' : 'Kích hoạt quy trình'}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem className="text-red-600 focus:text-red-600" onSelect={() => handleDeleteWorkflow(workflow.id)}>
+                                <Trash2 className="mr-2 h-4 w-4" /> Xóa quy trình
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </td>
                     </tr>
@@ -779,10 +766,10 @@ export default function WorkflowsPage() {
                       <h3 className="truncate font-semibold text-gray-900">{workflow.name}</h3>
                     </div>
                     <Badge
-                      variant={workflow.is_active ? 'default' : 'secondary'}
-                      className={`shrink-0 ${workflow.is_active ? 'bg-green-500 text-white' : 'bg-gray-400 text-white'}`}
+                      variant="outline"
+                      className={`shrink-0 ${getWorkflowDisplayStatus(workflow).className}`}
                     >
-                      {workflow.is_active ? 'Đang bật' : 'Tạm dừng'}
+                      {getWorkflowDisplayStatus(workflow).label}
                     </Badge>
                   </div>
 
@@ -805,10 +792,10 @@ export default function WorkflowsPage() {
                         ))}
                       </div>
                     ) : (
-                      <span className="text-sm text-gray-400">Chưa gán mặc định</span>
+                      <span className="text-sm text-gray-500">Chưa gán loại văn bản</span>
                     )}
                     <Link href="/document-types" className="inline-flex text-xs font-medium text-blue-600 hover:underline">
-                      Chỉnh gán
+                      {(documentTypesByWorkflow.get(workflow.id) || []).length > 0 ? 'Chỉnh gán' : 'Gán ngay'}
                     </Link>
                   </div>
 
@@ -816,8 +803,7 @@ export default function WorkflowsPage() {
                     <WorkflowListFlowSummary
                       workflowId={workflow.id}
                       workflowName={workflow.name}
-                      approvalMode={workflow.approval_mode}
-                      steps={getApprovalFlowSteps(workflow)}
+                      steps={getWorkflowFlowSteps(workflow)}
                       documentTypeName={workflow.document_type?.name}
                       onViewFlow={() => setPreviewWorkflow(workflow)}
                     />
@@ -826,16 +812,7 @@ export default function WorkflowsPage() {
                   <div className="flex items-center justify-end gap-3 text-sm text-gray-600">
                     <div className="flex items-center gap-1" onClick={stopCardNavigation}>
                       <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleManageSteps(workflow)}
-                        title="Quản lý các bước"
-                        className="hover:bg-gray-100"
-                      >
-                        <Settings className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="sm"
+                        size="icon"
                         variant="ghost"
                         onClick={() => handleEditWorkflow(workflow)}
                         title="Chỉnh sửa"
@@ -843,20 +820,22 @@ export default function WorkflowsPage() {
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDeleteWorkflow(workflow.id)}
-                        title="Xóa"
-                        className="hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                      <Switch
-                        checked={workflow.is_active}
-                        onCheckedChange={() => handleToggleWorkflow(workflow.id, workflow.is_active)}
-                        disabled={toggleWorkflowMutation.isPending}
-                      />
+                      <DropdownMenu modal={false}>
+                        <DropdownMenuTrigger asChild>
+                          <Button size="icon" variant="ghost" aria-label={`Thêm thao tác cho ${workflow.name}`}>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setPreviewWorkflow(workflow)}>Xem chi tiết</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => handleManageSteps(workflow)}>Cấu hình bước xử lý</DropdownMenuItem>
+                          <DropdownMenuItem disabled={workflow.steps.length === 0} onSelect={() => handleToggleWorkflow(workflow.id, workflow.is_active)}>
+                            {workflow.is_active ? 'Tạm dừng quy trình' : 'Kích hoạt quy trình'}
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-red-600" onSelect={() => handleDeleteWorkflow(workflow.id)}>Xóa quy trình</DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </div>
                 </div>
@@ -923,17 +902,7 @@ export default function WorkflowsPage() {
           </CardContent>
         </Card>
       )}
-      {/* Read-only workflow preview */}
-      <Dialog open={!!previewWorkflow} onOpenChange={(open) => !open && setPreviewWorkflow(null)}>
-        <DialogContent className="max-h-[85vh] max-w-4xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {t("workflow.flow.dialogTitle", { name: previewWorkflow?.name || "" })}
-            </DialogTitle>
-          </DialogHeader>
-          {previewWorkflow && <WorkflowPreview workflowId={previewWorkflow.id} />}
-        </DialogContent>
-      </Dialog>
+      {previewWorkflow && <div className="fixed inset-0 z-50 bg-slate-950/25" onClick={() => setPreviewWorkflow(null)}><aside className="absolute right-0 top-0 flex h-full w-full max-w-[520px] flex-col bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}><div className="border-b px-6 py-5"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><p className="text-xs font-bold tracking-wide text-blue-600">CHI TIẾT QUY TRÌNH</p><h2 className="mt-1 truncate text-xl font-bold text-slate-900">{previewWorkflow.name}</h2><p className="mt-1 text-sm text-slate-500">WF-{String(previewWorkflow.id).padStart(3,'0')} · {previewWorkflow.steps.length} bước</p></div><Badge variant="outline" className={getWorkflowDisplayStatus(previewWorkflow).className}>{getWorkflowDisplayStatus(previewWorkflow).label}</Badge></div></div><div className="flex-1 overflow-y-auto p-6"><section><p className="text-xs font-bold tracking-wide text-slate-500">LOẠI VĂN BẢN ÁP DỤNG</p><div className="mt-2 flex flex-wrap gap-2">{(documentTypesByWorkflow.get(previewWorkflow.id)||[]).length ? documentTypesByWorkflow.get(previewWorkflow.id)!.map(type=><Badge key={type.id} variant="secondary">{type.code||type.name}</Badge>) : <span className="text-sm text-slate-500">Chưa gán loại văn bản</span>}</div></section><section className="mt-6 border-t pt-6"><p className="text-xs font-bold tracking-wide text-slate-500">MÔ TẢ</p><p className="mt-2 text-sm text-slate-600">{previewWorkflow.description||'Không có mô tả'}</p></section><section className="mt-6 border-t pt-6"><p className="mb-4 text-xs font-bold tracking-wide text-slate-500">LUỒNG XỬ LÝ</p><WorkflowPreview workflowId={previewWorkflow.id}/></section></div><footer className="flex justify-end gap-3 border-t p-5"><Button variant="outline" onClick={() => setPreviewWorkflow(null)}>Đóng</Button><Button onClick={() => router.push(`/workflows/${previewWorkflow.id}/configure`)}>Cấu hình quy trình</Button></footer></aside></div>}
 
       {/* Create/Edit Workflow Dialog */}
       <Dialog open={isWorkflowDialogOpen} onOpenChange={setIsWorkflowDialogOpen}>
@@ -961,28 +930,9 @@ export default function WorkflowsPage() {
                 rows={3}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="workflow-approval-mode">{t("workflow.approvalMode.label")}</Label>
-              <Select
-                value={workflowFormData.approval_mode}
-                onValueChange={(value) =>
-                  setWorkflowFormData({
-                    ...workflowFormData,
-                    approval_mode: normalizeApprovalMode(value),
-                  })
-                }
-              >
-                <SelectTrigger id="workflow-approval-mode" aria-label={t("workflow.approvalMode.label")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sequential">{t(approvalModeTranslationKeys.sequential.label)}</SelectItem>
-                  <SelectItem value="parallel">{t(approvalModeTranslationKeys.parallel.label)}</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-sm text-muted-foreground">
-                {t(approvalModeTranslationKeys[workflowFormData.approval_mode].description)}
-              </p>
+            <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm">
+              <p className="font-medium">Xử lý tuần tự</p>
+              <p className="mt-1 text-muted-foreground">Các bước được kích hoạt lần lượt; mọi người được gán trong một bước đều phải hoàn tất.</p>
             </div>
           </div>
           <DialogFooter>
@@ -1004,7 +954,7 @@ export default function WorkflowsPage() {
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              Quản lý các bước: {managingWorkflow?.name}
+              Cấu hình bước xử lý: {managingWorkflow?.name}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -1015,7 +965,7 @@ export default function WorkflowsPage() {
             )}
             {managingWorkflow?.steps && managingWorkflow.steps.length > 0 ? (
               <div className="space-y-2">
-                {managingWorkflow.steps
+                {[...managingWorkflow.steps]
                   .sort((a, b) => a.step_order - b.step_order)
                   .map((step, index) => (
                     <div
@@ -1028,16 +978,13 @@ export default function WorkflowsPage() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{step.step_name}</span>
-                          <Badge 
-                            variant={step.participant_role === 'signer' ? 'default' : 'secondary'}
-                            className={step.participant_role === 'signer' ? 'bg-purple-500 text-white' : 'bg-blue-500 text-white'}
-                          >
-                            {step.participant_role === 'signer' ? '✍️ Người ký' : '✅ Người phê duyệt'}
+                          <Badge variant="outline" className={WORKFLOW_STEP_UX[resolveWorkflowStepType(step)].badgeClassName}>
+                            {WORKFLOW_STEP_UX[resolveWorkflowStepType(step)].label}
                           </Badge>
                         </div>
                         <div className="text-sm text-muted-foreground flex items-center gap-1">
                           {getApproverIcon(step.assignee_type || step.approver_type)}
-                          <span>{getAssignmentLabel(step.assignee_type || step.approver_type)}</span>
+                          <span>{getWorkflowAssignmentLabel(step)}</span>
                         </div>
                         <div className="text-sm text-muted-foreground">
                           {getCompletionLabel(step.completion_mode, step.min_required)}
@@ -1072,14 +1019,16 @@ export default function WorkflowsPage() {
                   ))}
               </div>
             ) : (
-              <div className="text-center py-8 text-muted-foreground">
-                Chưa có bước phê duyệt nào
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-6 text-center text-amber-800">
+                <AlertTriangle className="mx-auto mb-2 h-5 w-5" />
+                <p className="font-medium">Chưa có bước xử lý nào</p>
+                <p className="mt-1 text-xs">Quy trình chưa thể kích hoạt cho đến khi có ít nhất một bước hợp lệ.</p>
               </div>
             )}
             
             <Button onClick={handleAddStep} className="w-full">
               <Plus className="w-4 h-4 mr-2" />
-              Thêm bước mới
+              Thêm bước xử lý
             </Button>
           </div>
           <DialogFooter>
@@ -1094,7 +1043,7 @@ export default function WorkflowsPage() {
       <Dialog open={isStepDialogOpen} onOpenChange={setIsStepDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Thêm bước phê duyệt</DialogTitle>
+            <DialogTitle>Thêm bước xử lý</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
@@ -1102,31 +1051,32 @@ export default function WorkflowsPage() {
               <Input
                 value={stepFormData.step_name}
                 onChange={(e) => setStepFormData({ ...stepFormData, step_name: e.target.value })}
-                placeholder="VD: Phê duyệt cấp trưởng phòng"
+                placeholder="VD: Lãnh đạo ký số"
               />
             </div>
 
             <div className="space-y-2">
               <Label>Loại bước *</Label>
-              <Select value={stepFormData.participant_role} onValueChange={(participant_role) => setStepFormData({ ...stepFormData, participant_role: participant_role as 'approver' | 'signer' })}>
+              <Select value={stepFormData.step_type} onValueChange={(step_type) => setStepFormData({ ...stepFormData, step_type: step_type as StepFormData['step_type'], assignee_user_id: '', assignee_department_id: '', assignee_position_id: '' })}>
                 <SelectTrigger className="bg-purple-50 border-purple-300"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="approver">✅ Người phê duyệt</SelectItem><SelectItem value="signer">✍️ Người ký</SelectItem></SelectContent>
+                <SelectContent>
+                  <SelectItem value="APPROVAL">Phê duyệt</SelectItem>
+                  <SelectItem value="INTERNAL_ELECTRONIC_SIGN">Ký điện tử nội bộ</SelectItem>
+                  <SelectItem value="USB_TOKEN_SIGN">Ký số bằng USB Token</SelectItem>
+                  <SelectItem value="EXTERNAL_SIGN">Ký ngoài hệ thống</SelectItem>
+                </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                💡 Người phê duyệt: Chỉ approve trong hệ thống. Người ký: Ký trực tiếp lên văn bản.
+                Loại bước quyết định handler runtime; người dùng không tự chọn phương thức khi xử lý.
               </p>
             </div>
-            {stepFormData.participant_role === 'signer' && (
-              <div className="space-y-2">
-                <Label>Phương thức ký *</Label>
-                <Select value={stepFormData.signature_method} onValueChange={(signature_method) => setStepFormData({ ...stepFormData, signature_method: signature_method as 'electronic' | 'usb_token' })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="electronic">Ký điện tử</SelectItem><SelectItem value="usb_token">Ký số bằng USB Token</SelectItem></SelectContent>
-                </Select>
-              </div>
-            )}
             
-            <div className="space-y-2">
+            {stepFormData.step_type === 'EXTERNAL_SIGN' ? (
+              <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm">
+                <p className="font-medium">Người ký bên ngoài</p>
+                <p className="mt-1 text-muted-foreground">Workflow chỉ lưu vai trò placeholder. Tên, email và tổ chức sẽ được nhập khi tạo trình ký.</p>
+              </div>
+            ) : <div className="space-y-2">
               <Label>Loại người xử lý *</Label>
               <Select
                 value={stepFormData.assignee_type}
@@ -1136,16 +1086,16 @@ export default function WorkflowsPage() {
                   assignee_user_id: '',
                   assignee_department_id: '',
                   assignee_position_id: '',
-                  completion_mode: getDefaultCompletionModeForAssignee(value as StepFormData['assignee_type']),
+                  completion_mode: 'all',
                   min_required: '1',
                 })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="specific_user">Người dùng cụ thể</SelectItem><SelectItem value="department_manager">Trưởng phòng ban</SelectItem><SelectItem value="position_in_department">Chức danh trong phòng ban</SelectItem><SelectItem value="direct_manager">Quản lý trực tiếp</SelectItem></SelectContent>
               </Select>
-            </div>
+            </div>}
 
-            {stepFormData.assignee_type === 'specific_user' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'specific_user' && (
               <div className="space-y-2">
                 <Label>Chọn người dùng *</Label>
                 <Select value={stepFormData.assignee_user_id || undefined} onValueChange={(assignee_user_id) => setStepFormData({ ...stepFormData, assignee_user_id })}>
@@ -1159,7 +1109,7 @@ export default function WorkflowsPage() {
               </div>
             )}
 
-            {stepFormData.assignee_type === 'department_manager' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'department_manager' && (
               <div className="space-y-2">
                 <Label>Chọn phòng ban *</Label>
                 <Select value={stepFormData.assignee_department_id || undefined} onValueChange={(assignee_department_id) => setStepFormData({ ...stepFormData, assignee_department_id })}>
@@ -1176,19 +1126,8 @@ export default function WorkflowsPage() {
               </div>
             )}
 
-            {stepFormData.assignee_type === 'position_in_department' && (
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Chọn phòng ban *</Label>
-                  <Select value={stepFormData.assignee_department_id || undefined} onValueChange={(assignee_department_id) => setStepFormData({ ...stepFormData, assignee_department_id })}>
-                    <SelectTrigger><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
-                    <SelectContent>
-                    {departments?.map((dept: any) => (
-                      <SelectItem key={dept.id} value={String(dept.id)}>{dept.name}</SelectItem>
-                    ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'position_in_department' && (
+              <div className="space-y-2">
                 <div className="space-y-2">
                   <Label>Chọn chức danh *</Label>
                   <Select value={stepFormData.assignee_position_id || undefined} onValueChange={(assignee_position_id) => setStepFormData({ ...stepFormData, assignee_position_id })}>
@@ -1200,45 +1139,17 @@ export default function WorkflowsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                <p className="text-xs text-muted-foreground">Tất cả người dùng đang hoạt động có chức danh này phải hoàn tất bước.</p>
               </div>
             )}
 
-            {stepFormData.assignee_type === 'direct_manager' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'direct_manager' && (
               <div className="text-sm text-muted-foreground p-3 bg-blue-50 rounded-md">
                 Hệ thống sẽ lấy quản lý trực tiếp của người tạo tài liệu hoặc người gửi yêu cầu ký.
               </div>
             )}
 
-            <div className="space-y-2">
-              <Label>Cách hoàn thành *</Label>
-              <Select
-                value={stepFormData.completion_mode}
-                onValueChange={(completion_mode) => setStepFormData({
-                  ...stepFormData,
-                  completion_mode: completion_mode as StepFormData['completion_mode'],
-                  min_required: completion_mode === 'min_n' ? stepFormData.min_required || '1' : '1',
-                })}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="any_one">Một người bất kỳ</SelectItem><SelectItem value="all">Tất cả</SelectItem><SelectItem value="min_n">Tối thiểu N người</SelectItem></SelectContent>
-              </Select>
-            </div>
-
-            {stepFormData.completion_mode === 'min_n' && (
-              <div className="space-y-2">
-                <Label>Số lượng tối thiểu *</Label>
-                <Input
-                  type="number"
-                  min={1}
-                  value={stepFormData.min_required}
-                  onChange={(e) => setStepFormData({ ...stepFormData, min_required: e.target.value })}
-                  placeholder="Nhập N"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Step sẽ hoàn tất khi có ít nhất số người này xử lý xong.
-                </p>
-              </div>
-            )}
+            <div className="rounded-lg border bg-slate-50 px-4 py-3 text-sm"><strong>Cách hoàn thành:</strong> Tất cả người được gán</div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsStepDialogOpen(false)}>

@@ -42,7 +42,7 @@ async function prepare(page: Page) {
     });
   }, session);
 
-  await page.route("http://127.0.0.1:4010/**", async (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/sign-requests/my-requests")) {
       return route.fulfill({

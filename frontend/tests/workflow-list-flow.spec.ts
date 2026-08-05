@@ -10,8 +10,10 @@ type WorkflowFixture = {
     id: number;
     step_order: number;
     step_name: string;
-    approver_type: "user";
-    participant_role: "approver";
+    approver_type: "user" | "external";
+    participant_role: "approver" | "signer";
+    step_type?: "APPROVAL" | "INTERNAL_ELECTRONIC_SIGN" | "USB_TOKEN_SIGN" | "EXTERNAL_SIGN";
+    assignee_type?: "specific_user";
     due_in_days: number;
     is_required: boolean;
   }>;
@@ -65,7 +67,7 @@ async function prepare(
 ) {
   const workflows = structuredClone(initialWorkflows);
   await page.addInitScript((auth) => window.localStorage.setItem("esign.auth", JSON.stringify(auth)), session);
-  await page.route("http://127.0.0.1:4010/**", async (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
     const detailMatch = url.pathname.match(/\/workflows\/(\d+)$/);
@@ -114,17 +116,17 @@ test("workflow list shows document types assigned as the default workflow", asyn
   await page.goto("/workflows");
 
   const assignedRow = page.locator("tr").filter({ hasText: "Luồng hợp đồng" });
-  await expect(assignedRow).toContainText("Hợp đồng (HOP_DONG)");
-  await expect(assignedRow).toContainText("Phụ lục (PHU_LUC)");
+  await expect(assignedRow).toContainText("HOP_DONG");
+  await expect(assignedRow).toContainText("PHU_LUC");
   await expect(assignedRow.getByRole("link", { name: "Chỉnh gán" })).toHaveAttribute("href", "/document-types");
 
-  await expect(page.locator("tr").filter({ hasText: "Luồng chưa gán" })).toContainText("Chưa gán mặc định");
+  await expect(page.locator("tr").filter({ hasText: "Luồng chưa gán" })).toContainText("Chưa gán loại văn bản");
 });
 
 const visibleFlow = (page: Page, workflowId: number) =>
   page.locator(`[data-testid="workflow-flow-${workflowId}"]:visible`);
 
-test("workflow list distinguishes sequential, parallel, legacy and empty flows", async ({ page }) => {
+test("workflow list renders every supported flow sequentially and flags empty flows", async ({ page }) => {
   await prepare(page, [
     workflow(1, "Tuần tự", "sequential", steps(["Trưởng phòng", "Giám đốc", "CEO"])),
     workflow(2, "Song song", "parallel", steps(["Pháp chế", "Tài chính", "Vận hành"], 10)),
@@ -135,19 +137,42 @@ test("workflow list distinguishes sequential, parallel, legacy and empty flows",
   await page.goto("/workflows");
 
   const sequential = visibleFlow(page, 1);
-  await expect(sequential).toContainText("Duyệt tuần tự");
-  await expect(sequential).toContainText("Trưởng phòng");
-  await expect(sequential).toContainText("Giám đốc");
+  await expect(sequential).toContainText("Tuần tự");
+  await expect(sequential).toContainText("3 bước xử lý");
+  await expect(sequential).toContainText("Phê duyệt");
   await expect(sequential.getByTestId("sequential-connector")).toHaveCount(2);
 
-  const parallel = visibleFlow(page, 2);
-  await expect(parallel).toContainText("Duyệt song song");
-  await expect(parallel).toContainText("Đồng thời");
-  await expect(parallel.getByTestId("parallel-flow")).toBeVisible();
-  await expect(parallel.getByTestId("sequential-connector")).toHaveCount(0);
+  const legacyParallel = visibleFlow(page, 2);
+  await expect(legacyParallel).toContainText("Tuần tự");
+  await expect(legacyParallel.getByText("Đồng thời")).toHaveCount(0);
+  await expect(legacyParallel.getByTestId("sequential-connector")).toHaveCount(2);
 
-  await expect(visibleFlow(page, 3)).toContainText("Duyệt tuần tự");
-  await expect(visibleFlow(page, 4)).toContainText("Chưa cấu hình bước duyệt");
+  await expect(visibleFlow(page, 3)).toContainText("Tuần tự");
+  await expect(visibleFlow(page, 4)).toContainText("Chưa có bước xử lý");
+  await expect(page.locator("tr").filter({ hasText: "Chưa cấu hình" })).toContainText("Cần cấu hình");
+});
+
+test("runtime v2 list distinguishes every processing step type and external placeholder", async ({ page }) => {
+  const mixedSteps: WorkflowFixture["steps"] = [
+    { ...steps(["Trưởng phòng phê duyệt"])[0], step_type: "APPROVAL", assignee_type: "specific_user" },
+    { ...steps(["Lãnh đạo ký điện tử"], 10)[0], step_type: "INTERNAL_ELECTRONIC_SIGN", participant_role: "signer", assignee_type: "specific_user" },
+    { ...steps(["Giám đốc ký số"], 20)[0], step_type: "USB_TOKEN_SIGN", participant_role: "signer", assignee_type: "specific_user" },
+    { ...steps(["Đối tác ký"], 30)[0], step_type: "EXTERNAL_SIGN", participant_role: "signer", approver_type: "external" },
+  ].map((step, index) => ({ ...step, step_order: index + 1 })) as WorkflowFixture["steps"];
+
+  await prepare(page, [workflow(10, "Runtime V2 đầy đủ", "sequential", mixedSteps)]);
+  await page.goto("/workflows");
+
+  const flow = visibleFlow(page, 10);
+  await expect(flow).toContainText("4 bước xử lý");
+  await expect(flow).toContainText("Phê duyệt");
+  await expect(flow).toContainText("Ký điện tử");
+  await expect(flow).toContainText("Ký số USB Token");
+  await expect(flow).toContainText("Ký ngoài");
+
+  await page.getByRole("button", { name: "Thêm thao tác cho Runtime V2 đầy đủ" }).click();
+  await page.getByRole("menuitem", { name: "Cấu hình bước xử lý" }).click();
+  await expect(page.getByRole("dialog").getByText("Người ký bên ngoài · nhập khi tạo trình ký")).toBeVisible();
 });
 
 test("quick preview reuses the detailed workflow preview", async ({ page }) => {
@@ -156,31 +181,39 @@ test("quick preview reuses the detailed workflow preview", async ({ page }) => {
 
   await visibleFlow(page, 5).getByRole("button", { name: "Xem luồng của Preview nhanh" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Luồng phê duyệt: Preview nhanh" })).toBeVisible();
-  await expect(dialog.getByText("Duyệt song song")).toBeVisible();
-  await expect(dialog.getByText("Đồng thời").first()).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Luồng xử lý: Preview nhanh" })).toBeVisible();
+  await expect(dialog.getByText("Tuần tự", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Các bước được kích hoạt lần lượt theo thứ tự.")).toBeVisible();
 });
 
-test("editing between sequential and parallel refreshes the list immediately", async ({ page }) => {
+test("closing workflow detail opened from action menu does not block the page", async ({ page }) => {
+  await prepare(page, [workflow(11, "Không khóa màn hình", "sequential", steps(["Phê duyệt"], 80))]);
+  await page.goto("/workflows");
+
+  const actionButton = page.getByRole("button", { name: "Thêm thao tác cho Không khóa màn hình" });
+  await actionButton.click();
+  await page.getByRole("menuitem", { name: "Xem chi tiết" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Đóng hộp thoại" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+
+  await actionButton.click();
+  await expect(page.getByRole("menuitem", { name: "Cấu hình bước xử lý" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents)).not.toBe("none");
+});
+
+test("editing a workflow keeps sequential mode fixed", async ({ page }) => {
   await prepare(page, [workflow(6, "Đổi chế độ", "sequential", steps(["A", "B"], 40))]);
   await page.goto("/workflows");
 
   await page.locator("tr").filter({ hasText: "Đổi chế độ" }).getByTitle("Chỉnh sửa").click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Chế độ duyệt").click();
-  await page.getByRole("option", { name: "Duyệt song song" }).click();
+  await expect(dialog.getByLabel("Chế độ duyệt")).toHaveCount(0);
+  await dialog.getByPlaceholder("VD: Phê duyệt hợp đồng").fill("Đổi tên tuần tự");
   await dialog.getByRole("button", { name: "Lưu" }).click();
 
-  await expect(visibleFlow(page, 6)).toContainText("Duyệt song song");
-  await expect(visibleFlow(page, 6)).toContainText("Đồng thời");
-  await expect(visibleFlow(page, 6).getByTestId("sequential-connector")).toHaveCount(0);
-
-  await page.locator("tr").filter({ hasText: "Đổi chế độ" }).getByTitle("Chỉnh sửa").click();
-  await page.getByRole("dialog").getByLabel("Chế độ duyệt").click();
-  await page.getByRole("option", { name: "Duyệt tuần tự" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Lưu" }).click();
-
-  await expect(visibleFlow(page, 6)).toContainText("Duyệt tuần tự");
+  await expect(page.locator("tr").filter({ hasText: "Đổi tên tuần tự" })).toBeVisible();
+  await expect(visibleFlow(page, 6)).toContainText("Tuần tự");
   await expect(visibleFlow(page, 6).getByTestId("sequential-connector")).toHaveCount(1);
 });
 
@@ -190,12 +223,11 @@ test("language switch updates flow labels and mobile layout does not overflow", 
   await page.goto("/workflows");
 
   const flow = visibleFlow(page, 7);
-  await expect(flow).toContainText("Duyệt song song");
+  await expect(flow).toContainText("Tuần tự");
   await expect(flow).toContainText("+1");
   await page.locator("header").getByRole("button").filter({ hasText: "Admin" }).click();
   await page.getByRole("menuitem", { name: "Ngôn ngữ" }).hover();
   await page.getByRole("menuitemradio", { name: "English" }).click();
-  await expect(flow).toContainText("Parallel approval");
-  await expect(flow).toContainText("At the same time");
+  await expect(flow).toContainText("Tuần tự");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });

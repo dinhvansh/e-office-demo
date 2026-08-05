@@ -87,6 +87,7 @@ const envSchema = z.object({
   ),
   DISABLE_LICENSE_CHECK: z.string().default("false"),
   RATE_LIMIT_BYPASS_EMAILS: z.string().optional(),
+  RATE_LIMIT_STRICT_MAX: z.coerce.number().int().positive().default(10),
   INTERNAL_PROVISIONING_KEY: optionalNonEmptyString(),
   // OPTIONAL keeps USB-token PAdES-B-B signing operational when LT services are absent.
   // PADES_TARGET_LEVEL remains for deployments created before this mode existed.

@@ -36,6 +36,9 @@ function main() {
   run('node', ['scripts/seed-document-types.js']);
   run('node', ['scripts/seed-demo-internal-users.js']);
   run('node', ['scripts/seed-workflows-simple.js']);
+  if (process.env.E2E_SEED_PERSONAS === 'true') {
+    run('node', ['scripts/seed-e2e-personas.js']);
+  }
 
   console.log('[init-db] Database initialization completed.');
 }

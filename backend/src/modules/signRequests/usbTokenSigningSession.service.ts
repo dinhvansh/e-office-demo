@@ -74,6 +74,7 @@ export class UsbTokenSigningSessionService {
             document_id: preparation.document.id,
             sign_request_id: input.signRequestId,
             signer_id: preparation.signer.id,
+            workflow_task_id: preparation.signer.workflow_task_id,
             field_id: preparation.field.id,
             initiated_by: input.userId,
             source_storage_key: preparation.sourceStorageKey,

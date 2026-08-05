@@ -1,0 +1,45 @@
+# Prisma models
+
+Model declarations parsed from `backend/prisma/schema.prisma`; fields and environment values are not copied.
+
+- `audit_logs`
+- `department_support_managers`
+- `departments`
+- `document_approvals`
+- `document_attachments`
+- `document_cc_emails`
+- `document_permissions`
+- `document_tags`
+- `document_types`
+- `document_versions`
+- `documents`
+- `external_organizations`
+- `license`
+- `notifications`
+- `numbering_rules`
+- `outbox_events`
+- `password_reset_tokens`
+- `permissions`
+- `positions`
+- `refresh_sessions`
+- `role_permissions`
+- `roles`
+- `sign_request_comments`
+- `sign_request_field_values`
+- `sign_request_fields`
+- `sign_requests`
+- `signers`
+- `tenant_settings`
+- `tenants`
+- `usb_token_signing_sessions`
+- `user_roles`
+- `users`
+- `webhook_logs`
+- `webhooks`
+- `workflow_instance_participants`
+- `workflow_instance_steps`
+- `workflow_instances`
+- `workflow_step_assignments`
+- `workflow_steps`
+- `workflow_tasks`
+- `workflows`

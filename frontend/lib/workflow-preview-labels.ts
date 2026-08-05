@@ -12,7 +12,6 @@ export const workflowPreviewKeys = {
     manager: 'workflow.preview.approverType.manager',
   },
   dueInDays: 'workflow.preview.dueInDays',
-  parallelMarker: 'workflow.preview.parallelMarker',
 } as const satisfies {
   loading: TranslationKey;
   title: TranslationKey;
@@ -20,5 +19,4 @@ export const workflowPreviewKeys = {
   missingApprover: TranslationKey;
   approverTypes: Record<'user' | 'role' | 'department' | 'manager', TranslationKey>;
   dueInDays: TranslationKey;
-  parallelMarker: TranslationKey;
 };

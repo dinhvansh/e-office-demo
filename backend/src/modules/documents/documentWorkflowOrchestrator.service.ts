@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { WorkflowStepType, type Prisma } from "@prisma/client";
 import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { documentsRepository } from "./documents.repository";
@@ -8,11 +8,13 @@ import type { CreateDocumentInput } from "./documents.service";
 import { isWorkflowAssigneeType, resolveAssigneeType } from "../workflows/workflowStepAssignment";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { normalizeSignerEmail, signerIdentityKey } from "../signRequests/signerIdentity.policy";
+import { persistenceFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
 
 type CustomizedStepInput = {
   step_name?: string;
-  approver_type: string;
-  approver_id: number;
+  approver_type?: string;
+  approver_id?: number;
+  step_type?: WorkflowStepType;
   participant_role?: string;
   signature_method?: "electronic" | "usb_token";
   due_in_days: number;
@@ -59,7 +61,7 @@ class DocumentWorkflowOrchestratorService {
       const workflow = await this.resolveWorkflowSnapshot(input, tx);
 
       const approverSteps = workflow?.steps.filter(
-        (step) => step.participant_role === "approver" || !step.participant_role
+        (step) => requireWorkflowStepType(step) === WorkflowStepType.APPROVAL
       ) || [];
       if (input.documentType?.require_approval && approverSteps.length === 0) {
         throw ApiError.badRequest(
@@ -118,18 +120,14 @@ class DocumentWorkflowOrchestratorService {
         })
       : null;
 
-    const approverSteps =
-      documentWorkflow?.steps.filter(
-        (step) => step.participant_role === "approver" || !step.participant_role
-      ) || [];
-
     if (documentType?.require_approval && !documentWorkflow) {
       throw ApiError.badRequest("Workflow is required for approval flow", "WORKFLOW_REQUIRED");
     }
 
-    if (approverSteps.length > 0) {
-      await this.moveToApprovalPhase(signRequestId, tenantId, userId, signRequest.document_id, documentWorkflow!.id);
-      return { phase: "approval" as const };
+    if (documentWorkflow) {
+      await this.moveToApprovalPhase(signRequestId, tenantId, userId, signRequest.document_id, documentWorkflow.id);
+      const firstType = requireWorkflowStepType(documentWorkflow.steps[0]);
+      return { phase: firstType === WorkflowStepType.APPROVAL ? ("approval" as const) : ("signing" as const) };
     }
 
     const activation = await this.activateSigningPhase(signRequestId, tenantId);
@@ -169,7 +167,7 @@ class DocumentWorkflowOrchestratorService {
     });
 
     const approverSteps = documentWorkflow?.steps.filter(
-      (step) => step.participant_role === "approver" || !step.participant_role
+      (step) => requireWorkflowStepType(step) === WorkflowStepType.APPROVAL
     ) || [];
     if (documentType.require_approval && approverSteps.length === 0) {
       throw ApiError.badRequest(
@@ -324,12 +322,16 @@ class DocumentWorkflowOrchestratorService {
       assignee_position_id?: number | null;
       participant_role: string | null;
       signature_method?: string | null;
+      step_type?: WorkflowStepType | null;
     }>,
     tenantId: number,
     ownerId: number,
     db: DbClient,
   ) {
-    const signerSteps = steps.filter((step) => step.participant_role === "signer");
+    const signerSteps = steps.filter((step) => {
+      const type = requireWorkflowStepType(step);
+      return type === WorkflowStepType.INTERNAL_ELECTRONIC_SIGN || type === WorkflowStepType.USB_TOKEN_SIGN;
+    });
 
     for (const step of signerSteps) {
       const resolvedSigners = await this.resolveSignerCandidatesFromStep(step, tenantId, ownerId, db);
@@ -344,7 +346,7 @@ class DocumentWorkflowOrchestratorService {
           is_internal: !!resolvedSigner.userId,
           // This is the runtime snapshot. A later template edit cannot change a
           // task that is already running.
-          signing_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
+          signing_method: requireWorkflowStepType(step) === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic",
         };
 
         if (resolvedSigner.userId) {
@@ -527,7 +529,7 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (let i = 0; i < steps.length; i += 1) {
-      await db.workflow_steps.create({
+      const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: i + 1,
@@ -536,10 +538,14 @@ class DocumentWorkflowOrchestratorService {
           approver_id: steps[i].approver_user_id,
           assignee_type: "specific_user",
           assignee_user_id: steps[i].approver_user_id,
+          step_type: "APPROVAL",
           completion_mode: "all",
           due_in_days: steps[i].due_in_days,
           is_required: true,
         },
+      });
+      await db.workflow_step_assignments.create({
+        data: { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "USER", user_id: steps[i].approver_user_id, role_label: createdStep.step_name },
       });
     }
 
@@ -548,6 +554,7 @@ class DocumentWorkflowOrchestratorService {
       include: {
         steps: {
           orderBy: { step_order: "asc" },
+          include: { assignments: true },
         },
       },
     });
@@ -588,7 +595,8 @@ class DocumentWorkflowOrchestratorService {
       });
 
     for (const step of normalizedSteps) {
-      if (!step.approver_id || step.approver_id <= 0) {
+      const stepType = step.step_type ?? requireWorkflowStepType(step);
+      if (stepType !== WorkflowStepType.EXTERNAL_SIGN && (!step.approver_id || step.approver_id <= 0)) {
         throw ApiError.badRequest("Moi buoc phai co nguoi phu trach hop le", "INVALID_STEP_APPROVER");
       }
     }
@@ -608,18 +616,26 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (let i = 0; i < normalizedSteps.length; i += 1) {
-      await db.workflow_steps.create({
+      const stepType = normalizedSteps[i].step_type ?? requireWorkflowStepType(normalizedSteps[i]);
+      const legacy = persistenceFieldsForStepType(stepType);
+      const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: i + 1,
           step_name: normalizedSteps[i].step_name || `Buoc ${i + 1}`,
-          approver_type: normalizedSteps[i].approver_type,
+          approver_type: normalizedSteps[i].approver_type || (stepType === WorkflowStepType.EXTERNAL_SIGN ? "external" : "user"),
           approver_id: normalizedSteps[i].approver_id,
-          participant_role: normalizedSteps[i].participant_role || "approver",
-          signature_method: normalizedSteps[i].signature_method === "usb_token" ? "usb_token" : "electronic",
+          participant_role: legacy.participant_role,
+          signature_method: legacy.signature_method,
+          step_type: stepType,
           due_in_days: normalizedSteps[i].due_in_days,
           is_required: true,
         },
+      });
+      await db.workflow_step_assignments.create({
+        data: stepType === WorkflowStepType.EXTERNAL_SIGN
+          ? { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "EXTERNAL_PLACEHOLDER", role_label: createdStep.step_name, quantity: 1 }
+          : { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "USER", user_id: normalizedSteps[i].approver_id!, role_label: createdStep.step_name },
       });
     }
 
@@ -649,6 +665,7 @@ class DocumentWorkflowOrchestratorService {
       include: {
         steps: {
           orderBy: { step_order: "asc" },
+          include: { assignments: true },
         },
       },
     });
@@ -673,7 +690,7 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (const step of template.steps) {
-      await db.workflow_steps.create({
+      const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: step.step_order,
@@ -687,12 +704,26 @@ class DocumentWorkflowOrchestratorService {
           completion_mode: step.completion_mode,
           min_required: step.min_required,
           participant_role: step.participant_role,
-          signature_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
+          signature_method: step.signature_method,
+          step_type: step.step_type ?? requireWorkflowStepType(step),
           due_in_days: step.due_in_days,
           is_required: step.is_required,
           is_parallel: step.is_parallel,
           conditions: step.conditions as Prisma.InputJsonValue,
         },
+      });
+      if (step.assignments.length === 0) throw ApiError.badRequest("Workflow step has no V2 assignment", "WORKFLOW_ASSIGNMENT_REQUIRED");
+      await db.workflow_step_assignments.createMany({
+        data: step.assignments.map((assignment) => ({
+          tenant_id: tenantId,
+          workflow_step_id: createdStep.id,
+          assignment_type: assignment.assignment_type,
+          user_id: assignment.user_id,
+          department_id: assignment.department_id,
+          position_id: assignment.position_id,
+          role_label: assignment.role_label,
+          quantity: assignment.quantity,
+        })),
       });
     }
 

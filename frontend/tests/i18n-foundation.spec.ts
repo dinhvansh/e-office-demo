@@ -25,7 +25,7 @@ async function prepare(page: Page, storedLocale?: string) {
     window.localStorage.setItem("esign.auth", JSON.stringify(auth));
     if (locale !== undefined) window.localStorage.setItem("esign.locale", locale);
   }, { auth: session, locale: storedLocale });
-  await page.route("http://127.0.0.1:4010/**", async (route) => {
+  await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/roles/my-permissions")) {
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ data: [
@@ -80,7 +80,7 @@ test("status helpers localize document, sign-request and approval values", () =>
 
 test("Vietnamese catalog is valid UTF-8 without common mojibake markers", () => {
   const content = Object.values(viMessages).join("\n");
-  expect(content).toContain("Duyệt tuần tự");
+  expect(content).toContain("Quy trình phê duyệt");
   expect(content).toContain("Khôi phục");
   expect(content).not.toMatch(/Ã.|Â.|áº|á»|Ä‘/);
 });
@@ -106,7 +106,7 @@ test("default vi switches to en across sidebar/archive/workflow and persists aft
   await page.goto("/workflows");
   await page.getByRole("button", { name: /Tạo quy trình mới|Create/i }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Approval mode")).toContainText("Sequential approval");
+  await expect(dialog).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("aside").getByText("Overview", { exact: true }).filter({ visible: true }).first()).toBeVisible();

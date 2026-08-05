@@ -47,12 +47,14 @@ test("approval-only completion creates a persisted final artifact before COMPLET
 
 test("notification producers contain valid Vietnamese and migration repairs existing rows", () => {
   const approvals = read("src/modules/approvals/approvals.service.ts");
+  const workflowRuntime = read("src/modules/workflows/workflowRuntime.service.ts");
   const signRequests = read("src/modules/signRequests/signRequests.service.ts");
   const migration = read("prisma/migrations/20260720090000_repair_notification_utf8/migration.sql");
   const mojibake = /Ã|Â|Ä|Æ/;
   assert.doesNotMatch(approvals, mojibake);
+  assert.doesNotMatch(workflowRuntime, mojibake);
   assert.doesNotMatch(signRequests, mojibake);
-  assert.match(approvals, /Yêu cầu phê duyệt mới/);
+  assert.match(workflowRuntime, /workflow\.started/);
   assert.match(signRequests, /Tài liệu bị từ chối ký/);
   assert.match(migration, /UPDATE notifications/);
   assert.match(migration, /convert_from\(convert_to\(title, 'WIN1252'\), 'UTF8'\)/);

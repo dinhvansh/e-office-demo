@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { ok } from '../../core/utils/response';
 import { workflowsService } from './workflows.service';
 import { workflowAssigneeTypes, workflowCompletionModes } from './workflowStepAssignment';
-import { workflowApprovalModes, type WorkflowApprovalMode } from './workflowApprovalMode';
+import { type WorkflowApprovalMode } from './workflowApprovalMode';
 
 const createWorkflowSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
   document_type_id: z.coerce.number().int().positive().optional(),
-  approval_mode: z.enum(workflowApprovalModes).optional(),
+  approval_mode: z.literal('sequential').optional(),
 });
 
 const updateWorkflowSchema = z.object({
@@ -17,11 +17,12 @@ const updateWorkflowSchema = z.object({
   description: z.string().optional(),
   document_type_id: z.coerce.number().int().positive().optional(),
   is_active: z.boolean().optional(),
-  approval_mode: z.enum(workflowApprovalModes).optional(),
+  approval_mode: z.literal('sequential').optional(),
 });
 
 const createStepSchema = z.object({
   step_name: z.string().min(1),
+  step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
   approver_type: z.enum(['user', 'role', 'department', 'manager', 'position']).optional(),
   approver_id: z.coerce.number().int().positive().optional(),
   approver_user_id: z.coerce.number().int().positive().optional(),
@@ -31,7 +32,7 @@ const createStepSchema = z.object({
   assignee_user_id: z.coerce.number().int().positive().optional(),
   assignee_department_id: z.coerce.number().int().positive().optional(),
   assignee_position_id: z.coerce.number().int().positive().optional(),
-  completion_mode: z.enum(workflowCompletionModes).optional(),
+  completion_mode: z.literal('all').optional(),
   min_required: z.coerce.number().int().positive().optional(),
   participant_role: z.enum(['approver', 'signer']).optional().default('approver'),
   signature_method: z.enum(['electronic', 'usb_token']).optional().default('electronic'),
@@ -42,6 +43,7 @@ const createStepSchema = z.object({
 
 const updateStepSchema = z.object({
   step_name: z.string().min(1).optional(),
+  step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
   approver_type: z.enum(['user', 'role', 'department', 'manager', 'position']).optional(),
   approver_id: z.coerce.number().int().positive().optional(),
   approver_user_id: z.coerce.number().int().positive().optional(),
@@ -51,7 +53,7 @@ const updateStepSchema = z.object({
   assignee_user_id: z.coerce.number().int().positive().optional(),
   assignee_department_id: z.coerce.number().int().positive().optional(),
   assignee_position_id: z.coerce.number().int().positive().optional(),
-  completion_mode: z.enum(workflowCompletionModes).optional(),
+  completion_mode: z.literal('all').optional(),
   min_required: z.coerce.number().int().positive().optional(),
   participant_role: z.enum(['approver', 'signer']).optional(),
   signature_method: z.enum(['electronic', 'usb_token']).optional(),

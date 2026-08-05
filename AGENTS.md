@@ -1,0 +1,36 @@
+# E-Office repository guide
+
+## System map
+
+- `frontend/`: Next.js App Router dashboard, public signing pages and browser E2E tests. It calls the versioned backend API; it does not own workflow or signing truth.
+- `backend/`: Express/TypeScript API, Prisma persistence, Runtime V2 orchestration, signing commands, storage adapters and the outbox worker.
+- `agent/`: Windows desktop USB Token agent. Its loopback API, local certificate selection and DSS bridge support hardware signing; PIN/private-key operations stay local.
+- `backend/dss-validator/` and `agent/dss-bridge/`: Java DSS boundaries for PAdES validation/enrichment and agent-side bridge operations.
+- PostgreSQL: durable source for tenants, documents, workflow templates/snapshots/tasks, signing state, versions, audit and outbox.
+- Redis: cache/rate-limit/runtime infrastructure; never the durable business source of truth.
+- Outbox: transactionally records durable work; the separate worker performs artifact generation, notification, email and webhook/network delivery with retry.
+
+## Sources of truth
+
+| Domain | Source of truth |
+| --- | --- |
+| Database shape and constraints | `backend/prisma/schema.prisma` plus ordered, applied migrations |
+| Workflow definition | `workflows`, `workflow_steps`, `workflow_step_assignments` |
+| Running orchestration | Runtime V2 instance, instance-step, participant and task rows |
+| Actor/action eligibility | Active tenant-scoped runtime task and its snapshotted participant |
+| Documents and artifacts | Document/version rows plus immutable storage object and verified hash metadata |
+| Signing | Task-bound sign request, signer/field/session rows; Runtime V2 decides overall completion |
+| External delivery | `outbox_events`; delivery status is worker state, not workflow truth |
+| UI behavior | Current frontend route/component source and Playwright coverage |
+
+## Change rules
+
+- Git: inspect branch, HEAD, working tree, `origin/main` and divergence before work. Preserve unrelated changes. Do not rewrite shared history, commit, or push without explicit authorization. Keep each phase scoped; hooks require a separate phase.
+- Migrations: never edit an applied migration. Prefer additive changes, backfill and validate before constraints, include tenant-aware keys, and rehearse on a production-like PostgreSQL copy. See `docs/architecture/migration-policy.md`.
+- Tenant isolation: derive tenant from authenticated context; every business query/update must include `tenant_id` directly or through a demonstrably tenant-scoped relation. IDs alone are insufficient. Cross-tenant foreign-key paths must be impossible or validated before write.
+- Transactions/outbox: persist business state, audit and deduplicated outbox intent atomically. Do not perform email, webhook, DSS/TSA or other network calls inside a database transaction. Consumers must be retry-safe and idempotent.
+- Quality gates: run the narrow unit/contract tests first, PostgreSQL integration tests for persistence/runtime changes, frontend lint/typecheck and relevant Playwright specs for UI changes, Agent/DSS tests for their boundaries, and Docker/install gates for packaging or topology changes.
+- Runtime V2 limits: sequential execution only; completion policy is `all`; supported step types are approval, internal electronic sign, USB Token sign and external sign. Dynamic branching, parallel paths, quorum/min-N/any-one, delegation/escalation and runtime reassignment are deferred.
+- Before a large feature change, create an impact map covering API/UI, template and runtime state, tenant keys, transaction/outbox boundaries, storage/artifact effects, migrations/compatibility and required tests.
+
+These rules describe current source. Re-verify implementation and generated maps before relying on them after a change.

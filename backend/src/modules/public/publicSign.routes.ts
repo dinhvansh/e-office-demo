@@ -12,3 +12,4 @@ publicSignRouter.get('/:token/download-signed', asyncHandler(publicSignControlle
 publicSignRouter.post('/:token/send-otp', publicSendOtpIpLimiter, publicSendOtpLimiter, asyncHandler(publicSignController.sendOtp));
 publicSignRouter.post('/:token/verify-otp', publicVerifyOtpLimiter, asyncHandler(publicSignController.verifyOtp));
 publicSignRouter.post('/:token/sign', strictLimiter, asyncHandler(publicSignController.submitSignature));
+publicSignRouter.post('/:token/reject', strictLimiter, asyncHandler(publicSignController.rejectSignature));

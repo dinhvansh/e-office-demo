@@ -9,7 +9,7 @@ const request = (status: string, canRetry = false) => ({ sign_request: { id: 42,
 test('UX-007 shows plain-language status, action, deadline and authorized artifact retry', async ({ page }) => {
   await signIn(page);
   let retry = false;
-  await page.route('http://127.0.0.1:4010/**', route => {
+  await page.route('**/api/v1/**', route => {
     const url = route.request().url();
     if (url.includes('/sign-requests/42/retry-artifact')) { retry = true; return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ status: 'generating_artifact' }) }); }
     if (url.includes('/sign-requests/42')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(request(retry ? 'generating_artifact' : 'artifact_failed', !retry)) });
@@ -28,7 +28,7 @@ test('UX-007 shows plain-language status, action, deadline and authorized artifa
 
 test('UX-007 remains readable at tablet and mobile without exposing a retry to unauthorized viewers', async ({ page }) => {
   await signIn(page);
-  await page.route('http://127.0.0.1:4010/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(request('expired', false)) }));
+  await page.route('**/api/v1/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(request('expired', false)) }));
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto('/sign-requests/42');
   await expect(page.getByRole('heading', { name: /Đã hết hạn/ })).toBeVisible();
@@ -42,7 +42,7 @@ test('UX-007 remains readable at tablet and mobile without exposing a retry to u
 test('UX-007 renders supported workflow states without raw enum values', async ({ page }) => {
   await signIn(page);
   let status = 'pending_approval';
-  await page.route('http://127.0.0.1:4010/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(request(status, false)) }));
+  await page.route('**/api/v1/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(request(status, false)) }));
   for (const state of [
     ['pending_approval', 'Chờ phê duyệt', 'ux007-pending-approval.png'],
     ['pending', 'Chờ ký', 'ux007-pending-signing.png'],

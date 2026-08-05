@@ -75,7 +75,7 @@ test("approval-only draft requires an approver step but does not require a signe
   installDraftTransaction(0);
   replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => ({
     id: 50,
-    steps: [{ participant_role: "approver" }],
+    steps: [{ step_type: "APPROVAL", participant_role: "approver" }],
   }));
 
   await documentWorkflowOrchestratorService.prepareDraftPackage({
@@ -91,7 +91,7 @@ test("approval capability rejects a workflow without an approver step", async ()
   installDraftTransaction(1);
   replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => ({
     id: 50,
-    steps: [{ participant_role: "signer" }],
+    steps: [{ step_type: "INTERNAL_ELECTRONIC_SIGN", participant_role: "signer", signature_method: "electronic" }],
   }));
 
   await expectDomainCode(documentWorkflowOrchestratorService.prepareDraftPackage({
@@ -128,7 +128,10 @@ test("combined capability requires both an approver step and a signer", async ()
   installDraftTransaction(1);
   replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => ({
     id: 50,
-    steps: [{ participant_role: "approver" }, { participant_role: "signer" }],
+    steps: [
+      { step_type: "APPROVAL", participant_role: "approver" },
+      { step_type: "INTERNAL_ELECTRONIC_SIGN", participant_role: "signer", signature_method: "electronic" },
+    ],
   }));
 
   await documentWorkflowOrchestratorService.prepareDraftPackage({

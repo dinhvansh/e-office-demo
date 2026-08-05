@@ -13,6 +13,9 @@ services:
     environment:
       NODE_ENV: test
       AUTO_INIT_DB: "true"
+      E2E_SEED_PERSONAS: "true"
+      E2E_ROLE_PASSWORD: ${E2E_ROLE_PASSWORD:?E2E_ROLE_PASSWORD is required for test personas}
+      RATE_LIMIT_STRICT_MAX: ${RATE_LIMIT_STRICT_MAX:-1000}
     restart: "no"
   outbox-worker:
     environment:

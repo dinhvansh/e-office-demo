@@ -1,7 +1,7 @@
 import { ApiError } from '../../core/errors/api-error';
 import { workflowsRepository } from './workflows.repository';
 import { prisma } from '../../config/prisma';
-import { Prisma } from '@prisma/client';
+import { Prisma, WorkflowAssignmentType, WorkflowStepType } from '@prisma/client';
 import {
   getDefaultCompletionMode,
   isWorkflowAssigneeType,
@@ -12,6 +12,7 @@ import {
   type WorkflowCompletionMode,
 } from './workflowStepAssignment';
 import { normalizeWorkflowApprovalMode, type WorkflowApprovalMode } from './workflowApprovalMode';
+import { persistenceFieldsForStepType, requireWorkflowStepType } from './workflowStepType';
 
 type WorkflowStepPreviewInput = {
   approver_type: string | null;
@@ -49,6 +50,48 @@ function toInputJsonValue(value: unknown): Prisma.InputJsonValue | undefined {
 }
 
 class WorkflowsService {
+  private async replaceStepAssignment(
+    stepId: number,
+    tenantId: number,
+    stepType: WorkflowStepType,
+    assignment?: ReturnType<typeof normalizeWorkflowStepAssignment>,
+    roleLabel?: string,
+  ) {
+    await prisma.$transaction(async (tx) => {
+      await tx.workflow_step_assignments.deleteMany({ where: { workflow_step_id: stepId, tenant_id: tenantId } });
+      if (stepType === WorkflowStepType.EXTERNAL_SIGN) {
+        await tx.workflow_step_assignments.create({
+          data: {
+            tenant_id: tenantId,
+            workflow_step_id: stepId,
+            assignment_type: WorkflowAssignmentType.EXTERNAL_PLACEHOLDER,
+            role_label: roleLabel || 'Người ký bên ngoài',
+            quantity: 1,
+          },
+        });
+        return;
+      }
+      if (!assignment) throw ApiError.badRequest('Workflow assignment is required', 'WORKFLOW_ASSIGNMENT_REQUIRED');
+      const type = assignment.assignee_type === 'specific_user'
+        ? WorkflowAssignmentType.USER
+        : assignment.assignee_type === 'direct_manager'
+          ? WorkflowAssignmentType.MANAGER
+          : assignment.assignee_type === 'department_manager'
+            ? WorkflowAssignmentType.DEPARTMENT
+            : WorkflowAssignmentType.POSITION;
+      await tx.workflow_step_assignments.create({
+        data: {
+          tenant_id: tenantId,
+          workflow_step_id: stepId,
+          assignment_type: type,
+          user_id: type === WorkflowAssignmentType.USER ? assignment.assignee_user_id : null,
+          department_id: type === WorkflowAssignmentType.DEPARTMENT ? assignment.assignee_department_id : null,
+          position_id: type === WorkflowAssignmentType.POSITION ? assignment.assignee_position_id : null,
+          role_label: roleLabel,
+        },
+      });
+    });
+  }
   // Workflows
   async listWorkflows(tenantId: number) {
     return workflowsRepository.findAll(tenantId);
@@ -206,6 +249,7 @@ class WorkflowsService {
       approval_mode: normalizeWorkflowApprovalMode(data.approval_mode),
       tenant_id: tenantId,
       created_by: userId,
+      is_active: false,
     });
   }
 
@@ -222,6 +266,11 @@ class WorkflowsService {
   ) {
     // Check if workflow exists
     const workflow = await this.getWorkflow(id, tenantId);
+    if (data.is_active === true) {
+      if (!workflow.steps.length) throw ApiError.badRequest('Workflow must have at least one step before activation', 'WORKFLOW_NO_STEPS');
+      const invalidStep = workflow.steps.find((step) => !step.step_type || step.assignments.length === 0);
+      if (invalidStep) throw ApiError.badRequest('Every workflow step requires a V2 type and assignment before activation', 'WORKFLOW_STEP_INVALID');
+    }
 
     // If changing name, check uniqueness
     if (data.name && data.name !== workflow.name) {
@@ -276,6 +325,7 @@ class WorkflowsService {
     workflowId: number,
     data: {
       step_name: string;
+      step_type?: WorkflowStepType;
       approver_type?: string;
       approver_id?: number;
       approver_user_id?: number;
@@ -298,8 +348,9 @@ class WorkflowsService {
     // Verify workflow belongs to tenant
     await this.getWorkflow(workflowId, tenantId);
 
-    const assignment = normalizeWorkflowStepAssignment(data);
-    await this.validateWorkflowStepAssignment(assignment, tenantId);
+    const stepType = data.step_type ?? requireWorkflowStepType(data);
+    const assignment = stepType === WorkflowStepType.EXTERNAL_SIGN ? undefined : normalizeWorkflowStepAssignment({ ...data, completion_mode: 'all' });
+    if (assignment) await this.validateWorkflowStepAssignment(assignment, tenantId);
 
     // Get next step order
     const existingSteps = await workflowsRepository.findSteps(workflowId);
@@ -307,30 +358,35 @@ class WorkflowsService {
       ? Math.max(...existingSteps.map((step) => step.step_order)) + 1
       : 1;
 
-    return workflowsRepository.createStep({
+    const legacy = persistenceFieldsForStepType(stepType);
+    const step = await workflowsRepository.createStep({
       workflow_id: workflowId,
       step_order: nextOrder,
       step_name: data.step_name,
-      approver_type: assignment.approver_type,
-      approver_id: assignment.approver_id || undefined,
-      assignee_type: assignment.assignee_type,
-      assignee_user_id: assignment.assignee_user_id,
-      assignee_department_id: assignment.assignee_department_id,
-      assignee_position_id: assignment.assignee_position_id,
-      completion_mode: assignment.completion_mode,
-      min_required: assignment.min_required,
-      participant_role: data.participant_role || 'approver',
-      signature_method: data.signature_method || 'electronic',
+      approver_type: assignment?.approver_type ?? 'external',
+      approver_id: assignment?.approver_id || undefined,
+      assignee_type: assignment?.assignee_type,
+      assignee_user_id: assignment?.assignee_user_id,
+      assignee_department_id: assignment?.assignee_department_id,
+      assignee_position_id: assignment?.assignee_position_id,
+      completion_mode: 'all',
+      min_required: null,
+      participant_role: legacy.participant_role,
+      signature_method: legacy.signature_method ?? undefined,
+      step_type: stepType,
       due_in_days: data.due_in_days,
       is_required: data.is_required,
       conditions: toInputJsonValue(data.conditions),
     });
+    await this.replaceStepAssignment(step.id, tenantId, stepType, assignment, data.step_name);
+    return workflowsRepository.findStepById(step.id);
   }
 
   async updateWorkflowStep(
     stepId: number,
     data: {
       step_name?: string;
+      step_type?: WorkflowStepType;
       approver_type?: string;
       approver_id?: number;
       approver_user_id?: number;
@@ -358,7 +414,8 @@ class WorkflowsService {
 
     await this.getWorkflow(step.workflow_id, tenantId);
 
-    const shouldUpdateAssignment =
+    const stepType = data.step_type ?? requireWorkflowStepType({ step_type: step.step_type });
+    const shouldUpdateAssignment = stepType === WorkflowStepType.EXTERNAL_SIGN ||
       data.approver_type !== undefined ||
       data.approver_id !== undefined ||
       data.approver_user_id !== undefined ||
@@ -382,13 +439,13 @@ class WorkflowsService {
         assignee_user_id: data.assignee_user_id ?? step.assignee_user_id ?? undefined,
         assignee_department_id: data.assignee_department_id ?? step.assignee_department_id ?? undefined,
         assignee_position_id: data.assignee_position_id ?? step.assignee_position_id ?? undefined,
-        completion_mode: data.completion_mode ?? (step.completion_mode as WorkflowCompletionMode | undefined),
-        min_required: data.min_required ?? step.min_required ?? undefined,
+        completion_mode: 'all',
       });
       await this.validateWorkflowStepAssignment(assignment, tenantId);
     }
 
-    return workflowsRepository.updateStep(stepId, {
+    const legacy = persistenceFieldsForStepType(stepType);
+    const updated = await workflowsRepository.updateStep(stepId, {
       step_name: data.step_name,
       approver_type: assignment?.approver_type,
       approver_id: assignment?.approver_id || undefined,
@@ -396,14 +453,17 @@ class WorkflowsService {
       assignee_user_id: assignment?.assignee_user_id,
       assignee_department_id: assignment?.assignee_department_id,
       assignee_position_id: assignment?.assignee_position_id,
-      completion_mode: assignment?.completion_mode,
-      min_required: assignment?.min_required,
-      participant_role: data.participant_role,
-      signature_method: data.signature_method,
+      completion_mode: 'all',
+      min_required: null,
+      participant_role: legacy.participant_role,
+      signature_method: legacy.signature_method ?? undefined,
+      step_type: stepType,
       due_in_days: data.due_in_days,
       is_required: data.is_required,
       conditions: toInputJsonValue(data.conditions),
     });
+    if (shouldUpdateAssignment) await this.replaceStepAssignment(stepId, tenantId, stepType, assignment ?? undefined, data.step_name ?? updated.step_name);
+    return workflowsRepository.findStepById(stepId);
   }
 
   async deleteWorkflowStep(stepId: number, tenantId: number) {
@@ -573,10 +633,7 @@ class WorkflowsService {
     assignment: ReturnType<typeof normalizeWorkflowStepAssignment>,
     tenantId: number,
   ) {
-    if (assignment.completion_mode === 'min_n' && (!assignment.min_required || assignment.min_required < 1)) {
-      throw ApiError.badRequest('Minimum required must be at least 1', 'INVALID_MIN_REQUIRED');
-    }
-
+    void tenantId;
     if (assignment.assignee_type === 'specific_user' && !assignment.assignee_user_id) {
       throw ApiError.badRequest('Specific user is required', 'ASSIGNEE_USER_REQUIRED');
     }
@@ -593,23 +650,6 @@ class WorkflowsService {
         );
       }
 
-      if (assignment.completion_mode === 'min_n' && assignment.min_required) {
-        const matchedCount = await prisma.users.count({
-          where: {
-            tenant_id: tenantId,
-            department_id: assignment.assignee_department_id,
-            position_id: assignment.assignee_position_id,
-            status: 'active',
-          },
-        });
-
-        if (assignment.min_required > matchedCount) {
-          throw ApiError.badRequest(
-            'Minimum required exceeds matching users in the selected department and position',
-            'MIN_REQUIRED_EXCEEDS_MATCHES',
-          );
-        }
-      }
     }
   }
 }

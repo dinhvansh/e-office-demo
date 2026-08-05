@@ -735,8 +735,8 @@ export default function DocumentTypesPage() {
                         </span>
                       )}
                       {type.require_digital_signing && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">
-                          {'\u270D\uFE0F G\u1EEDi ngo\u00E0i k\u00FD \u0111i\u1EC7n t\u1EED'}
+                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">
+                          Yêu cầu bước ký
                         </span>
                       )}
                       {type.require_approval && (
@@ -930,17 +930,20 @@ export default function DocumentTypesPage() {
                 </div>
               )}
 
-              <label className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  name="require_digital_signing"
-                  defaultChecked={editingType?.require_digital_signing ?? false}
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20"
-                />
-                <span className="text-sm font-semibold text-slate-800">
-                  {'\u270D\uFE0F Cho ph\u00E9p g\u1EEDi ra b\u00EAn ngo\u00E0i \u0111\u1EC3 k\u00FD \u0111i\u1EC7n t\u1EED'}
-                </span>
-              </label>
+              <div className="space-y-1">
+                <label className="flex cursor-pointer items-center gap-3">
+                  <input
+                    type="checkbox"
+                    name="require_digital_signing"
+                    defaultChecked={editingType?.require_digital_signing ?? false}
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  <span className="text-sm font-semibold text-slate-800">Yêu cầu quy trình có bước ký</span>
+                </label>
+                <p className="ml-7 text-xs text-slate-500">
+                  Phương thức ký được xác định trong workflow: ký điện tử nội bộ, USB Token hoặc ký ngoài hệ thống.
+                </p>
+              </div>
             </div>
 
             <div className="space-y-4 rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-6">

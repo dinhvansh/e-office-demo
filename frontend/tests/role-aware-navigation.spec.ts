@@ -35,7 +35,7 @@ const scenarios: RoleScenario[] = [
 ];
 
 async function mockApi(page: Page) {
-  await page.route('http://127.0.0.1:4010/**', async (route) => {
+  await page.route('**/api/v1/**', async (route) => {
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ success: true, data: { documents: [], tenant: {}, notifications: [] } }) });
   });
 }
