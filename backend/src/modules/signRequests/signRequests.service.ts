@@ -72,7 +72,7 @@ class SignRequestsService {
       throw ApiError.notFound("User not found", "USER_NOT_FOUND");
     }
 
-    const signer = await prisma.signers.findFirst({
+    const candidateSigners = await prisma.signers.findMany({
       where: {
         sign_request_id: signRequestId,
         is_internal: true,
@@ -82,6 +82,9 @@ class SignRequestsService {
         ],
       },
     });
+    const signer = candidateSigners.find((candidate) =>
+      candidate.workflow_task_id !== null && !['signed', 'completed', 'rejected'].includes(candidate.status)
+    ) ?? candidateSigners.find((candidate) => !['signed', 'completed', 'rejected'].includes(candidate.status));
 
     if (!signer) {
       throw ApiError.notFound(
@@ -915,7 +918,7 @@ class SignRequestsService {
     const signRequest = await this.getSignRequest(signRequestId, tenantId);
 
     // Find signer for this user
-    const signer = await prisma.signers.findFirst({
+    const candidateSigners = await prisma.signers.findMany({
       where: {
         sign_request_id: signRequestId,
         is_internal: true,
@@ -927,6 +930,9 @@ class SignRequestsService {
         }
       }
     });
+    const signer = candidateSigners.find((candidate) =>
+      candidate.workflow_task_id !== null && !['signed', 'completed', 'rejected'].includes(candidate.status)
+    ) ?? candidateSigners.find((candidate) => !['signed', 'completed', 'rejected'].includes(candidate.status));
 
     if (!signer) {
       throw ApiError.notFound(

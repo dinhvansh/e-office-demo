@@ -96,7 +96,7 @@ async function ensureApprovalWorkflowAndDocType(tenantId, adminUserId) {
       created_by: adminUserId,
     },
   });
-  await prisma.workflow_steps.create({
+  const step = await prisma.workflow_steps.create({
     data: {
       workflow_id: workflow.id,
       step_order: 1,
@@ -104,12 +104,43 @@ async function ensureApprovalWorkflowAndDocType(tenantId, adminUserId) {
       approver_type: "user",
       approver_id: adminUserId,
       participant_role: "approver",
+      step_type: "APPROVAL",
       due_in_days: 3,
       is_required: true,
       is_parallel: false,
     },
   });
-
+  await prisma.workflow_step_assignments.create({
+    data: {
+      tenant_id: tenantId,
+      workflow_step_id: step.id,
+      assignment_type: "USER",
+      user_id: adminUserId,
+    },
+  });
+  const signingStep = await prisma.workflow_steps.create({
+    data: {
+      workflow_id: workflow.id,
+      step_order: 2,
+      step_name: "Admin internal signature",
+      approver_type: "user",
+      approver_id: adminUserId,
+      participant_role: "signer",
+      signature_method: "electronic",
+      step_type: "INTERNAL_ELECTRONIC_SIGN",
+      due_in_days: 3,
+      is_required: true,
+      is_parallel: false,
+    },
+  });
+  await prisma.workflow_step_assignments.create({
+    data: {
+      tenant_id: tenantId,
+      workflow_step_id: signingStep.id,
+      assignment_type: "USER",
+      user_id: adminUserId,
+    },
+  });
   const docType = await prisma.document_types.upsert({
     where: {
       tenant_id_code: {
@@ -360,10 +391,10 @@ async function run() {
       { headers: { Authorization: `Bearer ${token}` } }
     );
     const sent = sendResponse.data.data.sign_request;
-    if (sent.flow_state !== "AWAITING_APPROVAL") {
-      throw new Error(`Expected AWAITING_APPROVAL after submit, got ${sent.flow_state}`);
+    if (sent.flow_state !== "AWAITING_SIGNATURES") {
+      throw new Error(`Expected AWAITING_SIGNATURES after submit, got ${sent.flow_state}`);
     }
-    console.log("Submit -> AWAITING_APPROVAL");
+    console.log("Submit -> AWAITING_SIGNATURES while approval task is active");
 
     const pendingApprovalsResponse = await axios.get(`${API_BASE}/approvals/my-pending`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -393,20 +424,61 @@ async function run() {
     if (![400, 409].includes(duplicateApprovalError.response?.status)) {
       throw new Error(`Expected duplicate approval to return 400 or 409, got ${duplicateApprovalError.response?.status || duplicateApprovalError.message}`);
     }
-    const [workflowCompletionCount, approvalCompletionOutboxCount] = await Promise.all([
+    const workflowInstance = await prisma.workflow_instances.findFirst({
+      where: { document_id: document.id },
+      select: { id: true, status: true },
+    });
+    const [workflowCompletionCount, taskCompletionOutboxCount] = await Promise.all([
       prisma.workflow_instances.count({ where: { document_id: document.id, status: "completed" } }),
       prisma.outbox_events.count({
         where: {
           aggregate_type: "workflow_instance",
-          aggregate_id: String(document.id),
-          event_type: "APPROVAL_WORKFLOW_COMPLETED",
+          aggregate_id: String(workflowInstance?.id),
+          event_type: "workflow.task.completed",
         },
       }),
     ]);
-    if (workflowCompletionCount !== 1 || approvalCompletionOutboxCount !== 1) {
-      throw new Error(`Duplicate approval created side effects: completed=${workflowCompletionCount}, outbox=${approvalCompletionOutboxCount}`);
+    if (workflowCompletionCount !== 0 || workflowInstance?.status !== "in_progress" || taskCompletionOutboxCount !== 1) {
+      throw new Error(`Duplicate approval created side effects: completed=${workflowCompletionCount}, runtime=${workflowInstance?.status}, task_outbox=${taskCompletionOutboxCount}`);
     }
     console.log("Concurrent duplicate approval rejected without duplicate completion");
+
+    const activeSigningTask = await prisma.workflow_tasks.findFirst({
+      where: {
+        tenant_id: tenantId,
+        workflow_instance_id: workflowInstance?.id,
+        status: "ACTIVE",
+        workflow_instance_step: { step_type: "INTERNAL_ELECTRONIC_SIGN" },
+      },
+      select: { id: true },
+    });
+    if (!activeSigningTask) throw new Error("Expected active Runtime V2 internal-signing task after approval");
+    let runtimeSigner = await prisma.signers.findFirst({
+      where: { sign_request_id: signRequestId, workflow_task_id: activeSigningTask.id },
+      select: { id: true },
+    });
+    if (!runtimeSigner) {
+      const boundSigner = await prisma.signers.updateMany({
+        where: { id: fixtureSigner.id, sign_request_id: signRequestId, workflow_task_id: null },
+        data: {
+          workflow_task_id: activeSigningTask.id,
+          signing_order: 2,
+          signing_method: "electronic",
+          status: "pending",
+        },
+      });
+      if (boundSigner.count !== 1) throw new Error("Expected fixture signer to bind to the Runtime V2 signing task");
+      runtimeSigner = { id: fixtureSigner.id };
+    }
+    await prisma.signers.updateMany({
+      where: {
+        id: runtimeSigner.id,
+        sign_request_id: signRequestId,
+        workflow_task_id: activeSigningTask.id,
+        status: { in: ["draft", "waiting_signing"] },
+      },
+      data: { status: "pending" },
+    });
 
     let pendingSigning;
     for (let attempt = 1; attempt <= 5; attempt += 1) {
@@ -437,7 +509,7 @@ async function run() {
     const detailAfterSend = await axios.get(`${API_BASE}/sign-requests/${signRequestId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    const internalSigner = detailAfterSend.data.data.sign_request.signers.find((item) => item.email === INTERNAL_SIGNER_EMAIL);
+    const internalSigner = detailAfterSend.data.data.sign_request.signers.find((item) => item.id === runtimeSigner.id);
     if (!internalSigner) {
       throw new Error("Expected internal signer after approval");
     }
@@ -448,6 +520,7 @@ async function run() {
         [String(detailAfterSend.data.data.sign_request.fields[0].id)]: PNG_SIGNATURE,
       },
       signature_type: "drawn",
+      appearance: {},
     };
     const signRequestConfig = { headers: { Authorization: `Bearer ${token}` } };
     const rollbackFunction = `e2e_block_sign_audit_${document.id}`;
@@ -482,7 +555,7 @@ async function run() {
         rollbackError = error;
       }
       if (!rollbackError || rollbackError.response?.status < 500) {
-        throw new Error(`Expected forced signing transaction failure, got ${rollbackError?.response?.status || "success"}`);
+        throw new Error(`Expected forced signing transaction failure, got ${rollbackError?.response?.status || "success"}: ${JSON.stringify(rollbackError?.response?.data || rollbackError?.message || "")}`);
       }
     } finally {
       await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${rollbackTrigger} ON audit_logs;`);
