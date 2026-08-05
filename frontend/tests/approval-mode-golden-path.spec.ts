@@ -20,13 +20,25 @@ async function api(
   path: string,
   init: { token: string; method?: string; data?: unknown },
 ) {
-  const response = await request.fetch(`${apiBase}${path}`, {
-    method: init.method,
-    data: init.data,
-    headers: authorization(init.token),
-  });
-  const body = (response.headers()['content-type'] ?? '').includes('application/json') ? await response.json() : null;
-  return { response, body };
+  const safeRead = !init.method || init.method === 'GET';
+  const attempts = safeRead ? 3 : 1;
+
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await request.fetch(`${apiBase}${path}`, {
+        method: init.method,
+        data: init.data,
+        headers: authorization(init.token),
+      });
+      const body = (response.headers()['content-type'] ?? '').includes('application/json') ? await response.json() : null;
+      return { response, body };
+    } catch (error) {
+      const transientTransportError = error instanceof Error && /socket hang up|ECONNRESET|EPIPE/i.test(error.message);
+      if (!safeRead || !transientTransportError || attempt === attempts - 1) throw error;
+    }
+  }
+
+  throw new Error(`Unable to read ${path}`);
 }
 
 async function issueToken(request: APIRequestContext, email: string) {
