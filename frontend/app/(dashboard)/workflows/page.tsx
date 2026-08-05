@@ -2,6 +2,7 @@
 
 import { KeyboardEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Workflow, Plus, Edit, Trash2, ArrowUp, ArrowDown, Users, User, Building2, Briefcase, Settings, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MoreHorizontal, Eye, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -90,6 +91,7 @@ const DEFAULT_STEP_FORM_DATA: StepFormData = {
 };
 
 export default function WorkflowsPage() {
+  const router = useRouter();
   const { fetchJson, user, permissions } = useAuth();
   const { t } = useI18n();
   const canCreateWorkflows = user?.role === 'super_admin' || permissions.includes('workflows:create');
@@ -323,10 +325,13 @@ export default function WorkflowsPage() {
   });
 
   // Handlers
-  const handleCreateWorkflow = () => {
-    setEditingWorkflow(null);
-    setWorkflowFormData(DEFAULT_WORKFLOW_FORM_DATA);
-    setIsWorkflowDialogOpen(true);
+  const handleCreateWorkflow = async () => {
+    try {
+      const result: any = await fetchJson('/workflows', { method: 'POST', body: JSON.stringify({ name: 'Quy trình mới', description: '', is_active: false, approval_mode: 'sequential' }) });
+      const workflowId = result?.workflow?.id || result?.id;
+      if (!workflowId) throw new Error('Không nhận được mã quy trình mới');
+      router.push(`/workflows/${workflowId}/configure`);
+    } catch (error: any) { toast.error(error?.message || 'Không thể tạo bản nháp quy trình'); }
   };
 
   const handleEditWorkflow = (workflow: WorkflowData) => {
