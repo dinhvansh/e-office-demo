@@ -99,6 +99,7 @@ export default function WorkflowsPage() {
   
   // Workflow dialog
   const [isWorkflowDialogOpen, setIsWorkflowDialogOpen] = useState(false);
+  const [isCreateChoiceOpen, setIsCreateChoiceOpen] = useState(false);
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowData | null>(null);
   const [workflowFormData, setWorkflowFormData] = useState<WorkflowFormData>(DEFAULT_WORKFLOW_FORM_DATA);
   const [previewWorkflow, setPreviewWorkflow] = useState<WorkflowData | null>(null);
@@ -325,7 +326,7 @@ export default function WorkflowsPage() {
   });
 
   // Handlers
-  const handleCreateWorkflow = async () => {
+  const createDraftWorkflow = async () => {
     try {
       const result: any = await fetchJson('/workflows', { method: 'POST', body: JSON.stringify({ name: 'Quy trình mới', description: '', is_active: false, approval_mode: 'sequential' }) });
       const workflowId = result?.workflow?.id || result?.id;
@@ -333,6 +334,7 @@ export default function WorkflowsPage() {
       router.push(`/workflows/${workflowId}/configure`);
     } catch (error: any) { toast.error(error?.message || 'Không thể tạo bản nháp quy trình'); }
   };
+  const handleCreateWorkflow = () => setIsCreateChoiceOpen(true);
 
   const handleEditWorkflow = (workflow: WorkflowData) => {
     setEditingWorkflow(workflow);
@@ -526,6 +528,18 @@ export default function WorkflowsPage() {
           </Button>
         ) : undefined}
       />
+
+      <Dialog open={isCreateChoiceOpen} onOpenChange={setIsCreateChoiceOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader><DialogTitle>Tạo quy trình mới</DialogTitle><p className="text-sm text-slate-500">Chọn cách bắt đầu phù hợp với nhu cầu của bạn.</p></DialogHeader>
+          <div className="grid gap-3 md:grid-cols-3">
+            <button type="button" onClick={() => { setIsCreateChoiceOpen(false); void createDraftWorkflow(); }} className="rounded-lg border p-5 text-left transition hover:border-blue-400 hover:bg-blue-50"><Plus className="mb-4 h-6 w-6 text-blue-600"/><b className="block">Tạo từ đầu</b><span className="mt-1 block text-sm text-slate-500">Tạo bản nháp và thiết kế luồng Runtime V2.</span></button>
+            <button type="button" onClick={() => toast.info('Mẫu quy trình sẽ được bổ sung sau khi chọn mẫu Runtime V2 được phê duyệt.')} className="rounded-lg border p-5 text-left transition hover:border-blue-400 hover:bg-blue-50"><Workflow className="mb-4 h-6 w-6 text-violet-600"/><b className="block">Dùng mẫu có sẵn</b><span className="mt-1 block text-sm text-slate-500">Bắt đầu từ mẫu quy trình đã chuẩn hóa.</span></button>
+            <button type="button" onClick={() => toast.info('Chọn quy trình nguồn từ menu Nhân bản trong drawer chi tiết.')} className="rounded-lg border p-5 text-left transition hover:border-blue-400 hover:bg-blue-50"><Edit className="mb-4 h-6 w-6 text-emerald-600"/><b className="block">Nhân bản quy trình</b><span className="mt-1 block text-sm text-slate-500">Sao chép cấu hình từ một quy trình hiện có.</span></button>
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => setIsCreateChoiceOpen(false)}>Đóng</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Search & Filter */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
