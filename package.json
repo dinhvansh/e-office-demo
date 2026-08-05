@@ -16,7 +16,8 @@
     "e2e:ui:smoke": "cd frontend && npm run test:e2e -- tests/ui-simple.spec.ts",
     "e2e:api:smoke": "cd frontend && npm run test:e2e -- tests/e2e.spec.ts --grep \"API can upload a document and create sign request\"",
     "e2e:smoke": "npm run e2e:auth && npm run e2e:workflow",
-    "ci:smoke:e2e": "npm run e2e:smoke"
+    "ci:smoke:e2e": "npm run e2e:smoke",
+    "docs:codebase-map": "node scripts/generate-codebase-map.mjs"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
