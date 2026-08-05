@@ -63,10 +63,11 @@ class InternalSigningCommandService {
         }
       }
       const allSignedInTransaction = (await tx.signers.findMany({ where: { sign_request_id: signRequestId } })).every((item) => signingProgressService.isSignerStatusComplete(item.status));
-      await workflowStateService.transitionSigningPair(tx, { documentId: signRequest.document_id, signRequestId, documentStatus: allSignedInTransaction ? "generating_artifact" : "in_progress", signRequestStatus: allSignedInTransaction ? "generating_artifact" : "in_progress" });
+      const runtimeBound = Boolean(signer.workflow_task_id);
+      await workflowStateService.transitionSigningPair(tx, { documentId: signRequest.document_id, signRequestId, documentStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress", signRequestStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress" });
       await tx.audit_logs.create({ data: { document_id: signRequest.document_id, event: "sign.internal_signed", user_id: userId, ip: ipAddress, ua: userAgent } });
       await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNATURE_SUBMITTED", payload: { sign_request_id: signRequestId, signer_id: signer.id, is_internal: true }, deduplication_key: `signature-submitted:${signRequestId}:${signer.id}` } });
-      if (allSignedInTransaction) await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNED_ARTIFACT_REQUESTED", payload: { sign_request_id: signRequestId, document_id: signRequest.document_id }, deduplication_key: `signed-artifact:${signRequestId}` } });
+      if (allSignedInTransaction && !runtimeBound) await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNED_ARTIFACT_REQUESTED", payload: { sign_request_id: signRequestId, document_id: signRequest.document_id }, deduplication_key: `signed-artifact:${signRequestId}` } });
       const task = signer.workflow_task_id
         ? await tx.workflow_tasks.findFirst({ where: { id: signer.workflow_task_id, tenant_id: tenantId, status: "ACTIVE", workflow_instance_step: { step_type: "INTERNAL_ELECTRONIC_SIGN" } }, select: { id: true } })
         : null;

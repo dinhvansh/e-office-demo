@@ -30,6 +30,7 @@ import { documentsService } from "../documents/documents.service";
 import bcrypt from "bcrypt";
 import { findStaleManualDuplicateIds } from "./signerIdentity.policy";
 import { workflowRuntimeService } from "../workflows/workflowRuntime.service";
+import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 
 export interface SignerInput {
   email: string;
@@ -510,6 +511,47 @@ class SignRequestsService {
     });
   }
 
+  /**
+   * Runs only after Runtime V2 committed a signing-step activation.  It creates
+   * an immutable external link and queues delivery through the outbox; retrying
+   * the activation event therefore cannot replace a link or send a duplicate.
+   */
+  async dispatchRuntimeActivatedSigners(signRequestId: number, tenantId: number) {
+    await prisma.$transaction(async (tx) => {
+      const signRequest = await tx.sign_requests.findFirst({
+        where: { id: signRequestId, tenant_id: tenantId },
+        include: { document: { select: { title: true, document_number: true } } },
+      });
+      if (!signRequest) throw ApiError.notFound("Sign request not found", "SIGN_REQUEST_NOT_FOUND");
+      const signers = await tx.signers.findMany({
+        where: { sign_request_id: signRequestId, status: "pending", workflow_task: { status: "ACTIVE" } },
+      });
+      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+      for (const signer of signers) {
+        if (signer.is_internal) continue;
+        const signingToken = signer.signing_token || crypto.randomBytes(32).toString("hex");
+        if (!signer.signing_token) await tx.signers.update({ where: { id: signer.id }, data: { signing_token: signingToken } });
+        await outboxDeliveryService.enqueueEmail(tx, {
+          tenantId,
+          aggregateType: "signer",
+          aggregateId: signer.id,
+          template: "sign_request",
+          data: {
+            tenantId,
+            recipientEmail: signer.email,
+            recipientName: signer.name,
+            documentTitle: signRequest.title || signRequest.document?.title || "Document",
+            documentNumber: signRequest.document?.document_number || undefined,
+            senderName: "System",
+            message: signRequest.message,
+            signUrl: `${frontendUrl}/sign/${signingToken}`,
+          },
+          deduplicationKey: `runtime-sign-request:${signer.id}`,
+        });
+      }
+    });
+  }
+
   async remindPendingParticipants(id: number, tenantId: number, userId: number) {
     const signRequest = await this.ensureCanManageSignRequest(id, tenantId, userId);
     const { emailService } = await import("../common/email.service");
@@ -756,7 +798,7 @@ class SignRequestsService {
   private async generateSignerTokens(signRequestId: number, fromDraft: boolean) {
     const signers = await signersRepository.findBySignRequest(signRequestId);
     for (const signer of signers) {
-      if (!signer.signing_token || !fromDraft) {
+      if (!signer.signing_token) {
         const token = crypto.randomBytes(32).toString("hex");
         await signersRepository.update(signer.id, { signing_token: token });
       }

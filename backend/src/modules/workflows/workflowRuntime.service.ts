@@ -2,6 +2,7 @@ import { WorkflowAssignmentType, WorkflowInstanceStepStatus, WorkflowInstanceSta
 import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { requireWorkflowStepType } from "./workflowStepType";
+import { workflowStateService } from "./workflowState.service";
 
 type ExternalParticipantInput = {
   name: string;
@@ -349,13 +350,37 @@ class WorkflowRuntimeService {
         for (const participant of next.participants) await tx.workflow_tasks.updateMany({ where: { workflow_instance_step_id: next.id, workflow_instance_participant_id: participant.id, status: WorkflowTaskStatus.PENDING }, data: { status: WorkflowTaskStatus.ACTIVE, activated_at: new Date() } });
         await tx.signers.updateMany({ where: { workflow_task: { workflow_instance_step_id: next.id }, status: "waiting_signing" }, data: { status: "pending" } });
         await tx.document_approvals.updateMany({ where: { workflow_instance_id: task.workflow_instance_id, workflow_task: { workflow_instance_step_id: next.id }, action: "waiting" }, data: { action: "pending" } });
+        if (next.step_type !== WorkflowStepType.APPROVAL) {
+          const signRequestId = task.workflow_instance.document_id
+            ? (await tx.documents.findUnique({ where: { id: task.workflow_instance.document_id }, select: { sign_request_id: true } }))?.sign_request_id
+            : null;
+          if (signRequestId) {
+            await tx.outbox_events.createMany({
+              data: [{
+                tenant_id: tenantId,
+                aggregate_type: "workflow_instance_step",
+                aggregate_id: String(next.id),
+                event_type: "SIGNING_STEP_ACTIVATED",
+                payload: { workflow_instance_id: task.workflow_instance_id, workflow_instance_step_id: next.id, sign_request_id: signRequestId },
+                deduplication_key: `signing-step-activated:${next.id}`,
+              }],
+              skipDuplicates: true,
+            });
+          }
+        }
         await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: next.step_type === WorkflowStepType.APPROVAL ? "pending_approval" : "pending_signature" } });
       } else {
         await tx.workflow_instances.update({ where: { id: task.workflow_instance_id }, data: { runtime_status: WorkflowInstanceStatus.COMPLETED, status: "completed", completed_at: new Date() } });
-        const document = await tx.documents.findUniqueOrThrow({ where: { id: task.workflow_instance.document_id }, select: { sign_request_id: true } });
+        const document = await tx.documents.findUniqueOrThrow({ where: { id: task.workflow_instance.document_id }, select: { sign_request_id: true, signed_file_path: true, hash: true } });
         if (document.sign_request_id) {
-          const signerCount = await tx.signers.count({ where: { sign_request_id: document.sign_request_id, role: "signer" } });
-          if (signerCount === 0) {
+          if (document.signed_file_path && document.hash) {
+            await workflowStateService.transitionSigningPair(tx, {
+              documentId: task.workflow_instance.document_id,
+              signRequestId: document.sign_request_id,
+              documentStatus: "completed",
+              signRequestStatus: "completed",
+            });
+          } else {
             await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: "generating_artifact" } });
             await tx.sign_requests.update({ where: { id: document.sign_request_id }, data: { status: "generating_artifact" } });
             await tx.outbox_events.createMany({
@@ -364,8 +389,8 @@ class WorkflowRuntimeService {
                 aggregate_type: "sign_request",
                 aggregate_id: String(document.sign_request_id),
                 event_type: "SIGNED_ARTIFACT_REQUESTED",
-                payload: { sign_request_id: document.sign_request_id, document_id: task.workflow_instance.document_id, approval_only: true },
-                deduplication_key: `signed-artifact:${document.sign_request_id}`,
+                payload: { sign_request_id: document.sign_request_id, document_id: task.workflow_instance.document_id, workflow_instance_id: task.workflow_instance_id },
+                deduplication_key: `signed-artifact:runtime:${task.workflow_instance_id}`,
               }],
               skipDuplicates: true,
             });

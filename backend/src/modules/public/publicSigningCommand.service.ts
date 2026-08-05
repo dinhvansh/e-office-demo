@@ -149,13 +149,14 @@ export class PublicSigningCommandService {
         orderBy: { signing_order: "asc" },
       });
       const allSigned = currentSigners.every((item) => item.status === "completed" || item.status === "signed");
+      const runtimeBound = Boolean(signer.workflow_task_id);
       await workflowStateService.transitionSigningPair(tx, {
         documentId: signer.sign_request.document_id,
         signRequestId: signer.sign_request_id,
-        documentStatus: allSigned ? "generating_artifact" : "in_progress",
-        signRequestStatus: allSigned ? "generating_artifact" : "in_progress",
+        documentStatus: allSigned && !runtimeBound ? "generating_artifact" : "in_progress",
+        signRequestStatus: allSigned && !runtimeBound ? "generating_artifact" : "in_progress",
       });
-      if (allSigned) {
+      if (allSigned && !runtimeBound) {
         await tx.outbox_events.createMany({
           data: [{
             tenant_id: signer.sign_request.tenant_id,

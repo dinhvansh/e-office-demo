@@ -6,6 +6,7 @@ import { DeliveryError } from "../modules/outbox/deliveryError";
 import { documentValidityReminderService } from "../modules/documents/documentValidityReminder.service";
 import { notificationsService } from "../modules/notifications/notifications.service";
 import { NotificationType } from "../modules/notifications/notifications.types";
+import { signRequestsService } from "../modules/signRequests/signRequests.service";
 
 const MAX_ATTEMPTS = 5;
 const STALE_LOCK_MS = 5 * 60 * 1000;
@@ -58,6 +59,14 @@ export async function dispatchOutboxEvent(event: { tenant_id: number | null; eve
   }
   if (event.event_type === "SIGNED_ARTIFACT_REQUESTED") {
     await signedArtifactWorker.processSignedArtifactEvent(event);
+    return;
+  }
+
+  if (event.event_type === "SIGNING_STEP_ACTIVATED") {
+    if (event.tenant_id === null) throw new Error("SIGNING_STEP_ACTIVATED requires a tenant");
+    const payload = event.payload as { sign_request_id?: number };
+    if (!payload.sign_request_id) throw new Error("SIGNING_STEP_ACTIVATED requires a sign request");
+    await signRequestsService.dispatchRuntimeActivatedSigners(payload.sign_request_id, event.tenant_id);
     return;
   }
 

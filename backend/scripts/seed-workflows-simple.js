@@ -132,6 +132,17 @@ async function seedWorkflows() {
     // Keep the documented Hợp đồng type aligned with the verified three-step
     // contract approval workflow, rather than a stale workflow id from a
     // previous demo run.
+    const seededSteps = await prisma.workflow_steps.findMany({
+      where: { workflow_id: { in: [workflow1.id, workflow2.id, workflow3.id] } },
+      select: { id: true, step_name: true, assignee_user_id: true },
+    });
+    if (seededSteps.length !== 6 || seededSteps.some((step) => !step.assignee_user_id)) {
+      throw new Error('Demo workflow steps are missing deterministic user assignments.');
+    }
+    await prisma.workflow_step_assignments.createMany({
+      data: seededSteps.map((step) => ({ tenant_id: tenant.id, workflow_step_id: step.id, assignment_type: 'USER', user_id: step.assignee_user_id, role_label: step.step_name })),
+    });
+
     await prisma.document_types.updateMany({
       where: { tenant_id: tenant.id, code: 'HOP_DONG' },
       data: { default_workflow_id: workflow3.id, require_approval: true },
