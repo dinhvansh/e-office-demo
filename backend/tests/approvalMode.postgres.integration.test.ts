@@ -56,36 +56,6 @@ test("Workflow Runtime V2 approval PostgreSQL integration", { skip: !enabled }, 
       );
     });
 
-    await suite.test("database rejects removed non-ALL completion semantics", async () => {
-      const workflow = await prisma.workflows.create({
-        data: {
-          tenant_id: tenant.id,
-          name: `${prefix}-completion-mode`,
-          approval_mode: "sequential",
-          is_active: true,
-          created_by: owner.id,
-        },
-      });
-      try {
-        await assert.rejects(
-          () => prisma.workflow_steps.create({
-            data: {
-              workflow_id: workflow.id,
-              step_order: 1,
-              step_name: "Invalid completion",
-              approver_type: "user",
-              step_type: "APPROVAL",
-              completion_mode: "any_one",
-              due_in_days: 3,
-            },
-          }),
-          (error: unknown) => String(error).includes("workflow_steps_completion_mode_check"),
-        );
-      } finally {
-        await prisma.workflows.delete({ where: { id: workflow.id } });
-      }
-    });
-
     await suite.test("sequential approval tasks activate and complete in order", async () => {
       const workflow = await prisma.workflows.create({
         data: {
@@ -101,9 +71,7 @@ test("Workflow Runtime V2 approval PostgreSQL integration", { skip: !enabled }, 
           workflow_id: workflow.id,
           step_order: 1,
           step_name: "First approval",
-          approver_type: "user",
           step_type: "APPROVAL",
-          completion_mode: "all",
           due_in_days: 3,
         },
       });
@@ -112,9 +80,7 @@ test("Workflow Runtime V2 approval PostgreSQL integration", { skip: !enabled }, 
           workflow_id: workflow.id,
           step_order: 2,
           step_name: "Second approval",
-          approver_type: "user",
           step_type: "APPROVAL",
-          completion_mode: "all",
           due_in_days: 3,
         },
       });

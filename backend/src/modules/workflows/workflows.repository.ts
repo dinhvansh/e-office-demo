@@ -149,15 +149,23 @@ export class WorkflowsRepository {
   }
 
   async reorderSteps(workflowId: number, stepOrders: { id: number; step_order: number }[]) {
-    // Use transaction to update all steps atomically
-    return prisma.$transaction(
-      stepOrders.map(({ id, step_order }) =>
-        prisma.workflow_steps.update({
-          where: { id },
-          data: { step_order },
-        })
-      )
-    );
+    // Move the affected rows out of the unique (workflow_id, step_order) range
+    // before assigning final positions. Direct swaps can otherwise collide midway.
+    return prisma.$transaction(async (tx) => {
+      const ids = stepOrders.map(({ id }) => id);
+      await tx.workflow_steps.updateMany({
+        where: { workflow_id: workflowId, id: { in: ids } },
+        data: { step_order: { increment: 1_000_000 } },
+      });
+      for (const { id, step_order } of stepOrders) {
+        await tx.workflow_steps.update({ where: { id }, data: { step_order } });
+      }
+      return tx.workflow_steps.findMany({
+        where: { workflow_id: workflowId, id: { in: ids } },
+        include: { assignments: true },
+        orderBy: { step_order: 'asc' },
+      });
+    });
   }
 }
 

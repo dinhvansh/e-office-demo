@@ -48,6 +48,65 @@ class WorkflowsService {
     return workflowsRepository.create({ ...data, approval_mode: normalizeWorkflowApprovalMode(data.approval_mode), tenant_id: tenantId, created_by: userId, is_active: false });
   }
 
+  async cloneWorkflow(sourceWorkflowId: number, name: string, tenantId: number, userId: number) {
+    const source = await workflowsRepository.findById(sourceWorkflowId, tenantId);
+    if (!source) throw ApiError.notFound('Workflow not found', 'WORKFLOW_NOT_FOUND');
+    if (await prisma.workflows.findFirst({ where: { tenant_id: tenantId, name } })) {
+      throw ApiError.badRequest('Workflow with this name already exists', 'WORKFLOW_NAME_EXISTS');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const workflow = await tx.workflows.create({
+        data: {
+          tenant_id: tenantId,
+          name,
+          description: source.description,
+          document_type_id: source.document_type_id,
+          // A clone is a reusable definition, never a runtime instance or history copy.
+          is_template: true,
+          based_on_template: source.is_template ? source.id : source.based_on_template,
+          approval_mode: normalizeWorkflowApprovalMode(source.approval_mode),
+          created_by: userId,
+          is_active: false,
+        },
+      });
+
+      for (const sourceStep of source.steps) {
+        const step = await tx.workflow_steps.create({
+          data: {
+            workflow_id: workflow.id,
+            step_order: sourceStep.step_order,
+            step_name: sourceStep.step_name,
+            description: sourceStep.description,
+            due_in_days: sourceStep.due_in_days,
+            is_required: sourceStep.is_required,
+            conditions: sourceStep.conditions ?? undefined,
+            step_type: sourceStep.step_type,
+          },
+        });
+        if (sourceStep.assignments.length) {
+          await tx.workflow_step_assignments.createMany({
+            data: sourceStep.assignments.map((assignment) => ({
+              tenant_id: tenantId,
+              workflow_step_id: step.id,
+              assignment_type: assignment.assignment_type,
+              user_id: assignment.user_id,
+              department_id: assignment.department_id,
+              position_id: assignment.position_id,
+              role_label: assignment.role_label,
+              quantity: assignment.quantity,
+            })),
+          });
+        }
+      }
+
+      return tx.workflows.findUniqueOrThrow({
+        where: { id: workflow.id },
+        include: { document_type: true, steps: { include: { assignments: true }, orderBy: { step_order: 'asc' } } },
+      });
+    });
+  }
+
   async updateWorkflow(id: number, data: { name?: string; description?: string; document_type_id?: number; is_active?: boolean; approval_mode?: WorkflowApprovalMode }, tenantId: number) {
     const workflow = await this.getWorkflow(id, tenantId);
     if (data.is_active) {

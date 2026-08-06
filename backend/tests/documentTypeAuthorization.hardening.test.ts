@@ -48,7 +48,7 @@ test('Manager RBAC role is removed without deleting organizational manager conce
   assert.doesNotMatch(tenantService, /name:\s*['"]Manager['"]/);
   assert.doesNotMatch(seed, /name:\s*['"]Manager['"]/);
   assert.match(schema, /manager_id\s+Int\?/);
-  assert.match(schema, /approver_type\s+String\s+\/\/ 'user', 'role', 'department', 'manager'/);
+  assert.match(schema, /assignment_type\s+WorkflowAssignmentType/);
   assert.match(migration, /INSERT INTO "user_roles"/);
   assert.match(migration, /"assignee_type" = 'direct_manager'/);
   assert.match(migration, /DELETE FROM "document_permissions"/);

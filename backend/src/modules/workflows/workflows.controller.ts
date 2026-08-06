@@ -12,6 +12,10 @@ const createWorkflowSchema = z.object({
   approval_mode: z.literal('sequential').optional(),
 });
 
+const cloneWorkflowSchema = z.object({
+  name: z.string().min(1),
+});
+
 const updateWorkflowSchema = z.object({
   name: z.string().min(1).optional(),
   description: z.string().optional(),
@@ -87,6 +91,13 @@ export class WorkflowsController {
       req.auth!.tenantId,
       req.auth!.userId
     );
+    res.status(201).json(ok({ workflow }));
+  };
+
+  clone = async (req: Request, res: Response): Promise<void> => {
+    const id = idSchema.parse(req.params.id);
+    const body = cloneWorkflowSchema.parse(req.body);
+    const workflow = await workflowsService.cloneWorkflow(id, body.name, req.auth!.tenantId, req.auth!.userId);
     res.status(201).json(ok({ workflow }));
   };
 

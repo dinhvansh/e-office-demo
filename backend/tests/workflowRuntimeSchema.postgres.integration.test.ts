@@ -23,10 +23,10 @@ async function createFixture() {
   const workflowA = await prisma.workflows.create({ data: { tenant_id: tenantA.id, name: `${prefix}-a` } });
   const workflowB = await prisma.workflows.create({ data: { tenant_id: tenantB.id, name: `${prefix}-b` } });
   const templateStepA = await prisma.workflow_steps.create({
-    data: { workflow_id: workflowA.id, step_order: 1, step_name: "Template A", approver_type: "user", step_type: "APPROVAL" },
+    data: { workflow_id: workflowA.id, step_order: 1, step_name: "Template A", step_type: "APPROVAL" },
   });
   const templateStepB = await prisma.workflow_steps.create({
-    data: { workflow_id: workflowB.id, step_order: 1, step_name: "Template B", approver_type: "user", step_type: "APPROVAL" },
+    data: { workflow_id: workflowB.id, step_order: 1, step_name: "Template B", step_type: "APPROVAL" },
   });
   const instanceA = await prisma.workflow_instances.create({
     data: {

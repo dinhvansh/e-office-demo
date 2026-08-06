@@ -33,6 +33,12 @@ router.post(
   asyncHandler(workflowsController.create)
 );
 
+router.post(
+  '/:id/clone',
+  requirePermission('workflows', 'create'),
+  asyncHandler(workflowsController.clone)
+);
+
 router.put(
   '/:id',
   requirePermission('workflows', 'update'),

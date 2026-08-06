@@ -17,8 +17,8 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
   await prisma.documents.update({ where: { id: document.id }, data: { sign_request_id: signRequest.id } });
   const workflow = await prisma.workflows.create({ data: { tenant_id: tenant.id, name: prefix, approval_mode: "sequential", is_active: true, created_by: owner.id } });
   const steps = await prisma.workflow_steps.createMany({ data: [
-    { workflow_id: workflow.id, step_order: 1, step_name: "Approve", approver_type: "user", approver_id: approver.id, assignee_type: "specific_user", assignee_user_id: approver.id, participant_role: "approver", step_type: "APPROVAL", due_in_days: 2 },
-    { workflow_id: workflow.id, step_order: 2, step_name: "Sign", approver_type: "user", approver_id: owner.id, assignee_type: "specific_user", assignee_user_id: owner.id, participant_role: "signer", signature_method: "electronic", step_type: "INTERNAL_ELECTRONIC_SIGN", due_in_days: 2 },
+    { workflow_id: workflow.id, step_order: 1, step_name: "Approve", step_type: "APPROVAL", due_in_days: 2 },
+    { workflow_id: workflow.id, step_order: 2, step_name: "Sign", step_type: "INTERNAL_ELECTRONIC_SIGN", due_in_days: 2 },
   ] });
   assert.equal(steps.count, 2);
   const createdSteps = await prisma.workflow_steps.findMany({ where: { workflow_id: workflow.id }, orderBy: { step_order: "asc" } });

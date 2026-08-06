@@ -91,6 +91,8 @@ export default function WorkflowsPage() {
   // Workflow dialog
   const [isWorkflowDialogOpen, setIsWorkflowDialogOpen] = useState(false);
   const [isCreateChoiceOpen, setIsCreateChoiceOpen] = useState(false);
+  const [createSourceMode, setCreateSourceMode] = useState<'template' | 'clone' | null>(null);
+  const [createSourceSearch, setCreateSourceSearch] = useState('');
   const [editingWorkflow, setEditingWorkflow] = useState<WorkflowData | null>(null);
   const [workflowFormData, setWorkflowFormData] = useState<WorkflowFormData>(DEFAULT_WORKFLOW_FORM_DATA);
   const [previewWorkflow, setPreviewWorkflow] = useState<WorkflowData | null>(null);
@@ -113,7 +115,7 @@ export default function WorkflowsPage() {
   });
 
   // Fetch workflows
-  const { data: workflows, isLoading } = useQuery({
+  const { data: workflows, isLoading, isError: isWorkflowListError, refetch: refetchWorkflows } = useQuery({
     queryKey: ['workflows'],
     queryFn: async () => {
       const data = await fetchJson<{ workflows: WorkflowData[] }>('/workflows');
@@ -327,6 +329,24 @@ export default function WorkflowsPage() {
       router.push(`/workflows/${workflowId}/configure`);
     } catch (error: any) { toast.error(error?.message || 'Không thể tạo bản nháp quy trình'); }
   };
+  const cloneWorkflowMutation = useMutation({
+    mutationFn: async (source: WorkflowData) => {
+      const suffix = createSourceMode === 'template' ? 'từ mẫu' : 'bản sao';
+      const name = `${source.name} (${suffix}) ${new Date().toLocaleString('sv-SE').replace(/[-: ]/g, '').slice(0, 14)}`;
+      return fetchJson(`/workflows/${source.id}/clone`, { method: 'POST', body: JSON.stringify({ name }) });
+    },
+    onSuccess: (result: any) => {
+      const workflowId = result?.workflow?.id || result?.id;
+      if (!workflowId) {
+        toast.error('Không nhận được mã quy trình mới');
+        return;
+      }
+      setCreateSourceMode(null);
+      setIsCreateChoiceOpen(false);
+      router.push(`/workflows/${workflowId}/configure`);
+    },
+    onError: (error: any) => toast.error(error?.message || 'Không thể tạo bản nháp từ quy trình nguồn'),
+  });
   const handleCreateWorkflow = () => setIsCreateChoiceOpen(true);
 
   const handleEditWorkflow = (workflow: WorkflowData) => {
@@ -523,12 +543,36 @@ export default function WorkflowsPage() {
       <Dialog open={isCreateChoiceOpen} onOpenChange={setIsCreateChoiceOpen}>
         <DialogContent className="max-w-[920px] overflow-hidden rounded-2xl p-0">
           <DialogHeader className="border-b px-7 py-6"><DialogTitle className="text-2xl">Tạo quy trình mới</DialogTitle><p className="pt-1 text-base text-slate-500">Chọn cách bắt đầu phù hợp với nhu cầu của bạn.</p></DialogHeader>
-          <div className="grid gap-4 p-7 md:grid-cols-3">
+          <div className="grid gap-4 p-7 md:grid-cols-3" onClickCapture={(event) => {
+            const sourceCard = (event.target as HTMLElement).closest('button');
+            if (!sourceCard) return;
+            const cardIndex = Array.from(event.currentTarget.children).indexOf(sourceCard);
+            if (cardIndex === 1 || cardIndex === 2) {
+              event.preventDefault();
+              event.stopPropagation();
+              setCreateSourceMode(cardIndex === 1 ? 'template' : 'clone');
+              setIsCreateChoiceOpen(false);
+            }
+          }}>
             <button type="button" onClick={() => { setIsCreateChoiceOpen(false); void createDraftWorkflow(); }} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-blue-300 hover:bg-blue-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-blue-200 bg-blue-50 text-blue-600"><Plus className="h-6 w-6"/></span><b className="block text-lg">Tạo từ đầu</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Tự thiết lập từng bước phê duyệt</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
             <button type="button" onClick={() => toast.info('Mẫu quy trình sẽ được bổ sung sau khi chọn mẫu Runtime V2 được phê duyệt.')} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-violet-300 hover:bg-violet-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-violet-600"><FileText className="h-6 w-6"/></span><b className="block text-lg">Dùng mẫu có sẵn</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Chọn quy trình mẫu và tùy chỉnh</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
             <button type="button" onClick={() => toast.info('Chọn quy trình nguồn từ menu Nhân bản trong drawer chi tiết.')} className="group rounded-xl border border-slate-200 p-5 text-left transition hover:border-emerald-300 hover:bg-emerald-50/40"><span className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600"><Copy className="h-6 w-6"/></span><b className="block text-lg">Nhân bản quy trình</b><span className="mt-2 block min-h-12 text-sm leading-6 text-slate-500">Sao chép từ flow đang sử dụng</span><span className="mt-5 inline-flex items-center text-sm font-semibold text-blue-600">Chọn <ChevronRight className="ml-1 h-4 w-4"/></span></button>
           </div>
           <DialogFooter className="border-t bg-white px-7 py-5"><Button variant="outline" onClick={() => setIsCreateChoiceOpen(false)}>Đóng</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(createSourceMode)} onOpenChange={(open) => { if (!open) { setCreateSourceMode(null); setCreateSourceSearch(''); } }}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{createSourceMode === 'template' ? 'Chọn mẫu quy trình' : 'Chọn quy trình để nhân bản'}</DialogTitle>
+            <p className="text-sm text-slate-500">Bản mới là bản nháp riêng; runtime, tác vụ và lịch sử không được sao chép.</p>
+          </DialogHeader>
+          <Input aria-label="Tìm quy trình nguồn" placeholder="Tìm theo tên hoặc mô tả..." value={createSourceSearch} onChange={(event) => setCreateSourceSearch(event.target.value)} />
+          <div className="max-h-[55vh] space-y-2 overflow-y-auto">
+            {(workflows || []).filter((workflow) => `${workflow.name} ${workflow.description || ''}`.toLowerCase().includes(createSourceSearch.trim().toLowerCase())).length ? (workflows || []).filter((workflow) => `${workflow.name} ${workflow.description || ''}`.toLowerCase().includes(createSourceSearch.trim().toLowerCase())).map((workflow) => <button key={workflow.id} type="button" disabled={cloneWorkflowMutation.isPending} onClick={() => cloneWorkflowMutation.mutate(workflow)} className="flex w-full items-center justify-between rounded-lg border p-4 text-left hover:border-blue-300 hover:bg-blue-50 disabled:opacity-60"><span className="min-w-0"><b className="block truncate">{workflow.name}</b><span className="text-sm text-slate-500">{workflow.steps.length} bước · {getWorkflowDisplayStatus(workflow).label}</span><span className="mt-1 block truncate text-xs text-slate-400">{workflow.steps.slice(0, 3).map((step) => WORKFLOW_STEP_UX[step.step_type].shortLabel).join(' → ') || 'Chưa có bước'}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button>) : <p className="py-8 text-center text-sm text-slate-500">Không tìm thấy quy trình nguồn.</p>}
+          </div>
+          <DialogFooter><Button variant="outline" onClick={() => { setCreateSourceMode(null); setCreateSourceSearch(''); }}>Quay lại</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -599,8 +643,12 @@ export default function WorkflowsPage() {
         </div>
       )}
 
+      {!isLoading && isWorkflowListError && (
+        <Card><CardContent className="flex flex-col items-center gap-3 py-12 text-center"><AlertTriangle className="h-8 w-8 text-amber-600" /><p className="font-medium">Không thể tải danh sách quy trình.</p><Button variant="outline" onClick={() => void refetchWorkflows()}>Thử lại</Button></CardContent></Card>
+      )}
+
       {/* Empty State */}
-      {!isLoading && filteredWorkflows.length === 0 && (
+      {!isLoading && !isWorkflowListError && filteredWorkflows.length === 0 && (
         <Card>
           <CardContent className="p-12">
             <EmptyState
@@ -617,7 +665,7 @@ export default function WorkflowsPage() {
       )}
 
       {/* Workflow List */}
-      {!isLoading && filteredWorkflows.length > 0 && (
+      {!isLoading && !isWorkflowListError && filteredWorkflows.length > 0 && (
         <Card className="overflow-hidden">
           <CardContent className="p-0">
             <div className="hidden overflow-x-auto md:block">

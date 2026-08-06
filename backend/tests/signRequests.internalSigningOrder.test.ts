@@ -8,6 +8,7 @@ import { signRequestsService } from "../src/modules/signRequests/signRequests.se
 const originals = {
   getSignRequest: signRequestsService.getSignRequest,
   signerFindFirst: prisma.signers.findFirst,
+  signerFindMany: prisma.signers.findMany,
   userFindUnique: prisma.users.findUnique,
   findBySignRequest: signersRepository.findBySignRequest,
 };
@@ -19,6 +20,7 @@ function replace(target: object, key: string, value: unknown) {
 afterEach(() => {
   replace(signRequestsService, "getSignRequest", originals.getSignRequest);
   replace(prisma.signers, "findFirst", originals.signerFindFirst);
+  replace(prisma.signers, "findMany", originals.signerFindMany);
   replace(prisma.users, "findUnique", originals.userFindUnique);
   replace(signersRepository, "findBySignRequest", originals.findBySignRequest);
 });
@@ -33,6 +35,14 @@ test("an internal order-two signer gets 409 SIGNING_ORDER_VIOLATION before order
     status: "pending",
     name: "Second signer",
   }));
+  replace(prisma.signers, "findMany", async () => [{
+    id: 20,
+    sign_request_id: 10,
+    user_id: 2,
+    signing_order: 2,
+    status: "pending",
+    name: "Second signer",
+  }]);
   replace(signersRepository, "findBySignRequest", async () => [
     { id: 11, signing_order: 1, status: "pending", name: "First signer" },
     { id: 20, signing_order: 2, status: "pending", name: "Second signer" },

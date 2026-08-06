@@ -70,16 +70,11 @@ async function createTenantFixture(label: string) {
         create: {
           step_order: 1,
           step_name: "Approval",
-          approver_type: "user",
-          approver_id: approver.id,
-          assignee_type: "specific_user",
-          assignee_user_id: approver.id,
-          participant_role: "approver",
           step_type: "APPROVAL",
         },
       },
     },
-    include: { steps: true },
+    include: { steps: { include: { assignments: true } } },
   });
   return { prefix, tenant, admin, approver, workflow, step: workflow.steps[0] };
 }

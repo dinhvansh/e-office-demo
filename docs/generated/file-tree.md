@@ -406,7 +406,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/seed-positions.js`
 - `backend/scripts/seed-rbac.js`
 - `backend/scripts/seed-workflows-simple.js`
-- `backend/scripts/seed-workflows.js`
 - `backend/scripts/seed.js`
 - `backend/scripts/set-document-completed.js`
 - `backend/scripts/set-hopdong-flexible.js`
@@ -926,6 +925,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `docs/ux/UI-UX-AUDIT.md`
 - `docs/ux/UI-UX-BACKLOG.md`
 - `docs/ux/UI-UX-FINAL-REVIEW.md`
+- `docs/ux/workflow-studio-upgrade-plan.md`
 - `docs/VPS-DEPLOYMENT-GUIDE.md`
 - `docs/VPS-MULTI-TENANT-SETUP.md`
 - `docs/WEBHOOK-API-TOKEN-GUIDE.md`

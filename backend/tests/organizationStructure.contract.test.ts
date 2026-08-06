@@ -92,9 +92,9 @@ test('organization screen supports safe department transfer and account deactiva
 test('delete guards preserve departments and positions referenced by workflow or permissions', () => {
   const departments = read('src/modules/departments/departments.service.ts');
   const positions = read('src/modules/positions/positions.service.ts');
-  assert.match(departments, /workflow_steps\.count/);
+  assert.match(departments, /workflow_step_assignments\.count/);
   assert.match(departments, /document_permissions\.count/);
   assert.match(departments, /DEPARTMENT_IN_USE/);
-  assert.match(positions, /workflow_steps\.count/);
+  assert.match(positions, /workflow_step_assignments\.count/);
   assert.match(positions, /document_permissions\.count/);
 });
