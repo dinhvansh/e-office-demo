@@ -67,7 +67,7 @@ class SignRequestQueriesService {
   private async getWorkflowSnapshotForDocument(documentId: number, tenantId: number) {
     const workflow = await prisma.workflows.findFirst({
       where: { tenant_id: tenantId, created_for_doc: documentId, is_active: true },
-      include: { steps: { orderBy: { step_order: "asc" } } },
+      include: { steps: { orderBy: { step_order: "asc" }, include: { assignments: true } } },
       orderBy: { id: "desc" },
     });
     if (!workflow) return null;
@@ -77,9 +77,8 @@ class SignRequestQueriesService {
       steps: workflow.steps.map((step) => ({
         id: step.id,
         step_name: step.step_name,
-        approver_type: step.approver_type,
-        approver_id: step.approver_id,
-        participant_role: step.participant_role || "approver",
+        step_type: step.step_type,
+        assignments: step.assignments,
         due_in_days: step.due_in_days,
         order: step.step_order,
       })),

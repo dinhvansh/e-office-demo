@@ -13,9 +13,7 @@ async function seedWorkflows() {
     }
     console.log('✅ Using tenant:', tenant.name);
 
-    // The demo workflow must use the same normalized assignment model as the
-    // workflow editor. Legacy approver_type-only rows cannot show a resolved
-    // actor in the current UI and can create unusable approval tasks.
+    // Runtime V2 templates persist actor selection in workflow_step_assignments.
     const [manager, legal, admin] = await Promise.all([
       prisma.users.findFirst({ where: { tenant_id: tenant.id, email: 'manager@acme.local' } }),
       prisma.users.findFirst({ where: { tenant_id: tenant.id, email: 'legal@acme.local' } }),
@@ -30,12 +28,6 @@ async function seedWorkflows() {
       workflow_id: workflowId,
       step_order: stepOrder,
       step_name: stepName,
-      approver_type: 'user',
-      approver_id: userId,
-      assignee_type: 'specific_user',
-      assignee_user_id: userId,
-      completion_mode: 'all',
-      participant_role: 'approver',
       step_type: 'APPROVAL',
     });
 
@@ -134,13 +126,19 @@ async function seedWorkflows() {
     // previous demo run.
     const seededSteps = await prisma.workflow_steps.findMany({
       where: { workflow_id: { in: [workflow1.id, workflow2.id, workflow3.id] } },
-      select: { id: true, step_name: true, assignee_user_id: true },
+      select: { id: true, workflow_id: true, step_order: true, step_name: true },
+      orderBy: [{ workflow_id: 'asc' }, { step_order: 'asc' }],
     });
-    if (seededSteps.length !== 6 || seededSteps.some((step) => !step.assignee_user_id)) {
+    if (seededSteps.length !== 6) {
       throw new Error('Demo workflow steps are missing deterministic user assignments.');
     }
+    const assigneeByWorkflowOrder = new Map([
+      [`${workflow1.id}:1`, manager.id],
+      [`${workflow2.id}:1`, manager.id], [`${workflow2.id}:2`, admin.id],
+      [`${workflow3.id}:1`, manager.id], [`${workflow3.id}:2`, legal.id], [`${workflow3.id}:3`, admin.id],
+    ]);
     await prisma.workflow_step_assignments.createMany({
-      data: seededSteps.map((step) => ({ tenant_id: tenant.id, workflow_step_id: step.id, assignment_type: 'USER', user_id: step.assignee_user_id, role_label: step.step_name })),
+      data: seededSteps.map((step) => ({ tenant_id: tenant.id, workflow_step_id: step.id, assignment_type: 'USER', user_id: assigneeByWorkflowOrder.get(`${step.workflow_id}:${step.step_order}`), role_label: step.step_name })),
     });
 
     await prisma.document_types.updateMany({

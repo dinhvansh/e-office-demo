@@ -91,15 +91,16 @@ export class SignRequestFieldsService {
         include: {
           steps: {
             orderBy: { step_order: 'asc' },
+            include: { assignments: true },
           },
         },
         orderBy: { id: 'desc' },
       });
 
       if (workflow) {
-        const userIds = workflow.steps
-          .filter((step) => step.approver_type === 'user' && !!step.approver_id)
-          .map((step) => step.approver_id as number);
+        const userIds = workflow.steps.flatMap((step) =>
+          step.assignments.map((assignment) => assignment.user_id).filter((id): id is number => id !== null),
+        );
 
         const users = userIds.length
           ? await prisma.users.findMany({
@@ -124,23 +125,23 @@ export class SignRequestFieldsService {
         );
 
         participants = workflow.steps.map((step) => {
-          const resolvedUser =
-            step.approver_type === 'user' && step.approver_id ? userMap.get(step.approver_id) : null;
+          const userId = step.assignments.find((assignment) => assignment.assignment_type === 'USER')?.user_id;
+          const resolvedUser = userId ? userMap.get(userId) : null;
           const email = resolvedUser?.email || null;
           const signer =
-            step.participant_role === 'signer'
+            step.step_type !== 'APPROVAL'
               ? signerMap.get(`${resolvedUser?.id || ''}:${(email || '').toLowerCase()}`) ||
                 (signRequest.signers || []).find((item) => item.email && email && item.email.toLowerCase() === email.toLowerCase())
               : undefined;
 
           return {
             key: `workflow-step-${step.id}`,
-            kind: step.participant_role === 'signer' ? 'signer' : 'approver',
+            kind: step.step_type === 'APPROVAL' ? 'approver' : 'signer',
             name:
               resolvedUser?.full_name ||
               resolvedUser?.email ||
               step.step_name ||
-              this.getApproverTypeLabel(step.approver_type),
+              step.assignments[0]?.role_label || 'Participant',
             email,
             order: step.step_order,
             signer_id: signer?.id,

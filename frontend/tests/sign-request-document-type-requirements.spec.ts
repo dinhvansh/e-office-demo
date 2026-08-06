@@ -26,8 +26,8 @@ test("create sign request hides unsupported types and blocks digital signing wit
         id: 30,
         is_active: true,
         steps: [
-          { id: 1, step_name: "Phê duyệt", participant_role: "approver", approver_id: 10 },
-          { id: 2, step_name: "Ký nội bộ", participant_role: "signer", approver_id: 11 },
+          { id: 1, step_name: "Phê duyệt", step_type: "APPROVAL", assignments: [{ assignment_type: "USER", user_id: 10 }] },
+          { id: 2, step_name: "Ký nội bộ", step_type: "INTERNAL_ELECTRONIC_SIGN", assignments: [{ assignment_type: "USER", user_id: 11 }] },
         ],
       }] }) });
     }

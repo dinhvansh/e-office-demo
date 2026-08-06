@@ -47,10 +47,11 @@ const draftConfigSchema = z.object({
     .array(
       z.object({
         step_name: z.string().min(1),
-        approver_type: z.string().optional(),
-        approver_id: z.number().int().positive().nullable().optional(),
-        participant_role: z.enum(['approver', 'signer']).optional(),
-        signature_method: z.enum(['electronic', 'usb_token']).optional(),
+        step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']),
+        assignments: z.array(z.object({
+          assignment_type: z.literal('USER'),
+          user_id: z.number().int().positive(),
+        })).min(1),
         due_in_days: z.number().int().min(1).max(365).optional(),
         order: z.number().int().min(1).optional(),
       })
@@ -373,29 +374,7 @@ export class SignRequestsController {
       id,
       req.auth!.tenantId,
       req.auth!.userId,
-      body as {
-        signers: Array<{
-          id?: number | null;
-          email: string;
-          name: string;
-          role?: string;
-          external_org_id?: number | null;
-        }>;
-        internal_signers?: Array<{
-          user_id: number;
-          signing_order?: number;
-          role?: 'signer';
-        }>;
-        workflow_steps?: Array<{
-          step_name: string;
-          approver_type?: string;
-          approver_id?: number | null;
-          participant_role?: 'approver' | 'signer';
-          signature_method?: 'electronic' | 'usb_token';
-          due_in_days?: number;
-          order?: number;
-        }> | null;
-      }
+      body as unknown as Parameters<typeof signRequestsService.updateDraftConfig>[3]
     );
     res.json(ok({ sign_request: signRequest }));
   };

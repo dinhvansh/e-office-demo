@@ -119,7 +119,8 @@ async function preparePreview(page: Page, approvalMode: unknown) {
   const steps = [1, 2, 3].map((id) => ({
     id,
     step_name: `Bước ${id}`,
-    approver_type: 'user',
+    step_type: 'APPROVAL',
+    assignments: [{ assignment_type: 'USER', user_id: id }],
     approver_name: `Người duyệt ${id}`,
     approver_email: `approver${id}@example.test`,
     due_in_days: 2,

@@ -1,7 +1,6 @@
 import { prisma } from '../../config/prisma';
 import type { Prisma } from '@prisma/client';
 import type { WorkflowApprovalMode } from './workflowApprovalMode';
-import { requireWorkflowStepType } from './workflowStepType';
 import type { WorkflowStepType } from '@prisma/client';
 
 export class WorkflowsRepository {
@@ -115,17 +114,7 @@ export class WorkflowsRepository {
     workflow_id: number;
     step_order: number;
     step_name: string;
-    approver_type: string;
-    approver_id?: number;
-    assignee_type?: string | null;
-    assignee_user_id?: number | null;
-    assignee_department_id?: number | null;
-    assignee_position_id?: number | null;
-    completion_mode?: string;
-    min_required?: number | null;
-    participant_role?: string;
-    signature_method?: string;
-    step_type?: WorkflowStepType | null;
+    step_type: WorkflowStepType;
     due_in_days?: number;
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;
@@ -133,7 +122,6 @@ export class WorkflowsRepository {
     return prisma.workflow_steps.create({
       data: {
         ...data,
-        step_type: data.step_type ?? requireWorkflowStepType(data),
       },
     });
   }
@@ -141,16 +129,6 @@ export class WorkflowsRepository {
   async updateStep(stepId: number, data: {
     step_order?: number;
     step_name?: string;
-    approver_type?: string;
-    approver_id?: number;
-    assignee_type?: string | null;
-    assignee_user_id?: number | null;
-    assignee_department_id?: number | null;
-    assignee_position_id?: number | null;
-    completion_mode?: string;
-    min_required?: number | null;
-    participant_role?: string;
-    signature_method?: string;
     step_type?: WorkflowStepType | null;
     due_in_days?: number;
     is_required?: boolean;
@@ -160,7 +138,6 @@ export class WorkflowsRepository {
       where: { id: stepId },
       data: {
         ...data,
-        ...(data.step_type !== undefined ? { step_type: data.step_type } : {}),
       },
     });
   }

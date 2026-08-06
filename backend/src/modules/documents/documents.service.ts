@@ -26,7 +26,7 @@ import { documentLifecycleService } from "./documentLifecycle.service";
 import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 import { notificationsService } from "../notifications/notifications.service";
 import { NotificationType } from "../notifications/notifications.types";
-import { persistenceFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
+import { requireWorkflowStepType } from "../workflows/workflowStepType";
 
 export interface CreateDocumentInput {
   fileName: string;
@@ -672,14 +672,11 @@ class DocumentsService {
   }
 
   async createDocument(input: CreateDocumentInput & {
-    adhocSteps?: Array<{ approver_user_id: number; due_in_days: number }>;
+    adhocSteps?: Array<{ assignments: Array<{ assignment_type: "USER" | "MANAGER" | "DEPARTMENT" | "POSITION" | "EXTERNAL_PLACEHOLDER"; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>; due_in_days: number }>;
     customizedSteps?: Array<{
       step_name?: string;
-      approver_type: string;
-      approver_id: number;
-      step_type?: WorkflowStepType;
-      participant_role?: string; // ✅ Add participant_role
-      signature_method?: "electronic" | "usb_token";
+      step_type: WorkflowStepType;
+      assignments: Array<{ assignment_type: "USER" | "MANAGER" | "DEPARTMENT" | "POSITION" | "EXTERNAL_PLACEHOLDER"; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>;
       due_in_days: number;
       order?: number; // ✅ Add order field
     }>;
@@ -1212,7 +1209,7 @@ class DocumentsService {
    * Create ad-hoc workflow from user-provided steps
    */
   async createAdhocWorkflow(
-    steps: Array<{ approver_user_id: number; due_in_days: number }>,
+    steps: Array<{ assignments: Array<{ assignment_type: "USER" | "MANAGER" | "DEPARTMENT" | "POSITION" | "EXTERNAL_PLACEHOLDER"; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>; due_in_days: number }>,
     documentId: number,
     tenantId: number,
     userId: number
@@ -1228,16 +1225,8 @@ class DocumentsService {
 
     // Validate approvers exist and belong to tenant
     for (const step of steps) {
-      const user = await prisma.users.findFirst({
-        where: {
-          id: step.approver_user_id,
-          tenant_id: tenantId,
-        },
-      });
-
-      if (!user) {
-        throw ApiError.badRequest('Người phê duyệt không hợp lệ', 'INVALID_APPROVER');
-      }
+      const userId = step.assignments.find((assignment) => assignment.assignment_type === 'USER')?.user_id;
+      if (!userId || !await prisma.users.findFirst({ where: { id: userId, tenant_id: tenantId, status: 'active' } })) throw ApiError.badRequest('Người phê duyệt không hợp lệ', 'INVALID_APPROVER');
 
       if (step.due_in_days < 1 || step.due_in_days > 365) {
         throw ApiError.badRequest('Thời hạn phải từ 1-365 ngày', 'INVALID_DUE_DAYS');
@@ -1259,21 +1248,17 @@ class DocumentsService {
 
     // Create workflow steps
     for (let i = 0; i < steps.length; i++) {
-      await prisma.workflow_steps.create({
+      const createdStep = await prisma.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: i + 1,
           step_name: `Bước ${i + 1}`,
-          approver_type: 'user',
-          approver_id: steps[i].approver_user_id,
-          assignee_type: 'specific_user',
-          assignee_user_id: steps[i].approver_user_id,
           step_type: "APPROVAL",
-          completion_mode: 'all',
           due_in_days: steps[i].due_in_days,
           is_required: true,
         },
       });
+      await prisma.workflow_step_assignments.createMany({ data: steps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
 
     return workflow;
@@ -1286,11 +1271,8 @@ class DocumentsService {
     templateId: number,
     customSteps: Array<{
       step_name?: string;
-      approver_type: string;
-      approver_id: number;
-      step_type?: WorkflowStepType;
-      signature_method?: "electronic" | "usb_token";
-      participant_role?: string; // ✅ Add participant_role
+      step_type: WorkflowStepType;
+      assignments: Array<{ assignment_type: "USER" | "MANAGER" | "DEPARTMENT" | "POSITION" | "EXTERNAL_PLACEHOLDER"; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>;
       due_in_days: number;
       order?: number; // ✅ Add order field
     }>,
@@ -1333,22 +1315,18 @@ class DocumentsService {
 
     // Create custom steps
     for (let i = 0; i < customSteps.length; i++) {
-      const stepType = customSteps[i].step_type ?? requireWorkflowStepType(customSteps[i]);
-        const legacy = persistenceFieldsForStepType(stepType);
-      await prisma.workflow_steps.create({
+      const stepType = requireWorkflowStepType(customSteps[i]);
+      const createdStep = await prisma.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: customSteps[i].order || (i + 1), // ✅ Use custom order if provided
           step_name: customSteps[i].step_name || `Bước ${i + 1}`,
-          approver_type: customSteps[i].approver_type,
-          approver_id: customSteps[i].approver_id,
-          participant_role: legacy.participant_role,
-          signature_method: legacy.signature_method,
           step_type: stepType,
           due_in_days: customSteps[i].due_in_days,
           is_required: true,
         },
       });
+      await prisma.workflow_step_assignments.createMany({ data: customSteps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
 
     // ✅ Reload workflow with steps to return complete object
@@ -1356,7 +1334,7 @@ class DocumentsService {
       where: { id: workflow.id },
       include: {
         steps: {
-          orderBy: { step_order: 'asc' }
+          orderBy: { step_order: 'asc' }, include: { assignments: true }
         }
       }
     });
@@ -1378,7 +1356,7 @@ class DocumentsService {
       },
       include: {
         steps: {
-          orderBy: { step_order: 'asc' }
+          orderBy: { step_order: 'asc' }, include: { assignments: true }
         }
       }
     });
@@ -1403,27 +1381,18 @@ class DocumentsService {
     });
 
     for (const step of template.steps) {
-      await prisma.workflow_steps.create({
+      const createdStep = await prisma.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: step.step_order,
           step_name: step.step_name,
-          approver_type: step.approver_type,
-          approver_id: step.approver_id,
-          assignee_type: step.assignee_type,
-          assignee_user_id: step.assignee_user_id,
-          assignee_department_id: step.assignee_department_id,
-          assignee_position_id: step.assignee_position_id,
-          completion_mode: step.completion_mode,
-          min_required: step.min_required,
-          participant_role: step.participant_role,
-          step_type: step.step_type ?? requireWorkflowStepType(step),
+          step_type: step.step_type,
           due_in_days: step.due_in_days,
           is_required: step.is_required,
-          is_parallel: step.is_parallel,
           conditions: step.conditions as Prisma.InputJsonValue,
         }
       });
+      if (step.assignments.length) await prisma.workflow_step_assignments.createMany({ data: step.assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: assignment.assignment_type, user_id: assignment.user_id, department_id: assignment.department_id, position_id: assignment.position_id, role_label: assignment.role_label, quantity: assignment.quantity })) });
     }
 
     return prisma.workflows.findUnique({

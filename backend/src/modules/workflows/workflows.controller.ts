@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import { ok } from '../../core/utils/response';
 import { workflowsService } from './workflows.service';
-import { workflowAssigneeTypes, workflowCompletionModes } from './workflowStepAssignment';
+import { workflowAssignmentTypes } from './workflowStepAssignment';
 import { type WorkflowApprovalMode } from './workflowApprovalMode';
 
 const createWorkflowSchema = z.object({
@@ -22,20 +22,15 @@ const updateWorkflowSchema = z.object({
 
 const createStepSchema = z.object({
   step_name: z.string().min(1),
-  step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
-  approver_type: z.enum(['user', 'role', 'department', 'manager', 'position']).optional(),
-  approver_id: z.coerce.number().int().positive().optional(),
-  approver_user_id: z.coerce.number().int().positive().optional(),
-  approver_role_id: z.coerce.number().int().positive().optional(),
-  approver_department_id: z.coerce.number().int().positive().optional(),
-  assignee_type: z.enum(workflowAssigneeTypes).optional(),
-  assignee_user_id: z.coerce.number().int().positive().optional(),
-  assignee_department_id: z.coerce.number().int().positive().optional(),
-  assignee_position_id: z.coerce.number().int().positive().optional(),
-  completion_mode: z.literal('all').optional(),
-  min_required: z.coerce.number().int().positive().optional(),
-  participant_role: z.enum(['approver', 'signer']).optional().default('approver'),
-  signature_method: z.enum(['electronic', 'usb_token']).optional().default('electronic'),
+  step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']),
+  assignments: z.array(z.object({
+    assignment_type: z.enum(workflowAssignmentTypes),
+    user_id: z.coerce.number().int().positive().nullable().optional(),
+    department_id: z.coerce.number().int().positive().nullable().optional(),
+    position_id: z.coerce.number().int().positive().nullable().optional(),
+    role_label: z.string().min(1).nullable().optional(),
+    quantity: z.coerce.number().int().positive().nullable().optional(),
+  })).min(1).optional(),
   due_in_days: z.coerce.number().int().positive().optional(),
   is_required: z.boolean().optional(),
   conditions: z.any().optional(),
@@ -44,19 +39,14 @@ const createStepSchema = z.object({
 const updateStepSchema = z.object({
   step_name: z.string().min(1).optional(),
   step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
-  approver_type: z.enum(['user', 'role', 'department', 'manager', 'position']).optional(),
-  approver_id: z.coerce.number().int().positive().optional(),
-  approver_user_id: z.coerce.number().int().positive().optional(),
-  approver_role_id: z.coerce.number().int().positive().optional(),
-  approver_department_id: z.coerce.number().int().positive().optional(),
-  assignee_type: z.enum(workflowAssigneeTypes).optional(),
-  assignee_user_id: z.coerce.number().int().positive().optional(),
-  assignee_department_id: z.coerce.number().int().positive().optional(),
-  assignee_position_id: z.coerce.number().int().positive().optional(),
-  completion_mode: z.literal('all').optional(),
-  min_required: z.coerce.number().int().positive().optional(),
-  participant_role: z.enum(['approver', 'signer']).optional(),
-  signature_method: z.enum(['electronic', 'usb_token']).optional(),
+  assignments: z.array(z.object({
+    assignment_type: z.enum(workflowAssignmentTypes),
+    user_id: z.coerce.number().int().positive().nullable().optional(),
+    department_id: z.coerce.number().int().positive().nullable().optional(),
+    position_id: z.coerce.number().int().positive().nullable().optional(),
+    role_label: z.string().min(1).nullable().optional(),
+    quantity: z.coerce.number().int().positive().nullable().optional(),
+  })).min(1).optional(),
   due_in_days: z.coerce.number().int().positive().optional(),
   is_required: z.boolean().optional(),
   conditions: z.any().optional(),
@@ -122,20 +112,10 @@ export class WorkflowsController {
 
   createStep = async (req: Request, res: Response): Promise<void> => {
     const workflowId = idSchema.parse(req.params.id);
-    const body = createStepSchema.parse(req.body) as {
+    const body = createStepSchema.parse(req.body) as unknown as {
       step_name: string;
-      approver_type?: string;
-      approver_id?: number;
-      approver_user_id?: number;
-      approver_role_id?: number;
-      approver_department_id?: number;
-      assignee_type?: (typeof workflowAssigneeTypes)[number];
-      assignee_user_id?: number;
-      assignee_department_id?: number;
-      assignee_position_id?: number;
-      completion_mode?: (typeof workflowCompletionModes)[number];
-      min_required?: number;
-      participant_role?: 'approver' | 'signer';
+      step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
+      assignments?: Array<{ assignment_type: 'USER' | 'MANAGER' | 'DEPARTMENT' | 'POSITION' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>;
       due_in_days?: number;
       is_required?: boolean;
       conditions?: unknown;
@@ -150,7 +130,7 @@ export class WorkflowsController {
 
   updateStep = async (req: Request, res: Response): Promise<void> => {
     const stepId = idSchema.parse(req.params.stepId);
-    const body = updateStepSchema.parse(req.body);
+    const body = updateStepSchema.parse(req.body) as unknown as Parameters<typeof workflowsService.updateWorkflowStep>[1];
     const step = await workflowsService.updateWorkflowStep(stepId, body, req.auth!.tenantId);
     res.json(ok({ step }));
   };

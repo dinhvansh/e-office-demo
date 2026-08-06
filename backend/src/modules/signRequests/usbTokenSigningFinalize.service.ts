@@ -6,7 +6,6 @@ import { readStoredFile } from "../../core/storage/fileStorage";
 import { storageService } from "../../core/storage/storage.service";
 import { findNextWaitingSigningOrder, canSignerActInOrder } from "./signingOrder.policy";
 import { classifyPadesError, getLtEnrichmentMode, hasLtEnrichmentConfiguration, padesValidationService, type PadesValidationReport } from "./padesValidation.service";
-import { signingProgressService } from "./signingProgress.service";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { workflowRuntimeService } from "../workflows/workflowRuntime.service";
 
@@ -184,9 +183,6 @@ export class UsbTokenSigningFinalizeService {
         throw ApiError.internal("Stored document verification failed", "STORAGE_WRITE_FAILED");
       }
 
-      const completionConfig = session.signer.signing_order
-        ? await signingProgressService.getSignerStepCompletionConfig(session.document_id, session.signer.signing_order)
-        : null;
       const finalized = await prisma.$transaction(async (tx) => {
         const current = await tx.usb_token_signing_sessions.findUnique({
           where: { id: session.id },
@@ -235,20 +231,11 @@ export class UsbTokenSigningFinalizeService {
         });
         if (signed.count !== 1) throw ApiError.conflict("Signer changed during finalize", "CONCURRENT_FINALIZE");
 
-        let signers = await tx.signers.findMany({ where: { sign_request_id: current.sign_request_id }, orderBy: { signing_order: "asc" } });
+        const signers = await tx.signers.findMany({ where: { sign_request_id: current.sign_request_id }, orderBy: { signing_order: "asc" } });
         let nextOrder: number | null = null;
         if (current.signer.signing_order) {
           const currentOrder = signers.filter((item) => item.signing_order === current.signer.signing_order);
-          const completedCount = currentOrder.filter((item) => complete(item.status)).length;
-          const stepComplete = completionConfig?.completionMode === "any_one"
-            ? completedCount >= 1
-            : completionConfig?.completionMode === "min_n"
-              ? completedCount >= completionConfig.minRequired
-              : currentOrder.every((item) => complete(item.status));
-          if (stepComplete && (completionConfig?.completionMode === "any_one" || completionConfig?.completionMode === "min_n")) {
-            await tx.signers.updateMany({ where: { sign_request_id: current.sign_request_id, signing_order: current.signer.signing_order, status: { notIn: ["signed", "completed", "rejected"] } }, data: { status: "completed" } });
-            signers = await tx.signers.findMany({ where: { sign_request_id: current.sign_request_id }, orderBy: { signing_order: "asc" } });
-          }
+          const stepComplete = currentOrder.every((item) => complete(item.status));
           if (stepComplete && current.sign_request.workflow_type === "sequential") {
             nextOrder = findNextWaitingSigningOrder(signers);
             if (nextOrder !== null) {

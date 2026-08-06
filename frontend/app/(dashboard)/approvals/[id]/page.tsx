@@ -55,7 +55,7 @@ interface ApprovalDetail {
     id: number;
     step_order: number;
     step_name: string;
-    approver_type: string;
+    step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
   };
   status_summary?: WorkflowStatusSummary;
 }

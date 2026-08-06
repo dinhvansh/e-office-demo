@@ -5,24 +5,20 @@ import { documentsRepository } from "./documents.repository";
 import { signRequestsRepository } from "../signRequests/signRequests.repository";
 import { signersRepository } from "../signers/signers.repository";
 import type { CreateDocumentInput } from "./documents.service";
-import { isWorkflowAssigneeType, resolveAssigneeType } from "../workflows/workflowStepAssignment";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { normalizeSignerEmail, signerIdentityKey } from "../signRequests/signerIdentity.policy";
-import { persistenceFieldsForStepType, requireWorkflowStepType } from "../workflows/workflowStepType";
+import { requireWorkflowStepType } from "../workflows/workflowStepType";
 
 type CustomizedStepInput = {
   step_name?: string;
-  approver_type?: string;
-  approver_id?: number;
-  step_type?: WorkflowStepType;
-  participant_role?: string;
-  signature_method?: "electronic" | "usb_token";
+  step_type: WorkflowStepType;
+  assignments: Array<{ assignment_type: "USER" | "MANAGER" | "DEPARTMENT" | "POSITION" | "EXTERNAL_PLACEHOLDER"; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>;
   due_in_days: number;
   order?: number;
 };
 
 type AdhocStepInput = {
-  approver_user_id: number;
+  assignments: CustomizedStepInput["assignments"];
   due_in_days: number;
 };
 
@@ -114,6 +110,7 @@ class DocumentWorkflowOrchestratorService {
           include: {
             steps: {
               orderBy: { step_order: "asc" },
+              include: { assignments: true },
             },
           },
           orderBy: { id: "desc" },
@@ -162,7 +159,7 @@ class DocumentWorkflowOrchestratorService {
         created_for_doc: signRequest.document_id,
         is_active: true,
       },
-      include: { steps: { orderBy: { step_order: "asc" } } },
+      include: { steps: { orderBy: { step_order: "asc" }, include: { assignments: true } } },
       orderBy: { id: "desc" },
     });
 
@@ -314,15 +311,8 @@ class DocumentWorkflowOrchestratorService {
     signRequestId: number,
     steps: Array<{
       step_order: number;
-      approver_type: string | null;
-      approver_id: number | null;
-      assignee_type?: string | null;
-      assignee_user_id?: number | null;
-      assignee_department_id?: number | null;
-      assignee_position_id?: number | null;
-      participant_role: string | null;
-      signature_method?: string | null;
-      step_type?: WorkflowStepType | null;
+      step_type: WorkflowStepType;
+      assignments: Array<{ assignment_type: string; user_id: number | null; department_id: number | null; position_id: number | null }>;
     }>,
     tenantId: number,
     ownerId: number,
@@ -411,65 +401,29 @@ class DocumentWorkflowOrchestratorService {
 
   private async resolveSignerCandidatesFromStep(
     step: {
-      approver_type: string | null;
-      approver_id: number | null;
-      assignee_type?: string | null;
-      assignee_user_id?: number | null;
-      assignee_department_id?: number | null;
-      assignee_position_id?: number | null;
+      assignments: Array<{ assignment_type: string; user_id: number | null; department_id: number | null; position_id: number | null }>;
     },
     tenantId: number,
     ownerId: number,
     db: DbClient,
   ) {
-    const assigneeType = resolveAssigneeType({
-      approver_type: step.approver_type ?? undefined,
-      approver_id: step.approver_id ?? undefined,
-      assignee_type: isWorkflowAssigneeType(step.assignee_type) ? step.assignee_type : undefined,
-      assignee_user_id: step.assignee_user_id ?? undefined,
-      assignee_department_id: step.assignee_department_id ?? undefined,
-      assignee_position_id: step.assignee_position_id ?? undefined,
-    });
-    let candidates: Array<{ id: number; email: string; full_name: string | null }> = [];
-
-    if (assigneeType === "specific_user" && (step.assignee_user_id || step.approver_id)) {
-      const user = await db.users.findFirst({
-        where: { id: step.assignee_user_id || step.approver_id || undefined, tenant_id: tenantId, status: "active" },
-        select: { id: true, email: true, full_name: true },
-      });
-      if (user) candidates = [user];
-    } else if (assigneeType === "department_manager" && (step.assignee_department_id || step.approver_id)) {
-      const department = await db.departments.findFirst({
-        where: { id: step.assignee_department_id || step.approver_id || undefined, tenant_id: tenantId },
-        include: { manager: { select: { id: true, email: true, full_name: true, status: true } } },
-      });
-      if (department?.manager?.status === "active") {
-        candidates = [department.manager];
+    const candidates: Array<{ id: number; email: string; full_name: string | null }> = [];
+    for (const assignment of step.assignments) {
+      if (assignment.assignment_type === 'USER' && assignment.user_id) {
+        const user = await db.users.findFirst({ where: { id: assignment.user_id, tenant_id: tenantId, status: 'active' }, select: { id: true, email: true, full_name: true } });
+        if (user) candidates.push(user);
       }
-    } else if (assigneeType === "position_in_department" && step.assignee_department_id && step.assignee_position_id) {
-      candidates = await db.users.findMany({
-        where: {
-          tenant_id: tenantId,
-          department_id: step.assignee_department_id,
-          position_id: step.assignee_position_id,
-          status: "active",
-        },
-        select: { id: true, email: true, full_name: true },
-      });
-    } else if (assigneeType === "direct_manager") {
-      const owner = await db.users.findUnique({
-        where: { id: ownerId },
-        include: { manager: { select: { id: true, email: true, full_name: true, status: true } } },
-      });
-      if (owner?.manager?.status === "active") {
-        candidates = [owner.manager];
+      if (assignment.assignment_type === 'DEPARTMENT' && assignment.department_id) {
+        const department = await db.departments.findFirst({ where: { id: assignment.department_id, tenant_id: tenantId }, include: { manager: { select: { id: true, email: true, full_name: true, status: true } } } });
+        if (department?.manager?.status === 'active') candidates.push(department.manager);
       }
-    } else if (step.approver_type === "role" && step.approver_id) {
-      const userRoles = await db.user_roles.findMany({
-        where: { role_id: step.approver_id, user: { tenant_id: tenantId, status: "active" } },
-        include: { user: { select: { id: true, email: true, full_name: true } } },
-      });
-      candidates = userRoles.map((entry) => entry.user).filter(Boolean);
+      if (assignment.assignment_type === 'POSITION' && assignment.position_id) {
+        candidates.push(...await db.users.findMany({ where: { tenant_id: tenantId, position_id: assignment.position_id, status: 'active' }, select: { id: true, email: true, full_name: true } }));
+      }
+      if (assignment.assignment_type === 'MANAGER') {
+        const owner = await db.users.findFirst({ where: { id: ownerId, tenant_id: tenantId }, include: { manager: { select: { id: true, email: true, full_name: true, status: true } } } });
+        if (owner?.manager?.status === 'active') candidates.push(owner.manager);
+      }
     }
 
     const deduped = new Map<number, { id: number; email: string; full_name: string | null }>();
@@ -500,15 +454,9 @@ class DocumentWorkflowOrchestratorService {
     }
 
     for (const step of steps) {
-      const user = await db.users.findFirst({
-        where: {
-          id: step.approver_user_id,
-          tenant_id: tenantId,
-        },
-      });
-
-      if (!user) {
-        throw ApiError.badRequest("Nguoi phe duyet khong hop le", "INVALID_APPROVER");
+      if (!step.assignments.length) throw ApiError.badRequest("Workflow assignment is required", "WORKFLOW_ASSIGNMENT_REQUIRED");
+      for (const assignment of step.assignments) {
+        if (assignment.assignment_type === "USER" && (!assignment.user_id || !await db.users.findFirst({ where: { id: assignment.user_id, tenant_id: tenantId, status: "active" } }))) throw ApiError.badRequest("Nguoi phe duyet khong hop le", "INVALID_APPROVER");
       }
 
       if (step.due_in_days < 1 || step.due_in_days > 365) {
@@ -534,19 +482,12 @@ class DocumentWorkflowOrchestratorService {
           workflow_id: workflow.id,
           step_order: i + 1,
           step_name: `Buoc ${i + 1}`,
-          approver_type: "user",
-          approver_id: steps[i].approver_user_id,
-          assignee_type: "specific_user",
-          assignee_user_id: steps[i].approver_user_id,
           step_type: "APPROVAL",
-          completion_mode: "all",
           due_in_days: steps[i].due_in_days,
           is_required: true,
         },
       });
-      await db.workflow_step_assignments.create({
-        data: { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "USER", user_id: steps[i].approver_user_id, role_label: createdStep.step_name },
-      });
+      await db.workflow_step_assignments.createMany({ data: steps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
 
     return db.workflows.findUnique({
@@ -595,8 +536,7 @@ class DocumentWorkflowOrchestratorService {
       });
 
     for (const step of normalizedSteps) {
-      const stepType = step.step_type ?? requireWorkflowStepType(step);
-      if (stepType !== WorkflowStepType.EXTERNAL_SIGN && (!step.approver_id || step.approver_id <= 0)) {
+      if (!step.assignments.length) {
         throw ApiError.badRequest("Moi buoc phai co nguoi phu trach hop le", "INVALID_STEP_APPROVER");
       }
     }
@@ -616,27 +556,18 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (let i = 0; i < normalizedSteps.length; i += 1) {
-      const stepType = normalizedSteps[i].step_type ?? requireWorkflowStepType(normalizedSteps[i]);
-      const legacy = persistenceFieldsForStepType(stepType);
+      const stepType = requireWorkflowStepType(normalizedSteps[i]);
       const createdStep = await db.workflow_steps.create({
         data: {
           workflow_id: workflow.id,
           step_order: i + 1,
           step_name: normalizedSteps[i].step_name || `Buoc ${i + 1}`,
-          approver_type: normalizedSteps[i].approver_type || (stepType === WorkflowStepType.EXTERNAL_SIGN ? "external" : "user"),
-          approver_id: normalizedSteps[i].approver_id,
-          participant_role: legacy.participant_role,
-          signature_method: legacy.signature_method,
           step_type: stepType,
           due_in_days: normalizedSteps[i].due_in_days,
           is_required: true,
         },
       });
-      await db.workflow_step_assignments.create({
-        data: stepType === WorkflowStepType.EXTERNAL_SIGN
-          ? { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "EXTERNAL_PLACEHOLDER", role_label: createdStep.step_name, quantity: 1 }
-          : { tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: "USER", user_id: normalizedSteps[i].approver_id!, role_label: createdStep.step_name },
-      });
+      await db.workflow_step_assignments.createMany({ data: normalizedSteps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
 
     return db.workflows.findUnique({
@@ -644,6 +575,7 @@ class DocumentWorkflowOrchestratorService {
       include: {
         steps: {
           orderBy: { step_order: "asc" },
+          include: { assignments: true },
         },
       },
     });
@@ -695,20 +627,9 @@ class DocumentWorkflowOrchestratorService {
           workflow_id: workflow.id,
           step_order: step.step_order,
           step_name: step.step_name,
-          approver_type: step.approver_type,
-          approver_id: step.approver_id,
-          assignee_type: step.assignee_type,
-          assignee_user_id: step.assignee_user_id,
-          assignee_department_id: step.assignee_department_id,
-          assignee_position_id: step.assignee_position_id,
-          completion_mode: step.completion_mode,
-          min_required: step.min_required,
-          participant_role: step.participant_role,
-          signature_method: step.signature_method,
-          step_type: step.step_type ?? requireWorkflowStepType(step),
+          step_type: step.step_type,
           due_in_days: step.due_in_days,
           is_required: step.is_required,
-          is_parallel: step.is_parallel,
           conditions: step.conditions as Prisma.InputJsonValue,
         },
       });
@@ -732,6 +653,7 @@ class DocumentWorkflowOrchestratorService {
       include: {
         steps: {
           orderBy: { step_order: "asc" },
+          include: { assignments: true },
         },
       },
     });

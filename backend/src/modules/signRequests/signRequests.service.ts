@@ -344,18 +344,19 @@ class SignRequestsService {
 
   /**
    * Auto-create internal signers from workflow template
-   * Only creates signers for steps with participant_role = 'signer'
+   * Only creates signers for Runtime V2 signing step types.
    */
   async createInternalSignersFromWorkflow(
     signRequestId: number,
     workflowId: number,
   ): Promise<void> {
-    // Get workflow steps with participant_role = 'signer'
+    // Runtime V2 signing steps only.
     const workflowSteps = await prisma.workflow_steps.findMany({
       where: {
         workflow_id: workflowId,
-        participant_role: 'signer' // ✅ Only signer steps
+        step_type: { in: [WorkflowStepType.INTERNAL_ELECTRONIC_SIGN, WorkflowStepType.USB_TOKEN_SIGN] },
       },
+      include: { assignments: true },
       orderBy: {
         step_order: 'asc'
       }
@@ -371,10 +372,11 @@ class SignRequestsService {
       let email = '';
       let name = '';
 
-      // Determine user based on approver_type
-      if (step.approver_type === 'user' && step.approver_id) {
+      // Resolve the typed assignment selected by the template.
+      const assignment = step.assignments.find((item) => item.assignment_type === 'USER');
+      if (assignment?.user_id) {
         const user = await prisma.users.findUnique({
-          where: { id: step.approver_id },
+          where: { id: assignment.user_id },
           select: { id: true, email: true, full_name: true, status: true }
         });
         if (user && user.status === 'active') {
@@ -382,25 +384,10 @@ class SignRequestsService {
           email = user.email;
           name = user.full_name || user.email;
         }
-      } else if (step.approver_type === 'role' && step.approver_id) {
-        // Get first active user with this role
-        const userRole = await prisma.user_roles.findFirst({
-          where: { role_id: step.approver_id },
-          include: { 
-            user: { 
-              select: { id: true, email: true, full_name: true, status: true } 
-            } 
-          }
-        });
-        if (userRole?.user && userRole.user.status === 'active') {
-          userId = userRole.user.id;
-          email = userRole.user.email;
-          name = userRole.user.full_name || userRole.user.email;
-        }
-      } else if (step.approver_type === 'department' && step.approver_id) {
+      } else if (step.assignments.find((item) => item.assignment_type === 'DEPARTMENT')?.department_id) {
         // Get department manager
         const dept = await prisma.departments.findUnique({
-          where: { id: step.approver_id },
+          where: { id: step.assignments.find((item) => item.assignment_type === 'DEPARTMENT')!.department_id! },
           include: { 
             manager: { 
               select: { id: true, email: true, full_name: true, status: true } 
@@ -426,7 +413,7 @@ class SignRequestsService {
           signing_order: step.step_order,
           status: 'pending',
           is_internal: true,
-          signing_method: step.signature_method === "usb_token" ? "usb_token" : "electronic",
+          signing_method: step.step_type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic",
           user: { connect: { id: userId } }
         };
 
@@ -496,8 +483,9 @@ class SignRequestsService {
     userId: number,
     fromDraft: boolean
   ) {
+    void fromDraft;
     const signRequest = await this.getSignRequest(signRequestId, tenantId);
-    await this.generateSignerTokens(signRequestId, fromDraft);
+    await this.generateSignerTokens(signRequestId);
 
     const signersWithTokens = await signersRepository.findBySignRequest(signRequestId);
     if (signersWithTokens.some((signer) => signer.status === "waiting_approval")) {
@@ -798,7 +786,7 @@ class SignRequestsService {
     }
   }
 
-  private async generateSignerTokens(signRequestId: number, fromDraft: boolean) {
+  private async generateSignerTokens(signRequestId: number) {
     const signers = await signersRepository.findBySignRequest(signRequestId);
     for (const signer of signers) {
       if (!signer.signing_token) {
@@ -1279,11 +1267,8 @@ class SignRequestsService {
     documentId: number,
     workflowSteps: Array<{
       step_name: string;
-      approver_type?: string;
-      approver_id?: number | null;
-      participant_role?: string;
-      signature_method?: string;
-      step_type?: WorkflowStepType;
+      step_type: WorkflowStepType;
+      assignments: Array<{ assignment_type: "USER"; user_id: number }>;
       due_in_days?: number;
       order?: number;
     }>
@@ -1291,11 +1276,9 @@ class SignRequestsService {
     const normalizedSteps = workflowSteps
       .map((step, index) => ({
         step_name: step.step_name?.trim() || `Bước ${index + 1}`,
-        approver_type: "user",
-        approver_id: step.approver_id || null,
-        step_type: step.step_type ?? (step.participant_role === "signer"
-          ? step.signature_method === "usb_token" ? WorkflowStepType.USB_TOKEN_SIGN : WorkflowStepType.INTERNAL_ELECTRONIC_SIGN
-          : WorkflowStepType.APPROVAL),
+        user_id: step.assignments[0]?.user_id || null,
+        assignments: step.assignments,
+        step_type: step.step_type,
         due_in_days: step.due_in_days && step.due_in_days > 0 ? step.due_in_days : 3,
         order: step.order && step.order > 0 ? step.order : index + 1,
       }))
@@ -1306,7 +1289,7 @@ class SignRequestsService {
       }));
 
     for (const step of normalizedSteps) {
-      if (!step.approver_id || step.approver_id <= 0) {
+      if (!step.user_id || step.user_id <= 0) {
         throw ApiError.badRequest("Mỗi bước phải chọn đúng người phụ trách", "INVALID_WORKFLOW_STEP");
       }
     }
@@ -1329,8 +1312,8 @@ class SignRequestsService {
         tenant_id: tenantId,
         id: {
           in: normalizedSteps
-            .map((step) => step.approver_id)
-            .filter((approverId): approverId is number => typeof approverId === "number"),
+            .map((step) => step.user_id)
+            .filter((userId): userId is number => typeof userId === "number"),
         },
       },
       select: {
@@ -1344,7 +1327,7 @@ class SignRequestsService {
     const userMap = new Map(resolvedUsers.map((user) => [user.id, user]));
 
     for (const step of normalizedSteps) {
-      const user = step.approver_id ? userMap.get(step.approver_id) : null;
+      const user = step.user_id ? userMap.get(step.user_id) : null;
       if (!user || user.status !== "active") {
         throw ApiError.badRequest("Có bước đang chọn người không hợp lệ hoặc đã bị khóa", "INVALID_WORKFLOW_APPROVER");
       }
@@ -1361,11 +1344,7 @@ class SignRequestsService {
             workflow_id: workflow.id,
             step_order: step.order,
             step_name: step.step_name,
-            approver_type: "user",
-            approver_id: step.approver_id,
             step_type: step.step_type,
-            participant_role: step.step_type === WorkflowStepType.APPROVAL ? "approver" : "signer",
-            signature_method: step.step_type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" : "electronic",
             due_in_days: step.due_in_days,
             is_required: true,
           },
@@ -1375,7 +1354,7 @@ class SignRequestsService {
             tenant_id: tenantId,
             workflow_step_id: createdStep.id,
             assignment_type: "USER",
-            user_id: step.approver_id,
+            user_id: step.user_id,
             role_label: step.step_name,
           },
         });
@@ -1384,7 +1363,7 @@ class SignRequestsService {
       const signerSteps = normalizedSteps.filter((step) => step.step_type !== WorkflowStepType.APPROVAL);
       const signerUsers = signerSteps
         .map((step) => {
-          const user = step.approver_id ? userMap.get(step.approver_id) : null;
+          const user = step.user_id ? userMap.get(step.user_id) : null;
           return user
             ? {
                 id: user.id,
@@ -1514,10 +1493,8 @@ class SignRequestsService {
       }>;
       workflow_steps?: Array<{
         step_name: string;
-        approver_type?: string;
-        approver_id?: number | null;
-        participant_role?: string;
-        signature_method?: string;
+        step_type: WorkflowStepType;
+        assignments: Array<{ assignment_type: "USER"; user_id: number }>;
         due_in_days?: number;
         order?: number;
       }> | null;

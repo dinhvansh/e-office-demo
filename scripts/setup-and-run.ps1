@@ -186,9 +186,9 @@ if (-not $alreadySetup) {
     }
 
     Write-Host "   🌱 Seeding workflow data..." -ForegroundColor Cyan
-    node scripts/seed-workflows.js
+    node scripts/seed-workflows-simple.js
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "   ⚠️  Warning: seed-workflows.js failed" -ForegroundColor Yellow
+        Write-Host "   ⚠️  Warning: seed-workflows-simple.js failed" -ForegroundColor Yellow
     } else {
         Write-Host "   ✅ Workflow data seeded" -ForegroundColor Green
     }

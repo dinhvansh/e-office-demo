@@ -29,17 +29,28 @@ const createSchema = z
     workflow_id: z.coerce.number().int().positive().optional(),
     
     adhoc_steps: z.array(z.object({
-      approver_user_id: z.number(),
+      assignments: z.array(z.object({
+        assignment_type: z.enum(['USER', 'MANAGER', 'DEPARTMENT', 'POSITION', 'EXTERNAL_PLACEHOLDER']),
+        user_id: z.number().int().positive().nullable().optional(),
+        department_id: z.number().int().positive().nullable().optional(),
+        position_id: z.number().int().positive().nullable().optional(),
+        role_label: z.string().min(1).nullable().optional(),
+        quantity: z.number().int().positive().nullable().optional(),
+      })).min(1),
       due_in_days: z.number().min(1).max(365),
     })).optional(),
     
     customized_steps: z.array(z.object({
       step_name: z.string().optional(),
-      approver_type: z.enum(['user', 'role', 'department', 'manager']).optional(),
-      approver_id: z.number().optional(),
-      step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
-      participant_role: z.enum(['approver', 'signer']).optional(), // ✅ Add participant_role
-      signature_method: z.enum(['electronic', 'usb_token']).optional(),
+      step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']),
+      assignments: z.array(z.object({
+        assignment_type: z.enum(['USER', 'MANAGER', 'DEPARTMENT', 'POSITION', 'EXTERNAL_PLACEHOLDER']),
+        user_id: z.number().int().positive().nullable().optional(),
+        department_id: z.number().int().positive().nullable().optional(),
+        position_id: z.number().int().positive().nullable().optional(),
+        role_label: z.string().min(1).nullable().optional(),
+        quantity: z.number().int().positive().nullable().optional(),
+      })).min(1),
       due_in_days: z.number().min(1).max(365),
       order: z.number().int().positive().optional(), // ✅ Add order field
     })).optional(),
@@ -194,20 +205,14 @@ export class DocumentsController {
         sourceDocumentId: body.source_document_id,
         revisionComment: body.revision_comment,
         workflowId: body.workflow_id, // ✅ Pass workflow_id to service
-        adhocSteps: body.adhoc_steps?.map((step) => ({
-          approver_user_id: step.approver_user_id!,
-          due_in_days: step.due_in_days!,
-        })),
+        adhocSteps: body.adhoc_steps?.map((step) => ({ assignments: step.assignments!, due_in_days: step.due_in_days! })) as unknown as NonNullable<Parameters<typeof documentsService.createDocument>[0]['adhocSteps']>,
         customizedSteps: body.customized_steps?.map((step) => ({
           step_name: step.step_name,
-          approver_type: step.approver_type!,
-          approver_id: step.approver_id!,
           step_type: step.step_type,
-          participant_role: step.participant_role,
-          signature_method: step.signature_method,
+          assignments: step.assignments!,
           due_in_days: step.due_in_days!,
           order: step.order,
-        })),
+        })) as unknown as NonNullable<Parameters<typeof documentsService.createDocument>[0]['customizedSteps']>,
         signers: body.signers?.map((signer) => ({
           email: signer.email!,
           name: signer.name!,

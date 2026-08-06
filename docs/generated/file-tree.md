@@ -2,6 +2,11 @@
 
 Source inventory; generated files and local build, report, evidence, backup, temporary, and test-output artifacts are omitted.
 
+- `.code-review-graph/.gitignore`
+- `.code-review-graph/graph.db`
+- `.code-review-graph/graph.db-shm`
+- `.code-review-graph/graph.db-wal`
+- `.code-review-graph/graph.html`
 - `.env.compose.example`
 - `.env.s3.test.example`
 - `.env.test.example`
@@ -175,6 +180,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/prisma/migrations/20260804163000_backfill_workflow_step_assignments/migration.sql`
 - `backend/prisma/migrations/20260804190000_enforce_workflow_runtime_v2/migration.sql`
 - `backend/prisma/migrations/20260804200000_backfill_typed_workflow_step_assignments/migration.sql`
+- `backend/prisma/migrations/20260806120000_remove_workflow_v1_step_fields/migration.sql`
 - `backend/prisma/migrations/migration_lock.toml`
 - `backend/prisma/migrations_archive/20251118_add_rbac_system/migration.sql`
 - `backend/prisma/migrations_archive/20251119_add_department_code/migration.sql`
@@ -210,7 +216,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/assign-approvals-permissions-to-it.js`
 - `backend/scripts/assign-default-workflow.js`
 - `backend/scripts/assign-manager-to-creator.js`
-- `backend/scripts/backfill-workflow-step-types.js`
 - `backend/scripts/backup-database.js`
 - `backend/scripts/bootstrap-tenant.js`
 - `backend/scripts/check-admin-password.js`
@@ -221,10 +226,8 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/check-and-create-test-data.js`
 - `backend/scripts/check-and-regenerate-026.js`
 - `backend/scripts/check-approval-21.js`
-- `backend/scripts/check-approval-24.js`
 - `backend/scripts/check-approvals-022.js`
 - `backend/scripts/check-approvals-data.js`
-- `backend/scripts/check-approvers-024-2025.js`
 - `backend/scripts/check-approvers.js`
 - `backend/scripts/check-backup-info.js`
 - `backend/scripts/check-creator-permissions.js`
@@ -234,12 +237,9 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/check-doc-61.js`
 - `backend/scripts/check-doc-after-approval.js`
 - `backend/scripts/check-doc-types.js`
-- `backend/scripts/check-document-003-2025.js`
 - `backend/scripts/check-document-008-2025.js`
-- `backend/scripts/check-document-015-2025.js`
 - `backend/scripts/check-document-022-signers.js`
 - `backend/scripts/check-document-022.js`
-- `backend/scripts/check-document-024-2025.js`
 - `backend/scripts/check-document-024-status.js`
 - `backend/scripts/check-document-027.js`
 - `backend/scripts/check-document-030.js`
@@ -264,8 +264,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/check-fields-sr46.js`
 - `backend/scripts/check-fields.js`
 - `backend/scripts/check-file-paths.js`
-- `backend/scripts/check-hopdong-doctype.js`
-- `backend/scripts/check-latest-document.js`
 - `backend/scripts/check-latest-sign-request.js`
 - `backend/scripts/check-latest-signer.js`
 - `backend/scripts/check-manager-role-users.js`
@@ -299,11 +297,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/check-users.js`
 - `backend/scripts/check-van-permissions.js`
 - `backend/scripts/check-webhooks.js`
-- `backend/scripts/check-workflow-15-steps.js`
-- `backend/scripts/check-workflow-3.js`
-- `backend/scripts/check-workflow-steps-76.js`
-- `backend/scripts/check-workflow-steps-data.js`
-- `backend/scripts/check-workflow-with-approvers.js`
 - `backend/scripts/check-workflows.js`
 - `backend/scripts/clean-test-data.js`
 - `backend/scripts/cleanup-test-docs.js`
@@ -321,13 +314,10 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/create-super-admin.js`
 - `backend/scripts/create-test-approvals-for-admin.js`
 - `backend/scripts/create-test-docs-for-filter.js`
-- `backend/scripts/create-test-document-with-approvals.js`
 - `backend/scripts/create-test-notifications.js`
 - `backend/scripts/create-test-users-rbac.js`
-- `backend/scripts/create-workflow-with-signers.js`
 - `backend/scripts/debug-add-signer.js`
 - `backend/scripts/debug-document-001-2025.js`
-- `backend/scripts/debug-document-101-workflow.js`
 - `backend/scripts/debug-external-sign.js`
 - `backend/scripts/debug-my-pending.js`
 - `backend/scripts/debug-pdf-load-error.js`
@@ -342,27 +332,20 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/find-document-026.js`
 - `backend/scripts/find-documents-with-sign-requests.js`
 - `backend/scripts/find-documents-without-sign-requests.js`
-- `backend/scripts/find-mixed-workflow.js`
 - `backend/scripts/find-valid-docs.js`
 - `backend/scripts/fix-admin-permissions.js`
 - `backend/scripts/fix-approver-permissions.js`
-- `backend/scripts/fix-bao-cao-workflow.js`
 - `backend/scripts/fix-document-101-signers-internal.js`
 - `backend/scripts/fix-document-status.js`
 - `backend/scripts/fix-field-size-too-large.js`
 - `backend/scripts/fix-fields-position.js`
-- `backend/scripts/fix-hop-dong-workflow.js`
 - `backend/scripts/fix-hopdong-to-strict.js`
-- `backend/scripts/fix-hopdong-workflow-approver.js`
 - `backend/scripts/fix-progressive-pdf-030.js`
 - `backend/scripts/fix-sequences.js`
 - `backend/scripts/fix-signer-97-token.js`
 - `backend/scripts/fix-signer-status.js`
 - `backend/scripts/fix-signers-user-id.js`
 - `backend/scripts/fix-stuck-sequential-signers.js`
-- `backend/scripts/fix-workflow-3-steps.js`
-- `backend/scripts/fix-workflow-hopdong.js`
-- `backend/scripts/fix-workflow-step-5.js`
 - `backend/scripts/fix-workflow-step-order.js`
 - `backend/scripts/generate-audit-trail-pdf.js`
 - `backend/scripts/generate-jwt-secrets.js`
@@ -422,10 +405,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/seed-positions-permissions.js`
 - `backend/scripts/seed-positions.js`
 - `backend/scripts/seed-rbac.js`
-- `backend/scripts/seed-test-data-for-ui.js`
-- `backend/scripts/seed-workflow-approval-full.js`
-- `backend/scripts/seed-workflow-modes.js`
-- `backend/scripts/seed-workflow-with-internal-signers.js`
 - `backend/scripts/seed-workflows-simple.js`
 - `backend/scripts/seed-workflows.js`
 - `backend/scripts/seed.js`
@@ -434,17 +413,10 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/setup-complete-database.js`
 - `backend/scripts/setup-full-test-flow.js`
 - `backend/scripts/setup-it-user-and-reassign.js`
-- `backend/scripts/test-4-workflow-modes.js`
-- `backend/scripts/test-api-workflow-approvers.js`
 - `backend/scripts/test-approval-api-flow.js`
 - `backend/scripts/test-approval-api.js`
 - `backend/scripts/test-approval-backend-api.js`
-- `backend/scripts/test-approval-backend-complete.js`
-- `backend/scripts/test-approval-detail-full.js`
-- `backend/scripts/test-approval-detail.js`
 - `backend/scripts/test-approval-quick.js`
-- `backend/scripts/test-approval-signer-creation.js`
-- `backend/scripts/test-approval-to-signer-flow.js`
 - `backend/scripts/test-approval-to-signing.js`
 - `backend/scripts/test-approval-view-pdf.js`
 - `backend/scripts/test-approvals-enhanced.js`
@@ -461,10 +433,8 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-combined-tasks.js`
 - `backend/scripts/test-complete-backend-flow.js`
 - `backend/scripts/test-complete-flow-fresh.js`
-- `backend/scripts/test-complete-workflow-flow.js`
 - `backend/scripts/test-create-sign-request.js`
 - `backend/scripts/test-create-tenant.js`
-- `backend/scripts/test-custom-order.js`
 - `backend/scripts/test-delete-document.js`
 - `backend/scripts/test-department-visibility-simple.js`
 - `backend/scripts/test-department-visibility.js`
@@ -496,7 +466,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-field-save-by-role.js`
 - `backend/scripts/test-field-size-fix.js`
 - `backend/scripts/test-file-path-security.js`
-- `backend/scripts/test-flexible-internal-signers.js`
 - `backend/scripts/test-flow-endpoint-82.js`
 - `backend/scripts/test-flow-endpoint.js`
 - `backend/scripts/test-flow-simple.js`
@@ -505,7 +474,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-full-signing-flow.js`
 - `backend/scripts/test-guided-signing-flow.js`
 - `backend/scripts/test-inline-recipients-cc-attachments.js`
-- `backend/scripts/test-internal-signers-frontend.js`
 - `backend/scripts/test-internal-signers-with-role.js`
 - `backend/scripts/test-internal-signing-page.js`
 - `backend/scripts/test-internal-signing.js`
@@ -513,11 +481,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-manage-signers-simple.js`
 - `backend/scripts/test-manage-signers.js`
 - `backend/scripts/test-manager-approval-flow.js`
-- `backend/scripts/test-manager-approver-logic.js`
 - `backend/scripts/test-manager-field.js`
-- `backend/scripts/test-manager-lookup-simple.js`
-- `backend/scripts/test-manager-preview.js`
-- `backend/scripts/test-mixed-workflow-bug.js`
 - `backend/scripts/test-my-pending-api.js`
 - `backend/scripts/test-my-requests-api.js`
 - `backend/scripts/test-my-sign-requests.js`
@@ -547,8 +511,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-send-api-direct.js`
 - `backend/scripts/test-send-email.js`
 - `backend/scripts/test-send-sign-request.js`
-- `backend/scripts/test-sequential-approval.js`
-- `backend/scripts/test-sequential-real-flow.js`
 - `backend/scripts/test-sequential-signing-activation.js`
 - `backend/scripts/test-sequential-signing.js`
 - `backend/scripts/test-settings-api.js`
@@ -562,7 +524,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-signing-order.js`
 - `backend/scripts/test-smtp-configs.js`
 - `backend/scripts/test-tenant-registration.js`
-- `backend/scripts/test-ui-workflow-creation.js`
 - `backend/scripts/test-unified-flow-endpoint.js`
 - `backend/scripts/test-upload-with-workflow-approval.js`
 - `backend/scripts/test-upload-with-workflow.js`
@@ -572,19 +533,11 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-view-endpoint-with-token.js`
 - `backend/scripts/test-view-signed-82.js`
 - `backend/scripts/test-webhooks.js`
-- `backend/scripts/test-workflow-api-with-approver.js`
 - `backend/scripts/test-workflow-api.js`
-- `backend/scripts/test-workflow-browser-debug.js`
-- `backend/scripts/test-workflow-endpoint.js`
-- `backend/scripts/test-workflow-frontend-debug.js`
-- `backend/scripts/test-workflow-internal-signers-complete.js`
 - `backend/scripts/test-workflow-order-refactor.js`
-- `backend/scripts/test-workflow-preview.js`
-- `backend/scripts/test-workflow-signers-auto-create.js`
 - `backend/scripts/unlock-admin.js`
 - `backend/scripts/update-doc-61.js`
 - `backend/scripts/update-old-documents.js`
-- `backend/scripts/update-workflow-participant-roles.js`
 - `backend/scripts/verify-s3-storage.js`
 - `backend/src/app.ts`
 - `backend/src/config/email.ts`
@@ -877,6 +830,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `docs/architecture/test-strategy.md`
 - `docs/architecture/workflow-runtime-v2.md`
 - `docs/assets/readme/demo/flowdocker-eoffice-demo.mp4`
+- `docs/audits/workflow-editor-consolidation.md`
 - `docs/BACKUP-RESTORE.md`
 - `docs/blueprint_e_signature_saas.md`
 - `docs/business-flows.md`
@@ -898,6 +852,8 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `docs/dev/PROJECT-CLEANUP.md`
 - `docs/dev/README.md`
 - `docs/dev/USER-GUIDE.md`
+- `docs/dev/workflow_studio_ui_bundle/PROMPT_IMPLEMENTATION.md`
+- `docs/dev/workflow_studio_ui_bundle/README.md`
 - `docs/dev/WORKFLOW-REFACTOR-E2E-REPORT.md`
 - `docs/dev/WORKFLOW-REFACTOR-PLAN-CHECKLIST.md`
 - `docs/docker/CLEANUP-SUMMARY.md`

@@ -6,7 +6,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { Badge } from '@/components/ui/badge';
 import { useI18n } from '@/components/providers/i18n-provider';
 import { workflowPreviewKeys } from '@/lib/workflow-preview-labels';
-import { getWorkflowAssignmentLabel, resolveWorkflowStepType, WORKFLOW_STEP_UX, type WorkflowRuntimeStepType } from '@/lib/workflow-runtime-ux';
+import { getWorkflowAssignmentLabel, resolveWorkflowStepType, WORKFLOW_STEP_UX, type WorkflowAssignment, type WorkflowRuntimeStepType } from '@/lib/workflow-runtime-ux';
 
 interface WorkflowPreviewProps {
   workflowId: number;
@@ -15,15 +15,12 @@ interface WorkflowPreviewProps {
 type WorkflowStep = {
   id: number;
   step_name: string;
-  approver_type: 'user' | 'role' | 'department' | 'manager';
   approver_name?: string | null;
   approver_email?: string | null;
   due_in_days: number;
   is_required: boolean;
-  step_type?: WorkflowRuntimeStepType | null;
-  participant_role?: 'approver' | 'signer' | null;
-  signature_method?: 'electronic' | 'usb_token' | null;
-  assignee_type?: string | null;
+  step_type: WorkflowRuntimeStepType;
+  assignments: WorkflowAssignment[];
 };
 
 type WorkflowResponse = {

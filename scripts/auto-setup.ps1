@@ -147,7 +147,7 @@ if (-not (Test-Path "backend/.setup-done")) {
     Write-Host "  Seeding data..."
     node scripts/seed.js 2>$null
     node scripts/seed-rbac.js 2>$null
-    node scripts/seed-workflows.js 2>$null
+    node scripts/seed-workflows-simple.js 2>$null
     
     "Done" | Out-File ".setup-done"
     cd ..

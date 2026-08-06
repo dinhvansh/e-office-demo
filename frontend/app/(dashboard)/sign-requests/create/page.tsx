@@ -64,11 +64,8 @@ interface ExistingSignRequestResponse {
       steps: Array<{
         id: number;
         step_name: string;
-        approver_type: string;
-        approver_id?: number | null;
-        participant_role?: string | null;
-        step_type?: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN' | null;
-        signature_method?: 'electronic' | 'usb_token' | null;
+        step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
+        assignments: Array<{ assignment_type: 'USER' | 'MANAGER' | 'DEPARTMENT' | 'POSITION' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>;
         due_in_days?: number | null;
         order: number;
       }>;
@@ -256,7 +253,7 @@ export default function CreateSignRequestPage() {
 
   const effectiveWorkflowSteps = useMemo(() => {
     if (workflowMode === 'adhoc') {
-      return (adhocSteps || []).map((step: any) => ({ ...step, participant_role: 'approver' }));
+      return adhocSteps || [];
     }
     if (workflowMode === 'flexible' && customizedSteps) return customizedSteps;
     return templateWorkflowSteps;
@@ -403,10 +400,8 @@ export default function CreateSignRequestPage() {
     const workflowSnapshotSteps =
       existingSignRequestData.sign_request.workflow_snapshot?.steps?.map((step) => ({
         step_name: step.step_name || `Bước ${step.order}`,
-        approver_type: 'user',
-        approver_id: step.approver_id || null,
-        participant_role: step.participant_role || 'approver',
-        step_type: step.step_type || (step.participant_role === 'signer' ? (step.signature_method === 'usb_token' ? 'USB_TOKEN_SIGN' : 'INTERNAL_ELECTRONIC_SIGN') : 'APPROVAL'),
+        step_type: step.step_type,
+        assignments: step.assignments || [],
         due_in_days: step.due_in_days || 3,
         order: step.order,
       })) || null;

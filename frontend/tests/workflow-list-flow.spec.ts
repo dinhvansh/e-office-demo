@@ -10,10 +10,8 @@ type WorkflowFixture = {
     id: number;
     step_order: number;
     step_name: string;
-    approver_type: "user" | "external";
-    participant_role: "approver" | "signer";
-    step_type?: "APPROVAL" | "INTERNAL_ELECTRONIC_SIGN" | "USB_TOKEN_SIGN" | "EXTERNAL_SIGN";
-    assignee_type?: "specific_user";
+    step_type: "APPROVAL" | "INTERNAL_ELECTRONIC_SIGN" | "USB_TOKEN_SIGN" | "EXTERNAL_SIGN";
+    assignments: Array<{ assignment_type: "USER" | "EXTERNAL_PLACEHOLDER"; user_id?: number }>;
     due_in_days: number;
     is_required: boolean;
   }>;
@@ -38,8 +36,8 @@ const steps = (names: string[], idOffset = 0) => names.map((stepName, index) => 
   id: idOffset + index + 1,
   step_order: index + 1,
   step_name: stepName,
-  approver_type: "user" as const,
-  participant_role: "approver" as const,
+  step_type: "APPROVAL" as const,
+  assignments: [{ assignment_type: "USER" as const, user_id: 1 }],
   due_in_days: 2,
   is_required: true,
 }));
@@ -154,10 +152,10 @@ test("workflow list renders every supported flow sequentially and flags empty fl
 
 test("runtime v2 list distinguishes every processing step type and external placeholder", async ({ page }) => {
   const mixedSteps: WorkflowFixture["steps"] = [
-    { ...steps(["Trưởng phòng phê duyệt"])[0], step_type: "APPROVAL", assignee_type: "specific_user" },
-    { ...steps(["Lãnh đạo ký điện tử"], 10)[0], step_type: "INTERNAL_ELECTRONIC_SIGN", participant_role: "signer", assignee_type: "specific_user" },
-    { ...steps(["Giám đốc ký số"], 20)[0], step_type: "USB_TOKEN_SIGN", participant_role: "signer", assignee_type: "specific_user" },
-    { ...steps(["Đối tác ký"], 30)[0], step_type: "EXTERNAL_SIGN", participant_role: "signer", approver_type: "external" },
+    { ...steps(["Trưởng phòng phê duyệt"])[0], step_type: "APPROVAL" },
+    { ...steps(["Lãnh đạo ký điện tử"], 10)[0], step_type: "INTERNAL_ELECTRONIC_SIGN" },
+    { ...steps(["Giám đốc ký số"], 20)[0], step_type: "USB_TOKEN_SIGN" },
+    { ...steps(["Đối tác ký"], 30)[0], step_type: "EXTERNAL_SIGN", assignments: [{ assignment_type: "EXTERNAL_PLACEHOLDER" }] },
   ].map((step, index) => ({ ...step, step_order: index + 1 })) as WorkflowFixture["steps"];
 
   await prepare(page, [workflow(10, "Runtime V2 đầy đủ", "sequential", mixedSteps)]);

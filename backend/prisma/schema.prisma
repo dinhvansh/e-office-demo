@@ -547,19 +547,8 @@ model workflow_steps {
   step_order             Int
   step_name              String
   description            String?
-  approver_type          String // 'user', 'role', 'department', 'manager'
-  approver_id            Int?
-  assignee_type          String?
-  assignee_user_id       Int?
-  assignee_department_id Int?
-  assignee_position_id   Int?
-  completion_mode        String           @default("all")
-  min_required           Int?
-  participant_role       String? // 'approver' | 'signer' - Vai trò của người tham gia
-  signature_method       String           @default("electronic") // 'electronic' | 'usb_token'
   due_in_days            Int              @default(3)
   is_required            Boolean          @default(true)
-  is_parallel            Boolean          @default(false) // true = gửi cùng lúc với bước trước, false = chờ bước trước xong
   conditions             Json?
   // Runtime V2 source of truth.
   step_type              WorkflowStepType

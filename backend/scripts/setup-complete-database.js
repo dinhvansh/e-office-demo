@@ -12,7 +12,7 @@ const scripts = [
   { name: 'Positions (12 job titles)', file: 'seed-positions.js' },
   { name: 'Positions Permissions', file: 'seed-positions-permissions.js' },
   { name: 'External Organizations (5 orgs)', file: 'seed-external-orgs.js' },
-  { name: 'Workflows (3 sample workflows)', file: 'seed-workflows.js' },
+  { name: 'Workflows (3 sample workflows)', file: 'seed-workflows-simple.js' },
   { name: 'Assign Admin Role', file: 'assign-admin-to-acme-local.js' },
 ];
 

@@ -101,13 +101,9 @@ async function ensureApprovalWorkflowAndDocType(tenantId, adminUserId) {
       workflow_id: workflow.id,
       step_order: 1,
       step_name: "Admin approval",
-      approver_type: "user",
-      approver_id: adminUserId,
-      participant_role: "approver",
       step_type: "APPROVAL",
       due_in_days: 3,
       is_required: true,
-      is_parallel: false,
     },
   });
   await prisma.workflow_step_assignments.create({
@@ -123,14 +119,9 @@ async function ensureApprovalWorkflowAndDocType(tenantId, adminUserId) {
       workflow_id: workflow.id,
       step_order: 2,
       step_name: "Admin internal signature",
-      approver_type: "user",
-      approver_id: adminUserId,
-      participant_role: "signer",
-      signature_method: "electronic",
       step_type: "INTERNAL_ELECTRONIC_SIGN",
       due_in_days: 3,
       is_required: true,
-      is_parallel: false,
     },
   });
   await prisma.workflow_step_assignments.create({
@@ -237,8 +228,8 @@ async function run() {
           create_sign_request: true,
           customized_steps: [{
             step_name: "Forced package failure",
-            approver_type: "user",
-            approver_id: userId,
+            step_type: "APPROVAL",
+            assignments: [{ assignment_type: "USER", user_id: userId }],
             due_in_days: 1,
           }],
         },

@@ -4,10 +4,18 @@ export type WorkflowRuntimeStepType =
   | 'USB_TOKEN_SIGN'
   | 'EXTERNAL_SIGN';
 
-type LegacyWorkflowStep = {
+export type WorkflowAssignment = {
+  assignment_type: 'USER' | 'MANAGER' | 'DEPARTMENT' | 'POSITION' | 'EXTERNAL_PLACEHOLDER';
+  user_id?: number | null;
+  department_id?: number | null;
+  position_id?: number | null;
+  role_label?: string | null;
+  quantity?: number | null;
+};
+
+type RuntimeWorkflowStep = {
   step_type?: WorkflowRuntimeStepType | null;
-  participant_role?: 'approver' | 'signer' | null;
-  signature_method?: 'electronic' | 'usb_token' | null;
+  assignments?: WorkflowAssignment[] | null;
 };
 
 export const WORKFLOW_STEP_UX: Record<WorkflowRuntimeStepType, {
@@ -42,46 +50,36 @@ export const WORKFLOW_STEP_UX: Record<WorkflowRuntimeStepType, {
   },
 };
 
-export function resolveWorkflowStepType(step: LegacyWorkflowStep): WorkflowRuntimeStepType {
-  if (step.step_type) return step.step_type;
-  if (step.participant_role !== 'signer') return 'APPROVAL';
-  return step.signature_method === 'usb_token' ? 'USB_TOKEN_SIGN' : 'INTERNAL_ELECTRONIC_SIGN';
+export function resolveWorkflowStepType(step: RuntimeWorkflowStep): WorkflowRuntimeStepType {
+  if (!step.step_type) throw new Error('Workflow Runtime V2 step_type is required');
+  return step.step_type;
 }
 
-export function getWorkflowStepTypeLabel(step: LegacyWorkflowStep, short = false): string {
+export function getWorkflowStepTypeLabel(step: RuntimeWorkflowStep, short = false): string {
   const metadata = WORKFLOW_STEP_UX[resolveWorkflowStepType(step)];
   return short ? metadata.shortLabel : metadata.label;
 }
 
-export function getWorkflowAssignmentLabel(step: LegacyWorkflowStep & {
-  assignee_type?: string | null;
-  approver_type?: string | null;
-}): string {
+export function getWorkflowAssignmentLabel(step: RuntimeWorkflowStep): string {
   if (resolveWorkflowStepType(step) === 'EXTERNAL_SIGN') {
     return 'Người ký bên ngoài · nhập khi tạo trình ký';
   }
 
-  switch (step.assignee_type || step.approver_type) {
-    case 'specific_user':
-    case 'user':
+  switch (step.assignments?.[0]?.assignment_type) {
+    case 'USER':
       return 'Người dùng cụ thể';
-    case 'department_manager':
-    case 'department':
+    case 'DEPARTMENT':
       return 'Trưởng phòng ban';
-    case 'position_in_department':
-    case 'position':
+    case 'POSITION':
       return 'Chức danh trong phòng ban';
-    case 'direct_manager':
-    case 'manager':
+    case 'MANAGER':
       return 'Quản lý trực tiếp';
-    case 'role':
-      return 'Vai trò legacy · cần cấu hình lại';
     default:
       return 'Chưa xác định người xử lý';
   }
 }
 
-export function getWorkflowTypeSummary(steps: LegacyWorkflowStep[]): string {
+export function getWorkflowTypeSummary(steps: RuntimeWorkflowStep[]): string {
   const labels = steps
     .map((step) => getWorkflowStepTypeLabel(step, true))
     .filter((label, index, values) => values.indexOf(label) === index);

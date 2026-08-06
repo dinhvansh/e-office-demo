@@ -12,9 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 interface WorkflowStepInput {
   step_name: string;
-  approver_type: string;
-  approver_id: number | null;
   step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
+  assignments: Array<{ assignment_type: 'USER' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; role_label?: string | null; quantity?: number | null }>;
   due_in_days: number;
   order: number;
 }
@@ -28,9 +27,8 @@ interface WorkflowCustomizerProps {
 function normalizeTemplateStep(step: any, index: number): WorkflowStepInput {
   return {
     step_name: step.step_name || `Bước ${index + 1}`,
-    approver_type: 'user',
-    approver_id: step.approver_type === 'user' ? step.approver_id || null : null,
-    step_type: step.step_type || (step.participant_role === 'signer' ? (step.signature_method === 'usb_token' ? 'USB_TOKEN_SIGN' : 'INTERNAL_ELECTRONIC_SIGN') : 'APPROVAL'),
+    assignments: step.assignments || [],
+    step_type: step.step_type,
     due_in_days: step.due_in_days || 3,
     order: index + 1,
   };
@@ -39,8 +37,7 @@ function normalizeTemplateStep(step: any, index: number): WorkflowStepInput {
 function normalizeStep(step: Partial<WorkflowStepInput>, index: number): WorkflowStepInput {
   return {
     step_name: step.step_name || `Bước ${index + 1}`,
-    approver_type: 'user',
-    approver_id: typeof step.approver_id === 'number' && step.approver_id > 0 ? step.approver_id : null,
+    assignments: step.assignments || [],
     step_type: step.step_type || 'APPROVAL',
     due_in_days: typeof step.due_in_days === 'number' && step.due_in_days > 0 ? step.due_in_days : 3,
     order: typeof step.order === 'number' && step.order > 0 ? step.order : index + 1,
@@ -123,9 +120,8 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
       ...current,
       {
         step_name: `Bước ${current.length + 1}`,
-        approver_type: 'user',
-        approver_id: null,
         step_type: 'APPROVAL',
+        assignments: [],
         due_in_days: 3,
         order: current.length + 1,
       },
@@ -149,7 +145,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
         currentIndex === index
           ? {
               ...step,
-              [field]: field === 'approver_id' ? (typeof value === 'number' && value > 0 ? value : null) : value,
+              [field]: value,
             }
           : step
       )
@@ -186,7 +182,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
         </Button>
       </div>
 
-      {steps.some((step) => step.step_type !== 'EXTERNAL_SIGN' && !step.approver_id) && (
+      {steps.some((step) => step.step_type !== 'EXTERNAL_SIGN' && !step.assignments[0]?.user_id) && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
           Còn bước chưa chọn người phụ trách. Vui lòng chọn đủ người phê duyệt hoặc người ký trước khi sang editor.
         </div>
@@ -194,7 +190,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
 
       <div className="space-y-3">
         {steps.map((step, index) => {
-          const hasApprover = step.step_type === 'EXTERNAL_SIGN' || !!step.approver_id;
+          const hasApprover = step.step_type === 'EXTERNAL_SIGN' || !!step.assignments[0]?.user_id;
 
           return (
             <div
@@ -218,7 +214,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
 
                     <Select value={step.step_type} onValueChange={(stepType) => {
                       handleUpdateStep(index, 'step_type', stepType as WorkflowStepInput['step_type']);
-                      if (stepType === 'EXTERNAL_SIGN') handleUpdateStep(index, 'approver_id', null);
+                      if (stepType === 'EXTERNAL_SIGN') handleUpdateStep(index, 'assignments', [{ assignment_type: 'EXTERNAL_PLACEHOLDER', role_label: step.step_name, quantity: 1 }]);
                     }}>
                       <SelectTrigger className="h-11 bg-white"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -242,9 +238,9 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                           value: user.id,
                           label: `${user.full_name || user.email}${user.full_name ? ` (${user.email})` : ''}`,
                         }))}
-                        value={step.approver_id || ''}
+                        value={step.assignments[0]?.user_id || ''}
                         onChange={(value) =>
-                          handleUpdateStep(index, 'approver_id', typeof value === 'string' ? parseInt(value, 10) : value)
+                          handleUpdateStep(index, 'assignments', [{ assignment_type: 'USER', user_id: typeof value === 'string' ? parseInt(value, 10) : value, role_label: step.step_name }])
                         }
                         placeholder={step.step_type === 'APPROVAL' ? '-- Chọn người phê duyệt --' : '-- Chọn người ký --'}
                       />

@@ -741,7 +741,7 @@ export default function DocumentsPage() {
                   let internalSignersCount = 0;
                   if (customizedSteps && customizedSteps.length > 0) {
                     internalSignersCount = customizedSteps.filter(
-                      (step: any) => step.participant_role === 'signer'
+                      (step: any) => step.step_type === 'INTERNAL_ELECTRONIC_SIGN' || step.step_type === 'USB_TOKEN_SIGN'
                     ).length;
                   }
                   

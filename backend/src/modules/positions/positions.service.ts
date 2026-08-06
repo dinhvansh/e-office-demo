@@ -69,7 +69,7 @@ export const positionsService = {
     }
 
     const [workflowStepCount, permissionCount] = await Promise.all([
-      prisma.workflow_steps.count({ where: { assignee_position_id: id, workflow: { tenant_id: tenantId } } }),
+      prisma.workflow_step_assignments.count({ where: { position_id: id, tenant_id: tenantId } }),
       prisma.document_permissions.count({
         where: {
           document: { tenant_id: tenantId },

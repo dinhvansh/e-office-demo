@@ -15,7 +15,7 @@ export function AdhocWorkflowBuilder({ onBuild }: AdhocWorkflowBuilderProps) {
   const { fetchJson } = useAuth();
   const [steps, setSteps] = useState<any[]>([
     {
-      approver_user_id: '',
+      assignments: [{ assignment_type: 'USER', user_id: '' }],
       due_in_days: 3,
     },
   ]);
@@ -35,7 +35,7 @@ export function AdhocWorkflowBuilder({ onBuild }: AdhocWorkflowBuilderProps) {
     setSteps([
       ...steps,
       {
-        approver_user_id: '',
+        assignments: [{ assignment_type: 'USER', user_id: '' }],
         due_in_days: 3,
       },
     ]);
@@ -91,8 +91,8 @@ export function AdhocWorkflowBuilder({ onBuild }: AdhocWorkflowBuilderProps) {
                       value: user.id,
                       label: `${user.full_name || user.email}${user.full_name ? ` (${user.email})` : ''}`,
                     }))}
-                    value={step.approver_user_id}
-                    onChange={(value) => handleUpdateStep(index, 'approver_user_id', value)}
+                    value={step.assignments[0]?.user_id || ''}
+                    onChange={(value) => handleUpdateStep(index, 'assignments', [{ assignment_type: 'USER', user_id: typeof value === 'string' ? Number(value) : value }])}
                     placeholder="-- Chọn người phê duyệt --"
                   />
                 </div>

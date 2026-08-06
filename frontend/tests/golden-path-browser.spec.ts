@@ -86,11 +86,11 @@ async function configureAndCreate(request: APIRequestContext, label: string, app
   expect(workflow.response.ok()).toBeTruthy();
   const workflowId = workflow.body.data.workflow.id as number;
   for (const [index, userId] of Array.from(approvalUsers.entries())) {
-    const step = await api(request, `/workflows/${workflowId}/steps`, { method: 'POST', token: adminToken, data: { step_name: `${label} approval ${index + 1}`, assignee_type: 'specific_user', assignee_user_id: userId, completion_mode: 'all', step_type: 'APPROVAL' } });
+    const step = await api(request, `/workflows/${workflowId}/steps`, { method: 'POST', token: adminToken, data: { step_name: `${label} approval ${index + 1}`, step_type: 'APPROVAL', assignments: [{ assignment_type: 'USER', user_id: userId }] } });
     expect(step.response.ok()).toBeTruthy();
   }
   for (const [index, signer] of signerUsers.entries()) {
-    const step = await api(request, `/workflows/${workflowId}/steps`, { method: 'POST', token: adminToken, data: { step_name: `${label} signer ${index + 1}`, assignee_type: 'specific_user', assignee_user_id: signer.id, completion_mode: 'all', step_type: 'INTERNAL_ELECTRONIC_SIGN' } });
+    const step = await api(request, `/workflows/${workflowId}/steps`, { method: 'POST', token: adminToken, data: { step_name: `${label} signer ${index + 1}`, step_type: 'INTERNAL_ELECTRONIC_SIGN', assignments: [{ assignment_type: 'USER', user_id: signer.id }] } });
     expect(step.response.ok(), JSON.stringify(step.body)).toBeTruthy();
   }
   const activated = await api(request, `/workflows/${workflowId}`, { method: 'PUT', token: adminToken, data: { is_active: true } });

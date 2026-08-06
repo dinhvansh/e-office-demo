@@ -1,6 +1,5 @@
 import { prisma } from '../../config/prisma';
 import type { DbClient } from '../../config/prisma';
-import { isWorkflowAssigneeType, resolveAssigneeType } from '../workflows/workflowStepAssignment';
 
 export class ApprovalsRepository {
   // Workflow Instances
@@ -196,166 +195,29 @@ export class ApprovalsRepository {
     tenantId: number, 
     documentId?: number
   ): Promise<number[]> {
-    const step = await prisma.workflow_steps.findUnique({
-      where: { id: stepId },
-    });
+    const step = await prisma.workflow_steps.findUnique({ where: { id: stepId }, include: { assignments: { where: { tenant_id: tenantId } } } });
 
     if (!step) {
       return [];
     }
 
-    const approverIds: number[] = [];
-    const assigneeType = resolveAssigneeType({
-      approver_type: step.approver_type ?? undefined,
-      approver_id: step.approver_id ?? undefined,
-      assignee_type: isWorkflowAssigneeType(step.assignee_type) ? step.assignee_type : undefined,
-      assignee_user_id: step.assignee_user_id ?? undefined,
-      assignee_department_id: step.assignee_department_id ?? undefined,
-      assignee_position_id: step.assignee_position_id ?? undefined,
-    });
-
-    if (assigneeType === 'specific_user' && (step.assignee_user_id || step.approver_id)) {
-      const assignedUserId = step.assignee_user_id || step.approver_id;
-      const assignedUser = await prisma.users.findFirst({
-        where: { id: assignedUserId, tenant_id: tenantId, status: 'active' },
-        select: { id: true },
-      });
-      if (assignedUser) approverIds.push(assignedUser.id);
-      return [...new Set(approverIds)];
-    }
-
-    if (assigneeType === 'department_manager' && (step.assignee_department_id || step.approver_id)) {
-      const department = await prisma.departments.findUnique({
-        where: { id: step.assignee_department_id || step.approver_id || 0 },
-        select: { manager_id: true },
-      });
-      if (department?.manager_id) {
-        approverIds.push(department.manager_id);
+    const approverIds = new Set<number>();
+    for (const assignment of step.assignments) {
+      if (assignment.assignment_type === 'USER' && assignment.user_id) approverIds.add(assignment.user_id);
+      if (assignment.assignment_type === 'DEPARTMENT' && assignment.department_id) {
+        const department = await prisma.departments.findFirst({ where: { id: assignment.department_id, tenant_id: tenantId }, select: { manager_id: true } });
+        if (department?.manager_id) approverIds.add(department.manager_id);
       }
-      return [...new Set(approverIds)];
-    }
-
-    if (assigneeType === 'position_in_department' && step.assignee_department_id && step.assignee_position_id) {
-      const usersWithPosition = await prisma.users.findMany({
-        where: {
-          tenant_id: tenantId,
-          department_id: step.assignee_department_id,
-          position_id: step.assignee_position_id,
-          status: 'active',
-        },
-        select: { id: true },
-      });
-      approverIds.push(...usersWithPosition.map((user) => user.id));
-      return [...new Set(approverIds)];
-    }
-
-    if (assigneeType === 'direct_manager') {
-      if (documentId) {
-        const document = await prisma.documents.findUnique({
-          where: { id: documentId },
-          select: {
-            owner: {
-              select: {
-                manager_id: true,
-                manager: {
-                  select: {
-                    id: true,
-                    status: true,
-                  }
-                }
-              }
-            }
-          }
-        });
-
-        if (document?.owner?.manager_id && document.owner.manager?.status === 'active') {
-          approverIds.push(document.owner.manager_id);
-        }
+      if (assignment.assignment_type === 'POSITION' && assignment.position_id) {
+        const users = await prisma.users.findMany({ where: { tenant_id: tenantId, position_id: assignment.position_id, status: 'active' }, select: { id: true } });
+        users.forEach((user) => approverIds.add(user.id));
       }
-      return [...new Set(approverIds)];
+      if (assignment.assignment_type === 'MANAGER' && documentId) {
+        const document = await prisma.documents.findFirst({ where: { id: documentId, tenant_id: tenantId }, select: { owner: { select: { manager_id: true, manager: { select: { id: true, status: true } } } } } });
+        if (document?.owner?.manager_id && document.owner.manager?.status === 'active') approverIds.add(document.owner.manager_id);
+      }
     }
-
-    switch (step.approver_type) {
-      case 'user':
-        if (step.approver_id) {
-          approverIds.push(step.approver_id);
-        }
-        break;
-
-      case 'role':
-        if (step.approver_id) {
-          const usersWithRole = await prisma.user_roles.findMany({
-            where: {
-              role_id: step.approver_id,
-              user: {
-                tenant_id: tenantId,
-                status: 'active',
-              },
-            },
-            select: { user_id: true },
-          });
-          approverIds.push(...usersWithRole.map(ur => ur.user_id));
-        }
-        break;
-
-      case 'department':
-        if (step.approver_id) {
-          // Get department manager
-          const department = await prisma.departments.findUnique({
-            where: { id: step.approver_id },
-            select: { manager_id: true },
-          });
-          if (department?.manager_id) {
-            approverIds.push(department.manager_id);
-          }
-        }
-        break;
-
-      case 'manager':
-        // Get direct manager of document owner
-        if (documentId) {
-          const document = await prisma.documents.findUnique({
-            where: { id: documentId },
-            select: {
-              owner: {
-                select: {
-                  manager_id: true,
-                  manager: {
-                    select: {
-                      id: true,
-                      email: true,
-                      full_name: true,
-                      status: true
-                    }
-                  }
-                }
-              }
-            }
-          });
-          
-          if (document?.owner?.manager_id && document.owner.manager?.status === 'active') {
-            approverIds.push(document.owner.manager_id);
-          }
-        }
-        break;
-
-      case 'position':
-        if (step.approver_id) {
-          // Get all users with this position
-          const usersWithPosition = await prisma.users.findMany({
-            where: {
-              position_id: step.approver_id,
-              tenant_id: tenantId,
-              status: 'active',
-            },
-            select: { id: true },
-          });
-          approverIds.push(...usersWithPosition.map(u => u.id));
-        }
-        break;
-    }
-
-    return [...new Set(approverIds)];
+    return [...approverIds];
   }
 }
 

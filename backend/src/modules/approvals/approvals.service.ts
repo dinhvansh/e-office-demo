@@ -115,7 +115,8 @@ class ApprovalsService {
             id: true,
             step_order: true,
             step_name: true,
-            approver_type: true,
+            step_type: true,
+            assignments: true,
           }
         },
         approver: {

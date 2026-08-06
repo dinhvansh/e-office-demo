@@ -15,10 +15,8 @@ const prisma = new PrismaClient();
 
 const API_BASE = process.env.E2E_API_BASE || "http://localhost:4000/api/v1";
 const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || "admin@acme.local";
-const ASSIGNEE_TYPE = process.env.E2E_ASSIGNEE_TYPE || "position_in_department";
-const COMPLETION_MODE = process.env.E2E_COMPLETION_MODE || "any_one";
-const MIN_REQUIRED = Number(process.env.E2E_MIN_REQUIRED || "1");
-const CASE_LABEL = process.env.E2E_CASE_LABEL || `${ASSIGNEE_TYPE}-${COMPLETION_MODE}`;
+const ASSIGNMENT_TYPE = process.env.E2E_ASSIGNMENT_TYPE || "POSITION";
+const CASE_LABEL = process.env.E2E_CASE_LABEL || `${ASSIGNMENT_TYPE}-all`;
 const DIRECT_MANAGER_EMAIL = process.env.E2E_DIRECT_MANAGER_EMAIL || "manager@acme.local";
 const E2E_ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD;
 if (!E2E_ADMIN_PASSWORD) {
@@ -208,14 +206,14 @@ async function run() {
   await syncAdminRolesToPeer(adminUser.id, peer.id);
   console.log(`[${CASE_LABEL}] Using peer user ${peer.email}`);
 
-  if (ASSIGNEE_TYPE === "department_manager") {
+  if (ASSIGNMENT_TYPE === "DEPARTMENT") {
     await prisma.departments.update({
       where: { id: adminUser.department_id },
       data: { manager_id: adminUser.id },
     });
   }
 
-  if (ASSIGNEE_TYPE === "direct_manager") {
+  if (ASSIGNMENT_TYPE === "MANAGER") {
     adminUser = await prisma.users.update({
       where: { id: adminUser.id },
       data: { manager_id: peer.id },
@@ -226,31 +224,20 @@ async function run() {
     `${API_BASE}/workflows`,
     {
       name: `E2E Assignee ${Date.now()}`,
-      description: `Workflow using ${ASSIGNEE_TYPE} + ${COMPLETION_MODE}`,
+      description: `Workflow using Runtime V2 ${ASSIGNMENT_TYPE} assignment`,
     },
     { headers },
   );
   const workflow = workflowResponse.data.data.workflow;
 
-  const stepPayload = {
-    step_name: `Approval by ${ASSIGNEE_TYPE}`,
-    assignee_type: ASSIGNEE_TYPE,
-    completion_mode: COMPLETION_MODE,
-    participant_role: "approver",
-  };
-
-  if (ASSIGNEE_TYPE === "position_in_department") {
-    stepPayload.assignee_department_id = adminUser.department_id;
-    stepPayload.assignee_position_id = adminUser.position_id;
-  } else if (ASSIGNEE_TYPE === "specific_user") {
-    stepPayload.assignee_user_id = adminUser.id;
-  } else if (ASSIGNEE_TYPE === "department_manager") {
-    stepPayload.assignee_department_id = adminUser.department_id;
-  }
-
-  if (COMPLETION_MODE === "min_n") {
-    stepPayload.min_required = MIN_REQUIRED;
-  }
+  const assignment = ASSIGNMENT_TYPE === "POSITION"
+    ? { assignment_type: "POSITION", position_id: adminUser.position_id }
+    : ASSIGNMENT_TYPE === "DEPARTMENT"
+      ? { assignment_type: "DEPARTMENT", department_id: adminUser.department_id }
+      : ASSIGNMENT_TYPE === "MANAGER"
+        ? { assignment_type: "MANAGER" }
+        : { assignment_type: "USER", user_id: adminUser.id };
+  const stepPayload = { step_name: `Approval by ${ASSIGNMENT_TYPE}`, step_type: "APPROVAL", assignments: [assignment] };
 
   await axios.post(`${API_BASE}/workflows/${workflow.id}/steps`, stepPayload, { headers });
   console.log(`[${CASE_LABEL}] Created workflow step`);
@@ -336,7 +323,7 @@ async function run() {
   });
 
   const expectedApprovalCount =
-    ASSIGNEE_TYPE === "position_in_department"
+    ASSIGNMENT_TYPE === "POSITION"
       ? 2
       : 1;
   if (approvals.length < expectedApprovalCount) {
@@ -383,16 +370,9 @@ async function run() {
   const signRequestAfterFirstApproval = await axios.get(`${API_BASE}/sign-requests/${signRequestId}`, { headers });
   const flowStateAfterFirstApproval = signRequestAfterFirstApproval.data.data.sign_request.flow_state;
 
-  if (COMPLETION_MODE === "any_one" && ASSIGNEE_TYPE === "position_in_department") {
-    const skippedCount = refreshedApprovals.filter((item) => item.action === "skipped").length;
-    if (skippedCount < 1) {
-      throw new Error("Expected at least one skipped approval after any_one completion");
-    }
-  }
-
-  if (COMPLETION_MODE === "min_n") {
+  if (ASSIGNMENT_TYPE === "POSITION") {
     if (flowStateAfterFirstApproval !== "AWAITING_APPROVAL") {
-      throw new Error(`Expected AWAITING_APPROVAL after first approval for min_n, got ${flowStateAfterFirstApproval}`);
+      throw new Error(`Runtime V2 ALL policy must await every position participant, got ${flowStateAfterFirstApproval}`);
     }
 
     const secondApprover =
@@ -403,7 +383,7 @@ async function run() {
         (item) => item.approver.email && item.approver.email !== ADMIN_EMAIL && item.action === "pending",
       );
     if (!secondApprover?.approver?.email) {
-      throw new Error("Expected a second pending approver for min_n case");
+      throw new Error("Expected a second pending approver for Runtime V2 POSITION assignment");
     }
 
     const secondLogin = await loginWithEmail(secondApprover.approver.email);
@@ -417,7 +397,7 @@ async function run() {
     await axios.post(
       `${API_BASE}/approvals/${secondApproval.id}/approve`,
       {
-        comment: `Approved by ${secondApprover.approver.email} for min_n E2E`,
+        comment: `Approved by ${secondApprover.approver.email} for Runtime V2 ALL E2E`,
         signature_data: PNG_SIGNATURE,
         signature_type: "drawn",
       },

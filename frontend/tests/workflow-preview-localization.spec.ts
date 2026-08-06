@@ -8,8 +8,8 @@ async function prepare(page: Page) {
     }
     if (url.includes('/workflows/12')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { steps: [
-        { id: 1, step_name: 'Trưởng phòng phê duyệt', approver_type: 'user', approver_name: 'Nguyễn Văn A', approver_email: 'a@example.test', due_in_days: 3, is_required: true },
-        { id: 2, step_name: 'Kiểm tra nghiệp vụ', approver_type: 'role', due_in_days: 1, is_required: false },
+        { id: 1, step_name: 'Trưởng phòng phê duyệt', step_type: 'APPROVAL', assignments: [{ assignment_type: 'USER', user_id: 1 }], approver_name: 'Nguyễn Văn A', approver_email: 'a@example.test', due_in_days: 3, is_required: true },
+        { id: 2, step_name: 'Kiểm tra nghiệp vụ', step_type: 'APPROVAL', assignments: [{ assignment_type: 'DEPARTMENT', department_id: 2 }], due_in_days: 1, is_required: false },
       ] } }) });
     }
     if (url.includes('/workflows')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });

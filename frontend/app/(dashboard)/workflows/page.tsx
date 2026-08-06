@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { KeyboardEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -35,17 +35,8 @@ interface WorkflowStep {
   id: number;
   step_order: number;
   step_name: string;
-  approver_type: string;
-  approver_id?: number | null;
-  assignee_type?: 'specific_user' | 'department_manager' | 'position_in_department' | 'direct_manager' | null;
-  assignee_user_id?: number | null;
-  assignee_department_id?: number | null;
-  assignee_position_id?: number | null;
-  completion_mode?: 'all';
-  min_required?: number | null;
-  participant_role: 'approver' | 'signer';
-  signature_method?: 'electronic' | 'usb_token';
-  step_type?: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN' | null;
+  assignments: Array<{ assignment_type: 'USER' | 'MANAGER' | 'DEPARTMENT' | 'POSITION' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null }>;
+  step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
   approver_name?: string | null;
 }
 
@@ -70,23 +61,23 @@ const DEFAULT_WORKFLOW_FORM_DATA: WorkflowFormData = {
 
 interface StepFormData {
   step_name: string;
-  assignee_type: 'specific_user' | 'department_manager' | 'position_in_department' | 'direct_manager';
-  assignee_user_id: string;
-  assignee_department_id: string;
-  assignee_position_id: string;
-  completion_mode: 'all';
-  min_required: string;
+  assignment_type: 'specific_user' | 'department_manager' | 'position_in_department' | 'direct_manager';
+  assignment_user_id: string;
+  assignment_department_id: string;
+  assignment_position_id: string;
+  completion_policy: 'all';
+  minimum_required: string;
   step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
 }
 
 const DEFAULT_STEP_FORM_DATA: StepFormData = {
   step_name: '',
-  assignee_type: 'specific_user',
-  assignee_user_id: '',
-  assignee_department_id: '',
-  assignee_position_id: '',
-  completion_mode: 'all',
-  min_required: '1',
+  assignment_type: 'specific_user',
+  assignment_user_id: '',
+  assignment_department_id: '',
+  assignment_position_id: '',
+  completion_policy: 'all',
+  minimum_required: '1',
   step_type: 'APPROVAL',
 };
 
@@ -231,22 +222,23 @@ export default function WorkflowsPage() {
     mutationFn: async () => {
       if (!managingWorkflow) return;
 
-      const payload: any = {
+      const assignment_type = stepFormData.assignment_type === 'specific_user' ? 'USER'
+        : stepFormData.assignment_type === 'department_manager' ? 'DEPARTMENT'
+          : stepFormData.assignment_type === 'position_in_department' ? 'POSITION'
+            : 'MANAGER';
+      const payload = {
         step_name: stepFormData.step_name,
-        completion_mode: 'all',
         step_type: stepFormData.step_type,
+        assignments: stepFormData.step_type === 'EXTERNAL_SIGN'
+          ? [{ assignment_type: 'EXTERNAL_PLACEHOLDER', role_label: stepFormData.step_name, quantity: 1 }]
+          : [{
+              assignment_type,
+              user_id: assignment_type === 'USER' && stepFormData.assignment_user_id ? parseInt(stepFormData.assignment_user_id, 10) : undefined,
+              department_id: assignment_type === 'DEPARTMENT' && stepFormData.assignment_department_id ? parseInt(stepFormData.assignment_department_id, 10) : undefined,
+              position_id: assignment_type === 'POSITION' && stepFormData.assignment_position_id ? parseInt(stepFormData.assignment_position_id, 10) : undefined,
+              role_label: stepFormData.step_name,
+            }],
       };
-
-      if (stepFormData.step_type !== 'EXTERNAL_SIGN') payload.assignee_type = stepFormData.assignee_type;
-      if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'specific_user' && stepFormData.assignee_user_id) {
-        payload.assignee_user_id = parseInt(stepFormData.assignee_user_id, 10);
-      } else if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'department_manager' && stepFormData.assignee_department_id) {
-        payload.assignee_department_id = parseInt(stepFormData.assignee_department_id, 10);
-      } else if (stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'position_in_department') {
-        if (stepFormData.assignee_position_id) {
-          payload.assignee_position_id = parseInt(stepFormData.assignee_position_id, 10);
-        }
-      }
 
       return await fetchJson(`/workflows/${managingWorkflow.id}/steps`, {
         method: 'POST',
@@ -429,13 +421,13 @@ export default function WorkflowsPage() {
     .sort((first, second) => first.step_order - second.step_order)
     .map((step, index) => {
       const assignedUser = Array.isArray(users)
-        ? users.find((candidate: any) => candidate.id === step.assignee_user_id || candidate.id === step.approver_id)
+        ? users.find((candidate: any) => candidate.id === step.assignments[0]?.user_id)
         : undefined;
       const assignedDepartment = Array.isArray(departments)
-        ? departments.find((candidate: any) => candidate.id === step.assignee_department_id)
+        ? departments.find((candidate: any) => candidate.id === step.assignments[0]?.department_id)
         : undefined;
       const assignedPosition = Array.isArray(positions)
-        ? positions.find((candidate: any) => candidate.id === step.assignee_position_id)
+        ? positions.find((candidate: any) => candidate.id === step.assignments[0]?.position_id)
         : undefined;
       const label = step.approver_name
         || assignedUser?.full_name
@@ -457,13 +449,13 @@ export default function WorkflowsPage() {
     if (!stepFormData.step_name.trim()) return false;
     if (stepFormData.step_type === 'EXTERNAL_SIGN') return true;
 
-    switch (stepFormData.assignee_type) {
+    switch (stepFormData.assignment_type) {
       case 'specific_user':
-        return !!stepFormData.assignee_user_id;
+        return !!stepFormData.assignment_user_id;
       case 'department_manager':
-        return !!stepFormData.assignee_department_id;
+        return !!stepFormData.assignment_department_id;
       case 'position_in_department':
-        return !!stepFormData.assignee_position_id;
+        return !!stepFormData.assignment_position_id;
       case 'direct_manager':
         return true;
       default:
@@ -471,9 +463,7 @@ export default function WorkflowsPage() {
     }
   })();
 
-  const hasLegacyRoleSteps = !!managingWorkflow?.steps?.some(
-    (step) => !step.assignee_type && step.approver_type === 'role',
-  );
+  const hasLegacyRoleSteps = false;
 
   // Filter workflows
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'paused' | 'needs_setup'>('all');
@@ -983,11 +973,11 @@ export default function WorkflowsPage() {
                           </Badge>
                         </div>
                         <div className="text-sm text-muted-foreground flex items-center gap-1">
-                          {getApproverIcon(step.assignee_type || step.approver_type)}
+                          {getApproverIcon(step.assignments[0]?.assignment_type)}
                           <span>{getWorkflowAssignmentLabel(step)}</span>
                         </div>
                         <div className="text-sm text-muted-foreground">
-                          {getCompletionLabel(step.completion_mode, step.min_required)}
+                          Tất cả người được gán
                         </div>
                       </div>
                       <div className="flex gap-1">
@@ -1057,7 +1047,7 @@ export default function WorkflowsPage() {
 
             <div className="space-y-2">
               <Label>Loại bước *</Label>
-              <Select value={stepFormData.step_type} onValueChange={(step_type) => setStepFormData({ ...stepFormData, step_type: step_type as StepFormData['step_type'], assignee_user_id: '', assignee_department_id: '', assignee_position_id: '' })}>
+              <Select value={stepFormData.step_type} onValueChange={(step_type) => setStepFormData({ ...stepFormData, step_type: step_type as StepFormData['step_type'], assignment_user_id: '', assignment_department_id: '', assignment_position_id: '' })}>
                 <SelectTrigger className="bg-purple-50 border-purple-300"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="APPROVAL">Phê duyệt</SelectItem>
@@ -1079,15 +1069,15 @@ export default function WorkflowsPage() {
             ) : <div className="space-y-2">
               <Label>Loại người xử lý *</Label>
               <Select
-                value={stepFormData.assignee_type}
+                value={stepFormData.assignment_type}
                 onValueChange={(value) => setStepFormData({
                   ...stepFormData, 
-                  assignee_type: value as StepFormData['assignee_type'],
-                  assignee_user_id: '',
-                  assignee_department_id: '',
-                  assignee_position_id: '',
-                  completion_mode: 'all',
-                  min_required: '1',
+                  assignment_type: value as StepFormData['assignment_type'],
+                  assignment_user_id: '',
+                  assignment_department_id: '',
+                  assignment_position_id: '',
+                  completion_policy: 'all',
+                  minimum_required: '1',
                 })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -1095,10 +1085,10 @@ export default function WorkflowsPage() {
               </Select>
             </div>}
 
-            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'specific_user' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignment_type === 'specific_user' && (
               <div className="space-y-2">
                 <Label>Chọn người dùng *</Label>
-                <Select value={stepFormData.assignee_user_id || undefined} onValueChange={(assignee_user_id) => setStepFormData({ ...stepFormData, assignee_user_id })}>
+                <Select value={stepFormData.assignment_user_id || undefined} onValueChange={(assignment_user_id) => setStepFormData({ ...stepFormData, assignment_user_id })}>
                   <SelectTrigger><SelectValue placeholder="-- Chọn người dùng --" /></SelectTrigger>
                   <SelectContent>
                   {users?.map((user: any) => (
@@ -1109,10 +1099,10 @@ export default function WorkflowsPage() {
               </div>
             )}
 
-            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'department_manager' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignment_type === 'department_manager' && (
               <div className="space-y-2">
                 <Label>Chọn phòng ban *</Label>
-                <Select value={stepFormData.assignee_department_id || undefined} onValueChange={(assignee_department_id) => setStepFormData({ ...stepFormData, assignee_department_id })}>
+                <Select value={stepFormData.assignment_department_id || undefined} onValueChange={(assignment_department_id) => setStepFormData({ ...stepFormData, assignment_department_id })}>
                   <SelectTrigger><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
                   <SelectContent>
                   {departments?.map((dept: any) => (
@@ -1126,11 +1116,11 @@ export default function WorkflowsPage() {
               </div>
             )}
 
-            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'position_in_department' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignment_type === 'position_in_department' && (
               <div className="space-y-2">
                 <div className="space-y-2">
                   <Label>Chọn chức danh *</Label>
-                  <Select value={stepFormData.assignee_position_id || undefined} onValueChange={(assignee_position_id) => setStepFormData({ ...stepFormData, assignee_position_id })}>
+                  <Select value={stepFormData.assignment_position_id || undefined} onValueChange={(assignment_position_id) => setStepFormData({ ...stepFormData, assignment_position_id })}>
                     <SelectTrigger><SelectValue placeholder="-- Chọn chức danh --" /></SelectTrigger>
                     <SelectContent>
                     {positions?.map((position: any) => (
@@ -1143,7 +1133,7 @@ export default function WorkflowsPage() {
               </div>
             )}
 
-            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignee_type === 'direct_manager' && (
+            {stepFormData.step_type !== 'EXTERNAL_SIGN' && stepFormData.assignment_type === 'direct_manager' && (
               <div className="text-sm text-muted-foreground p-3 bg-blue-50 rounded-md">
                 Hệ thống sẽ lấy quản lý trực tiếp của người tạo tài liệu hoặc người gửi yêu cầu ký.
               </div>
