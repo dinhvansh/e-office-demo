@@ -7,7 +7,8 @@ export class WorkflowsRepository {
   // Workflows
   async findAll(tenantId: number) {
     return prisma.workflows.findMany({
-      where: { tenant_id: tenantId },
+      // Template navigation must never expose per-document runtime snapshots.
+      where: { tenant_id: tenantId, is_template: true, created_for_doc: null },
       include: {
         document_type: true,
         steps: {

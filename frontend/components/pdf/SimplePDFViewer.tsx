@@ -71,13 +71,16 @@ export default function SimplePDFViewer({ pdfUrl }: SimplePDFViewerProps) {
   }, [blobUrl]);
 
   return (
-    <PDFCoreViewer
-      pdfUrl={blobUrl}
-      loading={loading}
-      error={error}
-      loadingLabel="Đang tải PDF..."
-      errorTitle="Không thể tải PDF"
-      enableDragPan
-    />
+    <div className="h-[calc(100vh-180px)] min-h-[640px] max-h-[900px] overflow-hidden">
+      <PDFCoreViewer
+        pdfUrl={blobUrl}
+        fitMode="width"
+        loading={loading}
+        error={error}
+        loadingLabel="Đang tải PDF..."
+        errorTitle="Không thể tải PDF"
+        enableDragPan
+      />
+    </div>
   );
 }

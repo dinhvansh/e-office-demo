@@ -37,6 +37,7 @@ interface PDFCanvasViewerProps {
   onFieldMove?: (id: string, xPct: number, yPct: number) => void;
   onFieldResize?: (id: string, widthPct: number, heightPct: number) => void;
   onFieldDelete?: (id: string) => void;
+  requestedPage?: number | null;
 }
 
 const DEFAULT_FIELD_SIZE_PX: Record<Field['type'], { width: number; height: number }> = {
@@ -57,6 +58,7 @@ export function PDFCanvasViewer({
   onFieldMove,
   onFieldResize,
   onFieldDelete,
+  requestedPage,
 }: PDFCanvasViewerProps) {
   const { blobUrl, loading, error } = usePDFUrl(fileUrl, token);
   const [dragState, setDragState] = useState<{ id: string; offsetX: number; offsetY: number } | null>(null);
@@ -96,6 +98,7 @@ export function PDFCanvasViewer({
   return (
     <PDFCoreViewer
       pdfUrl={blobUrl}
+      fitMode="page"
       loading={loading}
       error={error}
       loadingLabel="Đang tải PDF..."
@@ -271,6 +274,7 @@ export function PDFCanvasViewer({
           </div>
         );
       }}
+      requestedPage={requestedPage}
     />
   );
 }

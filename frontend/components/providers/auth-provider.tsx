@@ -115,9 +115,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     const stored = readStoredSession();
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (!active) return;
+    queueMicrotask(() => {
       if (stored?.tokens) {
         setTokens(stored.tokens);
         setUser(stored.user);
@@ -126,7 +124,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
       setIsLoading(false);
     });
-    return () => { active = false; };
   }, []);
 
   useEffect(() => {

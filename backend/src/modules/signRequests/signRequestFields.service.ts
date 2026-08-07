@@ -3,6 +3,7 @@ import { signRequestsRepository } from './signRequests.repository';
 import { ApiError } from '../../core/errors/api-error';
 import { authorizationService } from '../authorization/authorization.service';
 import { parseSignatureAppearance, type SignatureAppearanceConfig } from './signatureAppearance';
+import { signingFieldRequirement, type SigningFieldRequirement } from './signingFieldRequirement.policy';
 
 export interface FieldInput {
   id?: number;
@@ -77,6 +78,8 @@ export class SignRequestFieldsService {
       email: string | null;
       order: number;
       signer_id?: number;
+      signing_method?: string | null;
+      field_requirement?: SigningFieldRequirement;
     }> = [];
 
     if (signRequest.document_id) {
@@ -145,6 +148,7 @@ export class SignRequestFieldsService {
             email,
             order: step.step_order,
             signer_id: signer?.id,
+            signing_method: step.step_type === 'APPROVAL' ? null : step.step_type,
           };
         });
 
@@ -164,6 +168,7 @@ export class SignRequestFieldsService {
             email: signer.email || null,
             order: signer.signing_order || participants.length + 1,
             signer_id: signer.id,
+            signing_method: signer.signing_method,
           }));
 
         participants = [...participants, ...missingSignerParticipants].sort((left, right) => left.order - right.order);
@@ -181,8 +186,18 @@ export class SignRequestFieldsService {
           email: signer.email || null,
           order: signer.signing_order || 1,
           signer_id: signer.id,
+          signing_method: signer.signing_method,
         }));
     }
+
+    // Field placement is a signing concern. Approval participants remain in
+    // the workflow snapshot/runtime views, never in the editor signer rail.
+    participants = participants
+      .filter((participant) => participant.kind === 'signer' && participant.signer_id)
+      .map((participant) => ({
+        ...participant,
+        field_requirement: signingFieldRequirement(participant.signing_method),
+      }));
 
     return {
       signRequest,

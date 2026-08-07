@@ -262,9 +262,16 @@ class SignRequestsService {
     tenantId: number,
     status?: string,
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
+    filters?: {
+      search?: string;
+      stepType?: WorkflowStepType;
+      documentTypeId?: number;
+      createdFrom?: Date;
+      createdTo?: Date;
+    },
   ) {
-    return signRequestQueryService.getMySignRequests(userId, tenantId, status, page, limit);
+    return signRequestQueryService.getMySignRequests(userId, tenantId, status, page, limit, filters);
   }
 
   /**
@@ -442,7 +449,7 @@ class SignRequestsService {
 
     this.ensureSendableStatus(signRequest.status || "");
     await documentWorkflowOrchestratorService.validateDraftRequirements(id, tenantId);
-    await this.validateSignFieldsIfNeeded(id);
+    await this.validateSignFieldsIfNeeded(id, tenantId);
 
     if (["rejected", "cancelled"].includes(signRequest.status)) {
       await this.prepareResubmission(id, tenantId, userId);
@@ -772,7 +779,30 @@ class SignRequestsService {
     });
   }
 
-  private async validateSignFieldsIfNeeded(signRequestId: number) {
+  private async validateSignFieldsIfNeeded(signRequestId: number, tenantId: number) {
+    const usbSigners = await prisma.signers.findMany({
+      where: {
+        sign_request_id: signRequestId,
+        signing_method: 'usb_token',
+        sign_request: { tenant_id: tenantId },
+      },
+      select: { id: true, name: true, email: true },
+    });
+    for (const signer of usbSigners) {
+      const signatureFieldCount = await prisma.sign_request_fields.count({
+        where: {
+          sign_request_id: signRequestId,
+          assigned_signer_id: signer.id,
+          type: 'signature',
+        },
+      });
+      if (signatureFieldCount !== 1) {
+        throw ApiError.badRequest(
+          `${signer.name || signer.email || `Signer #${signer.id}`} requires exactly one USB Token signature field`,
+          'USB_TOKEN_FIELD_CONFIGURATION_REQUIRED',
+        );
+      }
+    }
     const fieldCount = await signRequestsRepository.countFields(signRequestId);
     if (fieldCount === 0) return;
 
@@ -1475,6 +1505,7 @@ class SignRequestsService {
     tenantId: number,
     userId: number,
     payload: {
+      message?: string;
       signers: Array<{
         id?: number | null;
         email: string;
@@ -1498,6 +1529,13 @@ class SignRequestsService {
   ) {
     const signRequest = await this.ensureCanManageSignRequest(signRequestId, tenantId, userId);
     this.ensureEditableStatus(signRequest.status);
+
+    if (payload.message !== undefined) {
+      await prisma.sign_requests.updateMany({
+        where: { id: signRequestId, tenant_id: tenantId },
+        data: { message: payload.message.trim() || null },
+      });
+    }
 
     if (payload.workflow_steps?.length) {
       await this.syncWorkflowSnapshotAndInternalSigners(

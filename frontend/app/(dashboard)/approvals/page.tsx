@@ -97,7 +97,7 @@ export default function ApprovalsPage() {
   const [creatorSearch, setCreatorSearch] = useState('');
 
   // Fetch approvals
-  const { data, isLoading, isError, error, refetch } = useQuery<ApiResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<ApiResponse>({
     queryKey: ['approvals', page, limit, search, status, documentTypeId, sortBy, sortOrder, creatorSearch],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -144,12 +144,13 @@ export default function ApprovalsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Phê duyệt của tôi"
-        description="Quản lý các yêu cầu phê duyệt"
+        description="Theo dõi và xử lý các nhiệm vụ phê duyệt được giao cho bạn"
         icon={ClipboardList}
+        iconColor="text-blue-600"
       />
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Tổng quan phê duyệt">
         <MetricCard
           title={t("approvals.metrics.total")}
           value={statistics.total}
@@ -178,59 +179,39 @@ export default function ApprovalsPage() {
           iconColor="text-red-600"
           iconBgColor="bg-red-100"
         />
-      </div>
+        <MetricCard
+          title={getApprovalStatusLabel('info_requested', t)}
+          value={statistics.info_requested}
+          icon={ClipboardList}
+          iconColor="text-violet-600"
+          iconBgColor="bg-violet-100"
+        />
+      </section>
 
       {/* Filters */}
-      <div className="bg-white rounded-lg shadow-sm p-6 space-y-4">
-        <h3 className="text-sm font-semibold text-gray-700 mb-4">{t("approvals.filters.title")}</h3>
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="space-y-4 rounded-xl border bg-white p-4 shadow-sm">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {[
+              ['all', 'Tất cả'],
+              ['pending', getApprovalStatusLabel('pending', t)],
+              ['approved', getApprovalStatusLabel('approved', t)],
+              ['rejected', getApprovalStatusLabel('rejected', t)],
+              ['info_requested', getApprovalStatusLabel('info_requested', t)],
+            ].map(([value, label]) => (
+              <button key={value} type="button" onClick={() => { setStatus(value === 'all' ? '' : value); setPage(1); }} className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${(status || 'all') === value ? 'bg-blue-600 text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>{label}</button>
+            ))}
+          </div>
+          <div className="relative w-full lg:w-80">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input id="search" placeholder={t("approvals.filters.searchPlaceholder")} value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="pl-9" disabled={isLoading} />
+          </div>
+        </div>
+
+        <div className="grid gap-3 border-t bg-slate-50/60 p-3 sm:grid-cols-2 xl:grid-cols-4">
           {/* Search */}
-          <div className="space-y-2">
-            <Label htmlFor="search">{t("approvals.filters.search")}</Label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <Input
-                id="search"
-                placeholder={t("approvals.filters.searchPlaceholder")}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                className="pl-10"
-                disabled={isLoading}
-              />
-            </div>
-          </div>
-
-          {/* Status Filter */}
-          <div className="space-y-2">
-            <Label htmlFor="status">{t("approvals.filters.status")}</Label>
-            <Select
-              value={status || "all"}
-              onValueChange={(value) => {
-                setStatus(value === "all" ? "" : value);
-                setPage(1);
-              }}
-              disabled={isLoading}
-            >
-              <SelectTrigger id="status">
-                <SelectValue placeholder={t("approvals.filters.allStatuses")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("approvals.filters.allStatuses")}</SelectItem>
-                <SelectItem value="pending">{getApprovalStatusLabel('pending', t)}</SelectItem>
-                <SelectItem value="approved">{getApprovalStatusLabel('approved', t)}</SelectItem>
-                <SelectItem value="rejected">{getApprovalStatusLabel('rejected', t)}</SelectItem>
-                <SelectItem value="info_requested">{getApprovalStatusLabel('info_requested', t)}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
           {/* Document Type Filter */}
-          <div className="space-y-2">
-            <Label htmlFor="docType">{t("approvals.filters.documentType")}</Label>
+          <div>
             <Select
               value={documentTypeId || "all"}
               onValueChange={(value) => {
@@ -254,8 +235,7 @@ export default function ApprovalsPage() {
           </div>
 
           {/* Creator Filter */}
-          <div className="space-y-2">
-            <Label htmlFor="creator">{t("approvals.filters.creator")}</Label>
+          <div>
             <Input
               id="creator"
               placeholder={t("approvals.filters.creatorPlaceholder")}
@@ -267,12 +247,7 @@ export default function ApprovalsPage() {
               disabled={isLoading}
             />
           </div>
-        </div>
-
-        {/* Sort */}
-        <div className="flex items-center gap-4">
-          <div className="space-y-2 flex-1">
-            <Label htmlFor="sort">{t("approvals.filters.sort")}</Label>
+          <div>
             <Select
               value={`${sortBy}-${sortOrder}`}
               onValueChange={(value) => {
@@ -294,11 +269,12 @@ export default function ApprovalsPage() {
               </SelectContent>
             </Select>
           </div>
+          <Button variant="outline" onClick={() => void refetch()} disabled={isLoading} className="w-full">Làm mới danh sách</Button>
         </div>
-      </div>
+      </section>
 
       {/* Approvals List */}
-      <div className="bg-white rounded-lg shadow-sm">
+      <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
         <AsyncStatus message={isLoading ? 'Đang tải yêu cầu phê duyệt...' : isError ? 'Không thể tải yêu cầu phê duyệt.' : approvals.length === 0 ? 'Không có yêu cầu phê duyệt.' : `${approvals.length} yêu cầu phê duyệt đã tải.`} />
         {isLoading ? (
           <div className="divide-y">
@@ -347,8 +323,8 @@ export default function ApprovalsPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Mã yêu cầu
@@ -372,7 +348,7 @@ export default function ApprovalsPage() {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {approvals.map((item) => (
-                    <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                    <tr key={item.id} className="transition-colors hover:bg-slate-50">
                       <td className="px-4 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <FileText className="w-4 h-4 text-blue-600" />
@@ -436,7 +412,7 @@ export default function ApprovalsPage() {
             </div>
 
             {/* Pagination */}
-            <div className="px-4 py-4 border-t flex items-center justify-between">
+            <div className="flex flex-col gap-3 border-t px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-700">
                   Hiển thị {((pagination.page - 1) * pagination.limit) + 1} - {Math.min(pagination.page * pagination.limit, pagination.total)} trong tổng số {pagination.total}
@@ -501,7 +477,7 @@ export default function ApprovalsPage() {
             </div>
           </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

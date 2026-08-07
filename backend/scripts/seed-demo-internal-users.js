@@ -7,8 +7,10 @@ const demoUsers = [
   {
     email: 'manager@acme.local',
     full_name: 'Nguyen Van Manager',
-    role: 'manager',
-    roleName: 'Manager',
+    // Manager is an organization relationship, not an RBAC role. The User
+    // role carries the minimum read/action permissions for assigned tasks.
+    role: 'user',
+    roleName: 'User',
     departmentCode: 'IT',
     positionCode: 'TP',
     positionName: 'Truong phong',

@@ -7,6 +7,7 @@ import { signRequestFieldsService } from "./signRequestFields.service";
 import { toUsbTokenSessionDTO, usbTokenSigningSessionService } from "./usbTokenSigningSession.service";
 import { usbTokenSigningFinalizeService } from "./usbTokenSigningFinalize.service";
 import { signatureAppearanceSchema } from "./signatureAppearance";
+import { WorkflowStepType } from "@prisma/client";
 
 const signerSchema = z.object({
   email: z.string().email(),
@@ -29,6 +30,7 @@ const rejectInternalSchema = z.object({
   comment: z.string().trim().min(1, "Comment is required"),
 });
 const draftConfigSchema = z.object({
+  message: z.string().trim().max(4000).optional(),
   signers: z.array(
     z.object({
       id: z.number().int().positive().optional().nullable(),
@@ -74,17 +76,30 @@ export class SignRequestsController {
     const status = req.query.status as string | undefined;
     const page = parseInt(req.query.page as string) || 1;
     const limit = parseInt(req.query.limit as string) || 10;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 200) : undefined;
+    const rawStepType = typeof req.query.step_type === 'string' ? req.query.step_type : undefined;
+    const documentTypeId = req.query.document_type_id ? Number(req.query.document_type_id) : undefined;
+    const createdFrom = typeof req.query.created_from === 'string' ? new Date(req.query.created_from) : undefined;
+    const createdTo = typeof req.query.created_to === 'string' ? new Date(req.query.created_to) : undefined;
     
     const result = await signRequestsService.getMySignRequests(
       req.auth!.userId,
       req.auth!.tenantId,
       status,
       page,
-      limit
+      limit,
+      {
+        search,
+        stepType: Object.values(WorkflowStepType).includes(rawStepType as WorkflowStepType) ? rawStepType as WorkflowStepType : undefined,
+        documentTypeId: Number.isInteger(documentTypeId) && documentTypeId! > 0 ? documentTypeId : undefined,
+        createdFrom: createdFrom && !Number.isNaN(createdFrom.getTime()) ? createdFrom : undefined,
+        createdTo: createdTo && !Number.isNaN(createdTo.getTime()) ? createdTo : undefined,
+      }
     );
     
     res.json(ok({ 
       sign_requests: result.data,
+      summary: result.summary,
       pagination: result.pagination
     }));
   };

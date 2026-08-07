@@ -87,7 +87,7 @@ test('UX-009 approvals and sign requests show safe error and empty states', asyn
   await page.getByRole('button', { name: 'Thử lại' }).click();
   await expect(page.getByRole('heading', { name: 'Không có yêu cầu phê duyệt' })).toBeVisible();
   await page.goto('/sign-requests');
-  const requestError = page.getByRole('alert').filter({ hasText: 'Không thể tải trình ký' });
+  const requestError = page.getByRole('alert').filter({ hasText: 'Không thể tải danh sách trình ký' });
   await expect(requestError).toBeVisible({ timeout: 15_000 });
   failRequests = false;
   await requestError.getByRole('button').click();
@@ -114,13 +114,13 @@ test('UX-009 create request keeps form input after failure and prevents duplicat
   await page.getByRole('option', { name: 'Hợp đồng kiểm thử (HD)' }).click();
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
-  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
-  const submit = page.getByRole('button', { name: 'Tiếp tục sang editor' });
+  const submit = page.getByRole('button', { name: 'Lưu và đặt trường ký' });
   await submit.click({ force: true });
   await expect(submit).toBeDisabled();
   const submitError = page.getByRole('alert').filter({ hasText: 'Dữ liệu bạn đã nhập vẫn được giữ nguyên' });
   await expect(submitError).toBeVisible();
-  await expect(page.getByText('hop-dong.pdf')).toBeVisible();
+  await page.getByRole('button', { name: /Tài liệu/ }).click();
+  await expect.poll(() => page.locator('#file-upload').evaluate((input: HTMLInputElement) => input.files?.[0]?.name)).toBe('hop-dong.pdf');
   await expect.poll(() => createAttempts).toBe(1);
   shouldFail = false;
   await page.getByRole('button', { name: 'Thử lại' }).click();

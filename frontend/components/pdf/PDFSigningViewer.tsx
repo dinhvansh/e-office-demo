@@ -41,7 +41,7 @@ interface PDFSigningViewerProps {
 export default function PDFSigningViewer({
   pdfUrl,
   withCredentials = false,
-  fitMode = 'width',
+  fitMode = 'page',
   fields,
   signerId,
   onFieldClick,

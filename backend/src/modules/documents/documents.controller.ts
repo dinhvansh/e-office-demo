@@ -7,6 +7,25 @@ import { auditService } from "../audit/audit.service";
 import { authorizationService } from "../authorization/authorization.service";
 import { prisma } from "../../config/prisma";
 
+const MAX_REFERENCE_ATTACHMENTS = 5;
+const MAX_REFERENCE_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const REFERENCE_ATTACHMENT_EXTENSIONS = new Set(["pdf", "doc", "docx", "xls", "xlsx", "jpg", "jpeg", "png", "gif"]);
+const referenceAttachmentBaseSchema = z.object({
+  file_name: z.string().min(1),
+  file_base64: z.string().min(1),
+  file_type: z.string().optional(),
+});
+const validateReferenceAttachment = (value: z.infer<typeof referenceAttachmentBaseSchema>, ctx: z.RefinementCtx) => {
+  const extension = value.file_name.split(".").pop()?.toLowerCase() || "";
+  if (!REFERENCE_ATTACHMENT_EXTENSIONS.has(extension)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Unsupported reference attachment type", path: ["file_name"] });
+  }
+  if (Buffer.byteLength(value.file_base64, "base64") > MAX_REFERENCE_ATTACHMENT_BYTES) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Reference attachment exceeds 10 MB", path: ["file_base64"] });
+  }
+};
+const referenceAttachmentSchema = referenceAttachmentBaseSchema.superRefine(validateReferenceAttachment);
+
 const createSchema = z
   .object({
     file_name: z.string().min(1),
@@ -15,6 +34,7 @@ const createSchema = z
     document_type_id: z.coerce.number().int().positive().optional(),
     department_id: z.coerce.number().int().positive().optional(),
     title: z.string().optional(),
+    message: z.string().trim().max(4000).optional(),
     summary: z.string().optional(),
     priority_level: z.string().optional(),
     confidential_level: z.string().optional(),
@@ -66,11 +86,7 @@ const createSchema = z
     
     cc_emails: z.array(z.string().email()).optional(),
     
-    attachments: z.array(z.object({
-      file_name: z.string().min(1),
-      file_base64: z.string().min(1),
-      file_type: z.string(),
-    })).optional(),
+    attachments: z.array(referenceAttachmentSchema).max(MAX_REFERENCE_ATTACHMENTS).optional(),
 
     detail_permissions: z.array(z.object({
       subject_type: z.enum(["user", "department", "position_in_department"]),
@@ -102,12 +118,9 @@ const createSchema = z
   });
 
 const idSchema = z.coerce.number().int().positive();
-const attachmentSchema = z.object({
-  file_name: z.string().min(1),
-  file_base64: z.string().min(1),
-  file_type: z.string().optional(),
+const attachmentSchema = referenceAttachmentBaseSchema.extend({
   attachment_kind: z.enum(["SUPPLEMENTAL", "COMMENT_ATTACHMENT"]).optional(),
-});
+}).superRefine(validateReferenceAttachment);
 const withdrawAttachmentSchema = z.object({ reason: z.string().trim().min(3).max(1000) });
 const ccEmailsSchema = z.object({
   emails: z.array(z.string().email()),
@@ -195,6 +208,7 @@ export class DocumentsController {
         documentTypeId: body.document_type_id,
         departmentId: body.department_id,
         title: body.title,
+        message: body.message,
         summary: body.summary,
         priorityLevel: body.priority_level,
         confidentialLevel: body.confidential_level,

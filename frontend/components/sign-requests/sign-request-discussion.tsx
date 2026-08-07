@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 
 type CommentAttachment = { id: number; file_name: string };
 type Comment = {
@@ -30,12 +31,14 @@ export function SignRequestDiscussion({
   signRequestId,
   activeApprovalId,
   readOnly = false,
+  embedded = false,
 }: {
   signRequestId: number;
   documentId?: number;
   className?: string;
   activeApprovalId?: number | null;
   readOnly?: boolean;
+  embedded?: boolean;
 }) {
   const { fetchJson } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -94,9 +97,9 @@ export function SignRequestDiscussion({
 
   const comments = data?.comments || [];
   return (
-    <section id="discussion" className="min-w-0 rounded-xl border bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="flex min-w-0 items-center gap-2 font-semibold"><MessageSquare className="h-4 w-4 shrink-0" />Thảo luận</h2>
+    <section id="discussion" className={cn('min-w-0 bg-white', embedded ? 'p-0' : 'rounded-xl border p-4 shadow-sm')}>
+      <div className={cn('mb-3 flex items-center justify-between gap-2', embedded && 'justify-end')}>
+        {!embedded ? <h2 className="flex min-w-0 items-center gap-2 font-semibold"><MessageSquare className="h-4 w-4 shrink-0" />Thảo luận</h2> : null}
         <span className="shrink-0 text-xs text-slate-500">{comments.length} bình luận</span>
       </div>
       <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg border bg-slate-50 p-3">

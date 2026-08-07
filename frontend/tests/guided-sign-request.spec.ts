@@ -51,12 +51,8 @@ test('UX-005 guides document, workflow, participants and review while retaining 
   await expect(page.getByText('Ký nội bộ', { exact: true }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(page.getByText('3. Người tham gia ký và thông tin bổ sung')).toBeVisible();
-  await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(page.getByText('Rà soát trước khi tạo')).toBeVisible();
-  await expect(page.getByText('hop-dong.pdf')).toBeVisible();
-
-  const submit = page.getByRole('button', { name: 'Tiếp tục sang editor' });
+  await expect(page.getByText('3. Thông báo và đính kèm')).toBeVisible();
+  const submit = page.getByRole('button', { name: 'Lưu và đặt trường ký' });
   await submit.evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();

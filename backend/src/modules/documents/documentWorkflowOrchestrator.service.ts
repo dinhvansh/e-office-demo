@@ -28,6 +28,7 @@ type PrepareDraftPackageInput = {
   ownerId: number;
   documentTitle?: string | null;
   documentFileName: string;
+  message?: string;
   workflowId?: number;
   signers?: CreateDocumentInput["signers"];
   customizedSteps?: CustomizedStepInput[];
@@ -45,6 +46,7 @@ class DocumentWorkflowOrchestratorService {
           document_id: input.documentId,
           tenant_id: input.tenantId,
           title: input.documentTitle || `Sign Request for ${input.documentFileName}`,
+          message: input.message?.trim() || null,
           workflow_type: "sequential",
           status: "draft",
           auto_created: true,

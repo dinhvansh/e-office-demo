@@ -141,10 +141,22 @@ async function seedWorkflows() {
       data: seededSteps.map((step) => ({ tenant_id: tenant.id, workflow_step_id: step.id, assignment_type: 'USER', user_id: assigneeByWorkflowOrder.get(`${step.workflow_id}:${step.step_order}`), role_label: step.step_name })),
     });
 
-    await prisma.document_types.updateMany({
-      where: { tenant_id: tenant.id, code: 'HOP_DONG' },
-      data: { default_workflow_id: workflow3.id },
+    const contractDocumentType = await prisma.document_types.findUnique({
+      where: { tenant_id_code: { tenant_id: tenant.id, code: 'HOP_DONG' } },
+      select: { id: true },
     });
+    if (contractDocumentType) {
+      await prisma.$transaction([
+        prisma.workflows.update({
+          where: { id: workflow3.id },
+          data: { document_type_id: contractDocumentType.id },
+        }),
+        prisma.document_types.update({
+          where: { id: contractDocumentType.id },
+          data: { default_workflow_id: workflow3.id },
+        }),
+      ]);
+    }
     console.log('  → Mapped Hợp đồng to the 3-step contract workflow');
 
     console.log('\n✅ Workflows seeded successfully!');

@@ -5,6 +5,8 @@ import { buildSignRequestFlowHints, buildWorkflowStatusSummary } from "./signReq
 import { normalizeStoredFieldBox } from "./coordinate.helper";
 import { signRequestsRepository } from "./signRequests.repository";
 import { buildSignRequestProgress } from "./signRequestProgress.policy";
+import { buildWorkflowProfile } from './workflowProfile.policy';
+import { buildAvailableActions, loadLatestRuntimeExecutions } from './signRequestExecution.view';
 
 class SignRequestQueriesService {
   async getSignRequest(id: number, tenantId: number, userId?: number) {
@@ -19,7 +21,7 @@ class SignRequestQueriesService {
       }
     }
 
-    const [workflowSnapshot, latestRun, canManage] = await Promise.all([
+    const [workflowSnapshot, latestRun, canManage, runtimeExecutions, versions] = await Promise.all([
       this.getWorkflowSnapshotForDocument(signRequest.document_id, tenantId),
       prisma.workflow_instances.findFirst({
         where: { document_id: signRequest.document_id, document: { tenant_id: tenantId } },
@@ -29,8 +31,16 @@ class SignRequestQueriesService {
       userId
         ? authorizationService.canAccessDocument(userId, tenantId, signRequest.document_id, "edit").then((decision) => decision.allowed)
         : Promise.resolve(false),
+      loadLatestRuntimeExecutions([signRequest.document_id], tenantId),
+      prisma.document_versions.findMany({
+        where: { document_id: signRequest.document_id, document: { tenant_id: tenantId } },
+        orderBy: { version_no: 'desc' },
+        select: { id: true, version_no: true, file_size: true, uploaded_at: true, comment: true, signing_method: true, signing_time: true, validation_status: true },
+      }),
     ]);
     const approvals = latestRun?.approvals || [];
+    const workflowProfile = buildWorkflowProfile(workflowSnapshot?.steps || []);
+    const runtimeExecution = runtimeExecutions.get(signRequest.document_id) || null;
     return {
       ...signRequest,
       fields: signRequest.fields.map((field) => {
@@ -48,6 +58,9 @@ class SignRequestQueriesService {
         };
       }),
       workflow_snapshot: workflowSnapshot,
+      workflow_profile: workflowProfile,
+      runtime_execution: runtimeExecution,
+      document_versions: versions,
       progress: buildSignRequestProgress(signRequest.signers, approvals),
       ...buildSignRequestFlowHints(signRequest.status, signRequest.signers),
       status_summary: buildWorkflowStatusSummary({
@@ -56,6 +69,14 @@ class SignRequestQueriesService {
         approvals,
         deadline: signRequest.deadline,
         canRetryArtifact: canManage,
+      }),
+      available_actions: buildAvailableActions({
+        requestStatus: signRequest.status,
+        documentStatus: signRequest.document?.status,
+        canManage,
+        userId,
+        execution: runtimeExecution,
+        hasSigning: workflowProfile.has_signing,
       }),
     };
   }

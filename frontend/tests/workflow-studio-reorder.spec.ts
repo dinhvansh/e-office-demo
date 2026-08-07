@@ -11,6 +11,7 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
   await page.addInitScript((value) => localStorage.setItem('esign.auth', JSON.stringify(value)), session);
   let reorderedIds: number[] = [];
   let avatarRequests = 0;
+  let savedStep: { step_type?: string; assignments?: Array<{ user_id?: number }> } | undefined;
   let steps = [
     { id: 701, step_order: 1, step_name: 'Bước phê duyệt', step_type: 'APPROVAL', assignments: [{ assignment_type: 'USER', user_id: 1 }], due_in_days: 2, is_required: true },
     { id: 702, step_order: 2, step_name: 'Bước ký nội bộ', step_type: 'INTERNAL_ELECTRONIC_SIGN', assignments: [{ assignment_type: 'USER', user_id: 1 }], due_in_days: 2, is_required: true },
@@ -30,6 +31,10 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
         step_order: item.step_order,
       }));
       return route.fulfill({ contentType: 'application/json', body: '{}' });
+    }
+    if (url.pathname.endsWith('/workflows/steps/702') && method === 'PUT') {
+      savedStep = route.request().postDataJSON() as typeof savedStep;
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ step: { ...steps[0], assignments: savedStep?.assignments } }) });
     }
     if (url.pathname.endsWith('/workflows/77') && method === 'GET') {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 77, name: 'Quy trình kéo thả', description: '', is_active: false, steps } }) });
@@ -78,4 +83,12 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
   await expect(userPicker).toContainText('Phạm Thị Tài Chính');
   await expect(userPicker).toContainText('finance@example.test');
   await expect.poll(() => avatarRequests).toBeGreaterThan(0);
+  await expect(page.getByText('Loại bước quyết định hành động trên trình ký.')).toBeVisible();
+
+  await page.locator('header').getByRole('button', { name: 'Xem trước' }).click();
+  await expect.poll(() => savedStep).toMatchObject({
+    step_type: 'INTERNAL_ELECTRONIC_SIGN',
+    assignments: [{ user_id: 2 }],
+  });
+  await expect(page.getByRole('heading', { name: 'Xác nhận kích hoạt workflow' })).toBeVisible();
 });

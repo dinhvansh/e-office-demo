@@ -4,8 +4,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 
 - `.code-review-graph/.gitignore`
 - `.code-review-graph/graph.db`
-- `.code-review-graph/graph.db-shm`
-- `.code-review-graph/graph.db-wal`
 - `.code-review-graph/graph.html`
 - `.env.compose.example`
 - `.env.s3.test.example`
@@ -643,10 +641,12 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/src/modules/signRequests/signedArtifact.worker.ts`
 - `backend/src/modules/signRequests/signerIdentity.policy.ts`
 - `backend/src/modules/signRequests/signerManagement.service.ts`
+- `backend/src/modules/signRequests/signingFieldRequirement.policy.ts`
 - `backend/src/modules/signRequests/signingMethod.policy.ts`
 - `backend/src/modules/signRequests/signingOrder.policy.ts`
 - `backend/src/modules/signRequests/signingProgress.service.ts`
 - `backend/src/modules/signRequests/signRequestDraft.service.ts`
+- `backend/src/modules/signRequests/signRequestExecution.view.ts`
 - `backend/src/modules/signRequests/signRequestFieldAccess.policy.ts`
 - `backend/src/modules/signRequests/signRequestFields.repository.ts`
 - `backend/src/modules/signRequests/signRequestFields.service.ts`
@@ -664,6 +664,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/src/modules/signRequests/usbTokenAgent.routes.ts`
 - `backend/src/modules/signRequests/usbTokenSigningFinalize.service.ts`
 - `backend/src/modules/signRequests/usbTokenSigningSession.service.ts`
+- `backend/src/modules/signRequests/workflowProfile.policy.ts`
 - `backend/src/modules/tenants/defaultTenant.service.ts`
 - `backend/src/modules/tenants/tenant-bootstrap.service.ts`
 - `backend/src/modules/tenants/tenants.controller.ts`
@@ -712,6 +713,8 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/tests/auth.refresh-session.test.ts`
 - `backend/tests/auth.service-status.test.ts`
 - `backend/tests/completionCertificate.service.test.ts`
+- `backend/tests/demoInternalUsersSeed.contract.test.ts`
+- `backend/tests/demoWorkflowSeed.contract.test.ts`
 - `backend/tests/dockerE2eScripts.policy.test.ts`
 - `backend/tests/documentAccessPagination.policy.test.ts`
 - `backend/tests/documentApprovalOnlyFlow.contract.test.ts`
@@ -753,6 +756,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/tests/signRequestFlow.policy.test.ts`
 - `backend/tests/signRequestLifecycle.service.test.ts`
 - `backend/tests/signRequestProgress.policy.test.ts`
+- `backend/tests/signRequestRuntimeView.test.ts`
 - `backend/tests/signRequests.internalSigningOrder.test.ts`
 - `backend/tests/signRequestWorkflowRequirements.test.ts`
 - `backend/tests/unified-cancellation.contract.test.ts`
@@ -765,12 +769,14 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/tests/watermarkDelivery.contract.test.ts`
 - `backend/tests/webhookUrlSafety.test.ts`
 - `backend/tests/workflowApprovalMode.test.ts`
+- `backend/tests/workflowDocumentTypePolicy.test.ts`
 - `backend/tests/workflowRuntimeReviewFixes.contract.test.ts`
 - `backend/tests/workflowRuntimeSchema.contract.test.ts`
 - `backend/tests/workflowRuntimeSchema.postgres.integration.test.ts`
 - `backend/tests/workflowRuntimeV2.postgres.integration.test.ts`
 - `backend/tests/workflowState.policy.test.ts`
 - `backend/tests/workflowStepType.test.ts`
+- `backend/tests/workflowTemplateList.contract.test.ts`
 - `backend/tsconfig.json`
 - `backend/tsconfig.tests.json`
 - `CHANGELOG.md`
@@ -823,6 +829,9 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `docs/dev/PROJECT-CLEANUP.md`
 - `docs/dev/README.md`
 - `docs/dev/USER-GUIDE.md`
+- `docs/dev/ux-signing-handoff/EXECUTION_CHECKLIST.md`
+- `docs/dev/ux-signing-handoff/IMPLEMENTATION_PLAN.md`
+- `docs/dev/ux-signing-handoff/README.md`
 - `docs/dev/workflow_studio_ui_bundle/PROMPT_IMPLEMENTATION.md`
 - `docs/dev/workflow_studio_ui_bundle/README.md`
 - `docs/dev/WORKFLOW-REFACTOR-E2E-REPORT.md`
@@ -1064,6 +1073,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `frontend/lib/permissions.ts`
 - `frontend/lib/policy-metadata.ts`
 - `frontend/lib/sign-field.helper.ts`
+- `frontend/lib/sign-request-runtime.ts`
 - `frontend/lib/status-localization.ts`
 - `frontend/lib/types.ts`
 - `frontend/lib/usb-token-signing-flow.ts`
@@ -1115,6 +1125,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `frontend/tests/auth-recovery-ux.spec.ts`
 - `frontend/tests/auth-session-persistence.spec.ts`
 - `frontend/tests/critical-signing-ux.spec.ts`
+- `frontend/tests/dashboard-sidebar-responsive.contract.spec.ts`
 - `frontend/tests/destructive-confirmation.spec.ts`
 - `frontend/tests/document-approval-only-flow.spec.ts`
 - `frontend/tests/document-types-integration.spec.ts`
@@ -1130,6 +1141,8 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `frontend/tests/sign-request-approval-progress.spec.ts`
 - `frontend/tests/sign-request-discussion.spec.ts`
 - `frontend/tests/sign-request-draft-replacement.spec.ts`
+- `frontend/tests/sign-request-pdf-viewer.contract.spec.ts`
+- `frontend/tests/sign-request-v2-routing.spec.ts`
 - `frontend/tests/sign-request-workflow-requirements.spec.ts`
 - `frontend/tests/uat-document-acl.spec.ts`
 - `frontend/tests/uat-master-data-department-status.spec.ts`
@@ -1145,6 +1158,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `frontend/tests/ui-simple.spec.ts`
 - `frontend/tests/usb-token-signing-flow.spec.ts`
 - `frontend/tests/ux011-config-guard.spec.ts`
+- `frontend/tests/workflow-document-type-policy.spec.ts`
 - `frontend/tests/workflow-list-flow.spec.ts`
 - `frontend/tests/workflow-preview-localization.spec.ts`
 - `frontend/tests/workflow-status.spec.ts`

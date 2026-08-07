@@ -35,6 +35,7 @@ export interface CreateDocumentInput {
   documentTypeId?: number;
   departmentId?: number;
   title?: string;
+  message?: string;
   summary?: string;
   priorityLevel?: string;
   confidentialLevel?: string;
@@ -929,6 +930,7 @@ class DocumentsService {
           ownerId,
           documentTitle: document.title,
           documentFileName: document.original_file_name,
+          message: input.message,
           workflowId: input.workflowId,
           signers: input.signers,
           customizedSteps: input.customizedSteps,

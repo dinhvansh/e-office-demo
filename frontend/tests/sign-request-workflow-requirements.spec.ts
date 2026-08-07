@@ -55,8 +55,6 @@ test("sign-request capabilities come from Runtime V2 workflow steps", async ({ p
   await expect(page.getByText("Phê duyệt", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Ký nội bộ", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Tiếp tục" }).click();
-  await expect(page.getByText("Workflow không có bước ký bên ngoài")).toBeVisible();
-  await page.getByRole("button", { name: "Tiếp tục" }).click();
-  await expect(page.getByRole("heading", { name: "Rà soát trước khi tạo" })).toBeVisible();
-  await expect(page.getByText("Workflow không có bước ký", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "3. Thông báo và đính kèm" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lưu và đặt trường ký" })).toBeVisible();
 });

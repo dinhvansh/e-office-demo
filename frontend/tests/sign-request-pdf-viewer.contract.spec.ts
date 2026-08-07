@@ -1,0 +1,64 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+
+test('sign-request detail uses the internal PDF.js viewer without browser download controls', () => {
+  const page = fs.readFileSync(
+    path.join(process.cwd(), 'app/(dashboard)/sign-requests/[id]/page.tsx'),
+    'utf8',
+  );
+
+  expect(page).toContain('<SimplePDFViewer');
+  expect(page).toContain('xl:grid-cols-12');
+  expect(page).toContain('xl:col-span-8');
+  expect(page).toContain('<WorkflowStatusPanel compact');
+  expect(page).not.toContain('h-[calc(100vh-390px)]');
+  expect(page).toContain('<PageHeader');
+  expect(page).not.toContain('<iframe');
+  expect(page).not.toContain('download={request.document.original_file_name}');
+
+  const viewer = fs.readFileSync(
+    path.join(process.cwd(), 'components/pdf/PDFCoreViewer.tsx'),
+    'utf8',
+  );
+  expect(viewer).toContain('aria-label="Đi tới trang"');
+  expect(viewer).toContain('commitPageInput');
+  expect(viewer).toContain("fitMode = 'page'");
+  expect(viewer).toContain("viewer.addEventListener('wheel', handleWheel, { passive: false, capture: true })");
+  expect(viewer).toContain('[loading, maxScale, minScale, pdfUrl]');
+  expect(viewer).toContain('[enableDragPan, loading, pdfUrl]');
+  expect(viewer).toContain('ref={viewerRef}');
+  expect(viewer).toContain('if (!event.ctrlKey && !event.metaKey) return');
+  expect(viewer).toContain("style={{ cursor: enableDragPan ? 'grab' : canvasCursor }}");
+
+  const simpleViewer = fs.readFileSync(
+    path.join(process.cwd(), 'components/pdf/SimplePDFViewer.tsx'),
+    'utf8',
+  );
+  const signingViewer = fs.readFileSync(
+    path.join(process.cwd(), 'components/pdf/PDFSigningViewer.tsx'),
+    'utf8',
+  );
+  const fieldEditorViewer = fs.readFileSync(
+    path.join(process.cwd(), 'components/pdf/PDFCanvasViewer.tsx'),
+    'utf8',
+  );
+
+  expect(simpleViewer).toContain('fitMode="width"');
+  expect(simpleViewer).toContain('h-[calc(100vh-180px)]');
+  expect(signingViewer).toContain("fitMode = 'page'");
+  expect(fieldEditorViewer).toContain('fitMode="page"');
+
+  const documentFlow = fs.readFileSync(
+    path.join(process.cwd(), 'app/(dashboard)/documents/[id]/flow/page.tsx'),
+    'utf8',
+  );
+  expect(documentFlow).not.toContain('<WorkflowStatusPanel');
+  expect(documentFlow).toContain('xl:grid-cols-[minmax(0,1fr)_360px]');
+  expect(documentFlow).toContain('xl:grid-cols-[minmax(0,1fr)_48px]');
+  expect(documentFlow).toContain('<TabsTrigger value="workflow"');
+  expect(documentFlow).toContain('<TabsTrigger value="discussion"');
+  expect(documentFlow).toContain('<TabsTrigger value="attachments"');
+  expect(documentFlow).toContain('<TabsTrigger value="history"');
+  expect(documentFlow).toContain('setRightPanelCollapsed(true)');
+});

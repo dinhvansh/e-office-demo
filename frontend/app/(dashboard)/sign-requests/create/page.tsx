@@ -22,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AsyncErrorState, InlineActionFeedback } from '@/components/ui/async-state';
+import { buildWorkflowProfile, submitIntentLabel, type WorkflowRuntimeStepType } from '@/lib/sign-request-runtime';
 
 interface DocumentType {
   id: number;
@@ -38,6 +39,7 @@ interface ExistingSignRequestResponse {
   sign_request?: {
     id: number;
     status?: string | null;
+    message?: string | null;
     document_id: number;
     document?: {
       id: number;
@@ -107,6 +109,7 @@ export default function CreateSignRequestPage() {
 
   const existingSignRequestId = Number(searchParams.get('signRequestId') || '');
   const isEditMode = Number.isFinite(existingSignRequestId) && existingSignRequestId > 0;
+  const isReturningFromEditor = isEditMode && searchParams.get('step') === 'review';
   const replacedSignRequestId = Number(searchParams.get('replaces') || '');
   const isReplacementDraft = Number.isFinite(replacedSignRequestId) && replacedSignRequestId > 0;
   const revisionOfId = Number(searchParams.get('revisionOf') || '');
@@ -127,18 +130,18 @@ export default function CreateSignRequestPage() {
   const [signers, setSigners] = useState<Signer[]>([]);
   const [ccEmails, setCcEmails] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
+  const [message, setMessage] = useState('');
+  const [reviewConfirmed, setReviewConfirmed] = useState(false);
   const submittingRef = useRef(false);
   const [submissionLocked, setSubmissionLocked] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
-  // Returning from the PDF editor is normally about correcting participants,
-  // so do not make users walk through the locked document screen first.
-  const [currentStep, setCurrentStep] = useState(isEditMode ? 3 : 1);
+  const [currentStep, setCurrentStep] = useState(isReturningFromEditor ? 4 : isEditMode ? 3 : 1);
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const customizedStepsRef = useRef<any[] | null>(null);
   const adhocStepsRef = useRef<any[] | null>(null);
-  const steps = ['Tài liệu', 'Workflow', 'Người tham gia', 'Rà soát'];
+  const steps = ['Tài liệu', 'Quy trình', 'Thông báo & đính kèm', 'Kiểm tra và gửi'];
 
   const validateStep = (step: number) => {
     const errors: Record<string, string> = {};
@@ -161,8 +164,6 @@ export default function CreateSignRequestPage() {
     setStepErrors(errors);
     return Object.keys(errors).length === 0;
   };
-
-  const nextStep = () => { if (validateStep(currentStep)) setCurrentStep((step) => Math.min(4, step + 1)); };
 
   const { data: documentTypes } = useQuery({
     queryKey: ['document-types', 'sign-request-purpose'],
@@ -251,6 +252,9 @@ export default function CreateSignRequestPage() {
     : workflowMode === 'flexible' && customizedSteps
       ? customizedSteps
       : templateWorkflowSteps;
+  const workflowProfile = buildWorkflowProfile(
+    effectiveWorkflowSteps.map((step: any) => ({ step_type: step.step_type as WorkflowRuntimeStepType })),
+  );
   const externalWorkflowSteps = effectiveWorkflowSteps.filter((step: any) => step.step_type === 'EXTERNAL_SIGN');
   const externalWorkflowPlan = JSON.stringify(
     externalWorkflowSteps.map((step: any, index: number) => ({
@@ -340,6 +344,7 @@ export default function CreateSignRequestPage() {
     const signRequest = existingSignRequestData.sign_request;
     void Promise.resolve().then(() => {
     setDocumentTypeId(signRequest.document?.document_type_id || null);
+    setMessage(signRequest.message || '');
 
     const externalSigners: Signer[] = (signRequest.signers || [])
       .filter((signer) => !signer.is_internal)
@@ -430,6 +435,7 @@ export default function CreateSignRequestPage() {
         await fetchJson(`/sign-requests/${existingSignRequestId}/draft-config`, {
           method: 'PATCH',
           body: JSON.stringify({
+            message,
             signers: signers.map((signer) => ({
               id: /^\d+$/.test(signer.id) ? Number(signer.id) : null,
               email: signer.email,
@@ -482,6 +488,7 @@ export default function CreateSignRequestPage() {
         revision_comment: intakeMode === 'revision' ? revisionComment.trim() || undefined : undefined,
         effective_date: effectiveDate || undefined,
         expiration_date: expirationDate || undefined,
+        message: message.trim() || undefined,
       };
 
       if (workflowMode === 'strict' && selectedDocType?.default_workflow_id) {
@@ -532,17 +539,9 @@ export default function CreateSignRequestPage() {
       setSubmitError('Không thể lưu cấu hình trình ký. Vui lòng thử lại. Dữ liệu bạn đã nhập vẫn được giữ nguyên.');
       toast.error(error.message || 'Không thể lưu cấu hình trình ký');
     },
-    onSuccess: (document: any) => {
+    onSuccess: () => {
       setSubmissionLocked(false);
       setSubmitSuccess(isEditMode ? 'Đã lưu cấu hình trình ký.' : 'Đã tạo trình ký thành công.');
-      const signRequestId = Number(document?.sign_request_id);
-      if (Number.isFinite(signRequestId) && signRequestId > 0) {
-        toast.success(isEditMode ? 'Đã cập nhật cấu hình trình ký. Đang quay lại editor...' : 'Đã chốt cấu hình trình ký. Đang chuyển sang editor để đặt vị trí ký...');
-        router.replace(`/sign-requests/${signRequestId}/editor`);
-        return;
-      }
-      toast.error('Đã tạo tài liệu nhưng chưa lấy được luồng trình ký. Vui lòng mở lại từ danh sách.');
-      router.replace('/sign-requests');
     },
     onSettled: (_data, error) => {
       if (!error) setSubmissionLocked(false);
@@ -550,11 +549,58 @@ export default function CreateSignRequestPage() {
     },
   });
 
+  const sendMutation = useMutation({
+    mutationFn: async (signRequestId: number) => fetchJson(`/sign-requests/${signRequestId}/send`, { method: 'POST' }),
+    onSuccess: (_data, signRequestId) => {
+      setHasUnsavedChanges(false);
+      toast.success(`${submitIntentLabel[workflowProfile.submit_intent]} thành công`);
+      router.replace(`/sign-requests/${signRequestId}`);
+    },
+    onError: (error: any) => {
+      setSubmissionLocked(false);
+      submittingRef.current = false;
+      setSubmitError('Không thể gửi yêu cầu. Bản nháp vẫn được giữ nguyên để bạn kiểm tra và thử lại.');
+      toast.error(error.message || 'Không thể gửi yêu cầu');
+    },
+  });
+
+  const persistDraftAndContinue = async () => {
+    try {
+      const document = await createMutation.mutateAsync();
+      const signRequestId = Number(document?.sign_request_id);
+      if (!Number.isFinite(signRequestId) || signRequestId <= 0) {
+        toast.error('Đã tạo tài liệu nhưng chưa lấy được luồng trình ký. Vui lòng mở lại từ danh sách.');
+        router.replace('/sign-requests');
+        return;
+      }
+      if (workflowProfile.has_signing) {
+        toast.success('Đã lưu bản nháp. Tiếp tục đặt trường ký trên tài liệu.');
+        router.replace(`/sign-requests/${signRequestId}/editor`);
+        return;
+      }
+      sendMutation.mutate(signRequestId);
+    } catch {
+      // Mutation callbacks keep the form state and expose a retry action.
+    }
+  };
+
+  const continueWizard = () => {
+    if (!validateStep(currentStep)) return;
+    if (currentStep === 3 && workflowProfile.has_signing) {
+      if (submittingRef.current || createMutation.isPending) return;
+      submittingRef.current = true;
+      setSubmissionLocked(true);
+      void persistDraftAndContinue();
+      return;
+    }
+    setCurrentStep((step) => Math.min(4, step + 1));
+  };
+
   const retryCreate = () => {
     if (createMutation.isPending) return;
     submittingRef.current = true;
     setSubmissionLocked(true);
-    createMutation.mutate();
+    void persistDraftAndContinue();
   };
 
   useEffect(() => {
@@ -577,7 +623,7 @@ export default function CreateSignRequestPage() {
       <PageHeader
         icon={Upload}
         title={isEditMode ? 'Chỉnh cấu hình trình ký' : 'Tạo trình ký'}
-        description="Chốt tài liệu, workflow áp dụng và danh sách người ký tại đây trước khi sang editor đặt vị trí ký."
+        description="Chuẩn bị tài liệu, chốt quy trình, đặt trường ký khi cần rồi kiểm tra trước khi gửi."
         iconColor="text-blue-600"
       />
 
@@ -585,10 +631,11 @@ export default function CreateSignRequestPage() {
         className="mx-auto max-w-5xl space-y-6 pb-24 sm:pb-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (submittingRef.current || submissionLocked || createMutation.isPending) return;
+          if (submittingRef.current || submissionLocked || createMutation.isPending || sendMutation.isPending) return;
           submittingRef.current = true;
           setSubmissionLocked(true);
-          createMutation.mutate();
+          if (isReturningFromEditor) sendMutation.mutate(existingSignRequestId);
+          else void persistDraftAndContinue();
         }}
       >
         <InlineActionFeedback error={submitError} success={submitSuccess} />
@@ -600,7 +647,7 @@ export default function CreateSignRequestPage() {
           <CardContent className="space-y-5 p-6">
             {isEditMode && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                Bạn đang chỉnh lại cấu hình của một draft hoặc hồ sơ bị từ chối. Sau khi lưu xong, hệ thống sẽ quay lại editor để tiếp tục đặt vị trí ký hoặc gửi lại.
+                Bạn đang chỉnh một bản nháp. Quy trình có bước ký sẽ mở màn đặt trường; quy trình chỉ phê duyệt sẽ đi thẳng tới bước kiểm tra.
               </div>
             )}
 
@@ -608,13 +655,13 @@ export default function CreateSignRequestPage() {
               <div className="rounded-lg border border-blue-200 bg-white/80 p-4">
                 <p className="text-sm font-semibold text-slate-900">Thiết lập ở màn này</p>
                 <p className="mt-1 text-sm text-slate-600">
-                  Chọn file, loại văn bản, workflow áp dụng và chốt toàn bộ người tham gia trước khi sang editor.
+                  Chọn file, loại văn bản, quy trình áp dụng và thông tin gửi kèm.
                 </p>
               </div>
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-                <p className="text-sm font-semibold text-slate-900">Làm ở editor</p>
+                <p className="text-sm font-semibold text-slate-900">Đặt trường trên tài liệu</p>
                 <p className="mt-1 text-sm text-slate-600">
-                  Editor chỉ để đặt vị trí ký lên PDF. Nếu cần thêm hoặc bớt người, quay lại màn này để chỉnh.
+                  Màn đặt trường chỉ xuất hiện khi quy trình có bước ký và chỉ hiển thị người ký đã được xác định.
                 </p>
               </div>
             </div>
@@ -623,7 +670,7 @@ export default function CreateSignRequestPage() {
               <h3 className="text-lg font-semibold">1. Tài liệu và loại văn bản</h3>
               <p className="mt-1 text-sm text-slate-500">
                 {isEditMode
-                  ? 'Nếu cần thêm hoặc bớt người ký ngoài, hãy chỉnh ở đây rồi quay lại editor.'
+                  ? 'Kiểm tra lại tài liệu và quy trình trước khi tiếp tục.'
                   : 'Chỉ hiển thị loại văn bản yêu cầu phê duyệt hoặc yêu cầu workflow có bước ký. Phương thức ký và người tham gia được xác định bởi workflow áp dụng.'}
               </p>
             </div>
@@ -740,7 +787,7 @@ export default function CreateSignRequestPage() {
               {workflowMode === 'adhoc' && (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label>Workflow Runtime V2</Label>
+                    <Label>Quy trình xử lý</Label>
                     <Select
                       value={selectedWorkflowId?.toString() || 'adhoc'}
                       onValueChange={(value) => {
@@ -763,7 +810,7 @@ export default function CreateSignRequestPage() {
                   </div>
 
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-                    Loại văn bản chưa gắn workflow mặc định. Chọn một workflow có sẵn hoặc tạo snapshot riêng cho hồ sơ này.
+                    Loại văn bản chưa gắn quy trình mặc định. Chọn một quy trình có sẵn hoặc tạo luồng riêng cho hồ sơ này.
                   </div>
 
                   {selectedWorkflowId ? (
@@ -778,6 +825,25 @@ export default function CreateSignRequestPage() {
                   )}
                 </div>
               )}
+              <div className="space-y-3 border-t pt-5">
+                <div>
+                  <h4 className="font-semibold text-slate-900">Người ký theo quy trình</h4>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Người ký nội bộ được xác định bởi assignment. Chỉ điền danh tính cho placeholder của bước ký ngoài hệ thống.
+                  </p>
+                </div>
+                {externalWorkflowSteps.length > 0 ? (
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <SignersSection signers={signers} onChange={(value) => { setSigners(value); setHasUnsavedChanges(true); }} externalOrgs={externalOrgs || []} lockedStructure stepLabels={externalWorkflowSteps.map((step: any, index: number) => `${index + 1}. ${step.step_name || 'Người ký bên ngoài'}`)} />
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+                    Quy trình không có bước ký ngoài hệ thống; không thể thêm người ngoài luồng.
+                  </div>
+                )}
+                {Object.entries(stepErrors).some(([key]) => key.startsWith('signer-')) && <p className="text-sm text-destructive" role="alert">Vui lòng hoàn thiện thông tin người ký ngoài.</p>}
+                {stepErrors.signerRequired && <p className="text-sm text-destructive" role="alert">{stepErrors.signerRequired}</p>}
+              </div>
               {stepErrors.workflow && <p className="text-sm text-destructive" role="alert">{stepErrors.workflow}</p>}
             </CardContent>
           </Card>
@@ -786,32 +852,26 @@ export default function CreateSignRequestPage() {
         {currentStep === 3 && <Card>
           <CardContent className="space-y-6 p-6">
             <div>
-              <h3 className="text-lg font-semibold">3. Người tham gia ký và thông tin bổ sung</h3>
+              <h3 className="text-lg font-semibold">3. Thông báo và đính kèm</h3>
               <p className="mt-1 text-sm text-slate-500">
-                Người ký nội bộ được khóa theo workflow snapshot. Chỉ nhập thông tin người ký bên ngoài cho đúng bước ký ngoài đã cấu hình.
+                Thêm lời nhắn cho người xử lý, người nhận bản sao và tài liệu tham chiếu.
               </p>
             </div>
 
-            <div className="space-y-3">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-600" />
-                    <p>{!selectedDocType ? 'Chọn loại văn bản trước để hệ thống tải workflow và người tham gia.' : 'Cấu trúc người tham gia được chốt từ workflow. Thông tin nhập tại đây sẽ được snapshot khi tạo trình ký và không thể thêm người ngoài luồng.'}</p>
-                  </div>
-                </div>
-                {externalWorkflowSteps.length > 0 ? (
-                  <div className="rounded-xl border border-slate-200 p-4">
-                    <SignersSection signers={signers} onChange={(value) => { setSigners(value); setHasUnsavedChanges(true); }} externalOrgs={externalOrgs || []} lockedStructure stepLabels={externalWorkflowSteps.map((step: any, index: number) => `${index + 1}. ${step.step_name || 'Người ký bên ngoài'}`)} />
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Workflow không có bước ký bên ngoài; không thể thêm người ký ngoài luồng.</div>
-                )}
-                {Object.entries(stepErrors).some(([key]) => key.startsWith('signer-')) && <p className="text-sm text-destructive" role="alert">Vui lòng hoàn thiện thông tin người ký.</p>}
-                {stepErrors.signerRequired && <p className="text-sm text-destructive" role="alert">{stepErrors.signerRequired}</p>}
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="sign-request-message">Lời nhắn</Label>
+              <Textarea id="sign-request-message" value={message} onChange={(event) => { setMessage(event.target.value); setHasUnsavedChanges(true); }} maxLength={4000} rows={5} placeholder="Nêu mục đích, nội dung cần lưu ý hoặc thời hạn xử lý..." />
+              <p className="text-right text-xs text-slate-500">{message.length}/4000</p>
+            </div>
 
             <div className="border-t pt-5">
-              <CCEmailsSection emails={ccEmails} onChange={setCcEmails} />
+              <CCEmailsSection
+                emails={ccEmails}
+                onChange={(value) => {
+                  setCcEmails(value);
+                  setHasUnsavedChanges(true);
+                }}
+              />
             </div>
 
             <div className="border-t pt-5">
@@ -829,41 +889,41 @@ export default function CreateSignRequestPage() {
                 </div>
               )}
 
-              <AttachmentsSection files={attachments} onChange={setAttachments} />
+              <AttachmentsSection
+                files={attachments}
+                onChange={(value) => {
+                  setAttachments(value);
+                  setHasUnsavedChanges(true);
+                }}
+              />
             </div>
           </CardContent>
         </Card>}
 
-        {currentStep === 4 && <Card><CardContent className="space-y-4 p-6"><h3 className="text-lg font-semibold">Rà soát trước khi tạo</h3><div className="grid gap-3 text-sm sm:grid-cols-2"><p><strong>Tài liệu:</strong> {file?.name || existingSignRequestData?.sign_request?.document?.original_file_name}</p><p><strong>Loại văn bản:</strong> {selectedDocType?.name || 'Chưa chọn'}</p><p><strong>Workflow:</strong> {workflowMode === 'adhoc' ? selectedWorkflowId ? 'Workflow đã chọn' : `${adhocSteps?.length || 0} bước tùy chỉnh` : workflowMode || 'Chưa cấu hình'}</p><p><strong>Người ký:</strong> {hasSigningStep ? `${signers.length} bên ngoài, ${configuredInternalSignerCount} nội bộ` : 'Workflow không có bước ký'}</p></div><div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Sau khi trình, workflow và người tham gia không thể thay đổi. Mọi thao tác sẽ chạy theo task đã được chốt.</div></CardContent></Card>}
+        {currentStep === 4 && <Card><CardContent className="space-y-5 p-6"><div><h3 className="text-lg font-semibold">4. Kiểm tra và gửi</h3><p className="mt-1 text-sm text-slate-500">Xác nhận thông tin lần cuối trước khi bắt đầu quy trình.</p></div><div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4"><p className="font-semibold text-emerald-900">Sẵn sàng {submitIntentLabel[workflowProfile.submit_intent].toLowerCase()}</p><p className="mt-1 text-sm text-emerald-700">{workflowProfile.has_signing ? 'Các bước ký đã được cấu hình; vị trí ký bắt buộc theo phương thức đã được kiểm tra.' : 'Quy trình không có bước ký nên không cần đặt vị trí trên tài liệu.'}</p></div><div className="grid gap-4 lg:grid-cols-2"><div className="rounded-xl border p-4 text-sm"><h4 className="mb-3 font-semibold">Tài liệu</h4><p>{file?.name || existingSignRequestData?.sign_request?.document?.original_file_name}</p><p className="mt-1 text-slate-500">{selectedDocType?.name || 'Chưa chọn loại'}{file ? ` · ${(file.size / 1024 / 1024).toFixed(2)} MB` : ''}</p><p className="mt-2 text-slate-500">Hiệu lực: {effectiveDate || 'Không đặt'} · Hết hạn: {expirationDate || 'Không thời hạn'}</p></div><div className="rounded-xl border p-4 text-sm"><h4 className="mb-3 font-semibold">Thông báo</h4><p><strong>Nhận bản sao:</strong> {ccEmails.length ? ccEmails.join(', ') : 'Không có'}</p><p className="mt-2 whitespace-pre-wrap text-slate-600">{message.trim() || 'Không có lời nhắn'}</p></div></div><div className="rounded-xl border p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Quy trình xử lý</h4><span className="text-xs text-slate-500">{effectiveWorkflowSteps.length} bước · Tuần tự</span></div><ol className="space-y-2">{effectiveWorkflowSteps.map((step: any, index: number) => <li key={step.id || `${step.step_name}-${index}`} className="flex items-center gap-3 rounded-lg bg-slate-50 p-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-semibold text-blue-700">{index + 1}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{step.step_name || `Bước ${index + 1}`}</span><span className="text-xs text-slate-500">{step.approver_name || step.assignments?.[0]?.role_label || 'Người xử lý theo quy trình'} · {step.due_in_days || 3} ngày</span></span><span className="rounded-full border bg-white px-2 py-1 text-xs">{step.step_type === 'APPROVAL' ? 'Phê duyệt' : step.step_type === 'USB_TOKEN_SIGN' ? 'USB Token' : step.step_type === 'EXTERNAL_SIGN' ? 'Ký ngoài' : 'Ký điện tử'}</span></li>)}</ol></div><div className="rounded-xl border p-4"><h4 className="font-semibold">Tài liệu tham khảo ({(existingAttachments?.length || 0) + attachments.length})</h4><div className="mt-2 space-y-1 text-sm text-slate-600">{[...(existingAttachments || []).map((item) => item.file_name), ...attachments.map((item) => item.name)].length ? [...(existingAttachments || []).map((item) => item.file_name), ...attachments.map((item) => item.name)].map((name) => <p key={name}>• {name}</p>) : <p>Không có tệp đính kèm.</p>}</div></div><label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-slate-50 p-4 text-sm"><input type="checkbox" checked={reviewConfirmed} onChange={(event) => setReviewConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4" /><span>Tôi đã kiểm tra tài liệu, quy trình xử lý và danh sách người nhận.</span></label><div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Sau khi gửi, quy trình và người tham gia không thể thay đổi. Hệ thống chỉ cho phép người đang được giao xử lý thực hiện hành động tương ứng.</div></CardContent></Card>}
 
         <div className="sticky bottom-20 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:static sm:mx-0 sm:flex-row sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
           <Button
             type="button"
             variant="outline"
-            onClick={() => currentStep > 1 ? setCurrentStep((step) => step - 1) : (isEditMode ? router.push(`/sign-requests/${existingSignRequestId}/editor`) : router.push('/sign-requests'))}
+            onClick={() => currentStep > 1 ? setCurrentStep((step) => step - 1) : router.push('/sign-requests')}
             className="w-full sm:w-auto"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
-            {isEditMode ? 'Quay lại editor' : 'Hủy'}
+            {currentStep > 1 ? 'Quay lại' : 'Hủy'}
           </Button>
           {currentStep < 4 ? (
-            <Button type="button" onClick={nextStep} className="w-full bg-blue-600 hover:bg-blue-700 sm:w-auto">
-              Tiếp tục <ArrowRight className="ml-2 h-4 w-4" />
+            <Button type="button" disabled={submissionLocked || createMutation.isPending} onClick={continueWizard} className="w-full bg-blue-600 hover:bg-blue-700 sm:w-auto">
+              {currentStep === 3 && workflowProfile.has_signing ? 'Lưu và đặt trường ký' : 'Tiếp tục'} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           ) : (
           <Button
             type="submit"
-            disabled={submissionLocked || createMutation.isPending || (isEditMode && isLoadingExisting)}
+            disabled={!reviewConfirmed || submissionLocked || createMutation.isPending || sendMutation.isPending || (isEditMode && isLoadingExisting)}
             className="w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
           >
-            {createMutation.isPending
-              ? isEditMode
-                ? 'Đang cập nhật...'
-                : 'Đang tạo...'
-              : isEditMode
-                ? 'Lưu cấu hình và quay lại editor'
-                : 'Tiếp tục sang editor'}
-            {!createMutation.isPending && <ArrowRight className="ml-2 h-4 w-4" />}
+            {createMutation.isPending || sendMutation.isPending ? 'Đang gửi...' : submitIntentLabel[workflowProfile.submit_intent]}
+            {!createMutation.isPending && !sendMutation.isPending && <ArrowRight className="ml-2 h-4 w-4" />}
           </Button>
           )}
         </div>

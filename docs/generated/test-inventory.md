@@ -25,6 +25,8 @@ Test sources detected by directory and filename conventions.
 - `backend/tests/auth.refresh-session.test.ts`
 - `backend/tests/auth.service-status.test.ts`
 - `backend/tests/completionCertificate.service.test.ts`
+- `backend/tests/demoInternalUsersSeed.contract.test.ts`
+- `backend/tests/demoWorkflowSeed.contract.test.ts`
 - `backend/tests/dockerE2eScripts.policy.test.ts`
 - `backend/tests/documentAccessPagination.policy.test.ts`
 - `backend/tests/documentApprovalOnlyFlow.contract.test.ts`
@@ -66,6 +68,7 @@ Test sources detected by directory and filename conventions.
 - `backend/tests/signRequestFlow.policy.test.ts`
 - `backend/tests/signRequestLifecycle.service.test.ts`
 - `backend/tests/signRequestProgress.policy.test.ts`
+- `backend/tests/signRequestRuntimeView.test.ts`
 - `backend/tests/signRequests.internalSigningOrder.test.ts`
 - `backend/tests/signRequestWorkflowRequirements.test.ts`
 - `backend/tests/unified-cancellation.contract.test.ts`
@@ -78,12 +81,14 @@ Test sources detected by directory and filename conventions.
 - `backend/tests/watermarkDelivery.contract.test.ts`
 - `backend/tests/webhookUrlSafety.test.ts`
 - `backend/tests/workflowApprovalMode.test.ts`
+- `backend/tests/workflowDocumentTypePolicy.test.ts`
 - `backend/tests/workflowRuntimeReviewFixes.contract.test.ts`
 - `backend/tests/workflowRuntimeSchema.contract.test.ts`
 - `backend/tests/workflowRuntimeSchema.postgres.integration.test.ts`
 - `backend/tests/workflowRuntimeV2.postgres.integration.test.ts`
 - `backend/tests/workflowState.policy.test.ts`
 - `backend/tests/workflowStepType.test.ts`
+- `backend/tests/workflowTemplateList.contract.test.ts`
 - `docker-compose.s3.test.yml`
 - `docker-compose.test.yml`
 - `frontend/tests/accessible-signing.spec.ts`
@@ -94,6 +99,7 @@ Test sources detected by directory and filename conventions.
 - `frontend/tests/auth-recovery-ux.spec.ts`
 - `frontend/tests/auth-session-persistence.spec.ts`
 - `frontend/tests/critical-signing-ux.spec.ts`
+- `frontend/tests/dashboard-sidebar-responsive.contract.spec.ts`
 - `frontend/tests/destructive-confirmation.spec.ts`
 - `frontend/tests/document-approval-only-flow.spec.ts`
 - `frontend/tests/document-types-integration.spec.ts`
@@ -109,6 +115,8 @@ Test sources detected by directory and filename conventions.
 - `frontend/tests/sign-request-approval-progress.spec.ts`
 - `frontend/tests/sign-request-discussion.spec.ts`
 - `frontend/tests/sign-request-draft-replacement.spec.ts`
+- `frontend/tests/sign-request-pdf-viewer.contract.spec.ts`
+- `frontend/tests/sign-request-v2-routing.spec.ts`
 - `frontend/tests/sign-request-workflow-requirements.spec.ts`
 - `frontend/tests/uat-document-acl.spec.ts`
 - `frontend/tests/uat-master-data-department-status.spec.ts`
@@ -124,6 +132,7 @@ Test sources detected by directory and filename conventions.
 - `frontend/tests/ui-simple.spec.ts`
 - `frontend/tests/usb-token-signing-flow.spec.ts`
 - `frontend/tests/ux011-config-guard.spec.ts`
+- `frontend/tests/workflow-document-type-policy.spec.ts`
 - `frontend/tests/workflow-list-flow.spec.ts`
 - `frontend/tests/workflow-preview-localization.spec.ts`
 - `frontend/tests/workflow-status.spec.ts`

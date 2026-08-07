@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { getApiBaseUrl } from '@/lib/env';
 
-type Props = { documentId: number; documentNumber?: string | null; originalFileName?: string | null; status?: string | null; signedFilePath?: string | null; archived?: boolean; className?: string };
+type Props = { documentId: number; documentNumber?: string | null; originalFileName?: string | null; status?: string | null; signedFilePath?: string | null; archived?: boolean; className?: string; itemsOnly?: boolean };
 
-export function DocumentDownloadMenu({ documentId, documentNumber, originalFileName, status, signedFilePath, archived = false, className }: Props) {
+export function DocumentDownloadMenu({ documentId, documentNumber, originalFileName, status, signedFilePath, archived = false, className, itemsOnly = false }: Props) {
   const [loading, setLoading] = useState<'pdf' | 'dossier' | null>(null);
   const completed = status === 'completed';
   const hasSignedArtifact = Boolean(signedFilePath);
@@ -30,5 +30,7 @@ export function DocumentDownloadMenu({ documentId, documentNumber, originalFileN
       anchor.click(); URL.revokeObjectURL(url); toast.success('Đã bắt đầu tải xuống');
     } catch { toast.error('Không thể tải tài liệu'); } finally { setLoading(null); }
   };
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={className} disabled={Boolean(loading)}><Download className="mr-2 h-4 w-4" />{loading ? 'Đang tải...' : 'Tải xuống'}</Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => download('pdf')}><FileText className="mr-2 h-4 w-4" />{hasSignedArtifact ? 'Tải file đã ký' : 'Tải tài liệu'}</DropdownMenuItem>{!archived ? <DropdownMenuItem onSelect={() => download('dossier')}><FileArchive className="mr-2 h-4 w-4" />{completed ? 'Tải toàn bộ hồ sơ (.zip)' : 'Tải bộ hồ sơ hiện tại (.zip)'}</DropdownMenuItem> : null}</DropdownMenuContent></DropdownMenu>;
+  const items = <><DropdownMenuItem disabled={Boolean(loading)} onSelect={() => download('pdf')}><FileText className="mr-2 h-4 w-4" />{loading === 'pdf' ? 'Đang tải...' : hasSignedArtifact ? 'Tải file đã ký' : 'Tải tài liệu'}</DropdownMenuItem>{!archived ? <DropdownMenuItem disabled={Boolean(loading)} onSelect={() => download('dossier')}><FileArchive className="mr-2 h-4 w-4" />{loading === 'dossier' ? 'Đang tải hồ sơ...' : completed ? 'Tải toàn bộ hồ sơ (.zip)' : 'Tải bộ hồ sơ hiện tại (.zip)'}</DropdownMenuItem> : null}</>;
+  if (itemsOnly) return items;
+  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className={className} disabled={Boolean(loading)}><Download className="mr-2 h-4 w-4" />{loading ? 'Đang tải...' : 'Tải xuống'}</Button></DropdownMenuTrigger><DropdownMenuContent align="end">{items}</DropdownMenuContent></DropdownMenu>;
 }

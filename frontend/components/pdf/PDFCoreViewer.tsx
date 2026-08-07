@@ -45,12 +45,13 @@ interface PDFCoreViewerProps {
   canvasCursor?: string;
   onCanvasClick?: (context: CanvasClickContext) => void;
   renderOverlay?: (context: OverlayContext) => ReactNode;
+  requestedPage?: number | null;
 }
 
 export default function PDFCoreViewer({
   pdfUrl,
   withCredentials = false,
-  fitMode = 'width',
+  fitMode = 'page',
   loading = false,
   error = null,
   loadingLabel = 'Đang tải PDF...',
@@ -64,7 +65,9 @@ export default function PDFCoreViewer({
   canvasCursor = 'default',
   onCanvasClick,
   renderOverlay,
+  requestedPage,
 }: PDFCoreViewerProps) {
+  const viewerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<any>(null);
@@ -80,6 +83,7 @@ export default function PDFCoreViewer({
   } | null>(null);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageInput, setPageInput] = useState('1');
   const [totalPages, setTotalPages] = useState(0);
   const [scale, setScale] = useState(1);
   const [isAutoFitEnabled, setIsAutoFitEnabled] = useState(true);
@@ -87,6 +91,22 @@ export default function PDFCoreViewer({
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const [displaySize, setDisplaySize] = useState({ width: 0, height: 0 });
   const [viewerError, setViewerError] = useState<string | null>(null);
+
+  const goToPage = useCallback((page: number) => {
+    const nextPage = Math.min(Math.max(totalPages, 1), Math.max(1, page));
+    setCurrentPage(nextPage);
+    setPageInput(String(nextPage));
+  }, [totalPages]);
+
+  const commitPageInput = () => {
+    const parsed = Number.parseInt(pageInput, 10);
+    goToPage(Number.isFinite(parsed) ? parsed : currentPage);
+  };
+
+  useEffect(() => {
+    if (!requestedPage || totalPages <= 0) return;
+    queueMicrotask(() => goToPage(requestedPage));
+  }, [goToPage, requestedPage, totalPages]);
 
   const getAvailableWidth = useCallback(() => {
     const container = containerRef.current;
@@ -118,6 +138,7 @@ export default function PDFCoreViewer({
         setPdfDoc(null);
         setTotalPages(0);
         setCurrentPage(1);
+        setPageInput('1');
         setViewerError(null);
       });
       return;
@@ -136,6 +157,7 @@ export default function PDFCoreViewer({
         setPdfDoc(doc);
         setTotalPages(doc.numPages);
         setCurrentPage(1);
+        setPageInput('1');
       } catch (loadError) {
         console.error('Error loading PDF document:', loadError);
         if (!cancelled) {
@@ -334,12 +356,13 @@ export default function PDFCoreViewer({
   };
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    const viewer = viewerRef.current;
+    if (!viewer) return;
 
     const handleWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey) return;
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
+      event.stopPropagation();
       fitRequestVersionRef.current += 1;
       if (fitFrameRef.current !== null) {
         cancelAnimationFrame(fitFrameRef.current);
@@ -350,9 +373,9 @@ export default function PDFCoreViewer({
       setScale((current) => Math.max(minScale, Math.min(maxScale, current + step)));
     };
 
-    container.addEventListener('wheel', handleWheel, { passive: false });
-    return () => container.removeEventListener('wheel', handleWheel);
-  }, [maxScale, minScale]);
+    viewer.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+    return () => viewer.removeEventListener('wheel', handleWheel, true);
+  }, [loading, maxScale, minScale, pdfUrl]);
 
   useEffect(() => {
     if (!enableDragPan || !containerRef.current) return;
@@ -369,7 +392,7 @@ export default function PDFCoreViewer({
 
     const handleMouseUp = () => {
       panStateRef.current = null;
-      container.style.cursor = scale > 1 ? 'grab' : 'default';
+      container.style.cursor = enableDragPan ? 'grab' : 'default';
       container.style.userSelect = '';
     };
 
@@ -380,7 +403,7 @@ export default function PDFCoreViewer({
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [enableDragPan, scale]);
+  }, [enableDragPan, loading, pdfUrl]);
 
   if (loading) {
     return (
@@ -412,14 +435,33 @@ export default function PDFCoreViewer({
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-white shadow-sm">
+    <div ref={viewerRef} className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-white shadow-sm">
       <div className={`shrink-0 flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 ${toolbarClassName}`}>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setCurrentPage((page) => Math.max(page - 1, 1))} disabled={currentPage === 1}>
+          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="text-sm">{`Page ${currentPage} / ${totalPages}`}</span>
-          <Button variant="outline" size="sm" onClick={() => setCurrentPage((page) => Math.min(page + 1, totalPages))} disabled={currentPage === totalPages}>
+          <label className="flex items-center gap-1 text-sm text-slate-600">
+            <span>Trang</span>
+            <input
+              type="number"
+              min={1}
+              max={Math.max(totalPages, 1)}
+              value={pageInput}
+              onChange={(event) => setPageInput(event.target.value)}
+              onBlur={commitPageInput}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                commitPageInput();
+                event.currentTarget.blur();
+              }}
+              aria-label="Đi tới trang"
+              className="h-8 w-14 rounded-md border border-slate-300 bg-white px-2 text-center text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+            />
+            <span>/ {totalPages || 1}</span>
+          </label>
+          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Trang sau">
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -438,16 +480,17 @@ export default function PDFCoreViewer({
         </div>
       </div>
 
-      <div ref={containerRef} className={`min-h-0 min-w-0 flex-1 overflow-auto p-2 sm:p-4 ${backgroundClassName}`}>
+      <div ref={containerRef} className={`min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain p-2 sm:p-4 ${backgroundClassName}`}>
         <div className="mx-auto w-fit bg-white shadow-lg">
           <div className="relative" style={{ width: overlaySize.width ? `${overlaySize.width}px` : 'fit-content' }}>
             <canvas
               ref={canvasRef}
               className="block"
-              style={{ cursor: enableDragPan && scale > 1 ? 'grab' : canvasCursor }}
+              style={{ cursor: enableDragPan ? 'grab' : canvasCursor }}
               onMouseDown={(event) => {
-                if (!enableDragPan || !containerRef.current || scale <= 1) return;
+                if (!enableDragPan || !containerRef.current) return;
                 if ((event.target as HTMLElement).closest('button')) return;
+                event.preventDefault();
 
                 panStateRef.current = {
                   startX: event.clientX,

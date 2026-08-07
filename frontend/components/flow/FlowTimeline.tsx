@@ -3,6 +3,7 @@
 import { CheckCircle, Clock, XCircle, AlertCircle, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
 
 interface FlowStep {
   id: string;
@@ -26,9 +27,10 @@ interface FlowTimelineProps {
   canApprove: boolean;
   canSign: boolean;
   currentUserId?: number;
+  embedded?: boolean;
 }
 
-export function FlowTimeline({ steps, canApprove, canSign, currentUserId }: FlowTimelineProps) {
+export function FlowTimeline({ steps, canApprove, canSign, currentUserId, embedded = false }: FlowTimelineProps) {
   const router = useRouter();
 
   const getStatusIcon = (status: FlowStep['status']) => {
@@ -99,8 +101,8 @@ export function FlowTimeline({ steps, canApprove, canSign, currentUserId }: Flow
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-sm border p-6">
-      <h2 className="text-lg font-semibold mb-1">Quy trình phê duyệt</h2>
+    <div className={cn('bg-white', embedded ? 'p-4' : 'rounded-lg border p-6 shadow-sm')}>
+      <h2 className="mb-1 text-base font-semibold">Quy trình phê duyệt</h2>
       <p className="mb-4 text-sm text-slate-500">Theo dõi người đang xử lý và kết quả từng bước.</p>
       
       <div className="space-y-4">
