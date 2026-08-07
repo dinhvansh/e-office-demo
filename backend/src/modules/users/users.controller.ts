@@ -208,6 +208,17 @@ export const usersController = {
     }
   },
 
+  async getUserAvatar(req: Request, res: Response, next: NextFunction) {
+    try {
+      const media = await usersService.getAvatar(parseInt(req.params.id, 10), req.auth!.tenantId);
+      res.setHeader('Content-Type', media.contentType);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      res.send(media.bytes);
+    } catch (error) {
+      next(error);
+    }
+  },
+
   async uploadSignature(req: Request, res: Response, next: NextFunction) {
     try {
       const body = signatureSchema.parse(req.body);

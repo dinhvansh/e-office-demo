@@ -28,8 +28,7 @@ test('Document flow exposes the discussion target used by comment notifications'
     });
     expect(documentTypes.ok()).toBeTruthy();
     const digitalType = (await documentTypes.json()).data.find(
-      (item: { require_digital_signing: boolean; require_approval: boolean }) =>
-        item.require_digital_signing && !item.require_approval,
+      (item: { default_workflow_id?: number | null }) => item.default_workflow_id,
     );
     expect(digitalType).toBeTruthy();
     const created = await request.post(`${apiBase}/documents`, {

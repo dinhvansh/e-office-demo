@@ -45,7 +45,7 @@ Kỳ vọng:
 
 ### Approval-only
 
-1. Tạo từ `/sign-requests/create` với loại có `require_approval = true`
+1. Tạo từ `/sign-requests/create` với workflow chỉ gồm step `APPROVAL`
 2. Xác nhận document và sign request ban đầu ở `draft`
 3. Bấm gửi
 4. Xác nhận chuyển sang `pending_approval`

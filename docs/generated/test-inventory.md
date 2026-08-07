@@ -61,13 +61,13 @@ Test sources detected by directory and filename conventions.
 - `backend/tests/signingOrder.policy.test.ts`
 - `backend/tests/signingSession.service.test.ts`
 - `backend/tests/signRequestCoordinates.test.ts`
-- `backend/tests/signRequestDocumentTypeRequirements.test.ts`
 - `backend/tests/signRequestFieldAccess.policy.test.ts`
 - `backend/tests/signRequestFieldValues.service.test.ts`
 - `backend/tests/signRequestFlow.policy.test.ts`
 - `backend/tests/signRequestLifecycle.service.test.ts`
 - `backend/tests/signRequestProgress.policy.test.ts`
 - `backend/tests/signRequests.internalSigningOrder.test.ts`
+- `backend/tests/signRequestWorkflowRequirements.test.ts`
 - `backend/tests/unified-cancellation.contract.test.ts`
 - `backend/tests/usbTokenAgentRetry.test.ts`
 - `backend/tests/usbTokenBackgroundActivation.test.ts`
@@ -108,8 +108,8 @@ Test sources detected by directory and filename conventions.
 - `frontend/tests/role-aware-navigation.spec.ts`
 - `frontend/tests/sign-request-approval-progress.spec.ts`
 - `frontend/tests/sign-request-discussion.spec.ts`
-- `frontend/tests/sign-request-document-type-requirements.spec.ts`
 - `frontend/tests/sign-request-draft-replacement.spec.ts`
+- `frontend/tests/sign-request-workflow-requirements.spec.ts`
 - `frontend/tests/uat-document-acl.spec.ts`
 - `frontend/tests/uat-master-data-department-status.spec.ts`
 - `frontend/tests/uat-master-data-disabled-dropdowns.spec.ts`
@@ -127,3 +127,4 @@ Test sources detected by directory and filename conventions.
 - `frontend/tests/workflow-list-flow.spec.ts`
 - `frontend/tests/workflow-preview-localization.spec.ts`
 - `frontend/tests/workflow-status.spec.ts`
+- `frontend/tests/workflow-studio-reorder.spec.ts`

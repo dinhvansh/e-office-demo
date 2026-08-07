@@ -34,8 +34,6 @@ type PrepareDraftPackageInput = {
   adhocSteps?: AdhocStepInput[];
   documentType?: {
     default_workflow_id?: number | null;
-    require_approval?: boolean | null;
-    require_digital_signing?: boolean | null;
   } | null;
 };
 
@@ -55,23 +53,22 @@ class DocumentWorkflowOrchestratorService {
       await tx.documents.update({ where: { id: input.documentId }, data: { sign_request_id: signRequest.id } });
 
       const workflow = await this.resolveWorkflowSnapshot(input, tx);
-
-      const approverSteps = workflow?.steps.filter(
-        (step) => requireWorkflowStepType(step) === WorkflowStepType.APPROVAL
-      ) || [];
-      if (input.documentType?.require_approval && approverSteps.length === 0) {
+      if (!workflow || workflow.steps.length === 0) {
         throw ApiError.badRequest(
-          "At least one approval step is required for this document type",
-          "APPROVAL_STEP_REQUIRED"
+          "A Runtime V2 workflow with at least one step is required",
+          "WORKFLOW_REQUIRED"
         );
       }
 
       const workflowSignerCount = await this.seedWorkflowSigners(
-        signRequest.id, workflow?.steps || [], input.tenantId, input.ownerId, tx,
+        signRequest.id, workflow.steps, input.tenantId, input.ownerId, tx,
       );
       await this.seedManualSigners(signRequest.id, input.signers || [], input.tenantId, workflowSignerCount, tx);
 
-      if (input.documentType?.require_digital_signing) {
+      const hasSigningStep = workflow.steps.some(
+        (step) => requireWorkflowStepType(step) !== WorkflowStepType.APPROVAL,
+      );
+      if (hasSigningStep) {
         const signerCount = await tx.signers.count({
           where: { sign_request_id: signRequest.id, role: "signer" },
         });
@@ -93,13 +90,6 @@ class DocumentWorkflowOrchestratorService {
       throw ApiError.notFound("Sign request not found", "SIGN_REQUEST_NOT_FOUND");
     }
 
-    const documentType = signRequest.document?.document_type_id
-      ? await prisma.document_types.findUnique({
-          where: { id: signRequest.document.document_type_id },
-          select: { require_approval: true },
-        })
-      : null;
-
     const documentWorkflow = signRequest.document_id
       ? await prisma.workflows.findFirst({
           where: {
@@ -117,20 +107,13 @@ class DocumentWorkflowOrchestratorService {
         })
       : null;
 
-    if (documentType?.require_approval && !documentWorkflow) {
-      throw ApiError.badRequest("Workflow is required for approval flow", "WORKFLOW_REQUIRED");
+    if (!documentWorkflow || documentWorkflow.steps.length === 0) {
+      throw ApiError.badRequest("A Runtime V2 workflow is required", "WORKFLOW_REQUIRED");
     }
 
-    if (documentWorkflow) {
-      await this.moveToApprovalPhase(signRequestId, tenantId, userId, signRequest.document_id, documentWorkflow.id);
-      const firstType = requireWorkflowStepType(documentWorkflow.steps[0]);
-      return { phase: firstType === WorkflowStepType.APPROVAL ? ("approval" as const) : ("signing" as const) };
-    }
-
-    const activation = await this.activateSigningPhase(signRequestId, tenantId);
-    return {
-      phase: activation.completedWithoutSigners ? ("artifact_processing" as const) : ("signing" as const),
-    };
+    await this.moveToApprovalPhase(signRequestId, tenantId, userId, signRequest.document_id, documentWorkflow.id);
+    const firstType = requireWorkflowStepType(documentWorkflow.steps[0]);
+    return { phase: firstType === WorkflowStepType.APPROVAL ? ("approval" as const) : ("signing" as const) };
   }
 
   async validateDraftRequirements(signRequestId: number, tenantId: number) {
@@ -142,14 +125,14 @@ class DocumentWorkflowOrchestratorService {
     const documentType = signRequest.document?.document_type_id
       ? await prisma.document_types.findFirst({
           where: { id: signRequest.document.document_type_id, tenant_id: tenantId, is_active: true },
-          select: { require_approval: true, require_digital_signing: true },
+          select: { id: true },
         })
       : null;
 
-    if (!documentType || (!documentType.require_approval && !documentType.require_digital_signing)) {
+    if (!documentType) {
       throw ApiError.badRequest(
-        "Document type must require approval or digital signing",
-        "DOCUMENT_TYPE_NOT_SIGN_REQUEST_CAPABLE"
+        "An active document type is required",
+        "DOCUMENT_TYPE_REQUIRED"
       );
     }
 
@@ -163,17 +146,17 @@ class DocumentWorkflowOrchestratorService {
       orderBy: { id: "desc" },
     });
 
-    const approverSteps = documentWorkflow?.steps.filter(
-      (step) => requireWorkflowStepType(step) === WorkflowStepType.APPROVAL
-    ) || [];
-    if (documentType.require_approval && approverSteps.length === 0) {
+    if (!documentWorkflow || documentWorkflow.steps.length === 0) {
       throw ApiError.badRequest(
-        "At least one approval step is required for this document type",
-        "APPROVAL_STEP_REQUIRED"
+        "A Runtime V2 workflow with at least one step is required",
+        "WORKFLOW_REQUIRED"
       );
     }
 
-    if (documentType.require_digital_signing) {
+    const hasSigningStep = documentWorkflow.steps.some(
+      (step) => requireWorkflowStepType(step) !== WorkflowStepType.APPROVAL,
+    );
+    if (hasSigningStep) {
       const internalSignerUserIds = signRequest.signers
         .filter((signer) => signer.is_internal && signer.user_id)
         .map((signer) => signer.user_id as number);

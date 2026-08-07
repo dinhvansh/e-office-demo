@@ -30,7 +30,7 @@ async function quickTest() {
     
     if (!signRequest) {
       console.log('❌ No sign requests found');
-      console.log('💡 Run: node scripts/test-guided-signing-flow.js to create one');
+      console.log('💡 Run the registered workflow E2E to create a current Runtime V2 request');
       return;
     }
     

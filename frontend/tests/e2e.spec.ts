@@ -87,12 +87,8 @@ test.describe("WP Sign smoke suite", () => {
       headers: authHeaders,
     });
     expect(documentTypesResponse.ok()).toBeTruthy();
-    const documentTypes = (await documentTypesResponse.json()).data as Array<{
-      id: number;
-      require_approval: boolean;
-      require_digital_signing: boolean;
-    }>;
-    const documentTypeId = documentTypes.find((item) => item.require_digital_signing && !item.require_approval)?.id;
+    const documentTypes = (await documentTypesResponse.json()).data as Array<{ id: number; default_workflow_id?: number | null }>;
+    const documentTypeId = documentTypes.find((item) => item.default_workflow_id)?.id;
     expect(documentTypeId).toBeTruthy();
     const upload = await request.post(`${API_BASE}/documents`, {
       headers: authHeaders,

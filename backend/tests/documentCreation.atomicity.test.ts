@@ -12,6 +12,7 @@ import { prisma } from "../src/config/prisma";
 const originals = {
   create: documentsRepository.create,
   prepareDraftPackage: documentWorkflowOrchestratorService.prepareDraftPackage,
+  resolveWorkflowSnapshot: (documentWorkflowOrchestratorService as any).resolveWorkflowSnapshot,
   grantPermission: permissionsService.grantPermission,
   enforceDocumentLimit: licenseService.enforceDocumentLimit,
   storageGet: storageService.get,
@@ -30,6 +31,7 @@ function replace(target: object, key: string, value: unknown) {
 afterEach(() => {
   replace(documentsRepository, "create", originals.create);
   replace(documentWorkflowOrchestratorService, "prepareDraftPackage", originals.prepareDraftPackage);
+  replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", originals.resolveWorkflowSnapshot);
   replace(permissionsService, "grantPermission", originals.grantPermission);
   replace(licenseService, "enforceDocumentLimit", originals.enforceDocumentLimit);
   replace(storageService, "get", originals.storageGet);
@@ -53,8 +55,6 @@ function installDocumentCreation(documentId = 30) {
     id: 7,
     tenant_id: 1,
     require_numbering: false,
-    require_approval: false,
-    require_digital_signing: true,
     default_workflow_id: null,
     default_workflow: null,
   }));
@@ -128,6 +128,10 @@ test("signer creation failure rolls back the draft package transaction", async (
       throw error;
     }
   });
+  replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => ({
+    id: 50,
+    steps: [{ step_type: "EXTERNAL_SIGN" }],
+  }));
 
   await assert.rejects(documentWorkflowOrchestratorService.prepareDraftPackage({
     documentId: 30,

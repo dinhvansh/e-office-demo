@@ -124,9 +124,6 @@ export default function DocumentTypesPage() {
   const [editingType, setEditingType] = useState<DocumentType | null>(null);
   const [showNumberingPattern, setShowNumberingPattern] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [requireApproval, setRequireApproval] = useState(false);
-  const [defaultWorkflowId, setDefaultWorkflowId] = useState<number | null>(null);
-  const [allowWorkflowOverride, setAllowWorkflowOverride] = useState(false);
   const [defaultVisibilityScope, setDefaultVisibilityScope] = useState<VisibilityScope>('department');
   const [autoAssignCreatorDepartment, setAutoAssignCreatorDepartment] = useState(true);
   const [forcePrivateOnCreate, setForcePrivateOnCreate] = useState(false);
@@ -181,9 +178,6 @@ export default function DocumentTypesPage() {
   const handleOpenDialog = (type: DocumentType | null) => {
     setEditingType(type);
     setSelectedCategory(type?.category || '');
-    setRequireApproval(type?.require_approval || false);
-    setDefaultWorkflowId(type?.default_workflow_id || null);
-    setAllowWorkflowOverride(type?.allow_workflow_override || false);
     setShowNumberingPattern(type?.require_numbering ?? true);
     setDefaultVisibilityScope('department');
     setAutoAssignCreatorDepartment(true);
@@ -199,11 +193,6 @@ export default function DocumentTypesPage() {
   const { data: typesData, isLoading } = useQuery({
     queryKey: ['document-types'],
     queryFn: () => fetchJson<DocumentType[]>('/document-types'),
-  });
-
-  const { data: workflowsData } = useQuery({
-    queryKey: ['workflows'],
-    queryFn: () => fetchJson<any>('/workflows'),
   });
 
   const { data: usersData } = useQuery({
@@ -283,7 +272,6 @@ export default function DocumentTypesPage() {
     };
   }, [editingType?.id, fetchJson, showCreateModal]);
 
-  const workflows = workflowsData?.workflows?.filter((workflow: any) => workflow.is_template) || [];
   const types: DocumentType[] = typesData || [];
   const permissionUsers = Array.isArray(usersData) ? usersData : [];
   const permissionDepartments = Array.isArray(departmentsData) ? departmentsData : [];
@@ -734,16 +722,6 @@ export default function DocumentTypesPage() {
                           Đánh số
                         </span>
                       )}
-                      {type.require_digital_signing && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-blue-700">
-                          Yêu cầu bước ký
-                        </span>
-                      )}
-                      {type.require_approval && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
-                          ✅ Phê duyệt
-                        </span>
-                      )}
                     </div>
 
                     {type.numbering_rules[0] && (
@@ -810,11 +788,7 @@ export default function DocumentTypesPage() {
                 description: formData.get('description') as string,
                 category: formData.get('category') as string,
                 require_numbering: requireNumbering,
-                require_digital_signing: formData.get('require_digital_signing') === 'on',
                 numbering_pattern: requireNumbering ? (formData.get('numbering_pattern') as string) : null,
-                require_approval: requireApproval,
-                default_workflow_id: defaultWorkflowId,
-                allow_workflow_override: allowWorkflowOverride,
               };
 
               if (editingType) {
@@ -930,97 +904,28 @@ export default function DocumentTypesPage() {
                 </div>
               )}
 
-              <div className="space-y-1">
-                <label className="flex cursor-pointer items-center gap-3">
-                  <input
-                    type="checkbox"
-                    name="require_digital_signing"
-                    defaultChecked={editingType?.require_digital_signing ?? false}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20"
-                  />
-                  <span className="text-sm font-semibold text-slate-800">Yêu cầu quy trình có bước ký</span>
-                </label>
-                <p className="ml-7 text-xs text-slate-500">
-                  Phương thức ký được xác định trong workflow: ký điện tử nội bộ, USB Token hoặc ký ngoài hệ thống.
-                </p>
-              </div>
             </div>
 
-            <div className="space-y-4 rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-6">
-              <label className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  name="require_approval"
-                  checked={requireApproval}
-                  onChange={(event) => {
-                    setRequireApproval(event.target.checked);
-                    if (!event.target.checked) {
-                      setDefaultWorkflowId(null);
-                      setAllowWorkflowOverride(false);
-                    }
-                  }}
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20"
-                />
-                <span className="text-sm font-semibold text-slate-800">✅ Yêu cầu phê duyệt</span>
-              </label>
-
-              {requireApproval && (
-                <div className="ml-7 space-y-4 rounded-xl border border-blue-200 bg-white p-5 shadow-sm">
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Luồng phê duyệt mặc định
-                    </label>
-                    <p className="mb-3 text-sm leading-6 text-slate-500">
-                      Màn này chỉ dùng để gán workflow template mặc định cho loại văn bản.
-                      Việc tạo hoặc chỉnh sửa workflow được thực hiện ở màn <span className="font-medium text-slate-700">Quy trình phê duyệt</span>.
-                    </p>
-                    <input type="hidden" name="default_workflow_id" value={defaultWorkflowId || ''} />
-                    <Select
-                      value={defaultWorkflowId ? String(defaultWorkflowId) : 'none'}
-                      onValueChange={(workflowId) => {
-                        const value = workflowId === 'none' ? null : parseInt(workflowId, 10);
-                        setDefaultWorkflowId(value);
-                        if (!value) setAllowWorkflowOverride(false);
-                      }}
-                    >
-                      <SelectTrigger className="h-12"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                      <SelectItem value="none">-- Không gán mặc định (người dùng tự chọn/tự tạo khi lập hồ sơ) --</SelectItem>
-                      {workflows.map((workflow: any) => (
-                        <SelectItem key={workflow.id} value={String(workflow.id)}>{workflow.name} ({workflow.steps?.length || 0} bước)</SelectItem>
-                      ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="mt-2 text-xs text-slate-500">
-                      💡 Để trống nếu loại văn bản này không khóa một luồng cố định, và người dùng sẽ tự chọn hoặc tự tạo luồng khi tạo trình ký.
-                    </p>
-                  </div>
-
-                  {defaultWorkflowId && (
-                    <label className="flex cursor-pointer items-center gap-3">
-                      <input
-                        type="checkbox"
-                        name="allow_workflow_override"
-                        checked={allowWorkflowOverride}
-                        onChange={(event) => setAllowWorkflowOverride(event.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20"
-                      />
-                      <span className="text-sm font-medium text-slate-700">🔧 Cho phép tùy chỉnh lại luồng mặc định khi tạo trình ký</span>
-                    </label>
-                  )}
-
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                    <span className="font-semibold">Chế độ: </span>
-                    {!defaultWorkflowId ? (
-                      <span className="font-medium text-purple-600">Không gán mặc định: người dùng tự chọn hoặc tự tạo workflow lúc lập hồ sơ</span>
-                    ) : !allowWorkflowOverride ? (
-                      <span className="font-medium text-orange-600">Cố định: bắt buộc dùng đúng workflow mặc định đã gán cho loại văn bản này</span>
-                    ) : (
-                      <span className="font-medium text-green-600">Linh hoạt: khởi tạo từ workflow mặc định nhưng người dùng được phép chỉnh lại khi tạo trình ký</span>
-                    )}
-                  </div>
-                </div>
-              )}
+            <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-6">
+              <h3 className="text-sm font-semibold text-slate-800">Workflow Runtime V2</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                Workflow mặc định, các bước phê duyệt/ký và quyền chỉnh sửa luồng khi tạo trình ký được cấu hình tập trung tại Workflow Studio.
+              </p>
+              <div className="mt-4 rounded-xl border border-blue-200 bg-white p-4 text-sm text-slate-600 shadow-sm">
+                {editingType?.default_workflow_id ? (
+                  <p>
+                    Loại tài liệu này đang được một workflow quản lý ở chế độ{' '}
+                    <span className="font-semibold text-blue-700">
+                      {editingType.allow_workflow_override ? 'cho phép chỉnh snapshot' : 'cố định theo template'}
+                    </span>.
+                  </p>
+                ) : (
+                  <p>Chưa có workflow mặc định. Hãy chọn loại tài liệu này trong bước Thông tin của Workflow Studio.</p>
+                )}
+                <p className="mt-2 text-xs text-slate-500">
+                  Màn Loại tài liệu chỉ hiển thị trạng thái để tránh hai nơi cùng sửa một cấu hình.
+                </p>
+              </div>
             </div>
 
             <div className="space-y-4 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-orange-50 p-6">

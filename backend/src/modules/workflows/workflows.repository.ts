@@ -57,7 +57,7 @@ export class WorkflowsRepository {
     tenant_id: number;
     name: string;
     description?: string;
-    document_type_id?: number;
+    document_type_id?: number | null;
     created_by?: number;
     approval_mode?: WorkflowApprovalMode;
     is_active?: boolean;
@@ -74,7 +74,7 @@ export class WorkflowsRepository {
   async update(id: number, data: {
     name?: string;
     description?: string;
-    document_type_id?: number;
+    document_type_id?: number | null;
     is_active?: boolean;
     approval_mode?: WorkflowApprovalMode;
   }) {

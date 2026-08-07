@@ -21,11 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { SelectWithIcon } from "@/components/ui/select-with-icon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { WorkflowPreview } from "@/components/workflow/WorkflowPreview";
-import { WorkflowCustomizer } from "@/components/workflow/WorkflowCustomizer";
-import { AdhocWorkflowBuilder } from "@/components/workflow/AdhocWorkflowBuilder";
 import { AddRecipientsDialog } from "@/components/sign-requests/AddRecipientsDialog";
-import { SignersSection, Signer } from "@/components/documents/SignersSection";
 import { CCEmailsSection } from "@/components/documents/CCEmailsSection";
 import { AttachmentsSection } from "@/components/documents/AttachmentsSection";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -70,12 +66,9 @@ export default function DocumentsPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
   const [selectedDocumentTypeId, setSelectedDocumentTypeId] = useState<number | null>(null);
-  const [selectedWorkflowId, setSelectedWorkflowId] = useState<number | null>(null);
   const [visibilityScope, setVisibilityScope] = useState("public");
   const [effectiveDate, setEffectiveDate] = useState('');
   const [expirationDate, setExpirationDate] = useState('');
-  const [customizedSteps, setCustomizedSteps] = useState<any[] | null>(null);
-  const [adhocSteps, setAdhocSteps] = useState<any[] | null>(null);
   const [intakeMode, setIntakeMode] = useState<'new' | 'revision'>('new');
   const [revisionSearch, setRevisionSearch] = useState('');
   const [revisionSource, setRevisionSource] = useState<DocumentRecord | null>(null);
@@ -86,7 +79,6 @@ export default function DocumentsPage() {
   const [pendingDocument, setPendingDocument] = useState<DocumentRecord | null>(null);
 
   // Inline recipients, CC, and attachments state
-  const [signers, setSigners] = useState<Signer[]>([]);
   const [ccEmails, setCcEmails] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
 
@@ -161,36 +153,11 @@ export default function DocumentsPage() {
   });
   const revisionSources = revisionSourcesData?.documents || [];
 
-  // Fetch external organizations once at parent level
-  const { data: externalOrgs } = useQuery({
-    queryKey: ["external-orgs"],
-    enabled: canCreateDocuments,
-    queryFn: async () => {
-      return fetchJson<any>("/external-orgs")
-        .then((response) => (Array.isArray(response) ? response : []))
-        .catch(() => []);
-    },
-  });
-
-
-  // This screen is the managed document repository, not the signing intake.
-  // Types with approval or signing requirements must go through /sign-requests/create.
   const activeDocumentTypes = useMemo(
-    () => (creatableDocumentTypesData ?? []).filter((type) => type.is_active && !type.require_approval && !type.require_digital_signing),
+    () => (creatableDocumentTypesData ?? []).filter((type) => type.is_active),
     [creatableDocumentTypesData],
   );
   const activeWorkflows = Array.isArray(workflowsData) ? workflowsData.filter((wf) => wf.is_active) : [];
-
-  const selectedDocType = activeDocumentTypes.find((type) => type.id === selectedDocumentTypeId) || null;
-  const workflowMode = !selectedDocType
-    ? null
-    : !selectedDocType.require_approval
-      ? 'no_approval'
-      : !selectedDocType.default_workflow_id
-        ? 'adhoc'
-        : !selectedDocType.allow_workflow_override
-          ? 'strict'
-          : 'flexible';
 
   // Map document types to options with icons
   const getDocumentTypeIcon = (code: string) => {
@@ -222,14 +189,6 @@ export default function DocumentsPage() {
         throw new Error("Vui lòng chọn loại văn bản");
       }
       
-      // Validate signers if digital signing is required
-      if (selectedDocType?.require_digital_signing && signers.length > 0) {
-        const hasEmptySigners = signers.some(s => !s.email || !s.name);
-        if (hasEmptySigners) {
-          throw new Error("Vui lòng điền đầy đủ thông tin người ký");
-        }
-      }
-      
       const base64 = await fileToBase64(selectedFile);
       const payload: any = {
         file_name: fileName || selectedFile.name,
@@ -245,32 +204,6 @@ export default function DocumentsPage() {
 
       if (intakeMode === 'revision' && !revisionSource) {
         throw new Error('Vui lòng chọn tài liệu gốc để tạo phiên bản mới');
-      }
-      
-      // Add workflow data based on mode
-      if (workflowMode === 'strict' && selectedDocType?.default_workflow_id) {
-        // Strict mode: use default workflow (backend will auto-create signers)
-        payload.workflow_id = selectedDocType.default_workflow_id;
-      } else if (workflowMode === 'flexible' && selectedDocType?.default_workflow_id) {
-        // Flexible mode: use default workflow but allow customization
-        payload.workflow_id = selectedDocType.default_workflow_id;
-        if (customizedSteps && customizedSteps.length > 0) {
-          payload.customized_steps = customizedSteps;
-        }
-      } else if (workflowMode === 'adhoc' && adhocSteps && adhocSteps.length > 0) {
-        // Ad-hoc mode: create new workflow
-        payload.adhoc_steps = adhocSteps;
-      }
-      
-      // Add signers if provided
-      if (signers.length > 0) {
-        payload.signers = signers.map(s => ({
-          email: s.email,
-          name: s.name,
-          order: s.order,
-          type: s.type,
-          external_org_id: s.externalOrgId,
-        }));
       }
       
       // Add CC emails if provided
@@ -301,9 +234,7 @@ export default function DocumentsPage() {
       setSelectedFile(null);
       setFileName("");
       setSelectedDocumentTypeId(null);
-      setSelectedWorkflowId(null);
       setVisibilityScope("public");
-      setSigners([]);
       setCcEmails([]);
       setAttachments([]);
       toast.success("Tải tài liệu thành công!");
@@ -668,7 +599,7 @@ export default function DocumentsPage() {
                     Loại văn bản <span className="text-red-500">*</span>
                   </Label>
                   {intakeMode === 'revision' && revisionSource ? <div className="rounded-lg border bg-slate-50 px-3 py-2 text-sm">{getDocumentTypeName(revisionSource) || 'Loại văn bản của tài liệu gốc'} <span className="ml-2 text-muted-foreground">(kế thừa, không thể thay đổi)</span></div> : <SelectWithIcon options={documentTypeOptions} value={selectedDocumentTypeId} onChange={(value) => setSelectedDocumentTypeId(Number(value))} placeholder="-- Chọn loại văn bản --" />}
-                  <p className="text-xs text-muted-foreground">{intakeMode === 'revision' ? 'Loại văn bản được kế thừa để giữ lịch sử phiên bản nhất quán.' : 'Chỉ hiển thị loại văn bản không yêu cầu phê duyệt hoặc ký. Tài liệu cần xử lý hãy tạo tại Yêu cầu Ký duyệt.'}</p>
+                  <p className="text-xs text-muted-foreground">{intakeMode === 'revision' ? 'Loại văn bản được kế thừa để giữ lịch sử phiên bản nhất quán.' : 'Loại văn bản chỉ dùng để phân loại; quy trình phê duyệt và ký được cấu hình tại Yêu cầu Ký duyệt.'}</p>
                 </div>
 
                 <div className="space-y-2">
@@ -695,64 +626,6 @@ export default function DocumentsPage() {
                     </Select>
                   </div>
                 </div>
-
-                {/* Signers Section - External Signers (MOVED UP - FIRST!) */}
-                {selectedDocType?.require_digital_signing && (
-                  <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
-                    <div className="mb-3">
-                      <h3 className="text-sm font-semibold flex items-center gap-2">
-                        <span className="text-blue-600">📋</span>
-                        Phê duyệt và ký nội bộ (Internal Approval)
-                      </h3>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Người dùng nội bộ - Phải đăng nhập hệ thống để phê duyệt và ký
-                      </p>
-                    </div>
-                    
-                    {workflowMode === 'no_approval' && (
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <span className="text-lg">ℹ️</span>
-                        <p>Loại văn bản này không cần phê duyệt. Tài liệu sẽ được kích hoạt ngay sau khi upload.</p>
-                      </div>
-                    )}
-
-                    {workflowMode === 'strict' && selectedDocType?.default_workflow_id && (
-                      <WorkflowPreview workflowId={selectedDocType.default_workflow_id} />
-                    )}
-
-                    {workflowMode === 'flexible' && selectedDocType?.default_workflow_id && (
-                      <WorkflowCustomizer
-                        defaultWorkflowId={selectedDocType.default_workflow_id}
-                        onCustomize={(steps) => setCustomizedSteps(steps)}
-                      />
-                    )}
-
-                    {workflowMode === 'adhoc' && (
-                      <AdhocWorkflowBuilder
-                        onBuild={(steps) => setAdhocSteps(steps)}
-                      />
-                    )}
-                  </div>
-                )}
-
-                {/* Signers Section - Only show if digital signing is required (MOVED DOWN) */}
-                {selectedDocType?.require_digital_signing && (() => {
-                  // ⭐ Count internal signers from workflow steps
-                  let internalSignersCount = 0;
-                  if (customizedSteps && customizedSteps.length > 0) {
-                    internalSignersCount = customizedSteps.filter(
-                      (step: any) => step.step_type === 'INTERNAL_ELECTRONIC_SIGN' || step.step_type === 'USB_TOKEN_SIGN'
-                    ).length;
-                  }
-                  
-                  return (
-                    <SignersSection 
-                      signers={signers}
-                      onChange={setSigners}
-                      externalOrgs={externalOrgs || []}
-                    />
-                  );
-                })()}
 
                 {/* CC Emails Section */}
                 <CCEmailsSection 

@@ -143,7 +143,7 @@ async function seedWorkflows() {
 
     await prisma.document_types.updateMany({
       where: { tenant_id: tenant.id, code: 'HOP_DONG' },
-      data: { default_workflow_id: workflow3.id, require_approval: true },
+      data: { default_workflow_id: workflow3.id },
     });
     console.log('  → Mapped Hợp đồng to the 3-step contract workflow');
 

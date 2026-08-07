@@ -171,9 +171,9 @@ flowchart TD
     A[Admin mở Document Types] --> B[List/Stats]
     B --> C{CRUD}
     C -- create --> D[Định nghĩa loại văn bản]
-    D --> E[Set require_approval]
-    D --> F[Set require_digital_signing]
-    D --> G[Set numbering rule/default workflow]
+    D --> E[Set numbering rule]
+    D --> F[Set default workflow tùy chọn]
+    F --> G[Capability lấy từ workflow step types]
     C -- update --> H[Cập nhật cấu hình]
     C -- delete --> I[Xóa loại văn bản]
 ```
@@ -244,10 +244,10 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
     [*] --> draft
-    draft --> pending_approval: send + require_approval
-    draft --> pending_signature: send + no approval
-    pending_approval --> pending_signature: approvals complete + has signers
-    pending_approval --> completed: approvals complete + no signers
+    draft --> pending_approval: first runtime task is APPROVAL
+    draft --> pending_signature: first runtime task is signing
+    pending_approval --> pending_signature: next runtime task is signing
+    pending_approval --> completed: Runtime V2 completes
     pending_approval --> rejected: reject
     pending_signature --> in_progress: signer started
     in_progress --> pending_signature: next signer activated
@@ -290,12 +290,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[User bấm gửi] --> B[Validate draft]
-    B --> C{require_approval?}
-    C -- yes --> D[Create workflow instance]
-    D --> E[Create document_approvals step đầu]
+    A[User bấm gửi] --> B[Validate draft và workflow snapshot]
+    B --> C[Create Runtime V2 instance/tasks]
+    C --> D{First task step type}
+    D -- APPROVAL --> E[Create task-bound approval projection]
     E --> F[document/sign_request = pending_approval]
-    C -- no --> G[Activate first signer]
+    D -- signing --> G[Activate first signer]
     G --> H[document = pending_signature]
     H --> I[sign_request = pending]
 ```

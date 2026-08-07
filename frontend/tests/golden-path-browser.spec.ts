@@ -95,9 +95,9 @@ async function configureAndCreate(request: APIRequestContext, label: string, app
   }
   const activated = await api(request, `/workflows/${workflowId}`, { method: 'PUT', token: adminToken, data: { is_active: true } });
   expect(activated.response.ok(), JSON.stringify(activated.body)).toBeTruthy();
-  const type = await api(request, '/document-types', { method: 'POST', token: adminToken, data: { code: `GP${Date.now().toString().slice(-7)}`, name: `${label} type`, require_numbering: true, numbering_pattern: 'GP-{SEQ}/{YEAR}', require_approval: true, require_digital_signing: true, default_workflow_id: workflowId, allow_workflow_override: false } });
+  const type = await api(request, '/document-types', { method: 'POST', token: adminToken, data: { code: `GP${Date.now().toString().slice(-7)}`, name: `${label} type`, require_numbering: true, numbering_pattern: 'GP-{SEQ}/{YEAR}', default_workflow_id: workflowId, allow_workflow_override: false } });
   expect(type.response.status()).toBe(201);
-  const document = await api(request, '/documents', { method: 'POST', token: adminToken, data: { title: `${label} request`, document_type_id: type.body.data.id, require_digital_signing: true, create_sign_request: true, file_name: `${label}.pdf`, file_base64: validPdf, mime_type: 'application/pdf' } });
+  const document = await api(request, '/documents', { method: 'POST', token: adminToken, data: { title: `${label} request`, document_type_id: type.body.data.id, create_sign_request: true, file_name: `${label}.pdf`, file_base64: validPdf, mime_type: 'application/pdf' } });
   expect(document.response.ok(), JSON.stringify(document.body)).toBeTruthy();
   const documentId = document.body.data.document.id as number;
   const signRequestId = document.body.data.document.sign_request_id as number | undefined;

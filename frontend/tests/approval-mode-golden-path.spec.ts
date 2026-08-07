@@ -140,8 +140,6 @@ async function createDocumentType(request: APIRequestContext, token: string, wor
       name: `${label} loại văn bản`,
       require_numbering: true,
       numbering_pattern: 'AM-{SEQ}/{YEAR}',
-      require_approval: true,
-      require_digital_signing: false,
       default_workflow_id: workflowId,
       allow_workflow_override: false,
     },

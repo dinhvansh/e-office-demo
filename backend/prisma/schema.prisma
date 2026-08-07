@@ -405,8 +405,6 @@ model document_types {
   name                    String
   description             String?
   require_numbering       Boolean  @default(true)
-  require_digital_signing Boolean  @default(false)
-  require_approval        Boolean  @default(false)
   default_workflow_id     Int?
   allow_workflow_override Boolean  @default(false)
   category                String?

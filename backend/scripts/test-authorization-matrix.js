@@ -177,7 +177,7 @@ async function run() {
 
     const createdDocType = await axios.post(
       `${API_BASE}/document-types`,
-      { code: `DT${Date.now()}`.slice(-6), name: "Security Doc Type", require_approval: false },
+      { code: `DT${Date.now()}`.slice(-6), name: "Security Doc Type" },
       { headers: { Authorization: `Bearer ${adminToken}` } }
     );
     const documentTypeId = createdDocType.data?.data?.id;

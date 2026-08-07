@@ -22,8 +22,8 @@ test.describe('Sign-request replacement draft', () => {
     expect(login.ok()).toBeTruthy();
     const token = (await login.json()).data.tokens.accessToken as string;
     const me = (await api(request, '/auth/me', token)).body.data.user as { email: string; full_name?: string };
-    const types = (await api(request, '/document-types?purpose=sign_request', token)).body.data as Array<{ id: number; require_approval: boolean; require_digital_signing: boolean }>;
-    const typeId = types.find((item) => item.require_digital_signing && !item.require_approval)?.id;
+    const types = (await api(request, '/document-types?purpose=sign_request', token)).body.data as Array<{ id: number; default_workflow_id?: number | null }>;
+    const typeId = types.find((item) => item.default_workflow_id)?.id;
     expect(typeId).toBeTruthy();
 
     const document = await api(request, '/documents', token, {
@@ -66,8 +66,8 @@ test.describe('Sign-request replacement draft', () => {
     expect(login.ok()).toBeTruthy();
     const token = (await login.json()).data.tokens.accessToken as string;
     const me = (await api(request, '/auth/me', token)).body.data.user as { email: string; full_name?: string };
-    const types = (await api(request, '/document-types?purpose=sign_request', token)).body.data as Array<{ id: number; require_approval: boolean; require_digital_signing: boolean }>;
-    const typeId = types.find((item) => item.require_digital_signing && !item.require_approval)?.id;
+    const types = (await api(request, '/document-types?purpose=sign_request', token)).body.data as Array<{ id: number; default_workflow_id?: number | null }>;
+    const typeId = types.find((item) => item.default_workflow_id)?.id;
     const document = await api(request, '/documents', token, {
       title: `Field delete ${Date.now()}`,
       document_type_id: typeId,

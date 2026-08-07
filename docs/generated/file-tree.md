@@ -181,6 +181,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/prisma/migrations/20260804190000_enforce_workflow_runtime_v2/migration.sql`
 - `backend/prisma/migrations/20260804200000_backfill_typed_workflow_step_assignments/migration.sql`
 - `backend/prisma/migrations/20260806120000_remove_workflow_v1_step_fields/migration.sql`
+- `backend/prisma/migrations/20260806150000_remove_document_type_workflow_capability_flags/migration.sql`
 - `backend/prisma/migrations/migration_lock.toml`
 - `backend/prisma/migrations_archive/20251118_add_rbac_system/migration.sql`
 - `backend/prisma/migrations_archive/20251119_add_department_code/migration.sql`
@@ -214,14 +215,12 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/assign-admin-ts.ts`
 - `backend/scripts/assign-approval-permissions.js`
 - `backend/scripts/assign-approvals-permissions-to-it.js`
-- `backend/scripts/assign-default-workflow.js`
 - `backend/scripts/assign-manager-to-creator.js`
 - `backend/scripts/backup-database.js`
 - `backend/scripts/bootstrap-tenant.js`
 - `backend/scripts/check-admin-password.js`
 - `backend/scripts/check-admin-permissions.js`
 - `backend/scripts/check-admin-user.js`
-- `backend/scripts/check-all-document-types.js`
 - `backend/scripts/check-all-draft-sign-requests.js`
 - `backend/scripts/check-and-create-test-data.js`
 - `backend/scripts/check-and-regenerate-026.js`
@@ -236,7 +235,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/check-doc-12.js`
 - `backend/scripts/check-doc-61.js`
 - `backend/scripts/check-doc-after-approval.js`
-- `backend/scripts/check-doc-types.js`
 - `backend/scripts/check-document-008-2025.js`
 - `backend/scripts/check-document-022-signers.js`
 - `backend/scripts/check-document-022.js`
@@ -252,10 +250,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/check-document-79-signed-path.js`
 - `backend/scripts/check-document-by-number.js`
 - `backend/scripts/check-document-full-flow.js`
-- `backend/scripts/check-document-type.js`
-- `backend/scripts/check-document-types-signing.js`
-- `backend/scripts/check-document-types.js`
-- `backend/scripts/check-document.js`
 - `backend/scripts/check-documents.js`
 - `backend/scripts/check-email-config.js`
 - `backend/scripts/check-field-details.js`
@@ -288,7 +282,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/check-signer-position-data-sr46.js`
 - `backend/scripts/check-signers-21.js`
 - `backend/scripts/check-signers.js`
-- `backend/scripts/check-signing-flow.js`
 - `backend/scripts/check-specific-sign-request.js`
 - `backend/scripts/check-test-users.js`
 - `backend/scripts/check-user-approvals.js`
@@ -308,8 +301,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/create-approval-test-users.js`
 - `backend/scripts/create-approver-user.js`
 - `backend/scripts/create-completed-documents.js`
-- `backend/scripts/create-fresh-sign-request.js`
-- `backend/scripts/create-mixed-role-test.js`
 - `backend/scripts/create-simple-test-doc.js`
 - `backend/scripts/create-super-admin.js`
 - `backend/scripts/create-test-approvals-for-admin.js`
@@ -326,9 +317,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/debug-signing-workflow.js`
 - `backend/scripts/debug-update-signer.js`
 - `backend/scripts/delete-document-024.js`
-- `backend/scripts/e2e-workflow-assignee.js`
 - `backend/scripts/e2e-workflow-refactor.js`
-- `backend/scripts/enable-signing-for-bao-cao.js`
 - `backend/scripts/find-document-026.js`
 - `backend/scripts/find-documents-with-sign-requests.js`
 - `backend/scripts/find-documents-without-sign-requests.js`
@@ -393,7 +382,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/run-all-seeds.ps1`
 - `backend/scripts/runtime-usb-agent-fixture.js`
 - `backend/scripts/seed-demo-internal-users.js`
-- `backend/scripts/seed-document-types-with-workflows.js`
 - `backend/scripts/seed-document-types.js`
 - `backend/scripts/seed-e2e-personas.js`
 - `backend/scripts/seed-external-orgs.js`
@@ -416,7 +404,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-approval-api.js`
 - `backend/scripts/test-approval-backend-api.js`
 - `backend/scripts/test-approval-quick.js`
-- `backend/scripts/test-approval-to-signing.js`
 - `backend/scripts/test-approval-view-pdf.js`
 - `backend/scripts/test-approvals-enhanced.js`
 - `backend/scripts/test-approvals-list.js`
@@ -430,9 +417,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-cancel-sign-request.js`
 - `backend/scripts/test-cc-share-feature.js`
 - `backend/scripts/test-combined-tasks.js`
-- `backend/scripts/test-complete-backend-flow.js`
-- `backend/scripts/test-complete-flow-fresh.js`
-- `backend/scripts/test-create-sign-request.js`
 - `backend/scripts/test-create-tenant.js`
 - `backend/scripts/test-delete-document.js`
 - `backend/scripts/test-department-visibility-simple.js`
@@ -448,18 +432,15 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-document-types-integration.ts`
 - `backend/scripts/test-document-view-endpoint.js`
 - `backend/scripts/test-document-visibility-full.js`
-- `backend/scripts/test-documents-filter.js`
 - `backend/scripts/test-draft-edit-restriction.js`
 - `backend/scripts/test-drag-drop-reorder.js`
 - `backend/scripts/test-email-config.js`
-- `backend/scripts/test-email-notifications.js`
 - `backend/scripts/test-email-production.js`
 - `backend/scripts/test-email-simple.js`
 - `backend/scripts/test-email-simple.mjs`
 - `backend/scripts/test-email-via-service.ts`
 - `backend/scripts/test-external-orgs-api.js`
 - `backend/scripts/test-external-sign-direct.js`
-- `backend/scripts/test-external-sign-only.js`
 - `backend/scripts/test-field-assignment-by-role.js`
 - `backend/scripts/test-field-position-fix.js`
 - `backend/scripts/test-field-save-by-role.js`
@@ -471,14 +452,12 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-forgot-password-frontend.js`
 - `backend/scripts/test-forgot-password.js`
 - `backend/scripts/test-full-signing-flow.js`
-- `backend/scripts/test-guided-signing-flow.js`
 - `backend/scripts/test-inline-recipients-cc-attachments.js`
 - `backend/scripts/test-internal-signers-with-role.js`
 - `backend/scripts/test-internal-signing-page.js`
 - `backend/scripts/test-internal-signing.js`
 - `backend/scripts/test-internal-to-external-flow.js`
 - `backend/scripts/test-manage-signers-simple.js`
-- `backend/scripts/test-manage-signers.js`
 - `backend/scripts/test-manager-approval-flow.js`
 - `backend/scripts/test-manager-field.js`
 - `backend/scripts/test-my-pending-api.js`
@@ -489,7 +468,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-notifications.js`
 - `backend/scripts/test-otp-expiry.js`
 - `backend/scripts/test-pades-validator.ps1`
-- `backend/scripts/test-parallel-signing.js`
 - `backend/scripts/test-pdf-download.js`
 - `backend/scripts/test-pdf-view-api.js`
 - `backend/scripts/test-pending-query.js`
@@ -497,7 +475,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-positions-api.js`
 - `backend/scripts/test-progressive-pdf.js`
 - `backend/scripts/test-real-approval-flow.js`
-- `backend/scripts/test-real-email.js`
 - `backend/scripts/test-registration-speed.js`
 - `backend/scripts/test-registration.js`
 - `backend/scripts/test-resend-logic.js`
@@ -509,7 +486,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-send-24.js`
 - `backend/scripts/test-send-api-direct.js`
 - `backend/scripts/test-send-email.js`
-- `backend/scripts/test-send-sign-request.js`
 - `backend/scripts/test-sequential-signing-activation.js`
 - `backend/scripts/test-sequential-signing.js`
 - `backend/scripts/test-settings-api.js`
@@ -524,8 +500,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-smtp-configs.js`
 - `backend/scripts/test-tenant-registration.js`
 - `backend/scripts/test-unified-flow-endpoint.js`
-- `backend/scripts/test-upload-with-workflow-approval.js`
-- `backend/scripts/test-upload-with-workflow.js`
 - `backend/scripts/test-user-position-manager.js`
 - `backend/scripts/test-van-login.js`
 - `backend/scripts/test-view-download.js`
@@ -533,7 +507,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/scripts/test-view-signed-82.js`
 - `backend/scripts/test-webhooks.js`
 - `backend/scripts/test-workflow-api.js`
-- `backend/scripts/test-workflow-order-refactor.js`
 - `backend/scripts/unlock-admin.js`
 - `backend/scripts/update-doc-61.js`
 - `backend/scripts/update-old-documents.js`
@@ -775,13 +748,13 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `backend/tests/signingOrder.policy.test.ts`
 - `backend/tests/signingSession.service.test.ts`
 - `backend/tests/signRequestCoordinates.test.ts`
-- `backend/tests/signRequestDocumentTypeRequirements.test.ts`
 - `backend/tests/signRequestFieldAccess.policy.test.ts`
 - `backend/tests/signRequestFieldValues.service.test.ts`
 - `backend/tests/signRequestFlow.policy.test.ts`
 - `backend/tests/signRequestLifecycle.service.test.ts`
 - `backend/tests/signRequestProgress.policy.test.ts`
 - `backend/tests/signRequests.internalSigningOrder.test.ts`
+- `backend/tests/signRequestWorkflowRequirements.test.ts`
 - `backend/tests/unified-cancellation.contract.test.ts`
 - `backend/tests/usbTokenAgentRetry.test.ts`
 - `backend/tests/usbTokenBackgroundActivation.test.ts`
@@ -844,7 +817,6 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `docs/dev/DEVELOPMENT-RULES.md`
 - `docs/dev/DOCUMENT-FLOW-UX-WIZARD.md`
 - `docs/dev/DOCUMENTATION-INDEX.md`
-- `docs/dev/E-Office_Demo_External_Signing_Workflow_Enhancement_v3.md`
 - `docs/dev/E2E-TEST-MATRIX.md`
 - `docs/dev/ENVIRONMENT-VARIABLES-REQUIRED.md`
 - `docs/dev/ERROR-HANDLING-GUIDE.md`
@@ -1157,8 +1129,8 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `frontend/tests/role-aware-navigation.spec.ts`
 - `frontend/tests/sign-request-approval-progress.spec.ts`
 - `frontend/tests/sign-request-discussion.spec.ts`
-- `frontend/tests/sign-request-document-type-requirements.spec.ts`
 - `frontend/tests/sign-request-draft-replacement.spec.ts`
+- `frontend/tests/sign-request-workflow-requirements.spec.ts`
 - `frontend/tests/uat-document-acl.spec.ts`
 - `frontend/tests/uat-master-data-department-status.spec.ts`
 - `frontend/tests/uat-master-data-disabled-dropdowns.spec.ts`
@@ -1176,6 +1148,7 @@ Source inventory; generated files and local build, report, evidence, backup, tem
 - `frontend/tests/workflow-list-flow.spec.ts`
 - `frontend/tests/workflow-preview-localization.spec.ts`
 - `frontend/tests/workflow-status.spec.ts`
+- `frontend/tests/workflow-studio-reorder.spec.ts`
 - `frontend/tsconfig.json`
 - `FUNCTIONAL_SPEC.md`
 - `GIT-PUSH-GUIDE.md`

@@ -26,6 +26,7 @@ router.get('/directory', usersController.getDirectoryUsers);
 router.get('/', requirePermission('users', 'read'), usersController.getUsers);
 router.get('/active', requirePermission('users', 'read'), usersController.getActiveUsers); // ✅ NEW: Active users only
 router.get('/stats', requirePermission('users', 'read'), usersController.getUserStats);
+router.get('/:id/avatar', requirePermission('users', 'read'), usersController.getUserAvatar);
 router.get('/:id', requirePermission('users', 'read'), usersController.getUserById);
 router.post('/', requirePermission('users', 'create'), usersController.createUser);
 router.put('/:id', requirePermission('users', 'update'), usersController.updateUser);

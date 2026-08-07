@@ -1,122 +1,326 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, GripVertical, Plus, Save, Trash2, Workflow } from 'lucide-react';
+import {
+  ArrowLeft, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown,
+  CircleUserRound, FileCheck2, FileText, Focus, GripVertical, Maximize2, MoreVertical,
+  Plus, Redo2, Save, ShieldCheck, Trash2, Undo2, UserRound, UsersRound, Workflow,
+  ZoomIn, ZoomOut,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
 import { WORKFLOW_STEP_UX, getWorkflowAssignmentLabel, type WorkflowAssignment, type WorkflowRuntimeStepType } from '@/lib/workflow-runtime-ux';
 
-type Step = { id?: number; step_name: string; step_order?: number; step_type: WorkflowRuntimeStepType; assignments: WorkflowAssignment[]; due_in_days?: number };
-type Flow = { id: number; name: string; description?: string | null; is_active: boolean; steps: Step[]; document_type?: { name: string; code?: string | null } | null };
+type Step = { id?: number; step_name: string; step_order?: number; step_type: WorkflowRuntimeStepType; assignments: WorkflowAssignment[]; due_in_days?: number; description?: string | null; is_required?: boolean; approver_name?: string; approver_email?: string };
+type Flow = { id: number; name: string; description?: string | null; document_type_id?: number | null; document_type?: { id?: number; name: string; code?: string | null } | null; allow_workflow_override?: boolean; is_active: boolean; steps: Step[]; created_at?: string; updated_at?: string };
 type WizardStep = 1 | 2 | 3;
+type DocumentType = { id: number; name: string; default_workflow_id?: number | null; allow_workflow_override?: boolean };
+type WorkflowMetadata = { name: string; description: string; document_type_id?: number | null; allow_workflow_override: boolean };
+type WorkflowUser = { id: number; email: string; full_name?: string | null; avatar_url?: string | null; position?: { id: number; name: string; code?: string | null } | null };
+type WorkflowDepartment = { id: number; name: string; manager?: { full_name?: string | null; email?: string | null } | null };
+type WorkflowPosition = { id: number; name: string };
 
 const stepTypes: WorkflowRuntimeStepType[] = ['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN'];
 const assignmentTypes = ['USER', 'MANAGER', 'DEPARTMENT', 'POSITION', 'EXTERNAL_PLACEHOLDER'] as const;
-const assignmentTypeLabels = { USER: 'Người dùng cụ thể', MANAGER: 'Quản lý trực tiếp', DEPARTMENT: 'Trưởng phòng ban', POSITION: 'Chức danh trong phòng ban', EXTERNAL_PLACEHOLDER: 'Người ký bên ngoài' } as const;
+const assignmentLabels = { USER: 'Người dùng cụ thể', MANAGER: 'Quản lý trực tiếp', DEPARTMENT: 'Trưởng phòng ban', POSITION: 'Chức danh', EXTERNAL_PLACEHOLDER: 'Người ký bên ngoài' } as const;
 
-function emptyAssignment(stepType: WorkflowRuntimeStepType): WorkflowAssignment {
-  return stepType === 'EXTERNAL_SIGN' ? { assignment_type: 'EXTERNAL_PLACEHOLDER', quantity: 1 } : { assignment_type: 'USER' };
+function emptyAssignment(type: WorkflowRuntimeStepType): WorkflowAssignment {
+  return type === 'EXTERNAL_SIGN' ? { assignment_type: 'EXTERNAL_PLACEHOLDER', quantity: 1 } : { assignment_type: 'USER' };
+}
+function validStep(step: Step) {
+  const a = step.assignments[0];
+  return Boolean(step.step_name.trim() && a && (a.assignment_type === 'MANAGER' || a.assignment_type === 'EXTERNAL_PLACEHOLDER' || a.user_id || a.department_id || a.position_id));
+}
+function typeTheme(type: WorkflowRuntimeStepType) {
+  if (type === 'APPROVAL') return { icon: UserRound, box: 'border-blue-200 bg-blue-50 text-blue-700', line: 'bg-blue-500' };
+  if (type === 'INTERNAL_ELECTRONIC_SIGN') return { icon: FileCheck2, box: 'border-violet-200 bg-violet-50 text-violet-700', line: 'bg-violet-500' };
+  if (type === 'USB_TOKEN_SIGN') return { icon: ShieldCheck, box: 'border-emerald-200 bg-emerald-50 text-emerald-700', line: 'bg-emerald-500' };
+  return { icon: UsersRound, box: 'border-orange-200 bg-orange-50 text-orange-700', line: 'bg-orange-500' };
 }
 
-function isValidStep(step: Step) {
-  const assignment = step.assignments[0];
-  return Boolean(step.step_name.trim() && assignment && (
-    assignment.assignment_type === 'MANAGER' || assignment.assignment_type === 'EXTERNAL_PLACEHOLDER' || assignment.user_id || assignment.department_id || assignment.position_id
-  ));
+function userInitials(user: WorkflowUser) {
+  return (user.full_name || user.email || '?').trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+}
+
+function WorkflowUserAvatar({ user, fetchMedia }: { user: WorkflowUser; fetchMedia: (path: string) => Promise<Blob> }) {
+  const [source, setSource] = useState<string | null>(null);
+  useEffect(() => {
+    if (!user.avatar_url) return;
+    let active = true;
+    let objectUrl: string | null = null;
+    void fetchMedia(`/users/${user.id}/avatar`).then((blob) => {
+      if (!active) return;
+      objectUrl = URL.createObjectURL(blob);
+      setSource(objectUrl);
+    }).catch(() => undefined);
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [fetchMedia, user.avatar_url, user.id]);
+  return <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-xs font-bold text-blue-700">{source ? <Image src={source} alt="" width={36} height={36} unoptimized className="h-full w-full object-cover" /> : userInitials(user)}</span>;
+}
+
+function WorkflowUserCombobox({ users, value, onChange, fetchMedia }: { users: WorkflowUser[]; value?: number | null; onChange: (userId: number) => void; fetchMedia: (path: string) => Promise<Blob> }) {
+  const [open, setOpen] = useState(false);
+  const selectedUser = users.find((user) => user.id === value);
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild>
+      <Button variant="outline" role="combobox" aria-expanded={open} aria-label="Chọn người dùng" className="h-auto min-h-12 w-full justify-between px-3 py-2 font-normal">
+        {selectedUser ? <span className="flex min-w-0 items-center gap-3 text-left"><WorkflowUserAvatar user={selectedUser} fetchMedia={fetchMedia} /><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900">{selectedUser.full_name || selectedUser.email}</span><span className="block truncate text-xs text-slate-500">{selectedUser.email}{selectedUser.position?.name ? ` · ${selectedUser.position.name}` : ''}</span></span></span> : <span className="text-slate-500">Chọn người dùng</span>}
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent align="start" portalled={false} className="w-[var(--radix-popover-trigger-width)] min-w-[350px] p-0">
+      <Command>
+        <CommandInput placeholder="Tìm theo tên hoặc email..." />
+        <CommandEmpty>Không tìm thấy người dùng phù hợp.</CommandEmpty>
+        <CommandGroup className="max-h-72 overflow-y-auto p-1">
+          {users.map((user) => <CommandItem key={user.id} value={`${user.full_name || ''} ${user.email} ${user.position?.name || ''}`} onSelect={() => { onChange(user.id); setOpen(false); }} className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2.5">
+            <WorkflowUserAvatar user={user} fetchMedia={fetchMedia} />
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{user.full_name || user.email}</span><span className="block truncate text-xs text-slate-500">{user.email}</span><span className="block truncate text-xs text-slate-400">{user.position?.name || 'Chưa có chức danh'}</span></span>
+            <Check className={cn('h-4 w-4 shrink-0 text-blue-600', value === user.id ? 'opacity-100' : 'opacity-0')} />
+          </CommandItem>)}
+        </CommandGroup>
+      </Command>
+    </PopoverContent>
+  </Popover>;
 }
 
 export default function ConfigureWorkflowPage() {
   const { id } = useParams<{ id: string }>();
   const workflowId = Number(id);
   const router = useRouter();
-  const { fetchJson } = useAuth();
+  const { fetchJson, fetchMedia, user } = useAuth();
   const queryClient = useQueryClient();
-  const [wizardStep, setWizardStep] = useState<WizardStep>(1);
+  const [stage, setStage] = useState<WizardStep>(1);
   const [selected, setSelected] = useState<Step | null>(null);
-  const [pendingInsertAt, setPendingInsertAt] = useState<number | null>(null);
-  const [draggedStepIndex, setDraggedStepIndex] = useState<number | null>(null);
+  const [metadata, setMetadata] = useState<WorkflowMetadata | null>(null);
+  const [insertAt, setInsertAt] = useState<number | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const stepReorderPointer = useRef<{ pointerId: number; from: number } | null>(null);
+  const [isCanvasPanning, setIsCanvasPanning] = useState(false);
+  const [canvasOffset, setCanvasOffset] = useState({ x: 0, y: 0 });
+  const canvasElement = useRef<HTMLElement | null>(null);
+  const canvasPanStart = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
   const [activationConfirmed, setActivationConfirmed] = useState(false);
-  const [activationDialogOpen, setActivationDialogOpen] = useState(false);
-  const [metadata, setMetadata] = useState<{ name: string; description: string } | null>(null);
-  const { data: flow, isLoading, isError } = useQuery({ queryKey: ['workflow', workflowId], enabled: Number.isInteger(workflowId), queryFn: async () => { const response: any = await fetchJson(`/workflows/${workflowId}`); return (response.workflow || response) as Flow; } });
+  const [activationOpen, setActivationOpen] = useState(false);
+
+  const { data: flow, isLoading, isError } = useQuery({
+    queryKey: ['workflow', workflowId], enabled: Number.isInteger(workflowId),
+    queryFn: async () => { const response: any = await fetchJson(`/workflows/${workflowId}`); return (response.workflow || response) as Flow; },
+  });
   const { data: usersResponse = [] } = useQuery({ queryKey: ['users'], queryFn: () => fetchJson<any>('/users') });
   const { data: departmentsResponse = [] } = useQuery({ queryKey: ['departments'], queryFn: () => fetchJson<any>('/departments') });
   const { data: positionsResponse = [] } = useQuery({ queryKey: ['positions'], queryFn: () => fetchJson<any>('/positions') });
-  const users = Array.isArray(usersResponse) ? usersResponse : usersResponse?.users || [];
-  const departments = Array.isArray(departmentsResponse) ? departmentsResponse : departmentsResponse?.departments || [];
-  const positions = Array.isArray(positionsResponse) ? positionsResponse : positionsResponse?.positions || [];
-  const steps = useMemo(() => [...(flow?.steps || [])].sort((left, right) => (left.step_order || 0) - (right.step_order || 0)), [flow]);
-  const allStepsValid = steps.length > 0 && steps.every(isValidStep);
-  const metadataValue = metadata || { name: flow?.name || '', description: flow?.description || '' };
+  const { data: documentTypes = [] } = useQuery({ queryKey: ['document-types'], queryFn: () => fetchJson<DocumentType[]>('/document-types') });
+  const users = (Array.isArray(usersResponse) ? usersResponse : usersResponse?.users || []) as WorkflowUser[];
+  const departments = (Array.isArray(departmentsResponse) ? departmentsResponse : departmentsResponse?.departments || []) as WorkflowDepartment[];
+  const positions = (Array.isArray(positionsResponse) ? positionsResponse : positionsResponse?.positions || []) as WorkflowPosition[];
+  const steps = useMemo(() => [...(flow?.steps || [])].sort((a, b) => (a.step_order || 0) - (b.step_order || 0)), [flow]);
+  const allValid = steps.length > 0 && steps.every(validStep);
+  const meta: WorkflowMetadata = metadata || {
+    name: flow?.name || '',
+    description: flow?.description || '',
+    document_type_id: flow?.document_type_id || flow?.document_type?.id || null,
+    allow_workflow_override: flow?.allow_workflow_override ?? false,
+  };
+  const dirty = Boolean(metadata || selected);
+  const code = `WF-${String(workflowId).padStart(4, '0')}`;
+  const minimapViewport = useMemo(() => {
+    const width = Math.min(82, Math.max(30, 56 / zoom));
+    const height = Math.min(76, Math.max(30, 48 / zoom));
+    return {
+      width,
+      height,
+      left: Math.min(100 - width, Math.max(0, (100 - width) / 2 - canvasOffset.x / 18)),
+      top: Math.min(100 - height, Math.max(0, (100 - height) / 2 - canvasOffset.y / 12)),
+    };
+  }, [canvasOffset.x, canvasOffset.y, zoom]);
 
   const refresh = async () => { await queryClient.invalidateQueries({ queryKey: ['workflow', workflowId] }); await queryClient.invalidateQueries({ queryKey: ['workflows'] }); };
-
   const saveMetadata = useMutation({
-    mutationFn: () => fetchJson(`/workflows/${workflowId}`, { method: 'PUT', body: JSON.stringify({ name: metadataValue.name.trim(), description: metadataValue.description.trim() }) }),
-    onSuccess: async () => { setMetadata(null); await refresh(); toast.success('Đã lưu thông tin bản nháp'); },
-    onError: (error: any) => toast.error(error?.message || 'Không thể lưu thông tin'),
+    mutationFn: () => fetchJson(`/workflows/${workflowId}`, { method: 'PUT', body: JSON.stringify({ name: meta.name.trim(), description: meta.description.trim(), document_type_id: meta.document_type_id ?? null, allow_workflow_override: meta.allow_workflow_override }) }),
+    onSuccess: async () => { setMetadata(null); await refresh(); toast.success('Đã lưu bản nháp'); }, onError: (e: any) => toast.error(e?.message || 'Không thể lưu thông tin'),
   });
   const saveStep = useMutation({
     mutationFn: () => {
-      if (!selected || !isValidStep(selected)) throw new Error('Nhập tên bước và assignment hợp lệ trước khi lưu.');
-      const payload = { step_name: selected.step_name.trim(), step_type: selected.step_type, assignments: selected.assignments, due_in_days: Number(selected.due_in_days || 3) };
-      return fetchJson(selected.id ? `/workflows/steps/${selected.id}` : `/workflows/${workflowId}/steps`, { method: selected.id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+      if (!selected || !validStep(selected)) throw new Error('Nhập tên bước và người xử lý hợp lệ.');
+      return fetchJson(selected.id ? `/workflows/steps/${selected.id}` : `/workflows/${workflowId}/steps`, { method: selected.id ? 'PUT' : 'POST', body: JSON.stringify({ step_name: selected.step_name.trim(), step_type: selected.step_type, assignments: selected.assignments, due_in_days: Number(selected.due_in_days || 3), description: selected.description || '', is_required: selected.is_required !== false }) });
     },
     onSuccess: async (result: any) => {
-      const createdStep = result?.step || result;
-      if (!selected?.id && pendingInsertAt !== null && createdStep?.id) {
-        const reordered = [...steps];
-        reordered.splice(pendingInsertAt, 0, createdStep);
-        await fetchJson(`/workflows/${workflowId}/steps/reorder`, { method: 'POST', body: JSON.stringify({ steps: reordered.map((step, order) => ({ id: step.id, step_order: order + 1 })) }) });
-      }
-      setSelected(null);
-      setPendingInsertAt(null);
-      await refresh();
-      toast.success('Đã lưu bước Runtime V2');
-    },
-    onError: (error: any) => toast.error(error?.message || 'Không thể lưu bước'),
+      const created = result?.step || result;
+      if (!selected?.id && insertAt !== null && created?.id) { const next = [...steps]; next.splice(insertAt, 0, created); await reorder(next); }
+      setSelected(null); setInsertAt(null); await refresh(); toast.success('Đã lưu bước');
+    }, onError: (e: any) => toast.error(e?.message || 'Không thể lưu bước'),
   });
   const activate = useMutation({
     mutationFn: () => fetchJson(`/workflows/${workflowId}`, { method: 'PUT', body: JSON.stringify({ is_active: true }) }),
-    onSuccess: async () => { await refresh(); toast.success('Đã kích hoạt quy trình'); router.push('/workflows'); },
-    onError: (error: any) => toast.error(error?.message || 'Không thể kích hoạt quy trình'),
+    onSuccess: async () => { await refresh(); toast.success('Đã kích hoạt quy trình'); router.push('/workflows'); }, onError: (e: any) => toast.error(e?.message || 'Không thể kích hoạt'),
   });
 
-  const setAssignment = (assignment: WorkflowAssignment) => selected && setSelected({ ...selected, assignments: [assignment] });
-  const addStep = (stepType: WorkflowRuntimeStepType, insertAt = steps.length) => { setPendingInsertAt(insertAt); setSelected({ step_name: WORKFLOW_STEP_UX[stepType].label, step_type: stepType, assignments: [emptyAssignment(stepType)], due_in_days: 3 }); };
-  const deleteStep = async () => { if (!selected?.id || !window.confirm(`Xóa bước “${selected.step_name}”?`)) return; try { await fetchJson(`/workflows/steps/${selected.id}`, { method: 'DELETE' }); setSelected(null); await refresh(); toast.success('Đã xóa bước'); } catch (error: any) { toast.error(error?.message || 'Không thể xóa bước'); } };
-  const moveStep = async (index: number, direction: -1 | 1) => { const target = index + direction; if (target < 0 || target >= steps.length) return; const reordered = [...steps]; [reordered[index], reordered[target]] = [reordered[target], reordered[index]]; try { await fetchJson(`/workflows/${workflowId}/steps/reorder`, { method: 'POST', body: JSON.stringify({ steps: reordered.map((step, order) => ({ id: step.id, step_order: order + 1 })) }) }); await refresh(); } catch (error: any) { toast.error(error?.message || 'Không thể đổi thứ tự bước'); } };
-  const moveStepTo = async (from: number, to: number) => { if (from === to || from < 0 || to < 0 || from >= steps.length || to >= steps.length) return; const reordered = [...steps]; const [moved] = reordered.splice(from, 1); reordered.splice(to, 0, moved); try { await fetchJson(`/workflows/${workflowId}/steps/reorder`, { method: 'POST', body: JSON.stringify({ steps: reordered.map((step, order) => ({ id: step.id, step_order: order + 1 })) }) }); await refresh(); } catch (error: any) { toast.error(error?.message || 'Không thể đổi thứ tự bước'); } };
+  async function reorder(next: Step[]) {
+    await fetchJson(`/workflows/${workflowId}/steps/reorder`, { method: 'POST', body: JSON.stringify({ steps: next.map((step, index) => ({ id: step.id, step_order: index + 1 })) }) });
+  }
+  async function move(from: number, to: number) {
+    if (from === to || to < 0 || to >= steps.length) return;
+    const next = [...steps]; const [item] = next.splice(from, 1); next.splice(to, 0, item);
+    try { await reorder(next); await refresh(); } catch (e: any) { toast.error(e?.message || 'Không thể đổi thứ tự'); }
+  }
+  function resetStepReorder() {
+    stepReorderPointer.current = null;
+    setDragIndex(null);
+    setDropIndex(null);
+  }
+  function startStepReorder(event: PointerEvent<SVGSVGElement>, index: number) {
+    event.preventDefault();
+    event.stopPropagation();
+    stepReorderPointer.current = { pointerId: event.pointerId, from: index };
+    setDragIndex(index);
+    setDropIndex(index);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function updateStepReorder(event: PointerEvent<SVGSVGElement>) {
+    const active = stepReorderPointer.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-step-index]');
+    if (target) setDropIndex(Number(target.dataset.stepIndex));
+  }
+  function finishStepReorder(event: PointerEvent<SVGSVGElement>) {
+    const active = stepReorderPointer.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-step-index]');
+    const to = target ? Number(target.dataset.stepIndex) : dropIndex;
+    if (Number.isInteger(to) && to !== active.from) void move(active.from, to as number);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    resetStepReorder();
+  }
+  function addStep(type: WorkflowRuntimeStepType, at = steps.length) { setInsertAt(at); setSelected({ step_name: WORKFLOW_STEP_UX[type].label, step_type: type, assignments: [emptyAssignment(type)], due_in_days: 3, description: '', is_required: true }); }
+  async function removeStep() { if (!selected?.id || !window.confirm(`Xóa bước “${selected.step_name}”?`)) return; await fetchJson(`/workflows/steps/${selected.id}`, { method: 'DELETE' }); setSelected(null); await refresh(); }
+  function setAssignment(assignment: WorkflowAssignment) { if (selected) setSelected({ ...selected, assignments: [assignment] }); }
+  function getActorDetails(step: Step) {
+    const assignment = step.assignments[0];
+    if (!assignment) return { primary: 'Chưa phân công', secondary: 'Cần cấu hình người thực hiện' };
+    if (assignment.assignment_type === 'USER') {
+      const assignedUser = users.find((item) => item.id === assignment.user_id);
+      return {
+        primary: assignedUser?.full_name || step.approver_name || assignedUser?.email || 'Người dùng chưa xác định',
+        secondary: [assignedUser?.email || step.approver_email, assignedUser?.position?.name].filter(Boolean).join(' · ') || 'Người dùng cụ thể',
+      };
+    }
+    if (assignment.assignment_type === 'DEPARTMENT') {
+      const department = departments.find((item) => item.id === assignment.department_id);
+      const managerName = department?.manager?.full_name || step.approver_name;
+      return {
+        primary: department ? `Trưởng phòng ${department.name}` : 'Trưởng phòng ban',
+        secondary: managerName ? `Người phụ trách hiện tại: ${managerName}` : 'Xác định trưởng phòng khi tạo trình ký',
+      };
+    }
+    if (assignment.assignment_type === 'POSITION') {
+      const position = positions.find((item) => item.id === assignment.position_id);
+      return { primary: position?.name || 'Chức danh chưa xác định', secondary: 'Phân công theo chức danh' };
+    }
+    if (assignment.assignment_type === 'MANAGER') {
+      return { primary: 'Quản lý trực tiếp', secondary: 'Xác định theo người tạo khi trình ký' };
+    }
+    return { primary: assignment.role_label || 'Người ký bên ngoài', secondary: 'Thông tin được điền khi tạo trình ký' };
+  }
+  async function saveDraft() { if (selected) saveStep.mutate(); else saveMetadata.mutate(); }
+  function canOpenStage(nextStage: WizardStep) {
+    if (nextStage <= stage) return true;
+    if (nextStage === 2) return Boolean(meta.name.trim());
+    return allValid;
+  }
+  function continueToNextStage() {
+    if (stage === 1) {
+      saveMetadata.mutate(undefined, { onSuccess: () => setStage(2) });
+      return;
+    }
+    setStage(3);
+  }
+  function startCanvasPan(event: PointerEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    if (target.closest('button, input, textarea, [role="combobox"]')) return;
+    canvasPanStart.current = { x: event.clientX, y: event.clientY, offsetX: canvasOffset.x, offsetY: canvasOffset.y };
+    setIsCanvasPanning(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveCanvasPan(event: PointerEvent<HTMLElement>) {
+    const start = canvasPanStart.current;
+    if (!start) return;
+    setCanvasOffset({ x: start.offsetX + event.clientX - start.x, y: start.offsetY + event.clientY - start.y });
+  }
+  function stopCanvasPan(event: PointerEvent<HTMLElement>) {
+    canvasPanStart.current = null;
+    setIsCanvasPanning(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  }
 
+  useEffect(() => { const beforeUnload = (event: BeforeUnloadEvent) => { if (!dirty) return; event.preventDefault(); event.returnValue = ''; }; window.addEventListener('beforeunload', beforeUnload); return () => window.removeEventListener('beforeunload', beforeUnload); }, [dirty]);
   useEffect(() => {
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => { if (!metadata && !selected) return; event.preventDefault(); event.returnValue = ''; };
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [metadata, selected]);
+    if (stage !== 2 || !canvasElement.current) return;
+    const canvas = canvasElement.current;
+    const handleWheel = (event: globalThis.WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.ctrlKey) {
+        setZoom((current) => Math.min(1.5, Math.max(0.5, current - event.deltaY * 0.0015)));
+        return;
+      }
+      setCanvasOffset((current) => ({ x: current.x - event.deltaX, y: current.y - event.deltaY }));
+    };
+    canvas.addEventListener('wheel', handleWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', handleWheel);
+  }, [stage]);
 
-  if (isLoading) return <div className="p-8 text-slate-500">Đang tải cấu hình quy trình…</div>;
-  if (isError || !flow) return <div className="p-8"><p className="text-red-600">Không thể tải quy trình.</p><Button className="mt-4" onClick={() => router.push('/workflows')}>Quay lại danh sách</Button></div>;
+  if (isLoading) return <div className="flex min-h-screen items-center justify-center text-slate-500">Đang tải Workflow Studio…</div>;
+  if (isError || !flow) return <div className="flex min-h-screen flex-col items-center justify-center gap-4"><p className="text-red-600">Không thể tải quy trình.</p><Button onClick={() => router.push('/workflows')}>Quay lại danh sách</Button></div>;
 
-  const wizard = [{ value: 1 as const, label: 'Thông tin' }, { value: 2 as const, label: 'Thiết kế luồng' }, { value: 3 as const, label: 'Áp dụng & kích hoạt' }];
-  return <div className="mx-auto max-w-[1600px] space-y-6 pb-10">
-    <header className="sticky top-0 z-20 -mx-4 border-b bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6"><div className="flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" onClick={() => router.push('/workflows')}><ArrowLeft className="mr-2 h-4 w-4" />Quay lại</Button><div className="min-w-0 text-center"><h1 className="truncate text-lg font-semibold text-slate-900">{flow.name}</h1><p className="text-xs text-slate-500">Tuần tự · tất cả người được gán</p></div><Badge variant="outline" className={flow.is_active ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-700'}>{flow.is_active ? 'Đang hoạt động' : 'Bản nháp'}</Badge></div></header>
+  return <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <header className="sticky top-0 z-40 flex min-h-[78px] items-center justify-between gap-4 border-b bg-white px-5 shadow-sm">
+      <div className="flex min-w-0 items-center gap-4"><Button variant="ghost" onClick={() => router.push('/workflows')}><ArrowLeft className="mr-2 h-4 w-4" />Quay lại</Button><span className="text-slate-300">◆</span><div className="min-w-0"><div className="flex items-center gap-3"><h1 className="truncate text-lg font-semibold">{flow.name}</h1><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">{flow.is_active ? 'Đang hoạt động' : 'Bản nháp'}</span></div><p className="text-xs text-slate-500">Mã: {code}</p></div></div>
+      <div className="flex items-center gap-2"><Button variant="ghost" size="icon" disabled aria-label="Hoàn tác"><Undo2 className="h-4 w-4" /></Button><Button variant="ghost" size="icon" disabled aria-label="Làm lại"><Redo2 className="h-4 w-4" /></Button><span className="mx-1 h-8 w-px bg-slate-200" /><Button variant="outline" onClick={() => setStage(3)}><Focus className="mr-2 h-4 w-4" />Xem trước</Button><Button variant="outline" onClick={() => void saveDraft()} disabled={saveMetadata.isPending || saveStep.isPending}><Save className="mr-2 h-4 w-4" />Lưu nháp</Button>{stage === 3 ? <Button onClick={() => setActivationOpen(true)} disabled={!allValid || activate.isPending}>Kích hoạt</Button> : <Button onClick={continueToNextStage} disabled={stage === 1 ? !meta.name.trim() || saveMetadata.isPending : !allValid}>Tiếp tục <ArrowRight className="ml-2 h-4 w-4" /></Button>}<Button variant="ghost" size="icon"><MoreVertical className="h-4 w-4" /></Button></div>
+    </header>
 
-    <nav aria-label="Các bước cấu hình" className="grid grid-cols-3 rounded-xl border bg-white p-1">{wizard.map((item) => <button key={item.value} type="button" onClick={() => item.value < wizardStep || (item.value === 2 && metadataValue.name.trim()) ? setWizardStep(item.value) : undefined} className={`rounded-lg px-2 py-3 text-center text-sm font-medium ${wizardStep === item.value ? 'bg-blue-600 text-white shadow-sm' : item.value < wizardStep ? 'text-blue-700' : 'text-slate-500'}`}><span className="mr-1 inline-flex h-5 w-5 items-center justify-center rounded-full border text-xs">{item.value}</span>{item.label}</button>)}</nav>
+    <nav className="grid h-[78px] grid-cols-3 items-center border-b bg-white px-[18%]">
+      {([{n:1,label:'Thông tin'},{n:2,label:'Thiết kế luồng'},{n:3,label:'Áp dụng & kích hoạt'}] as const).map((item, index) => { const enabled = canOpenStage(item.n); return <button key={item.n} type="button" disabled={!enabled} aria-current={stage === item.n ? 'step' : undefined} onClick={() => setStage(item.n)} className={`group flex items-center ${enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}><span className={`flex h-7 w-7 items-center justify-center rounded-full border text-sm ${stage === item.n ? 'border-blue-600 bg-blue-600 text-white' : stage > item.n ? 'border-blue-600 text-blue-600' : 'border-slate-300 text-slate-500'}`}>{stage > item.n ? <Check className="h-4 w-4" /> : item.n}</span><span className={`ml-3 text-sm font-medium ${stage === item.n ? 'text-blue-600' : 'text-slate-500'}`}>{item.label}</span>{index < 2 && <span className="mx-6 h-px flex-1 bg-slate-200" />}</button>; })}
+    </nav>
 
-    {wizardStep === 1 && <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"><div className="space-y-5 rounded-2xl border bg-white p-6"><div><h2 className="text-xl font-semibold">Thông tin quy trình</h2><p className="mt-1 text-sm text-slate-500">Lưu bản nháp trước khi thiết kế các bước xử lý.</p></div><div className="space-y-2"><Label htmlFor="workflow-name">Tên quy trình *</Label><Input id="workflow-name" value={metadataValue.name} onChange={(event) => setMetadata({ ...metadataValue, name: event.target.value })} /></div><div className="space-y-2"><Label htmlFor="workflow-description">Mô tả</Label><Textarea id="workflow-description" value={metadataValue.description} onChange={(event) => setMetadata({ ...metadataValue, description: event.target.value })} rows={5} /></div><div className="flex justify-end gap-3"><Button onClick={() => saveMetadata.mutate()} disabled={!metadataValue.name.trim() || saveMetadata.isPending}><Save className="mr-2 h-4 w-4" />Lưu bản nháp</Button><Button onClick={async () => { await saveMetadata.mutateAsync(); setWizardStep(2); }} disabled={!metadataValue.name.trim() || saveMetadata.isPending}>Tiếp tục <ChevronRight className="ml-2 h-4 w-4" /></Button></div></div><aside className="rounded-2xl border bg-slate-50 p-5"><h3 className="font-semibold">Tóm tắt quy trình</h3><dl className="mt-4 space-y-3 text-sm"><div><dt className="text-slate-500">Trạng thái</dt><dd className="font-medium">{flow.is_active ? 'Đang hoạt động' : 'Bản nháp'}</dd></div><div><dt className="text-slate-500">Số bước</dt><dd className="font-medium">{steps.length}</dd></div><div><dt className="text-slate-500">Cách thực hiện</dt><dd className="font-medium">Tuần tự</dd></div><div><dt className="text-slate-500">Hoàn tất bước</dt><dd className="font-medium">Tất cả người được gán</dd></div>{flow.document_type && <div><dt className="text-slate-500">Loại văn bản</dt><dd className="font-medium">{flow.document_type.code || flow.document_type.name}</dd></div>}</dl></aside></section>}
+    {stage === 1 && <div className="grid flex-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <section className="rounded-xl border bg-white p-6"><h2 className="font-semibold">Thông tin chung</h2><p className="mt-1 text-sm text-slate-500">Cung cấp thông tin cơ bản để mô tả và quản lý quy trình.</p><div className="mt-6 grid gap-5 md:grid-cols-2"><div className="space-y-2"><Label htmlFor="name">Tên quy trình <b className="text-red-500">*</b></Label><div className="relative"><Input id="name" maxLength={100} value={meta.name} onChange={(e) => setMetadata({...meta,name:e.target.value})} /><span className="absolute right-3 top-2.5 text-xs text-slate-400">{meta.name.length}/100</span></div></div><div className="space-y-2"><Label>Mã quy trình</Label><Input value={code} disabled /><p className="text-xs text-slate-500">Mã ổn định để tra cứu và tích hợp.</p></div><div className="space-y-2 md:col-span-2"><Label htmlFor="description">Mô tả quy trình</Label><Textarea id="description" rows={4} maxLength={500} value={meta.description} onChange={(e) => setMetadata({...meta,description:e.target.value})} /></div><div className="space-y-2"><Label>Loại tài liệu áp dụng</Label><Select value={meta.document_type_id ? String(meta.document_type_id) : 'none'} onValueChange={(value) => { const documentTypeId = value === 'none' ? null : Number(value); const documentType = documentTypes.find((item) => item.id === documentTypeId); setMetadata({...meta,document_type_id:documentTypeId,allow_workflow_override:documentType?.default_workflow_id === workflowId ? documentType.allow_workflow_override ?? false : false}); }}><SelectTrigger><SelectValue placeholder="Chọn loại tài liệu" /></SelectTrigger><SelectContent><SelectItem value="none">Không áp dụng loại tài liệu</SelectItem>{documentTypes.map((item) => <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Đơn vị sở hữu</Label><Input value="Đơn vị hiện tại" disabled /></div><label className={`md:col-span-2 flex items-start gap-3 rounded-xl border p-4 ${meta.document_type_id ? 'cursor-pointer border-blue-200 bg-blue-50/60' : 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-70'}`}><input type="checkbox" checked={meta.allow_workflow_override} disabled={!meta.document_type_id} onChange={(event) => setMetadata({...meta,allow_workflow_override:event.target.checked})} className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20" /><span><span className="block text-sm font-semibold text-slate-800">Cho phép chỉnh sửa luồng khi tạo trình ký</span><span className="mt-1 block text-xs leading-5 text-slate-500">Người tạo yêu cầu được chỉnh bản snapshot của workflow; template gốc không bị thay đổi. Tùy chọn này chỉ áp dụng khi đã chọn loại tài liệu.</span></span></label><div className="space-y-2"><Label>Nhãn / Danh mục</Label><Input placeholder="Phê duyệt, hợp đồng, kinh doanh…" disabled /></div><div className="space-y-2"><Label>Ghi chú</Label><Input placeholder="Thông tin bổ sung (nếu có)" disabled /></div></div></section>
+      <aside className="rounded-xl border bg-white p-6"><div className="flex items-center justify-between"><h2 className="font-semibold">Tóm tắt quy trình</h2><span className="rounded-full bg-blue-50 p-3 text-blue-600"><FileText className="h-5 w-5" /></span></div><div className="mt-5 divide-y text-sm">{[['Trạng thái',flow.is_active?'Đang hoạt động':'Bản nháp'],['Số bước hiện tại',String(steps.length)],['Loại luồng','Tuần tự'],['Hoàn tất bước','Tất cả người được gán'],['Người tạo',user?.full_name || user?.email || '—'],['Ngày tạo',flow.created_at ? new Date(flow.created_at).toLocaleString('vi-VN') : '—'],['Cập nhật lần cuối',flow.updated_at ? new Date(flow.updated_at).toLocaleString('vi-VN') : '—']].map(([label,value]) => <div key={label} className="flex justify-between gap-4 py-4"><span className="text-slate-500">{label}</span><b className="text-right font-medium">{value}</b></div>)}</div><div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">Bạn có thể chỉnh sửa thông tin này trước khi kích hoạt quy trình.</div></aside>
+    </div>}
 
-    {wizardStep === 2 && <section className="space-y-4"><div className="flex items-center justify-between"><div><h2 className="text-xl font-semibold">Thiết kế luồng tuần tự</h2><p className="text-sm text-slate-500">Thêm hoặc sắp xếp bốn loại bước Runtime V2; không tạo nhánh song song.</p></div><Button variant="outline" onClick={() => setWizardStep(1)}><ChevronLeft className="mr-2 h-4 w-4" />Thông tin</Button></div><div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)_360px]"><aside className="rounded-2xl border bg-white p-3"><p className="px-2 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Thư viện bước</p>{stepTypes.map((type) => <Button key={type} variant="ghost" className="mb-1 h-auto w-full justify-start whitespace-normal py-3 text-left" onClick={() => addStep(type)}><Plus className="mr-2 h-4 w-4 shrink-0" /><span><span className="block">{WORKFLOW_STEP_UX[type].label}</span><span className="block text-xs font-normal text-slate-500">Thêm vào luồng tuần tự</span></span></Button>)}</aside><main className="min-h-[480px] rounded-2xl border bg-slate-50 p-5"><div className="mb-4 flex items-center gap-2 text-sm font-medium text-slate-500"><Workflow className="h-4 w-4" />Bắt đầu</div>{steps.length ? <ol className="space-y-3">{steps.map((step, index) => <li key={step.id} className="relative" draggable onDragStart={() => setDraggedStepIndex(index)} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (draggedStepIndex !== null) void moveStepTo(draggedStepIndex, index); setDraggedStepIndex(null); }}><div className="flex items-center gap-3 rounded-xl border bg-white p-4 shadow-sm"><span className="rounded-full bg-blue-50 px-2 py-1 text-sm font-bold text-blue-700">{index + 1}</span><button type="button" onClick={() => setSelected(step)} className="min-w-0 flex-1 text-left"><b className="block truncate">{step.step_name}</b><span className="mt-1 block text-sm text-slate-500">{WORKFLOW_STEP_UX[step.step_type].label} · {getWorkflowAssignmentLabel(step)}</span></button>{isValidStep(step) ? <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-label="Bước hợp lệ" /> : <span className="text-xs font-medium text-amber-700">Cần cấu hình</span>}<div className="flex"><Button size="icon" variant="ghost" aria-label={`Đưa bước ${index + 1} lên`} disabled={index === 0} onClick={() => void moveStep(index, -1)}>↑</Button><Button size="icon" variant="ghost" aria-label={`Đưa bước ${index + 1} xuống`} disabled={index === steps.length - 1} onClick={() => void moveStep(index, 1)}>↓</Button><GripVertical className="my-auto h-4 w-4 cursor-grab text-slate-300" aria-label="Kéo để đổi thứ tự" /></div></div><Button size="sm" variant="ghost" className="mx-auto mt-1 flex text-xs text-blue-600" onClick={() => addStep('APPROVAL', index + 1)}><Plus className="mr-1 h-3 w-3" />Chèn bước sau vị trí {index + 1}</Button>{index < steps.length - 1 && <div className="ml-7 h-3 border-l-2 border-dashed border-blue-200" />}</li>)}</ol> : <div className="flex h-80 flex-col items-center justify-center text-center text-slate-500"><Plus className="mb-3 h-8 w-8" /><p className="font-medium">Chưa có bước xử lý</p><p className="mt-1 text-sm">Chọn một loại bước ở thư viện bên trái để bắt đầu.</p></div>}</main><aside className="rounded-2xl border bg-white p-5">{selected ? <div className="space-y-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Thuộc tính bước</p><h3 className="mt-1 font-semibold">{selected.id ? 'Chỉnh sửa bước' : 'Bước mới'}</h3></div><div className="space-y-2"><Label htmlFor="step-name">Tên bước *</Label><Input id="step-name" value={selected.step_name} onChange={(event) => setSelected({ ...selected, step_name: event.target.value })} /></div><div className="space-y-2"><Label>Loại bước</Label><Select value={selected.step_type} onValueChange={(value) => { const stepType = value as WorkflowRuntimeStepType; setSelected({ ...selected, step_type: stepType, assignments: [emptyAssignment(stepType)] }); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{stepTypes.map((type) => <SelectItem key={type} value={type}>{WORKFLOW_STEP_UX[type].label}</SelectItem>)}</SelectContent></Select><p className="text-xs text-slate-500">Loại bước là authority Runtime V2; không tự suy luận phương thức ký.</p></div><div className="space-y-2"><Label>Người xử lý *</Label><Select value={selected.assignments[0]?.assignment_type} onValueChange={(value) => setAssignment({ assignment_type: value as WorkflowAssignment['assignment_type'], quantity: value === 'EXTERNAL_PLACEHOLDER' ? 1 : undefined })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{assignmentTypes.filter((type) => selected.step_type === 'EXTERNAL_SIGN' ? type === 'EXTERNAL_PLACEHOLDER' : type !== 'EXTERNAL_PLACEHOLDER').map((type) => <SelectItem key={type} value={type}>{assignmentTypeLabels[type]}</SelectItem>)}</SelectContent></Select></div>{selected.assignments[0]?.assignment_type === 'USER' && <div className="space-y-2"><Label>Người dùng</Label><Select value={String(selected.assignments[0].user_id || '')} onValueChange={(value) => setAssignment({ assignment_type: 'USER', user_id: Number(value) })}><SelectTrigger><SelectValue placeholder="Chọn người dùng" /></SelectTrigger><SelectContent>{users.map((user: any) => <SelectItem key={user.id} value={String(user.id)}>{user.full_name || user.email}</SelectItem>)}</SelectContent></Select></div>}{selected.assignments[0]?.assignment_type === 'DEPARTMENT' && <div className="space-y-2"><Label>Phòng ban</Label><Select value={String(selected.assignments[0].department_id || '')} onValueChange={(value) => setAssignment({ assignment_type: 'DEPARTMENT', department_id: Number(value) })}><SelectTrigger><SelectValue placeholder="Chọn phòng ban" /></SelectTrigger><SelectContent>{departments.map((department: any) => <SelectItem key={department.id} value={String(department.id)}>{department.name}</SelectItem>)}</SelectContent></Select></div>}{selected.assignments[0]?.assignment_type === 'POSITION' && <div className="space-y-2"><Label>Chức danh</Label><Select value={String(selected.assignments[0].position_id || '')} onValueChange={(value) => setAssignment({ assignment_type: 'POSITION', position_id: Number(value) })}><SelectTrigger><SelectValue placeholder="Chọn chức danh" /></SelectTrigger><SelectContent>{positions.map((position: any) => <SelectItem key={position.id} value={String(position.id)}>{position.name}</SelectItem>)}</SelectContent></Select></div>}{selected.assignments[0]?.assignment_type === 'EXTERNAL_PLACEHOLDER' && <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Workflow lưu placeholder. Thông tin người ký ngoài được nhập theo luồng ký, không thêm signer thủ công tại đây.</p>}<div className="space-y-2"><Label htmlFor="step-sla">SLA (ngày)</Label><Input id="step-sla" type="number" min="1" value={selected.due_in_days || 3} onChange={(event) => setSelected({ ...selected, due_in_days: Number(event.target.value) })} /></div><Button className="w-full" onClick={() => saveStep.mutate()} disabled={saveStep.isPending}>Lưu bước</Button>{selected.id && <Button className="w-full" variant="outline" onClick={() => void deleteStep()}><Trash2 className="mr-2 h-4 w-4" />Xóa bước</Button>}</div> : <div className="flex min-h-48 items-center text-sm text-slate-500">Chọn một node hoặc thêm bước để cấu hình.</div>}</aside></div><div className="flex justify-end"><Button onClick={() => setWizardStep(3)} disabled={!allStepsValid}>Tiếp tục review <ChevronRight className="ml-2 h-4 w-4" /></Button></div></section>}
+    {stage === 2 && <div className="grid min-h-0 flex-1 lg:grid-cols-[260px_minmax(0,1fr)_390px]">
+      <aside className="border-r bg-white p-5"><h2 className="text-lg font-semibold">Thêm bước</h2><p className="mt-1 text-xs text-slate-500">Kéo thả hoặc bấm để thêm vào canvas</p><div className="mt-5 space-y-3">{stepTypes.map((type) => { const theme=typeTheme(type); const Icon=theme.icon; return <button key={type} onClick={() => addStep(type)} className="flex w-full items-center gap-3 rounded-lg border p-3 text-left transition hover:border-blue-300 hover:shadow-sm"><span className={`rounded-lg border p-2 ${theme.box}`}><Icon className="h-5 w-5" /></span><span><b className="block text-sm">{WORKFLOW_STEP_UX[type].label}</b><small className="text-[10px] text-slate-500">{type}</small></span></button>;})}</div><div className="mt-10 rounded-lg border border-blue-100 bg-blue-50/60 p-4 text-xs leading-6 text-slate-600"><b className="text-blue-700">💡 Gợi ý</b><br />Workflow hiện chỉ hỗ trợ tuần tự. Kéo thả để sắp xếp thứ tự các bước.</div></aside>
+      <main ref={canvasElement} aria-label="Canvas quy trình" onPointerDown={startCanvasPan} onPointerMove={moveCanvasPan} onPointerUp={stopCanvasPan} onPointerCancel={stopCanvasPan} className={`relative min-h-[590px] touch-none overflow-hidden bg-slate-50 ${isCanvasPanning ? 'cursor-grabbing select-none' : 'cursor-grab'}`} style={{backgroundImage:'radial-gradient(#cbd5e1 1px, transparent 1px)',backgroundSize:'22px 22px'}}><div className="flex min-h-full min-w-full w-max items-center justify-center px-10 py-10" style={{transform:`translate3d(${canvasOffset.x}px, ${canvasOffset.y}px, 0) scale(${zoom})`,transformOrigin:'center center'}}>{steps.map((step,index) => { const theme=typeTheme(step.step_type); const Icon=theme.icon; return <div key={step.id} className="flex items-center"><button data-step-index={index} draggable onDragStart={(event) => { event.dataTransfer.effectAllowed='move'; event.dataTransfer.setData('text/plain',String(index)); setDragIndex(index); setDropIndex(index); }} onDragEnter={() => setDropIndex(index)} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect='move'; setDropIndex(index); }} onDrop={(event) => { event.preventDefault(); const from=dragIndex ?? Number(event.dataTransfer.getData('text/plain')); if(Number.isInteger(from)&&from!==index) void move(from,index); resetStepReorder(); }} onDragEnd={resetStepReorder} onKeyDown={(event) => { if(event.altKey&&event.key==='ArrowLeft'&&index>0){event.preventDefault();void move(index,index-1);} if(event.altKey&&event.key==='ArrowRight'&&index<steps.length-1){event.preventDefault();void move(index,index+1);} }} onClick={() => setSelected(step)} className={`relative w-[170px] cursor-pointer rounded-lg border bg-white p-4 text-left shadow-sm transition hover:shadow-md ${selected?.id===step.id?'ring-2 ring-blue-500':''} ${dragIndex===index?'scale-95 opacity-50':''} ${dropIndex===index&&dragIndex!==null&&dragIndex!==index?'ring-2 ring-indigo-500 ring-offset-4':''}`}><div className="flex items-start gap-2"><span className={`rounded-md border p-1.5 ${theme.box}`}><Icon className="h-4 w-4" /></span><b className="text-sm">{index+1}</b><GripVertical aria-label={`Kéo để đổi thứ tự bước ${index+1}`} onPointerDown={(event) => startStepReorder(event,index)} onPointerMove={updateStepReorder} onPointerUp={finishStepReorder} onPointerCancel={(event) => { if(event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); resetStepReorder(); }} className="ml-auto h-6 w-6 cursor-grab touch-none rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing" /></div><p className="mt-3 line-clamp-2 text-sm font-semibold">{step.step_name}</p><p className="mt-1 truncate text-xs text-slate-500">{getWorkflowAssignmentLabel(step)}</p><p className="mt-1 text-[11px] text-slate-400">SLA: {step.due_in_days || 3} ngày</p><span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-emerald-300 bg-white p-0.5 text-emerald-600"><Check className="h-3 w-3" /></span></button><div className="flex items-center"><span className="h-px w-6 bg-slate-400" /><button onClick={() => addStep('APPROVAL',index+1)} className="flex h-6 w-6 items-center justify-center rounded-full border bg-white text-slate-500 hover:border-blue-500 hover:text-blue-600"><Plus className="h-3 w-3" /></button><span className="h-px w-6 bg-slate-400" /><ChevronRight className="-ml-2 h-4 w-4 text-slate-500" /></div></div>;})}<button onClick={() => addStep('APPROVAL')} className="flex h-[76px] w-[76px] items-center justify-center rounded-lg border border-dashed border-slate-400 bg-white/70 hover:border-blue-500"><Plus className="h-6 w-6" /></button></div><div className="absolute bottom-5 left-5 z-10 flex items-center rounded-lg border bg-white p-1 shadow-sm"><Button variant="ghost" size="icon" onClick={() => setZoom(Math.max(.5,zoom-.1))}><ZoomOut className="h-4 w-4" /></Button><span className="w-14 text-center text-xs">{Math.round(zoom*100)}%</span><Button variant="ghost" size="icon" onClick={() => setZoom(Math.min(1.5,zoom+.1))}><ZoomIn className="h-4 w-4" /></Button><Button variant="ghost" size="icon" onClick={() => { setZoom(1); setCanvasOffset({x:0,y:0}); }}><Maximize2 className="h-4 w-4" /></Button></div><button type="button" aria-label="Đưa canvas về trung tâm" title="Bấm để đưa canvas về trung tâm" onClick={() => { setZoom(1); setCanvasOffset({x:0,y:0}); }} className="absolute bottom-5 right-5 z-10 hidden h-28 w-56 overflow-hidden rounded-lg border bg-white/95 p-3 text-left shadow-md md:block"><span className="absolute left-3 top-2 text-[10px] font-medium uppercase tracking-wide text-slate-500">Vị trí trên canvas</span><span className="absolute inset-x-3 bottom-3 top-8 rounded border bg-slate-50" style={{backgroundImage:'radial-gradient(#cbd5e1 1px, transparent 1px)',backgroundSize:'10px 10px'}}><span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1">{steps.map((step) => <span key={step.id} className={`h-3 w-4 rounded-sm border ${typeTheme(step.step_type).box}`} />)}</span><span className="absolute rounded border-2 border-blue-500 bg-blue-200/25 shadow-[0_0_0_1px_rgba(255,255,255,.8)_inset]" style={{left:`${minimapViewport.left}%`,top:`${minimapViewport.top}%`,width:`${minimapViewport.width}%`,height:`${minimapViewport.height}%`}}><span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-blue-600 px-1.5 py-0.5 text-[9px] font-medium text-white">Bạn đang ở đây</span></span></span></button><div className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 rounded-full border bg-white/90 px-3 py-1 text-[11px] text-slate-500 shadow-sm">Kéo node để đổi thứ tự · Kéo nền để di chuyển · Ctrl + lăn để thu phóng</div></main>
+      <aside className="border-l bg-white p-5">{selected ? <div><div className="flex items-center justify-between border-b pb-4"><h2 className="font-semibold">Thuộc tính bước</h2><button onClick={() => setSelected(null)} className="text-slate-400">×</button></div><div className="mt-5 flex items-center gap-3"><span className={`rounded-lg border p-3 ${typeTheme(selected.step_type).box}`}><CircleUserRound className="h-5 w-5" /></span><div><b className="text-sm">Bước {steps.findIndex((s)=>s.id===selected.id)+1}: {selected.step_name}</b><p className="text-xs text-slate-500">{WORKFLOW_STEP_UX[selected.step_type].label}</p></div></div><div className="mt-6 space-y-5"><div className="space-y-2"><Label>Tên bước *</Label><Input maxLength={100} value={selected.step_name} onChange={(e)=>setSelected({...selected,step_name:e.target.value})} /></div><div className="space-y-2"><Label>Loại bước</Label><Select value={selected.step_type} onValueChange={(value)=>{const type=value as WorkflowRuntimeStepType;setSelected({...selected,step_type:type,assignments:[emptyAssignment(type)]});}}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{stepTypes.map((type)=><SelectItem key={type} value={type}>{WORKFLOW_STEP_UX[type].label}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label>Người/Phòng ban/Chức vụ xử lý *</Label><Select value={selected.assignments[0]?.assignment_type} onValueChange={(value)=>setAssignment({assignment_type:value as WorkflowAssignment['assignment_type'],quantity:value==='EXTERNAL_PLACEHOLDER'?1:undefined})}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{assignmentTypes.map((type)=><SelectItem key={type} value={type}>{assignmentLabels[type]}</SelectItem>)}</SelectContent></Select>{selected.assignments[0]?.assignment_type==='USER'&&<WorkflowUserCombobox users={users} value={selected.assignments[0].user_id} onChange={(userId)=>setAssignment({assignment_type:'USER',user_id:userId})} fetchMedia={fetchMedia} />}{selected.assignments[0]?.assignment_type==='DEPARTMENT'&&<Select value={String(selected.assignments[0].department_id||'')} onValueChange={(value)=>setAssignment({assignment_type:'DEPARTMENT',department_id:Number(value)})}><SelectTrigger><SelectValue placeholder="Chọn phòng ban" /></SelectTrigger><SelectContent>{departments.map((x:any)=><SelectItem key={x.id} value={String(x.id)}>{x.name}</SelectItem>)}</SelectContent></Select>}{selected.assignments[0]?.assignment_type==='POSITION'&&<Select value={String(selected.assignments[0].position_id||'')} onValueChange={(value)=>setAssignment({assignment_type:'POSITION',position_id:Number(value)})}><SelectTrigger><SelectValue placeholder="Chọn chức danh" /></SelectTrigger><SelectContent>{positions.map((x:any)=><SelectItem key={x.id} value={String(x.id)}>{x.name}</SelectItem>)}</SelectContent></Select>}</div><div className="space-y-2"><Label>SLA (ngày)</Label><Input type="number" min="1" value={selected.due_in_days||3} onChange={(e)=>setSelected({...selected,due_in_days:Number(e.target.value)})} /></div><div className="space-y-2"><Label>Mô tả</Label><Textarea rows={3} maxLength={255} value={selected.description||''} onChange={(e)=>setSelected({...selected,description:e.target.value})} /></div><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected.is_required!==false} onChange={(e)=>setSelected({...selected,is_required:e.target.checked})} />Bước bắt buộc</label><Button className="w-full" onClick={()=>saveStep.mutate()} disabled={saveStep.isPending}>Lưu bước</Button>{selected.id&&<Button variant="ghost" className="w-full justify-start text-red-600" onClick={()=>void removeStep()}><Trash2 className="mr-2 h-4 w-4" />Xóa bước</Button>}</div></div> : <div className="flex h-full items-center justify-center text-center text-sm text-slate-500">Chọn một node hoặc thêm bước<br />để cấu hình thuộc tính.</div>}</aside>
+    </div>}
 
-    {wizardStep === 3 && <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]"><div className="rounded-2xl border bg-white p-6"><div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-semibold">Áp dụng & kích hoạt</h2><p className="mt-1 text-sm text-slate-500">Kiểm tra luồng trước khi cho phép sử dụng trong trình ký.</p></div><Button variant="outline" onClick={() => setWizardStep(2)}><ChevronLeft className="mr-2 h-4 w-4" />Sửa luồng</Button></div><ol className="mt-6 space-y-3">{steps.map((step, index) => <li key={step.id} className="flex gap-3 rounded-xl border p-4"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">{index + 1}</span><div><p className="font-medium">{step.step_name}</p><p className="text-sm text-slate-500">{WORKFLOW_STEP_UX[step.step_type].label} · {getWorkflowAssignmentLabel(step)}</p></div><CheckCircle2 className="ml-auto h-5 w-5 text-emerald-600" /></li>)}</ol></div><aside className="rounded-2xl border bg-slate-50 p-5"><h3 className="font-semibold">Checklist kích hoạt</h3><ul className="mt-4 space-y-3 text-sm">{[{ label: 'Có ít nhất một bước xử lý', pass: steps.length > 0 }, { label: 'Mỗi bước có tên và assignment hợp lệ', pass: allStepsValid }, { label: 'Luồng chỉ chạy tuần tự', pass: true }, { label: 'Mọi bước hoàn tất theo tất cả người được gán', pass: true }].map((item) => <li key={item.label} className="flex gap-2"><CheckCircle2 className={`h-5 w-5 shrink-0 ${item.pass ? 'text-emerald-600' : 'text-slate-300'}`} />{item.label}</li>)}</ul><label className="mt-6 flex gap-2 rounded-lg border bg-white p-3 text-sm"><input type="checkbox" checked={activationConfirmed} onChange={(event) => setActivationConfirmed(event.target.checked)} />Tôi đã kiểm tra và xác nhận thông tin chính xác.</label><Button className="mt-4 w-full" disabled={!allStepsValid || !activationConfirmed || activate.isPending} onClick={() => setActivationDialogOpen(true)}>Kích hoạt quy trình</Button></aside></section>}
-    <ConfirmDialog open={activationDialogOpen} onOpenChange={setActivationDialogOpen} onConfirm={() => activate.mutate()} title="Kích hoạt quy trình?" description="Quy trình sẽ sẵn sàng được dùng để tạo runtime mới. Hãy chắc chắn các bước và assignment đã chính xác." confirmText="Kích hoạt" variant="warning" icon="warning" />
+    {stage === 3 && <div className="grid flex-1 bg-slate-50/40 lg:grid-cols-[420px_minmax(0,1fr)]"><aside className="border-r bg-white p-6"><div className="flex items-center justify-between"><div><h2 className="font-semibold">Xem trước quy trình</h2><p className="mt-1 text-sm text-slate-500">{steps.length} bước · Tuần tự</p></div><Button variant="outline" size="icon" onClick={()=>setStage(2)}><Workflow className="h-4 w-4" /></Button></div><ol className="mt-6 space-y-6">{steps.map((step,index)=>{const Icon=typeTheme(step.step_type).icon;const actor=getActorDetails(step);return <li key={step.id} className="relative flex gap-3 before:absolute before:left-[15px] before:top-9 before:h-[calc(100%+12px)] before:w-px before:bg-slate-200 last:before:hidden"><span className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">{index+1}</span><div className="min-w-0 flex-1 rounded-lg border bg-white p-4"><div className="flex items-start gap-3"><span className={`shrink-0 rounded-md border p-2 ${typeTheme(step.step_type).box}`}><Icon className="h-4 w-4" /></span><div className="min-w-0 flex-1"><b className="block text-sm">{step.step_name || WORKFLOW_STEP_UX[step.step_type].label}</b><p className="mt-1 truncate text-xs font-semibold text-slate-700">{actor.primary}</p><p className="mt-0.5 break-words text-[11px] leading-4 text-slate-500">{actor.secondary}</p></div><span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">✓ Hợp lệ</span></div></div></li>})}</ol><button onClick={()=>setStage(2)} className="mt-6 w-full rounded-lg border border-dashed p-3 text-sm text-slate-600"><Plus className="mr-2 inline h-4 w-4" />Thêm bước</button><div className="mt-8 rounded-lg border border-blue-100 bg-blue-50 p-4 text-xs text-blue-700">Luồng sẽ chạy tuần tự từ bước 1 đến bước cuối cùng.</div></aside><main className="space-y-5 p-6"><div className="grid gap-4 xl:grid-cols-4"><SummaryCard icon={FileText} title="Loại văn bản áp dụng"><b>{flow.document_type?.name||'Chưa gán'}</b><p className="mt-4 text-slate-500">Định dạng</p><b>PDF, DOCX</b></SummaryCard><SummaryCard icon={UsersRound} title="Phạm vi sử dụng"><p className="text-slate-500">Áp dụng cho</p><b>Đơn vị hiện tại</b><p className="mt-4 text-slate-500">Hiệu lực</p><b>Từ khi kích hoạt</b></SummaryCard><SummaryCard icon={ShieldCheck} title="Cảnh báo & kiểm tra hợp lệ">{['Thứ tự bước hợp lệ','Người thực hiện đã được phân quyền','Loại chữ ký phù hợp','Không có cấu hình thiếu'].map(x=><p key={x} className="mb-3 flex gap-2 text-sm"><CheckCircle2 className="h-4 w-4 text-emerald-600" />{x}</p>)}</SummaryCard><SummaryCard icon={CheckCircle2} title="Trạng thái workflow"><div className="rounded-lg bg-emerald-50 p-4 text-emerald-700"><b>✓ Sẵn sàng kích hoạt</b><p className="mt-2 text-xs">Workflow đã sẵn sàng để áp dụng và sử dụng.</p></div></SummaryCard></div><section className="rounded-xl border bg-white p-5"><h3 className="font-semibold">Tóm tắt kích hoạt</h3><div className="mt-4 grid gap-3 md:grid-cols-5">{[['Tên quy trình',flow.name],['Mã quy trình',code],['Số bước',`${steps.length} bước`],['Áp dụng cho','Đơn vị hiện tại'],['Hiệu lực','Từ khi kích hoạt']].map(([label,value])=><div key={label} className="rounded-lg border p-4"><p className="text-xs text-slate-500">{label}</p><b className="mt-2 block text-sm">{value}</b></div>)}</div></section><section className="flex flex-col justify-between gap-5 rounded-xl border border-blue-200 bg-blue-50/50 p-6 md:flex-row md:items-center"><div className="flex gap-4"><span className="rounded-xl bg-blue-100 p-3 text-blue-600"><ShieldCheck className="h-6 w-6" /></span><div><h3 className="font-semibold">Xác nhận kích hoạt workflow</h3><p className="mt-1 text-sm text-slate-600">Sau khi kích hoạt, quy trình sẽ được áp dụng cho các văn bản thuộc phạm vi đã chọn.</p></div></div><label className="flex max-w-md gap-3 text-sm"><input type="checkbox" checked={activationConfirmed} onChange={(e)=>setActivationConfirmed(e.target.checked)} />Tôi đã kiểm tra và xác nhận thông tin chính xác. Tôi muốn kích hoạt quy trình này.</label></section></main></div>}
+
+    <ConfirmDialog open={activationOpen} onOpenChange={setActivationOpen} onConfirm={()=>activate.mutate()} title="Kích hoạt quy trình?" description="Quy trình sẽ sẵn sàng được sử dụng để tạo Runtime V2 mới." confirmText="Kích hoạt" variant="warning" icon="warning" />
   </div>;
+}
+
+function SummaryCard({ icon: Icon, title, children }: { icon: typeof FileText; title: string; children: React.ReactNode }) {
+  return <section className="rounded-xl border bg-white p-4"><div className="mb-5 flex items-center gap-3"><span className="rounded-lg bg-blue-50 p-2 text-blue-600"><Icon className="h-5 w-5" /></span><h3 className="text-sm font-semibold">{title}</h3></div><div className="text-sm">{children}</div></section>;
 }

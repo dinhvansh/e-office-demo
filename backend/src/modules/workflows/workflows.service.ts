@@ -14,6 +14,11 @@ type WorkflowStepInput = {
   conditions?: unknown;
 };
 
+type WorkflowPolicyInput = {
+  document_type_id?: number | null;
+  allow_workflow_override?: boolean;
+};
+
 function toInputJsonValue(value: unknown): Prisma.InputJsonValue | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
@@ -31,21 +36,55 @@ class WorkflowsService {
     const workflow = await workflowsRepository.findById(id, tenantId);
     if (!workflow) throw ApiError.notFound('Workflow not found', 'WORKFLOW_NOT_FOUND');
     const steps = await Promise.all(workflow.steps.map(async (step) => ({ ...step, ...(await this.buildStepPreview(step.assignments, tenantId, userId)) })));
-    return { ...workflow, steps };
+    const isDefaultForDocumentType = workflow.document_type?.default_workflow_id === workflow.id;
+    return {
+      ...workflow,
+      steps,
+      allow_workflow_override: isDefaultForDocumentType
+        ? workflow.document_type?.allow_workflow_override ?? false
+        : false,
+      is_default_for_document_type: isDefaultForDocumentType,
+    };
   }
 
   async getWorkflowByDocumentType(documentTypeId: number, tenantId: number) {
     return workflowsRepository.findByDocumentType(documentTypeId, tenantId);
   }
 
-  async createWorkflow(data: { name: string; description?: string; document_type_id?: number; approval_mode?: WorkflowApprovalMode }, tenantId: number, userId: number) {
+  async createWorkflow(data: { name: string; description?: string; approval_mode?: WorkflowApprovalMode } & WorkflowPolicyInput, tenantId: number, userId: number) {
     const existing = await prisma.workflows.findFirst({ where: { tenant_id: tenantId, name: data.name } });
     if (existing) throw ApiError.badRequest('Workflow with this name already exists', 'WORKFLOW_NAME_EXISTS');
-    if (data.document_type_id) {
-      const docType = await prisma.document_types.findFirst({ where: { id: data.document_type_id, tenant_id: tenantId } });
-      if (!docType) throw ApiError.notFound('Document type not found', 'DOCUMENT_TYPE_NOT_FOUND');
+    if (data.allow_workflow_override && !data.document_type_id) {
+      throw ApiError.badRequest('Document type is required when workflow customization is allowed', 'WORKFLOW_DOCUMENT_TYPE_REQUIRED');
     }
-    return workflowsRepository.create({ ...data, approval_mode: normalizeWorkflowApprovalMode(data.approval_mode), tenant_id: tenantId, created_by: userId, is_active: false });
+    const approvalMode = normalizeWorkflowApprovalMode(data.approval_mode);
+    if (!data.document_type_id) {
+      return workflowsRepository.create({ name: data.name, description: data.description, approval_mode: approvalMode, tenant_id: tenantId, created_by: userId, is_active: false });
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const documentType = await tx.document_types.findFirst({ where: { id: data.document_type_id!, tenant_id: tenantId } });
+      if (!documentType) throw ApiError.notFound('Document type not found', 'DOCUMENT_TYPE_NOT_FOUND');
+      const workflow = await tx.workflows.create({
+        data: {
+          tenant_id: tenantId,
+          name: data.name,
+          description: data.description,
+          document_type_id: documentType.id,
+          approval_mode: approvalMode,
+          created_by: userId,
+          is_active: false,
+        },
+      });
+      await tx.document_types.updateMany({
+        where: { id: documentType.id, tenant_id: tenantId },
+        data: { default_workflow_id: workflow.id, allow_workflow_override: data.allow_workflow_override ?? false },
+      });
+      return tx.workflows.findFirstOrThrow({
+        where: { id: workflow.id, tenant_id: tenantId },
+        include: { document_type: true, steps: true },
+      });
+    });
   }
 
   async cloneWorkflow(sourceWorkflowId: number, name: string, tenantId: number, userId: number) {
@@ -107,7 +146,7 @@ class WorkflowsService {
     });
   }
 
-  async updateWorkflow(id: number, data: { name?: string; description?: string; document_type_id?: number; is_active?: boolean; approval_mode?: WorkflowApprovalMode }, tenantId: number) {
+  async updateWorkflow(id: number, data: { name?: string; description?: string; is_active?: boolean; approval_mode?: WorkflowApprovalMode } & WorkflowPolicyInput, tenantId: number) {
     const workflow = await this.getWorkflow(id, tenantId);
     if (data.is_active) {
       if (!workflow.steps.length) throw ApiError.badRequest('Workflow must have at least one step before activation', 'WORKFLOW_NO_STEPS');
@@ -117,7 +156,64 @@ class WorkflowsService {
       const existing = await prisma.workflows.findFirst({ where: { tenant_id: tenantId, name: data.name, id: { not: id } } });
       if (existing) throw ApiError.badRequest('Workflow with this name already exists', 'WORKFLOW_NAME_EXISTS');
     }
-    return workflowsRepository.update(id, { ...data, ...(data.approval_mode !== undefined ? { approval_mode: normalizeWorkflowApprovalMode(data.approval_mode) } : {}) });
+    const approvalMode = data.approval_mode !== undefined ? normalizeWorkflowApprovalMode(data.approval_mode) : undefined;
+    const policyChanged = data.document_type_id !== undefined || data.allow_workflow_override !== undefined;
+    if (!policyChanged) {
+      return workflowsRepository.update(id, {
+        name: data.name,
+        description: data.description,
+        is_active: data.is_active,
+        ...(approvalMode !== undefined ? { approval_mode: approvalMode } : {}),
+      });
+    }
+
+    const nextDocumentTypeId = data.document_type_id !== undefined
+      ? data.document_type_id
+      : workflow.document_type_id;
+    if (data.allow_workflow_override && !nextDocumentTypeId) {
+      throw ApiError.badRequest('Document type is required when workflow customization is allowed', 'WORKFLOW_DOCUMENT_TYPE_REQUIRED');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const nextDocumentType = nextDocumentTypeId
+        ? await tx.document_types.findFirst({ where: { id: nextDocumentTypeId, tenant_id: tenantId } })
+        : null;
+      if (nextDocumentTypeId && !nextDocumentType) {
+        throw ApiError.notFound('Document type not found', 'DOCUMENT_TYPE_NOT_FOUND');
+      }
+
+      await tx.workflows.updateMany({
+        where: { id, tenant_id: tenantId },
+        data: {
+          name: data.name,
+          description: data.description,
+          document_type_id: nextDocumentTypeId,
+          is_active: data.is_active,
+          ...(approvalMode !== undefined ? { approval_mode: approvalMode } : {}),
+        },
+      });
+
+      if (workflow.document_type_id && workflow.document_type_id !== nextDocumentTypeId) {
+        await tx.document_types.updateMany({
+          where: { id: workflow.document_type_id, tenant_id: tenantId, default_workflow_id: id },
+          data: { default_workflow_id: null, allow_workflow_override: false },
+        });
+      }
+
+      if (nextDocumentType) {
+        const allowWorkflowOverride = data.allow_workflow_override
+          ?? (nextDocumentType.default_workflow_id === id ? nextDocumentType.allow_workflow_override : false);
+        await tx.document_types.updateMany({
+          where: { id: nextDocumentType.id, tenant_id: tenantId },
+          data: { default_workflow_id: id, allow_workflow_override: allowWorkflowOverride },
+        });
+      }
+
+      return tx.workflows.findFirstOrThrow({
+        where: { id, tenant_id: tenantId },
+        include: { document_type: true, steps: true },
+      });
+    });
   }
 
   async deleteWorkflow(id: number, tenantId: number) {

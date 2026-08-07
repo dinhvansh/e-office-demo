@@ -19,7 +19,6 @@ async function seedDocumentTypes() {
       description: 'Văn bản đến từ bên ngoài',
       category: 'incoming',
       require_numbering: true,
-      require_digital_signing: false,
     },
     {
       code: 'CV_DI',
@@ -27,7 +26,6 @@ async function seedDocumentTypes() {
       description: 'Văn bản gửi đi bên ngoài',
       category: 'outgoing',
       require_numbering: true,
-      require_digital_signing: true,
     },
     {
       code: 'HOP_DONG',
@@ -35,7 +33,6 @@ async function seedDocumentTypes() {
       description: 'Hợp đồng với đối tác',
       category: 'contract',
       require_numbering: true,
-      require_digital_signing: true,
     },
     {
       code: 'QUYET_DINH',
@@ -43,7 +40,6 @@ async function seedDocumentTypes() {
       description: 'Quyết định nội bộ',
       category: 'internal',
       require_numbering: true,
-      require_digital_signing: true,
     },
     {
       code: 'THONG_BAO',
@@ -51,7 +47,6 @@ async function seedDocumentTypes() {
       description: 'Thông báo nội bộ',
       category: 'internal',
       require_numbering: true,
-      require_digital_signing: false,
     },
     {
       code: 'BIEN_BAN',
@@ -59,7 +54,6 @@ async function seedDocumentTypes() {
       description: 'Biên bản họp, làm việc',
       category: 'internal',
       require_numbering: true,
-      require_digital_signing: false,
     },
     {
       code: 'DE_XUAT',
@@ -67,7 +61,6 @@ async function seedDocumentTypes() {
       description: 'Đề xuất, kiến nghị',
       category: 'internal',
       require_numbering: true,
-      require_digital_signing: false,
     },
     {
       code: 'BAO_CAO',
@@ -75,7 +68,6 @@ async function seedDocumentTypes() {
       description: 'Báo cáo công việc',
       category: 'internal',
       require_numbering: true,
-      require_digital_signing: false,
     },
   ];
 

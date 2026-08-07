@@ -29,12 +29,12 @@ test("fresh RBAC seed grants the documented document-type permissions", () => {
   }
 });
 
-test("multi-approval E2E waits for asynchronous artifact completion", () => {
+test("registered workflow E2E waits for asynchronous artifact completion", () => {
   const backendRoot = path.resolve(__dirname, "../..");
-  const source = fs.readFileSync(path.join(backendRoot, "scripts", "e2e-workflow-assignee.js"), "utf8");
+  const source = fs.readFileSync(path.join(backendRoot, "scripts", "e2e-workflow-refactor.js"), "utf8");
 
-  assert.match(source, /async function waitForCompletedSignRequest/);
-  assert.match(source, /await waitForCompletedSignRequest\(signRequestId, headers\)/);
+  assert.match(source, /finalStateResponse/);
+  assert.match(source, /flow_state === "COMPLETED"/);
 });
 
 test("clean Docker UAT frontend is built against the exposed E2E backend", () => {

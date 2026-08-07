@@ -38,8 +38,6 @@ class WorkflowRuntimeService {
         sign_request_id: true,
         document_type: {
           select: {
-            require_approval: true,
-            require_digital_signing: true,
             default_workflow_id: true,
             allow_workflow_override: true,
           },
@@ -57,7 +55,6 @@ class WorkflowRuntimeService {
       throw ApiError.badRequest("V2 runtime currently supports sequential workflows only", "WORKFLOW_MODE_UNSUPPORTED");
     }
     if (workflow.steps.length === 0) throw ApiError.badRequest("Workflow has no steps", "WORKFLOW_NO_STEPS");
-    const workflowTypes = workflow.steps.map((step) => requireWorkflowStepType(step));
     const documentType = document.document_type;
     if (documentType?.default_workflow_id && !documentType.allow_workflow_override) {
       const sourceWorkflowId = workflow.is_template ? workflow.id : workflow.based_on_template;
@@ -65,13 +62,6 @@ class WorkflowRuntimeService {
         throw ApiError.badRequest("Document type requires its default workflow", "WORKFLOW_OVERRIDE_NOT_ALLOWED");
       }
     }
-    if (documentType?.require_approval && !workflowTypes.includes(WorkflowStepType.APPROVAL)) {
-      throw ApiError.badRequest("Document type requires an approval step", "APPROVAL_STEP_REQUIRED");
-    }
-    if (documentType?.require_digital_signing && workflowTypes.every((type) => type === WorkflowStepType.APPROVAL)) {
-      throw ApiError.badRequest("Document type requires a signing step", "SIGNER_REQUIRED");
-    }
-
     const active = await tx.workflow_instances.findFirst({
       where: { tenant_id: input.tenantId, document_id: input.documentId, runtime_status: WorkflowInstanceStatus.ACTIVE },
       select: { id: true },

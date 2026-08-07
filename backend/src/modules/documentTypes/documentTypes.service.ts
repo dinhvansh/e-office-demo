@@ -9,9 +9,7 @@ export const documentTypesService = {
   async getDocumentTypes(tenantId: number, filters?: { category?: string; is_active?: boolean }, userId?: number, purpose?: string) {
     const allDocumentTypes = await documentTypesRepository.findByTenant(tenantId, filters);
     const documentTypes = purpose === 'sign_request'
-      ? allDocumentTypes.filter((documentType) =>
-          documentType.is_active && (documentType.require_approval || documentType.require_digital_signing)
-        )
+      ? allDocumentTypes.filter((documentType) => documentType.is_active)
       : allDocumentTypes;
 
     if (!['create', 'sign_request'].includes(purpose || '') || !userId) {
@@ -71,8 +69,6 @@ export const documentTypesService = {
     description?: string;
     category?: string;
     require_numbering?: boolean;
-    require_digital_signing?: boolean;
-    require_approval?: boolean;
     default_workflow_id?: number | null;
     allow_workflow_override?: boolean;
     numbering_pattern?: string | null;
@@ -83,9 +79,7 @@ export const documentTypesService = {
       throw new Error('Document type code already exists');
     }
 
-    // Validate: if require_approval = true and allow_workflow_override = true
-    // then default_workflow_id must be set
-    if (data.require_approval && data.allow_workflow_override && !data.default_workflow_id) {
+    if (data.allow_workflow_override && !data.default_workflow_id) {
       throw new Error('Phải chọn quy trình mặc định khi cho phép tùy chỉnh');
     }
 
@@ -95,8 +89,6 @@ export const documentTypesService = {
       description: data.description,
       category: data.category,
       require_numbering: data.require_numbering,
-      require_digital_signing: data.require_digital_signing,
-      require_approval: data.require_approval,
       default_workflow_id: data.default_workflow_id,
       allow_workflow_override: data.allow_workflow_override,
       tenant_id: tenantId,
@@ -123,8 +115,6 @@ export const documentTypesService = {
     description?: string;
     category?: string;
     require_numbering?: boolean;
-    require_digital_signing?: boolean;
-    require_approval?: boolean;
     default_workflow_id?: number | null;
     allow_workflow_override?: boolean;
     is_active?: boolean;
@@ -135,9 +125,7 @@ export const documentTypesService = {
       throw new Error('Document type not found');
     }
 
-    // Validate: if require_approval = true and allow_workflow_override = true
-    // then default_workflow_id must be set
-    if (data.require_approval && data.allow_workflow_override && !data.default_workflow_id) {
+    if (data.allow_workflow_override && !data.default_workflow_id) {
       throw new Error('Phải chọn quy trình mặc định khi cho phép tùy chỉnh');
     }
 
@@ -146,8 +134,6 @@ export const documentTypesService = {
       description: data.description,
       category: data.category,
       require_numbering: data.require_numbering,
-      require_digital_signing: data.require_digital_signing,
-      require_approval: data.require_approval,
       default_workflow_id: data.default_workflow_id,
       allow_workflow_override: data.allow_workflow_override,
       is_active: data.is_active,

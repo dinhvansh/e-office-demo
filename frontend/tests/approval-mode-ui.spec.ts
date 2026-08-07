@@ -37,6 +37,11 @@ async function mockWorkflowAdminApi(
     if (url.pathname.endsWith('/workflows') && method === 'GET') {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflows }) });
     }
+    const workflowMatch = url.pathname.match(/\/workflows\/(\d+)$/);
+    if (workflowMatch && method === 'GET') {
+      const selected = workflows.find((item) => item.id === Number(workflowMatch[1]));
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: selected }) });
+    }
     if (url.pathname.includes('/workflows') && ['POST', 'PUT'].includes(method) && onWrite) {
       return onWrite(route);
     }
@@ -75,15 +80,14 @@ test('workflow mới chỉ dùng tuần tự và không cho chọn parallel', as
   await page.goto('/workflows');
   await page.getByRole('button', { name: 'Tạo quy trình mới' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Xử lý tuần tự')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Tạo từ đầu/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Dùng mẫu có sẵn/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Nhân bản quy trình/ })).toBeVisible();
   await expect(dialog.getByLabel('Chế độ duyệt')).toHaveCount(0);
-  await expect(page.getByRole('option', { name: 'Duyệt song song' })).toHaveCount(0);
-
-  await dialog.getByPlaceholder('VD: Phê duyệt hợp đồng').fill('Quy trình tuần tự');
-  await dialog.getByRole('button', { name: 'Lưu' }).click();
-  await expect.poll(() => submittedPayload).toMatchObject({
-    name: 'Quy trình tuần tự',
-  });
+  await expect(dialog.getByText('Duyệt song song')).toHaveCount(0);
+  await dialog.getByRole('button', { name: /Tạo từ đầu/ }).click();
+  await expect.poll(() => submittedPayload?.name).toMatch(/^Quy trình mới \d+$/);
+  await expect(page).toHaveURL(/\/workflows\/99\/configure$/);
 });
 
 test('workflow legacy parallel không làm UI expose chế độ parallel', async ({ page }) => {
@@ -92,14 +96,9 @@ test('workflow legacy parallel không làm UI expose chế độ parallel', asyn
   await mockWorkflowAdminApi(page, [fixture]);
 
   await page.goto('/workflows');
-  await page.getByTitle('Chỉnh sửa').first().click();
-  await expect(page.getByRole('dialog').getByText('Xử lý tuần tự')).toBeVisible();
-  await expect(page.getByRole('dialog').getByLabel('Chế độ duyệt')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Hủy' }).click();
-
-  await page.reload();
-  await page.getByTitle('Chỉnh sửa').first().click();
-  await expect(page.getByRole('dialog').getByText('Xử lý tuần tự')).toBeVisible();
+  await expect(page.getByText('Duyệt song song')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sửa Quy trình 21' }).click();
+  await expect(page).toHaveURL(/\/workflows\/21\/configure$/);
 });
 
 test('workflow tuần tự và workflow legacy thiếu mode đều load về tuần tự khi edit', async ({ page }) => {
@@ -107,12 +106,34 @@ test('workflow tuần tự và workflow legacy thiếu mode đều load về tu�
   await mockWorkflowAdminApi(page, [workflow(22, 'sequential'), workflow(23)]);
 
   await page.goto('/workflows');
-  await page.locator('tr').filter({ hasText: 'Quy trình 22' }).getByTitle('Chỉnh sửa').click();
-  await expect(page.getByRole('dialog').getByText('Xử lý tuần tự')).toBeVisible();
-  await page.getByRole('button', { name: 'Hủy' }).click();
+  await expect(page.getByRole('button', { name: 'Sửa Quy trình 22' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sửa Quy trình 23' })).toBeVisible();
+  await expect(page.getByText('Duyệt song song')).toHaveCount(0);
+});
 
-  await page.locator('tr').filter({ hasText: 'Quy trình 23' }).getByTitle('Chỉnh sửa').click();
-  await expect(page.getByRole('dialog').getByText('Xử lý tuần tự')).toBeVisible();
+test('preview đóng khóa tương tác trước khi mở Workflow Studio', async ({ page }) => {
+  const fixture = workflow(24, 'sequential');
+  fixture.steps = [{
+    id: 1,
+    step_order: 1,
+    step_name: 'Phê duyệt',
+    step_type: 'APPROVAL',
+    assignments: [{ assignment_type: 'USER', user_id: 1 }],
+    due_in_days: 2,
+    is_required: true,
+  }];
+  await authenticate(page);
+  await mockWorkflowAdminApi(page, [fixture]);
+
+  await page.goto('/workflows');
+  await page.getByText('Quy trình 24', { exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cấu hình quy trình' }).click();
+
+  await expect(page).toHaveURL(/\/workflows\/24\/configure$/);
+  await expect(page.locator('header').getByRole('button', { name: 'Quay lại' })).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents)).not.toBe('none');
+  await page.locator('header').getByRole('button', { name: 'Quay lại' }).click();
+  await expect(page).toHaveURL(/\/workflows$/);
 });
 
 async function preparePreview(page: Page, approvalMode: unknown) {
@@ -138,8 +159,6 @@ async function preparePreview(page: Page, approvalMode: unknown) {
         id: 7,
         name: 'Hợp đồng',
         code: 'HD',
-        require_digital_signing: true,
-        require_approval: true,
         default_workflow_id: 12,
         allow_workflow_override: false,
         is_active: true,

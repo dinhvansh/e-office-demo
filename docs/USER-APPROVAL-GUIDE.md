@@ -160,7 +160,7 @@ Email kích hoạt  Email lý do
 ### Email không gửi được
 - Kiểm tra cấu hình SMTP trong backend/.env
 - Xem logs backend để debug
-- Test với: `node backend/scripts/test-real-email.js`
+- Kiểm tra với outbox worker trong Docker E2E hiện hành.
 
 ### User không thấy trong danh sách
 - Kiểm tra filter "Chờ duyệt" đã chọn chưa
@@ -183,5 +183,4 @@ POST /api/v1/users/:id/reject       # Từ chối user (body: {reason})
 ## 🔗 Liên Quan
 
 - [TENANT-REGISTRATION-GUIDE.md](./TENANT-REGISTRATION-GUIDE.md) - Hướng dẫn đăng ký
-- [FEATURE-TENANT-REGISTRATION.md](./dev/FEATURE-TENANT-REGISTRATION.md) - Technical docs
 - [SECURITY.md](../SECURITY.md) - Bảo mật

@@ -461,10 +461,6 @@ class SignRequestsService {
         return this.getSignRequestWithFlowHints(id, tenantId);
       }
 
-      if (runtime.phase === "artifact_processing") {
-        return this.getSignRequestWithFlowHints(id, tenantId);
-      }
-
       await this.dispatchPendingSigners(id, tenantId, userId, true);
       return this.getSignRequestWithFlowHints(id, tenantId);
     }

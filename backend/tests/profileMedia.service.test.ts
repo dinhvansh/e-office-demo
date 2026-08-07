@@ -4,8 +4,29 @@ import { usersRepository } from '../src/modules/users/users.repository';
 import { usersService } from '../src/modules/users/users.service';
 import { storageService } from '../src/core/storage/storage.service';
 import sharp from 'sharp';
+import { Readable } from 'node:stream';
 
 const transparentPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+test('directory avatar lookup remains scoped to the requested tenant', async () => {
+  const originalFind = usersRepository.findById;
+  const originalGet = storageService.get;
+  try {
+    usersRepository.findById = async (id: number, tenantId: number | null) =>
+      id === 22 && tenantId === 7 ? { id, tenant_id: tenantId, avatar_url: 'storage/7/profiles/22/avatar.webp' } as any : null;
+    storageService.get = async (key) => {
+      assert.equal(key, 'storage/7/profiles/22/avatar.webp');
+      return Readable.from(Buffer.from('avatar-bytes'));
+    };
+
+    const media = await usersService.getAvatar(22, 7);
+    assert.equal(media.bytes.toString(), 'avatar-bytes');
+    await assert.rejects(usersService.getAvatar(22, 8));
+  } finally {
+    usersRepository.findById = originalFind;
+    storageService.get = originalGet;
+  }
+});
 
 test('profile avatar is validated, transformed, swapped and old object is deleted after DB update', async () => {
   const originalFind = usersRepository.findById;

@@ -51,10 +51,7 @@ export class DocumentsRepository {
     const whereClause: Prisma.documentsWhereInput = { tenant_id: tenantId, status: { not: 'archived' } };
     
     if (noSigningOnly) {
-      // Only documents whose document type doesn't require digital signing
-      whereClause.document_type = {
-        require_digital_signing: false
-      };
+      whereClause.sign_request_id = null;
     }
     
     return db.documents.findMany({
@@ -81,10 +78,7 @@ export class DocumentsRepository {
     const whereClause: Prisma.documentsWhereInput = { tenant_id: tenantId, ...(status ? {} : { status: { not: 'archived' } }) };
     
     if (noSigningOnly) {
-      // Only documents whose document type doesn't require digital signing
-      whereClause.document_type = {
-        require_digital_signing: false
-      };
+      whereClause.sign_request_id = null;
     }
     
     if (status) {
@@ -159,7 +153,7 @@ export class DocumentsRepository {
   ) {
     const whereClause: Prisma.documentsWhereInput = { tenant_id: tenantId };
 
-    if (noSigningOnly) whereClause.document_type = { require_digital_signing: false };
+    if (noSigningOnly) whereClause.sign_request_id = null;
     if (status) whereClause.status = status;
     if (documentTypeId) whereClause.document_type_id = documentTypeId;
     if (confidentialLevel) whereClause.confidential_level = confidentialLevel;

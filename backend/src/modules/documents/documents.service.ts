@@ -292,9 +292,7 @@ class DocumentsService {
         tenant_id: tenantId,
         archived_at: null,
         status: { in: ['active', 'completed'] },
-        document_type: workflowRequired
-          ? { OR: [{ require_approval: true }, { require_digital_signing: true }] }
-          : { require_approval: false, require_digital_signing: false },
+        sign_request_id: workflowRequired ? { not: null } : null,
         superseded_by: {
           none: {
             archived_at: null,
@@ -312,7 +310,7 @@ class DocumentsService {
           : {}),
       },
       include: {
-        document_type: { select: { id: true, name: true, code: true, require_approval: true, require_digital_signing: true } },
+        document_type: { select: { id: true, name: true, code: true } },
         owner: { select: { id: true, full_name: true, email: true } },
         workflow_instances: { where: { status: 'in_progress' }, select: { id: true }, take: 1 },
       },
@@ -763,30 +761,6 @@ class DocumentsService {
         throw ApiError.notFound("Document type not found", "DOCUMENT_TYPE_NOT_FOUND");
       }
 
-      // The generic Documents upload is a repository intake only. Any type
-      // that needs approval or signing must enter through Sign Requests so it
-      // cannot be accidentally published without its required workflow.
-      if (
-        (documentType.require_approval || documentType.require_digital_signing) &&
-        !input.forceSignRequest
-      ) {
-        throw ApiError.badRequest(
-          'Loại văn bản này cần được tạo tại Yêu cầu Ký duyệt',
-          'DOCUMENT_TYPE_REQUIRES_SIGN_REQUEST',
-        );
-      }
-
-      if (
-        input.forceSignRequest &&
-        !documentType.require_approval &&
-        !documentType.require_digital_signing
-      ) {
-        throw ApiError.badRequest(
-          "Document type must require approval or digital signing",
-          "DOCUMENT_TYPE_NOT_SIGN_REQUEST_CAPABLE"
-        );
-      }
-
       documentTypeId = documentType.id;
 
       // Generate document number if required
@@ -813,11 +787,13 @@ class DocumentsService {
 
     const shouldCreateSignRequest =
       intakeMode !== 'external_signed_import' && (!!input.forceSignRequest ||
-      !!documentType?.require_digital_signing ||
+      !!input.workflowId ||
+      !!input.customizedSteps?.length ||
+      !!input.adhocSteps?.length ||
       !!(input.signers && input.signers.length > 0));
 
     const initialStatus =
-      intakeMode === 'external_signed_import' ? 'completed' : documentType?.require_approval || shouldCreateSignRequest ? "draft" : "active";
+      intakeMode === 'external_signed_import' ? 'completed' : shouldCreateSignRequest ? "draft" : "active";
 
     let sourceDocument: documents | null = null;
     let rootDocumentId: number | null = null;
@@ -960,8 +936,6 @@ class DocumentsService {
           documentType: documentType
             ? {
                 default_workflow_id: documentType.default_workflow_id,
-                require_approval: documentType.require_approval,
-                require_digital_signing: documentType.require_digital_signing,
               }
             : null,
         });
@@ -1045,83 +1019,6 @@ class DocumentsService {
       ip: requesterIp,
       ua: userAgent,
     });
-
-    // NOTE: Workflow auto-submit removed - user must manually click "Trình duyệt"
-    // This allows time to add sign fields before submitting for approval
-    
-    // Handle workflow based on 4 modes - DISABLED FOR NOW
-    // User will manually submit via submitForApproval() method
-    /*
-    if (documentType && documentType.require_approval) {
-      const { approvalsService } = await import('../approvals/approvals.service');
-
-      // Mode 4: Ad-hoc (No default workflow)
-      if (!documentType.default_workflow_id) {
-        if (!input.adhocSteps || input.adhocSteps.length === 0) {
-          throw ApiError.badRequest(
-            'Loại văn bản này yêu cầu tạo luồng ký thủ công',
-            'AD_HOC_STEPS_REQUIRED'
-          );
-        }
-
-        const workflow = await this.createAdhocWorkflow(
-          input.adhocSteps,
-          document.id,
-          tenantId,
-          ownerId
-        );
-
-        await approvalsService.submitForApproval(
-          document.id,
-          workflow.id,
-          tenantId,
-          ownerId
-        );
-
-        // Refresh document to get updated status
-        return await documentsRepository.findById(document.id, tenantId) || document;
-      }
-
-      // Mode 2: Strict (Use template as-is)
-      if (!documentType.allow_workflow_override) {
-        await approvalsService.submitForApproval(
-          document.id,
-          documentType.default_workflow_id,
-          tenantId,
-          ownerId
-        );
-
-        // Refresh document to get updated status
-        return await documentsRepository.findById(document.id, tenantId) || document;
-      }
-
-      // Mode 3: Flexible (Use customized or default)
-      if (input.customizedSteps && input.customizedSteps.length > 0) {
-        const workflow = await this.createCustomizedWorkflow(
-          documentType.default_workflow_id,
-          input.customizedSteps,
-          document.id,
-          tenantId,
-          ownerId
-        );
-
-        await approvalsService.submitForApproval(
-          document.id,
-          workflow.id,
-          tenantId,
-          ownerId
-        );
-      } else {
-        // Use default template
-        await approvalsService.submitForApproval(
-          document.id,
-          documentType.default_workflow_id,
-          tenantId,
-          ownerId
-        );
-      }
-    }
-    */
 
     return await documentsRepository.findById(document.id, tenantId) || document;
   }
@@ -1446,14 +1343,12 @@ class DocumentsService {
       throw ApiError.badRequest('Document must be in draft status', 'INVALID_STATUS');
     }
     
-    // Get document type
-    const documentType = await prisma.document_types.findUnique({
-      where: { id: document.document_type_id! },
-    });
-    
-    if (!documentType?.require_approval) {
-      throw ApiError.badRequest('This document type does not require approval', 'APPROVAL_NOT_REQUIRED');
-    }
+    const documentType = document.document_type_id
+      ? await prisma.document_types.findFirst({
+          where: { id: document.document_type_id, tenant_id: tenantId, is_active: true },
+          select: { default_workflow_id: true },
+        })
+      : null;
     
     // If document has sign request, validate fields
     if (document.sign_request_id) {
@@ -1468,19 +1363,12 @@ class DocumentsService {
     }
     
     // Determine workflow
-    const finalWorkflowId = workflowId || documentType.default_workflow_id;
-    
-    if (finalWorkflowId) {
-      // Has workflow - submit for approval
-      const { approvalsService } = await import('../approvals/approvals.service');
-      await approvalsService.submitForApproval(documentId, finalWorkflowId, tenantId, userId);
-    } else {
-      // No workflow - direct approve (simple approval without workflow)
-      // Just mark as approved
-      await documentsRepository.update(documentId, {
-        status: 'approved',
-      });
+    const finalWorkflowId = workflowId || documentType?.default_workflow_id;
+    if (!finalWorkflowId) {
+      throw ApiError.badRequest('A Runtime V2 workflow is required', 'WORKFLOW_REQUIRED');
     }
+    const { approvalsService } = await import('../approvals/approvals.service');
+    await approvalsService.submitForApproval(documentId, finalWorkflowId, tenantId, userId);
     
     return await this.getDocument(documentId, tenantId, userId);
   }

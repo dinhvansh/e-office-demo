@@ -271,4 +271,4 @@ POST /api/v1/users/:id/reject
 
 ### Email không gửi?
 - Kiểm tra SMTP config
-- Test: `node backend/scripts/test-real-email.js`
+- Kiểm tra email qua outbox worker trong Docker E2E hiện hành.

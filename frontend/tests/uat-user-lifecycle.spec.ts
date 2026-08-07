@@ -91,8 +91,7 @@ test("UAT users: admin creates a user through the UI with organizational assignm
   const documentTypes = await callApi(page, "/document-types?purpose=sign_request");
   expect(documentTypes.status).toBe(200);
   const digitalDocumentType = documentTypes.body.data.find(
-    (item: { require_approval: boolean; require_digital_signing: boolean }) =>
-      item.require_digital_signing && !item.require_approval,
+    (item: { default_workflow_id?: number | null }) => item.default_workflow_id,
   );
   expect(digitalDocumentType).toBeTruthy();
   const workflowDocument = await callApi(page, "/documents", {

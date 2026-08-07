@@ -36,8 +36,6 @@ export type DocumentType = {
   description?: string;
   category?: string;
   require_numbering: boolean;
-  require_digital_signing: boolean;
-  require_approval?: boolean;
   default_workflow_id?: number | null;
   allow_workflow_override?: boolean;
   is_active: boolean;

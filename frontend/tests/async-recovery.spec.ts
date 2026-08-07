@@ -101,7 +101,9 @@ test('UX-009 create request keeps form input after failure and prevents duplicat
   let shouldFail = true;
   await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
-    if (url.includes('/document-types?purpose=sign_request')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng kiểm thử', code: 'HD', require_digital_signing: true, require_approval: false, default_workflow_id: null, allow_workflow_override: false, is_active: true }]) });
+    if (url.includes('/document-types?purpose=sign_request')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng kiểm thử', code: 'HD', default_workflow_id: 12, allow_workflow_override: false, is_active: true }]) });
+    if (url.includes('/workflows/12')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 12, steps: [{ id: 1, step_name: 'Ký nội bộ', step_type: 'INTERNAL_ELECTRONIC_SIGN', assignments: [{ assignment_type: 'USER', user_id: 1 }], due_in_days: 3, is_required: true }] } }) });
+    if (url.endsWith('/workflows')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflows: [{ id: 12, name: 'Ký nội bộ', is_active: true, steps: [{ id: 1, step_name: 'Ký nội bộ', step_type: 'INTERNAL_ELECTRONIC_SIGN', assignments: [{ assignment_type: 'USER', user_id: 1 }] }] }] }) });
     if (url.includes('/documents') && route.request().method() === 'POST') { createAttempts += 1; if (shouldFail) await new Promise(resolve => setTimeout(resolve, 500)); return route.fulfill({ status: shouldFail ? 500 : 200, contentType: 'application/json', body: JSON.stringify(shouldFail ? { error: { message: 'create internals' } } : { document: { sign_request_id: 42 } }) }); }
     if (url.includes('/document-types') || url.includes('/workflows') || url.includes('/external-orgs')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
@@ -112,9 +114,6 @@ test('UX-009 create request keeps form input after failure and prevents duplicat
   await page.getByRole('option', { name: 'Hợp đồng kiểm thử (HD)' }).click();
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
-  await page.getByRole('button', { name: 'Thêm người ký', exact: true }).click();
-  await page.getByLabel('Email *').fill('signer@example.test');
-  await page.getByLabel('Họ tên *').fill('Người ký kiểm thử');
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   const submit = page.getByRole('button', { name: 'Tiếp tục sang editor' });
   await submit.click({ force: true });

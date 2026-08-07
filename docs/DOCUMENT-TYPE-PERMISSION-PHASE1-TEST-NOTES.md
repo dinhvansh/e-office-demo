@@ -40,7 +40,7 @@
 6. Kiểm tra document tạo ra có `visibility_scope = private`.
 
 ### 2. Creator edit only in DRAFT/REJECTED
-1. Tạo document mới bởi user A từ loại văn bản có `require_approval = true` để document khởi tạo ở `draft`.
+1. Tạo yêu cầu ký duyệt mới bởi user A với Workflow Runtime V2 để document khởi tạo ở `draft`.
 2. Gọi API `GET /documents/:id/permissions/effective` bằng user A.
 3. Khi document ở `draft`, kỳ vọng:
    - `canEdit = true`

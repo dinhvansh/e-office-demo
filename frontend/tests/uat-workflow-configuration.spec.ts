@@ -33,17 +33,17 @@ test('UAT Workflow Studio creates, configures and activates a Runtime V2 workflo
 
   await page.getByLabel('Tên quy trình *').fill(name);
   await page.getByLabel('Mô tả').fill('UAT Runtime V2 sequential workflow');
-  await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(page.getByRole('heading', { name: 'Thiết kế luồng tuần tự' })).toBeVisible();
-  await page.getByRole('button', { name: /Phê duyệt Thêm vào luồng tuần tự/ }).click();
+  await page.locator('header').getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page.getByRole('heading', { name: 'Thêm bước' })).toBeVisible();
+  await page.getByRole('button', { name: /Phê duyệt APPROVAL/ }).click();
   await page.getByRole('combobox').filter({ hasText: 'Chọn người dùng' }).click();
   await page.getByRole('option').last().click();
   await page.getByRole('button', { name: 'Lưu bước' }).click();
-  await expect(page.getByRole('button', { name: 'Tiếp tục review' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Tiếp tục review' }).click();
-  await expect(page.getByRole('heading', { name: 'Checklist kích hoạt' })).toBeVisible();
+  await expect(page.locator('header').getByRole('button', { name: 'Tiếp tục' })).toBeEnabled();
+  await page.locator('header').getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(page.getByRole('heading', { name: 'Xác nhận kích hoạt workflow' })).toBeVisible();
   await page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check();
-  await page.getByRole('button', { name: 'Kích hoạt quy trình' }).click();
+  await page.locator('header').getByRole('button', { name: 'Kích hoạt' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Kích hoạt', exact: true }).click();
   await expect(page).toHaveURL(/\/workflows$/);
   await expect(page.getByText(name, { exact: true }).first()).toBeVisible();

@@ -8,7 +8,8 @@ import { type WorkflowApprovalMode } from './workflowApprovalMode';
 const createWorkflowSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
-  document_type_id: z.coerce.number().int().positive().optional(),
+  document_type_id: z.coerce.number().int().positive().nullable().optional(),
+  allow_workflow_override: z.boolean().optional(),
   approval_mode: z.literal('sequential').optional(),
 });
 
@@ -19,7 +20,8 @@ const cloneWorkflowSchema = z.object({
 const updateWorkflowSchema = z.object({
   name: z.string().min(1).optional(),
   description: z.string().optional(),
-  document_type_id: z.coerce.number().int().positive().optional(),
+  document_type_id: z.coerce.number().int().positive().nullable().optional(),
+  allow_workflow_override: z.boolean().optional(),
   is_active: z.boolean().optional(),
   approval_mode: z.literal('sequential').optional(),
 });
@@ -85,7 +87,7 @@ export class WorkflowsController {
   };
 
   create = async (req: Request, res: Response): Promise<void> => {
-    const body = createWorkflowSchema.parse(req.body) as { name: string; description?: string; document_type_id?: number; approval_mode?: WorkflowApprovalMode };
+    const body = createWorkflowSchema.parse(req.body) as { name: string; description?: string; document_type_id?: number | null; allow_workflow_override?: boolean; approval_mode?: WorkflowApprovalMode };
     const workflow = await workflowsService.createWorkflow(
       body,
       req.auth!.tenantId,

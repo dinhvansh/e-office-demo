@@ -40,7 +40,6 @@ test("UAT master data: document type lifecycle persists workflow mapping and ina
       name,
       require_numbering: true,
       numbering_pattern: "UAT-{SEQ}/{YEAR}",
-      require_approval: true,
       default_workflow_id: workflow.id,
       allow_workflow_override: false,
     }),

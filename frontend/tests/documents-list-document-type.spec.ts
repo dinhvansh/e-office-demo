@@ -17,7 +17,7 @@ test("Documents: displays the document type returned by the list API", async ({ 
   const typeName = `Document list type ${suffix}`;
   const typeResponse = await request.post(`${apiBase}/document-types`, {
     headers: { Authorization: `Bearer ${token}` },
-    data: { code: `DL${Date.now().toString().slice(-8)}`, name: typeName, require_numbering: false, require_approval: false, require_digital_signing: false },
+    data: { code: `DL${Date.now().toString().slice(-8)}`, name: typeName, require_numbering: false },
   });
   expect(typeResponse.status()).toBe(201);
   const documentTypeId = (await typeResponse.json()).data.id as number;

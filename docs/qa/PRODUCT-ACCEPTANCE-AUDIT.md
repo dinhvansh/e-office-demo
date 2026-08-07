@@ -45,7 +45,7 @@ The deterministic E2E dataset used `admin@acme.local`, an approval+signing workf
 | `frontend/npm run build` | PASS — warning: Next cache write ENOSPC; build still exited 0 |
 | `npm run e2e:docker` | PASS — rerun after UAT fixes with real PostgreSQL/backend/outbox; final artifact downloaded |
 | `npm run e2e:s3` | PASS — rerun after UAT fixes with real PostgreSQL/backend/outbox/MinIO; artifact object/hash and cross-tenant check verified |
-| `e2e-workflow-assignee.js` (`min_n=2`) | PASS — clean PostgreSQL multi-approval, signing, and worker completion |
+| `e2e-workflow-refactor.js` | PASS — clean PostgreSQL Runtime V2 approval, signing, and worker completion |
 | Playwright business-flow E2E | BLOCKED — no browser surface available |
 
 ## Bugs and fixes
@@ -120,7 +120,7 @@ The full legacy frontend suite ran with Chromium (47 tests): 16 passed and 31 fa
 
 ## Workflow UAT rerun (2026-07-16)
 
-Clean UAT browser checks passed for workflow creation/persistence, document-type default-workflow mapping and inactive-type exclusion, plus Viewer direct-URL/API denial for workflow creation (3/3). The PostgreSQL workflow refactor rerun then verified package rollback, submit to approval, concurrent-approval protection, transition to signatures, signing rollback, concurrent-signing protection, audit/outbox effects, completed state, and signed-artifact download. The assignee rerun verified a `position_in_department` step with `min_n=2`: both real assignees approved before the Admin completed internal signing. The 104/104 backend regression rerun covers both internal and public order-two rejection (`SIGNING_ORDER_VIOLATION`), same-order parallel behavior, and next-order activation. UI creation/edit/reorder of individual workflow steps and a real two-internal-signer browser flow remain explicitly unrun coverage; they are not reproduced product defects.
+Clean UAT browser checks passed for workflow creation/persistence, document-type default-workflow mapping and inactive-type exclusion, plus Viewer direct-URL/API denial for workflow creation (3/3). The PostgreSQL workflow refactor rerun then verified package rollback, submit to approval, concurrent-approval protection, transition to signatures, signing rollback, concurrent-signing protection, audit/outbox effects, completed state, and signed-artifact download. Advanced `min_n` policy evidence belonged to the retired pre-V2 harness and is not a current Runtime V2 capability. UI creation/edit/reorder of individual workflow steps and a real two-internal-signer browser flow remain explicitly unrun coverage; they are not reproduced product defects.
 
 ## External signature to artifact browser regression — PASS (2026-07-16)
 

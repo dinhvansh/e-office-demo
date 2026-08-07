@@ -39,19 +39,21 @@ afterEach(() => {
   replace(prisma.users, "findMany", originals.usersFindMany);
 });
 
-test("sign-request document-type lookup returns only active approval/signing capabilities", async () => {
+async function expectDomainCode(operation: Promise<unknown>, code: string) {
+  await assert.rejects(operation, (error: unknown) => error instanceof ApiError && error.code === code);
+}
+
+test("sign-request document-type lookup returns every active type", async () => {
   replace(documentTypesRepository, "findByTenant", async () => [
-    { id: 1, is_active: true, require_approval: true, require_digital_signing: false },
-    { id: 2, is_active: true, require_approval: false, require_digital_signing: true },
-    { id: 3, is_active: true, require_approval: true, require_digital_signing: true },
-    { id: 4, is_active: true, require_approval: false, require_digital_signing: false },
-    { id: 5, is_active: false, require_approval: true, require_digital_signing: true },
+    { id: 1, is_active: true },
+    { id: 2, is_active: true },
+    { id: 3, is_active: false },
   ]);
   replace(prisma.users, "findUnique", async () => ({ id: 9, tenant_id: 7, user_roles: [] }));
   replace(prisma.tenant_settings, "findMany", async () => []);
 
   const result = await documentTypesService.getDocumentTypes(7, undefined, 9, "sign_request");
-  assert.deepEqual(result.map((item) => item.id), [1, 2, 3]);
+  assert.deepEqual(result.map((item) => item.id), [1, 2]);
 });
 
 function installDraftTransaction(signerCount: number) {
@@ -67,15 +69,23 @@ function installDraftTransaction(signerCount: number) {
   replace(documentWorkflowOrchestratorService, "seedManualSigners", async () => undefined);
 }
 
-async function expectDomainCode(operation: Promise<unknown>, code: string) {
-  await assert.rejects(operation, (error: unknown) => error instanceof ApiError && error.code === code);
-}
+test("draft package requires a Runtime V2 workflow", async () => {
+  installDraftTransaction(0);
+  replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => null);
 
-test("approval-only draft requires an approver step but does not require a signer", async () => {
+  await expectDomainCode(documentWorkflowOrchestratorService.prepareDraftPackage({
+    documentId: 20,
+    tenantId: 7,
+    ownerId: 9,
+    documentFileName: "missing-workflow.pdf",
+  }), "WORKFLOW_REQUIRED");
+});
+
+test("approval-only workflow does not require a signer", async () => {
   installDraftTransaction(0);
   replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => ({
     id: 50,
-    steps: [{ step_type: "APPROVAL", participant_role: "approver" }],
+    steps: [{ step_type: "APPROVAL" }],
   }));
 
   await documentWorkflowOrchestratorService.prepareDraftPackage({
@@ -83,35 +93,18 @@ test("approval-only draft requires an approver step but does not require a signe
     tenantId: 7,
     ownerId: 9,
     documentFileName: "approval.pdf",
-    documentType: { require_approval: true, require_digital_signing: false },
   });
 });
 
-test("approval capability rejects a workflow without an approver step", async () => {
-  installDraftTransaction(1);
-  replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => ({
-    id: 50,
-    steps: [{ step_type: "INTERNAL_ELECTRONIC_SIGN", participant_role: "signer", signature_method: "electronic" }],
-  }));
-
-  await expectDomainCode(documentWorkflowOrchestratorService.prepareDraftPackage({
-    documentId: 20,
-    tenantId: 7,
-    ownerId: 9,
-    documentFileName: "approval.pdf",
-    documentType: { require_approval: true, require_digital_signing: false },
-  }), "APPROVAL_STEP_REQUIRED");
-});
-
-test("digital-signing capability accepts an internal or external signer and rejects none", async () => {
+test("signing workflow derives and enforces the signer requirement", async () => {
+  const workflow = { id: 50, steps: [{ step_type: "INTERNAL_ELECTRONIC_SIGN" }] };
   installDraftTransaction(0);
-  replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => null);
+  replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => workflow);
   await expectDomainCode(documentWorkflowOrchestratorService.prepareDraftPackage({
     documentId: 21,
     tenantId: 7,
     ownerId: 9,
     documentFileName: "sign.pdf",
-    documentType: { require_approval: false, require_digital_signing: true },
   }), "SIGNER_REQUIRED");
 
   installDraftTransaction(1);
@@ -120,37 +113,20 @@ test("digital-signing capability accepts an internal or external signer and reje
     tenantId: 7,
     ownerId: 9,
     documentFileName: "sign.pdf",
-    documentType: { require_approval: false, require_digital_signing: true },
   });
 });
 
-test("combined capability requires both an approver step and a signer", async () => {
-  installDraftTransaction(1);
-  replace(documentWorkflowOrchestratorService, "resolveWorkflowSnapshot", async () => ({
-    id: 50,
-    steps: [
-      { step_type: "APPROVAL", participant_role: "approver" },
-      { step_type: "INTERNAL_ELECTRONIC_SIGN", participant_role: "signer", signature_method: "electronic" },
-    ],
-  }));
-
-  await documentWorkflowOrchestratorService.prepareDraftPackage({
-    documentId: 22,
-    tenantId: 7,
-    ownerId: 9,
-    documentFileName: "combined.pdf",
-    documentType: { require_approval: true, require_digital_signing: true },
-  });
-});
-
-test("send validation accepts external or active internal signers but rejects inactive internal users", async () => {
+test("send validation derives signer checks from workflow step types", async () => {
   const baseRequest = {
     id: 101,
     document_id: 22,
     document: { document_type_id: 3 },
   };
-  replace(prisma.document_types, "findFirst", async () => ({ require_approval: false, require_digital_signing: true }));
-  replace(prisma.workflows, "findFirst", async () => null);
+  replace(prisma.document_types, "findFirst", async () => ({ id: 3 }));
+  replace(prisma.workflows, "findFirst", async () => ({
+    id: 50,
+    steps: [{ step_type: "INTERNAL_ELECTRONIC_SIGN" }],
+  }));
 
   replace(signRequestsRepository, "findById", async () => ({
     ...baseRequest,

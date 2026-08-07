@@ -66,6 +66,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return null;
   }
 
+  const isWorkflowStudio = /^\/workflows\/\d+\/configure$/.test(pathname);
+
+  if (isWorkflowStudio) {
+    return (
+      <div className="min-h-screen bg-white text-slate-950">
+        <LoadingBar />
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="relative min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
       <LoadingBar />

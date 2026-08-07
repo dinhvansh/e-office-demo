@@ -4,7 +4,7 @@ async function prepare(page: Page) {
   await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/document-types?purpose=sign_request')) {
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng thử nghiệm', code: 'HD', require_digital_signing: true, require_approval: true, default_workflow_id: 12, allow_workflow_override: false, is_active: true }]) });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 7, name: 'Hợp đồng thử nghiệm', code: 'HD', default_workflow_id: 12, allow_workflow_override: false, is_active: true }]) });
     }
     if (url.includes('/workflows/12')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { steps: [
@@ -30,7 +30,7 @@ async function expectVietnamesePreview(page: Page) {
   await expect(title).toBeVisible();
   await expect(preview.getByText('2 bước', { exact: true })).toBeVisible();
   await expect(preview.getByText('Người dùng cụ thể', { exact: true })).toBeVisible();
-  await expect(preview.getByText('Vai trò legacy · cần cấu hình lại', { exact: true })).toBeVisible();
+  await expect(preview.getByText('Trưởng phòng ban', { exact: true })).toBeVisible();
   await expect(preview.getByText('3 ngày', { exact: true })).toBeVisible();
   await expect(preview.getByText('1 ngày', { exact: true })).toBeVisible();
   await expect(preview.getByText('Chưa có thông tin người xử lý')).toBeVisible();

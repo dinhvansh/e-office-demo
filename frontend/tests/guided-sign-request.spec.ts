@@ -22,13 +22,13 @@ test('UX-005 guides document, workflow, participants and review while retaining 
         id: 7,
         name: 'Hợp đồng',
         code: 'HD',
-        require_digital_signing: true,
-        require_approval: false,
-        default_workflow_id: null,
+        default_workflow_id: 12,
         allow_workflow_override: false,
         is_active: true,
       }] });
     }
+    if (url.includes('/workflows/12')) return route.fulfill({ json: { workflow: { id: 12, steps: [{ id: 1, step_name: 'Ký nội bộ', step_type: 'INTERNAL_ELECTRONIC_SIGN', assignments: [{ assignment_type: 'USER', user_id: 1 }], due_in_days: 3, is_required: true }] } } });
+    if (url.includes('/workflows')) return route.fulfill({ json: { workflows: [{ id: 12, name: 'Ký nội bộ', is_active: true, steps: [{ id: 1, step_name: 'Ký nội bộ', step_type: 'INTERNAL_ELECTRONIC_SIGN', assignments: [{ assignment_type: 'USER', user_id: 1 }] }] }] } });
     if (url.includes('/documents') && route.request().method() === 'POST') {
       creates += 1;
       return route.fulfill({ json: { document: { sign_request_id: 42 } } });
@@ -48,14 +48,10 @@ test('UX-005 guides document, workflow, participants and review while retaining 
   await page.getByRole('combobox').click();
   await page.getByRole('option', { name: 'Hợp đồng (HD)' }).click();
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(page.getByText('Loại văn bản này không yêu cầu phê duyệt.')).toBeVisible();
+  await expect(page.getByText('Ký nội bộ', { exact: true }).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByText('3. Người tham gia ký và thông tin bổ sung')).toBeVisible();
-  await page.getByRole('button', { name: 'Thêm người ký', exact: true }).click();
-  await page.getByRole('textbox', { name: 'Email *', exact: true }).fill('signer@example.test');
-  await page.getByPlaceholder('Nguyễn Văn A').fill('Người ký Test');
-
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await expect(page.getByText('Rà soát trước khi tạo')).toBeVisible();
   await expect(page.getByText('hop-dong.pdf')).toBeVisible();
