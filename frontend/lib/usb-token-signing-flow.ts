@@ -1,11 +1,13 @@
 export const USB_SIGNING_TERMINAL_SESSION_STATUSES = new Set([
   'imported',
   'failed',
+  'validation_failed',
   'cancelled',
   'expired',
 ]);
 
 export type UsbSigningUiState =
+  | 'LOADING_SESSION'
   | 'IDLE'
   | 'CHECKING_AGENT'
   | 'OPENING_AGENT'
@@ -32,12 +34,14 @@ export function uiStateForSession(status?: string | null): UsbSigningUiState {
     case 'cancelled': return 'CANCELLED';
     case 'expired': return 'EXPIRED';
     case 'failed': return 'FAILED';
+    case 'validation_failed': return 'FAILED';
     default: return 'IDLE';
   }
 }
 
 export function uiMessage(state: UsbSigningUiState): string {
   switch (state) {
+    case 'LOADING_SESSION': return 'Đang đồng bộ trạng thái ký số…';
     case 'CHECKING_AGENT': return 'Đang kiểm tra FlowDocker Agent…';
     case 'OPENING_AGENT': return 'Đang mở FlowDocker Agent…';
     case 'CREATING_SESSION': return 'Đang tạo phiên ký…';

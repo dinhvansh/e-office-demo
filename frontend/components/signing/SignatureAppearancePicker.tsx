@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { Check } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export type SignatureAppearanceConfig = {
@@ -135,7 +136,7 @@ export function SignatureAppearancePicker({
           ) : 'Ảnh / dấu'}
         </div>
       ) : null}
-      {showText ? <div className="leading-5"><strong className="text-emerald-700">{value.customLabel || defaultLabel}</strong>{value.showSignerName ? <><br/><b>{signerName || 'Người ký'}</b></> : null}{value.showPosition ? <><br/>Chức vụ: …</> : null}{value.showSigningTime ? <><br/>Thời gian ký: dd/MM/yyyy HH:mm:ss</> : null}{value.showIssuer && digital ? <><br/>Chứng thư số: Viettel-CA</> : null}</div> : null}
+      {showText ? <div className="leading-5"><strong className="inline-flex items-center gap-1 text-emerald-700">{digital ? <Check className="h-4 w-4 stroke-[3]" /> : null}{value.customLabel || defaultLabel}</strong>{value.showSignerName ? <><br/><b>{signerName || 'Người ký'}</b></> : null}{value.showPosition ? <><br/>Chức vụ: …</> : null}{value.showSigningTime ? <><br/>Thời gian ký: dd/MM/yyyy HH:mm:ss</> : null}{value.showIssuer && digital ? <><br/>Chứng thư số: Viettel-CA</> : null}</div> : null}
       {value.appearanceType === 'INVISIBLE' ? <span className="m-auto text-slate-500">Không tạo hình hiển thị trên PDF</span> : null}
     </div>
     <details className="rounded-lg border bg-white p-3">

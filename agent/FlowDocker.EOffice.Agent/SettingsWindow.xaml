@@ -1,12 +1,170 @@
-<Window x:Class="FlowDocker.EOffice.Agent.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Cấu hình E-Office" Height="350" Width="600" WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
- <Grid Margin="24"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <TextBlock Text="Kết nối E-Office" FontSize="20" FontWeight="SemiBold"/>
-  <TextBlock Grid.Row="1" Text="API Base URL" Margin="0,14,0,5"/>
-  <TextBox Grid.Row="2" x:Name="ApiOrigin" Padding="8" FontSize="14"/>
-  <TextBlock Grid.Row="3" Text="Web Origin được phép gọi localhost Agent" Margin="0,12,0,5"/>
-  <TextBox Grid.Row="4" x:Name="BrowserOrigin" Padding="8" FontSize="14"/>
-  <TextBlock Grid.Row="5" Text="Chỉ nhận HTTPS production; HTTP chỉ dành cho localhost development. Không dùng wildcard." Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#64748B"/>
-  <CheckBox Grid.Row="6" x:Name="Startup" Content="Khởi động Agent cùng Windows" Margin="0,12,0,0"/>
-  <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right"><Button Click="Cancel_Click">Hủy</Button><Button Click="Save_Click" Background="#2563EB" Foreground="White">Lưu cấu hình</Button></StackPanel>
- </Grid>
+<Window x:Class="FlowDocker.EOffice.Agent.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cấu hình E-Office"
+        Icon="Assets/flowdocker-agent.ico"
+        Width="640"
+        Height="500"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="#F4F7FB"
+        FontFamily="Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+  <Window.Resources>
+    <Style x:Key="SettingsTextBox" TargetType="TextBox">
+      <Setter Property="Height" Value="44"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <Style x:Key="PrimaryButton" TargetType="Button">
+      <Setter Property="MinWidth" Value="122"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Padding" Value="18,0"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="#2563EB"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="ButtonBorder"
+                    Background="{TemplateBinding Background}"
+                    CornerRadius="9"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#1D4ED8"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#1E40AF"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#CBD5E1"/>
+                <Setter Property="Foreground" Value="#64748B"/>
+                <Setter Property="Cursor" Value="Arrow"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+      <Setter Property="MinWidth" Value="88"/>
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="#334155"/>
+      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="ButtonBorder"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="9"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#F8FAFC"/>
+                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="#94A3B8"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="ButtonBorder" Property="Background" Value="#F1F5F9"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <Border Margin="24,22,24,18"
+            Padding="24"
+            Background="#FFFFFF"
+            BorderBrush="#E2E8F0"
+            BorderThickness="1"
+            CornerRadius="14">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Orientation="Horizontal">
+          <Border Width="42" Height="42" CornerRadius="11" Background="#EFF6FF">
+            <TextBlock Text="⚙" FontSize="22" Foreground="#2563EB"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="Kết nối E-Office" FontSize="20" FontWeight="SemiBold" Foreground="#0F172A"/>
+            <TextBlock Text="Thiết lập kết nối an toàn cho Agent" FontSize="12" Foreground="#64748B" Margin="0,2,0,0"/>
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Text="API Base URL" Margin="0,18,0,6" FontSize="13" FontWeight="SemiBold" Foreground="#334155"/>
+        <TextBox Grid.Row="2" x:Name="ApiOrigin" Style="{StaticResource SettingsTextBox}"/>
+
+        <TextBlock Grid.Row="3" Text="Web Origin được phép gọi localhost Agent" Margin="0,14,0,6" FontSize="13" FontWeight="SemiBold" Foreground="#334155"/>
+        <TextBox Grid.Row="4" x:Name="BrowserOrigin" Style="{StaticResource SettingsTextBox}"/>
+
+        <TextBlock Grid.Row="5"
+                   Text="Chỉ nhận HTTPS ở production; HTTP chỉ dành cho localhost development. Không dùng wildcard."
+                   Margin="0,10,0,0"
+                   TextWrapping="Wrap"
+                   FontSize="12"
+                   Foreground="#64748B"/>
+        <CheckBox Grid.Row="6"
+                  x:Name="Startup"
+                  Content="Khởi động Agent cùng Windows"
+                  Margin="0,14,0,0"
+                  FontSize="13"
+                  Foreground="#334155"/>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="1"
+            Background="#FFFFFF"
+            BorderBrush="#E2E8F0"
+            BorderThickness="0,1,0,0"
+            Padding="24,14">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Style="{StaticResource SecondaryButton}"
+                Click="Cancel_Click"
+                IsCancel="True">
+          Hủy
+        </Button>
+        <Button Style="{StaticResource PrimaryButton}"
+                Margin="10,0,0,0"
+                Click="Save_Click"
+                IsDefault="True">
+          Lưu cấu hình
+        </Button>
+      </StackPanel>
+    </Border>
+  </Grid>
 </Window>

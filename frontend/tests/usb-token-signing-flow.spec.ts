@@ -29,8 +29,8 @@ test('all application dropdowns use the shared Select component', () => {
   expect(sourceRoots.flatMap(findNativeSelects)).toEqual([]);
 });
 
-test('USB signing states stop polling at every terminal state', () => {
-  for (const status of ['imported', 'failed', 'cancelled', 'expired'])
+test('USB signing states stop polling at every terminal or explicit-retry state', () => {
+  for (const status of ['imported', 'failed', 'validation_failed', 'cancelled', 'expired'])
     expect(shouldPollSession(status)).toBe(false);
   expect(shouldPollSession('activated')).toBe(true);
   expect(shouldPollSession('result_received')).toBe(true);
@@ -38,11 +38,13 @@ test('USB signing states stop polling at every terminal state', () => {
 });
 
 test('backend session states map to explicit user progress', () => {
+  expect(uiMessage('LOADING_SESSION')).toContain('Đang đồng bộ');
   expect(uiStateForSession('issued')).toBe('WAITING_FOR_AGENT');
   expect(uiStateForSession('activated')).toBe('WAITING_FOR_PIN');
   expect(uiStateForSession('uploading')).toBe('SIGNING');
   expect(uiStateForSession('result_received')).toBe('RESULT_RECEIVED');
   expect(uiStateForSession('imported')).toBe('COMPLETED');
+  expect(uiStateForSession('validation_failed')).toBe('FAILED');
   expect(uiMessage('WAITING_FOR_PIN')).toContain('PIN');
   expect(uiMessage('STARTING_BACKGROUND_SIGNING')).toContain('USB Token');
   expect(uiMessage('NEEDS_USER_ATTENTION')).toContain('Agent');
@@ -58,8 +60,11 @@ test('runtime USB screen exposes one-click signing without a method selector', (
   expect(source).toContain('PIN và ký');
   expect(source).toContain('progressActive');
   expect(source).toContain('SUCCESS_POPUP_DURATION_MS = 1500');
+  expect(source).toContain("useState<UsbSigningUiState>('LOADING_SESSION')");
   expect(source).not.toContain('sessionStorage');
   expect(source).not.toContain('flowdocker-eoffice-sign://start');
+  expect(source).toContain('Thử hoàn tất lại');
+  expect(source).toContain("session?.status === 'validation_failed'");
 });
 
 test('the signer chooses a structured appearance at signing time and media remains server-owned', () => {
@@ -75,8 +80,10 @@ test('the signer chooses a structured appearance at signing time and media remai
     expect(picker).toContain(layout);
   expect(picker).not.toContain('<select');
   expect(picker).toContain('<SelectTrigger');
+  expect(picker).toContain('stroke-[3]');
   expect(editor).not.toContain('SignatureAppearanceEditor');
-  expect(signingPage).toContain('<SignatureAppearancePicker');
+  expect(signingPage).toContain('<SignatureModal');
+  expect(signingPage).toContain('appearance={appearance}');
   expect(signingPage).toContain('appearance,');
   expect(editor).toContain('Người ký sẽ chọn mẫu và cách hiển thị chữ ký khi thực hiện ký');
   expect(signingPage).toContain('Xác nhận và ký');

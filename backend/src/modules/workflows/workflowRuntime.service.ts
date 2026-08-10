@@ -1,4 +1,4 @@
-import { WorkflowAssignmentType, WorkflowInstanceStepStatus, WorkflowInstanceStatus, WorkflowParticipantType, WorkflowStepType, WorkflowTaskStatus } from "@prisma/client";
+import { Prisma, WorkflowAssignmentType, WorkflowInstanceStepStatus, WorkflowInstanceStatus, WorkflowParticipantType, WorkflowStepType, WorkflowTaskStatus } from "@prisma/client";
 import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { requireWorkflowStepType } from "./workflowStepType";
@@ -451,15 +451,33 @@ class WorkflowRuntimeService {
         await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: next.step_type === WorkflowStepType.APPROVAL ? "pending_approval" : "pending_signature" } });
       } else {
         await tx.workflow_instances.update({ where: { id: task.workflow_instance_id }, data: { runtime_status: WorkflowInstanceStatus.COMPLETED, status: "completed", completed_at: new Date() } });
-        const document = await tx.documents.findUniqueOrThrow({ where: { id: task.workflow_instance.document_id }, select: { sign_request_id: true, signed_file_path: true, hash: true } });
+        const document = await tx.documents.findUniqueOrThrow({
+          where: { id: task.workflow_instance.document_id },
+          select: { sign_request_id: true, signed_file_path: true, hash: true, artifact_metadata: true },
+        });
         if (document.sign_request_id) {
           if (document.signed_file_path && document.hash) {
-            await workflowStateService.transitionSigningPair(tx, {
-              documentId: task.workflow_instance.document_id,
-              signRequestId: document.sign_request_id,
-              documentStatus: "completed",
-              signRequestStatus: "completed",
-            });
+            const artifactMetadata = document.artifact_metadata && typeof document.artifact_metadata === "object" && !Array.isArray(document.artifact_metadata)
+              ? document.artifact_metadata as Prisma.JsonObject
+              : null;
+            if (artifactMetadata?.origin === "usb_token_pades") {
+              await workflowStateService.transitionUsbTokenSigningPair(tx, {
+                documentId: task.workflow_instance.document_id,
+                signRequestId: document.sign_request_id,
+                documentStatus: "completed",
+                signRequestStatus: "completed",
+                signedFilePath: document.signed_file_path,
+                hash: document.hash,
+                artifactMetadata,
+              });
+            } else {
+              await workflowStateService.transitionSigningPair(tx, {
+                documentId: task.workflow_instance.document_id,
+                signRequestId: document.sign_request_id,
+                documentStatus: "completed",
+                signRequestStatus: "completed",
+              });
+            }
           } else {
             await tx.documents.update({ where: { id: task.workflow_instance.document_id }, data: { status: "generating_artifact" } });
             await tx.sign_requests.update({ where: { id: document.sign_request_id }, data: { status: "generating_artifact" } });

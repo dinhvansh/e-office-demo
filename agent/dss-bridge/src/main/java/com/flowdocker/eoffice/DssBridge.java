@@ -11,6 +11,7 @@ import eu.europa.esig.dss.spi.signature.AdvancedSignature;
 import eu.europa.esig.dss.spi.validation.CommonCertificateVerifier;
 import eu.europa.esig.dss.token.*;
 import java.io.*;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -65,7 +66,7 @@ public final class DssBridge {
     }
   }
 
-  private static byte[] renderAppearance(Map<String,String> args, String text, String appearanceType, float widthPt, float heightPt) throws IOException {
+  static byte[] renderAppearance(Map<String,String> args, String text, String appearanceType, float widthPt, float heightPt) throws IOException {
     int width = Math.max(160, Math.min(1600, Math.round(widthPt * 4)));
     int height = Math.max(80, Math.min(1200, Math.round(heightPt * 4)));
     BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
@@ -75,12 +76,17 @@ public final class DssBridge {
       graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
       int padding = Math.max(4, Math.min(width, height) / 24);
       BufferedImage source = null;
-      if (args.containsKey("image") && !"TEXT_ONLY".equals(appearanceType)) source = ImageIO.read(Path.of(args.get("image")).toFile());
+      if (args.containsKey("image") && !"TEXT_ONLY".equals(appearanceType)) {
+        source = ImageIO.read(Path.of(args.get("image")).toFile());
+        if (source != null) source = trimVisibleContent(source);
+      }
       boolean hasText = !"IMAGE_ONLY".equals(appearanceType) && !text.isBlank();
       if (source != null && !hasText) { drawFitted(graphics, source, padding, padding, width - 2 * padding, height - 2 * padding); return png(canvas); }
       int textX = padding, textY = padding, textWidth = width - 2 * padding, textHeight = height - 2 * padding;
       if (source != null) {
-        boolean vertical = width < height * 1.5;
+        String layout = args.getOrDefault("layout", "AUTO");
+        boolean vertical = "TOP_IMAGE_BOTTOM_TEXT".equals(layout)
+          || ("AUTO".equals(layout) && width < height * 1.5);
         if (vertical) {
           int imageHeight = Math.max(1, (int) (textHeight * .42)); drawFitted(graphics, source, padding, padding, textWidth, imageHeight);
           textY += imageHeight + padding; textHeight -= imageHeight + padding;
@@ -99,17 +105,64 @@ public final class DssBridge {
     g.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, null);
   }
 
+  private static BufferedImage trimVisibleContent(BufferedImage source) {
+    int minX = source.getWidth(), minY = source.getHeight(), maxX = -1, maxY = -1;
+    for (int y = 0; y < source.getHeight(); y++) {
+      for (int x = 0; x < source.getWidth(); x++) {
+        int argb = source.getRGB(x, y);
+        int alpha = (argb >>> 24) & 0xff;
+        int red = (argb >>> 16) & 0xff;
+        int green = (argb >>> 8) & 0xff;
+        int blue = argb & 0xff;
+        if (alpha > 12 && (red < 248 || green < 248 || blue < 248)) {
+          minX = Math.min(minX, x); minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return source;
+    return source.getSubimage(minX, minY, maxX - minX + 1, maxY - minY + 1);
+  }
+
   private static void drawFittedText(Graphics2D g, String value, int x, int y, int w, int h) {
     String[] lines = value.replace("\r", "").split("\n"); int count = Math.min(lines.length, 5);
     for (int size = Math.max(5, Math.min(32, h / Math.max(1, count))); size >= 5; size--) {
       Font font = new Font("SansSerif", Font.PLAIN, size); FontMetrics metrics = g.getFontMetrics(font); int lineHeight = metrics.getHeight();
       if (lineHeight * count > h) continue;
-      g.setFont(font); g.setColor(Color.BLACK);
+      int baseline = y + Math.max(0, (h - lineHeight * count) / 2) + metrics.getAscent();
       for (int index = 0; index < count; index++) {
-        String line = ellipsize(lines[index].trim(), metrics, w); g.drawString(line, x, y + metrics.getAscent() + index * lineHeight);
+        if (index == 0) {
+          Font labelFont = new Font("SansSerif", Font.BOLD, size);
+          FontMetrics labelMetrics = g.getFontMetrics(labelFont);
+          int checkSize = Math.max(8, Math.min(lineHeight, size + 4));
+          int gap = Math.max(3, size / 4);
+          drawVerifiedCheck(g, x, baseline - labelMetrics.getAscent(), checkSize);
+          g.setFont(labelFont); g.setColor(new Color(0, 142, 66));
+          String line = ellipsize(lines[index].trim(), labelMetrics, Math.max(1, w - checkSize - gap));
+          g.drawString(line, x + checkSize + gap, baseline);
+        } else {
+          g.setFont(font); g.setColor(Color.BLACK);
+          String line = ellipsize(lines[index].trim(), metrics, w);
+          g.drawString(line, x, baseline + index * lineHeight);
+        }
       }
       return;
     }
+  }
+
+  private static void drawVerifiedCheck(Graphics2D g, int x, int y, int size) {
+    Color previousColor = g.getColor();
+    java.awt.Stroke previousStroke = g.getStroke();
+    g.setColor(new Color(0, 142, 66));
+    g.setStroke(new BasicStroke(Math.max(2f, size / 6f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    int left = x + Math.max(1, size / 8);
+    int midX = x + Math.max(3, size * 2 / 5);
+    int midY = y + Math.max(4, size * 3 / 4);
+    int right = x + size - Math.max(1, size / 10);
+    g.drawLine(left, y + size / 2, midX, midY);
+    g.drawLine(midX, midY, right, y + Math.max(2, size / 5));
+    g.setStroke(previousStroke);
+    g.setColor(previousColor);
   }
 
   private static String ellipsize(String value, FontMetrics metrics, int width) {

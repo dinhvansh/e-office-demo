@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Loader2, XCircle } from 'lucide-react';
+import { Check, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -42,10 +42,21 @@ const delay = (milliseconds: number) => new Promise(resolve => window.setTimeout
 const logDuration = (stage: string, startedAt: number) =>
   console.info('[usb-signing] duration', { stage, elapsedMs: Math.round(performance.now() - startedAt) });
 
+function SigningSpinner({ size = 'md', className = '' }: { size?: 'sm' | 'md'; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center ${size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} ${className}`}
+    >
+      <span className="block h-full w-full origin-center animate-spin rounded-full border-2 border-current border-r-transparent" />
+    </span>
+  );
+}
+
 export function UsbTokenSigningPanel({ signRequestId, field, signerName, onComplete }: { signRequestId: number; field: Field; signerName: string; onComplete: () => void }) {
   const { fetchJson } = useAuth();
   const [session, setSession] = useState<Session | null>(null);
-  const [uiState, setUiState] = useState<UsbSigningUiState>('IDLE');
+  const [uiState, setUiState] = useState<UsbSigningUiState>('LOADING_SESSION');
   const [agentUnavailable, setAgentUnavailable] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -98,6 +109,32 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     }, SUCCESS_POPUP_DURATION_MS);
   }, [onComplete]);
 
+  const importResult = useCallback(async () => {
+    if (importing.current) return null;
+    importing.current = true;
+    setProgressOpen(true);
+    setUiState('IMPORTING');
+    const importStartedAt = performance.now();
+    try {
+      await fetchJson(`/sign-requests/${signRequestId}/usb-token-session/import`, { method: 'POST' });
+      const imported = await fetchJson<{ session: Session | null }>(`/sign-requests/${signRequestId}/usb-token-session`);
+      if (!mounted.current) return imported.session;
+      setSession(imported.session);
+      if (imported.session?.status === 'imported') markCompleted();
+      else setUiState(uiStateForSession(imported.session?.status));
+      return imported.session;
+    } catch (error) {
+      if (mounted.current) {
+        setUiState('FAILED');
+        toast.error(error instanceof Error ? error.message : 'Không thể hoàn tất tài liệu đã ký.');
+      }
+      return null;
+    } finally {
+      logDuration('result_import', importStartedAt);
+      importing.current = false;
+    }
+  }, [fetchJson, markCompleted, signRequestId]);
+
   const refresh = useCallback(async () => {
     const result = await fetchJson<{ session: Session | null }>(`/sign-requests/${signRequestId}/usb-token-session`);
     if (!mounted.current) return result.session;
@@ -108,21 +145,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     }
 
     if (result.session.status === 'result_received' && !importing.current) {
-      importing.current = true;
-      setUiState('IMPORTING');
-      const importStartedAt = performance.now();
-      try {
-        await fetchJson(`/sign-requests/${signRequestId}/usb-token-session/import`, { method: 'POST' });
-        const imported = await fetchJson<{ session: Session | null }>(`/sign-requests/${signRequestId}/usb-token-session`);
-        if (!mounted.current) return imported.session;
-        setSession(imported.session);
-        if (imported.session?.status === 'imported') markCompleted();
-        else setUiState(uiStateForSession(imported.session?.status));
-        return imported.session;
-      } finally {
-        logDuration('result_import', importStartedAt);
-        importing.current = false;
-      }
+      return importResult();
     }
 
     if (result.session.status === 'imported') markCompleted();
@@ -133,7 +156,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     else
       setUiState(uiStateForSession(result.session.status));
     return result.session;
-  }, [fetchJson, markCompleted, signRequestId]);
+  }, [fetchJson, importResult, markCompleted, signRequestId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -259,7 +282,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
   };
 
   const downloadUrl = process.env.NEXT_PUBLIC_AGENT_DOWNLOAD_URL?.trim();
-  const busy = ['CHECKING_AGENT', 'OPENING_AGENT', 'CREATING_SESSION', 'STARTING_BACKGROUND_SIGNING', 'IMPORTING'].includes(uiState);
+  const busy = ['LOADING_SESSION', 'CHECKING_AGENT', 'OPENING_AGENT', 'CREATING_SESSION', 'STARTING_BACKGROUND_SIGNING', 'IMPORTING'].includes(uiState);
   const polling = shouldPollSession(session?.status, session?.error_code);
   const progressActive = [
     'CHECKING_AGENT',
@@ -325,7 +348,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
                 ? 'border-red-200 bg-red-50 text-red-800'
                 : 'border-blue-200 bg-blue-50 text-blue-900'
           }`}>
-            {progressActive && <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin" />}
+            {progressActive && <SigningSpinner className="mt-0.5" />}
             {uiState === 'COMPLETED' && <Check className="mt-0.5 h-5 w-5 shrink-0" />}
             {['FAILED', 'CANCELLED', 'EXPIRED'].includes(uiState) && <XCircle className="mt-0.5 h-5 w-5 shrink-0" />}
             <div className="space-y-1">
@@ -365,10 +388,16 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     <p className="font-semibold text-blue-900">Yêu cầu ký số bằng USB Token</p>
     <p className="text-sm text-blue-800">Vùng ký trang {field.page ?? (field.pageIndex ?? 0) + 1} đã được workflow xác định. E-Office sẽ kết nối Agent; bạn chỉ nhập PIN trong middleware USB Token.</p>
     <div className="flex items-center gap-2 rounded-md bg-white/70 p-3 text-sm text-blue-900">
-      {busy && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
+      {busy && <SigningSpinner size="sm" />}
       {(uiState === 'FAILED' || uiState === 'CANCELLED' || uiState === 'EXPIRED') && <XCircle className="h-4 w-4 shrink-0 text-red-600" />}
       <span>{uiMessage(uiState)}</span>
     </div>
+
+    {session?.status === 'validation_failed' && (
+      <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        Agent đã gửi tài liệu ký thành công. Bạn chỉ cần thử hoàn tất lại trên E-Office, không cần nhập PIN hoặc ký lại.
+      </p>
+    )}
 
     {agentUnavailable && <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
       <p className="font-medium">Không thể kết nối FlowDocker E-Office Agent</p>
@@ -381,8 +410,13 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
       {!downloadUrl && <p className="text-xs">Chưa cấu hình liên kết tải Agent; deployment chưa thể cung cấp file cài đặt.</p>}
     </div>}
 
-    {!agentUnavailable && <Button className="w-full" onClick={() => setAppearanceOpen(true)} disabled={busy || polling}>
-      {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+    {!agentUnavailable && session?.status === 'validation_failed' ? (
+      <Button className="w-full" onClick={() => void importResult()} disabled={busy}>
+        {busy && <SigningSpinner size="sm" className="mr-2" />}
+        Thử hoàn tất lại
+      </Button>
+    ) : !agentUnavailable && <Button className="w-full" onClick={() => setAppearanceOpen(true)} disabled={busy || polling}>
+      {busy && <SigningSpinner size="sm" className="mr-2" />}
       {uiState === 'FAILED' || uiState === 'CANCELLED' || uiState === 'EXPIRED' ? 'Thử lại' : 'Ký'}
     </Button>}
     {session && polling && <Button variant="outline" className="w-full" onClick={() => void cancel()} disabled={busy}>Hủy phiên ký</Button>}
@@ -402,7 +436,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
           signatureImageSrc={drawnSignaturePreview}
         />
         <Button type="button" variant="outline" onClick={() => setDrawingOpen(true)} disabled={busy || polling || signatureSaving}>
-          {signatureSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {signatureSaving ? <SigningSpinner size="sm" className="mr-2" /> : null}
           Vẽ hoặc thay chữ ký tay
         </Button>
         <DialogFooter>
