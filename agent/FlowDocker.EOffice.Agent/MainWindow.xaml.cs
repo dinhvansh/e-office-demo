@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private CertificateInventory _inventory = new([], [], 0);
     private bool _isSigning;
     private string? _activeSessionId;
+    private string? _blockedOrigin;
 
     public MainWindow()
     {
@@ -80,12 +81,36 @@ public partial class MainWindow : Window
 
     public void ShowSettings()
     {
-        var dialog = new SettingsWindow();
+        var dialog = new SettingsWindow(_blockedOrigin);
         if (dialog.ShowDialog() == true)
         {
+            ClearOriginWarning();
             SetTrayStatus();
             SettingsChanged?.Invoke();
         }
+    }
+
+    public void ShowUntrustedOrigin(string origin)
+    {
+        _blockedOrigin = origin;
+        Status.Text = $"Website {origin} chưa được phép kết nối. Mở cấu hình và đặt đúng Web Origin được phép.";
+        StatusBanner.Background = Brush("#FEF2F2");
+        StatusBanner.BorderBrush = Brush("#FCA5A5");
+        Status.Foreground = Brush("#991B1B");
+        OriginSettingsButton.Visibility = Visibility.Visible;
+        Connection.Text = $"Chưa cấp quyền: {(Uri.TryCreate(origin, UriKind.Absolute, out var uri) ? uri.Host : origin)}";
+        SetChip(ConnectionChip, Connection, "#FEF2F2", "#B91C1C");
+    }
+
+    private void OriginSettings_Click(object sender, RoutedEventArgs e) => ShowSettings();
+
+    private void ClearOriginWarning()
+    {
+        _blockedOrigin = null;
+        StatusBanner.Background = Brush("#EFF6FF");
+        StatusBanner.BorderBrush = Brush("#BFDBFE");
+        Status.Foreground = Brush("#1E3A8A");
+        OriginSettingsButton.Visibility = Visibility.Collapsed;
     }
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -195,7 +220,12 @@ public partial class MainWindow : Window
         }
     }
 
-    public void AcceptProbe() => SetStatus("Agent sẵn sàng nhận yêu cầu ký từ E-Office.");
+    public void AcceptProbe()
+    {
+        ClearOriginWarning();
+        SetTrayStatus();
+        SetStatus("Agent sẵn sàng nhận yêu cầu ký từ E-Office.");
+    }
 
     // Returns true when the legacy URI can continue without showing the main window.
     public bool AcceptLaunch(string uri)
@@ -458,7 +488,10 @@ public partial class MainWindow : Window
         Cancel.IsEnabled = true;
     }
 
-    private void SetStatus(string message) => Status.Text = message;
+    private void SetStatus(string message)
+    {
+        if (_blockedOrigin is null) Status.Text = message;
+    }
 
     private void ShowCertificateList()
     {
@@ -492,6 +525,9 @@ public partial class MainWindow : Window
         text.Foreground = new SolidColorBrush(
             (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(foreground));
     }
+
+    private static SolidColorBrush Brush(string value) => new(
+        (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(value));
 
     private static string ShortSessionId(string id) => id.Length <= 12 ? id : $"{id[..8]}…{id[^4..]}";
 }

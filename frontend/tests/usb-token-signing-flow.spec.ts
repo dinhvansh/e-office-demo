@@ -65,6 +65,9 @@ test('runtime USB screen exposes one-click signing without a method selector', (
   expect(source).not.toContain('flowdocker-eoffice-sign://start');
   expect(source).toContain('Thử hoàn tất lại');
   expect(source).toContain("session?.status === 'validation_failed'");
+  expect(source).toContain('website có thể chưa được cấp quyền');
+  expect(source).toContain('Web Origin được phép');
+  expect(source).toContain('setConnectionOrigin(window.location.origin)');
 });
 
 test('the signer chooses a structured appearance at signing time and media remains server-owned', () => {

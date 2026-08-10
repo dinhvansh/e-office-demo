@@ -3,7 +3,11 @@ using System.Text.RegularExpressions;
 using System.IO;
 
 namespace FlowDocker.EOffice.Agent;
-public sealed record SessionManifest(string SessionId, string DocumentName, string SourceSha256, long SourceSizeBytes, DateTimeOffset ExpiresAt, SignatureField Field, JsonElement Appearance);
+public sealed record SignatureMetadata(string? Reason, string? Location);
+public sealed record SessionManifest(string SessionId, string DocumentName, string SourceSha256, long SourceSizeBytes, DateTimeOffset ExpiresAt, SignatureField Field, JsonElement Appearance)
+{
+  public SignatureMetadata Metadata { get; init; } = new(null, null);
+}
 public sealed record SignatureField(int FieldId, int PageNumber, double X, double Y, double Width, double Height, double PageWidth, double PageHeight, int PageRotation, string CoordinateSystem);
 public static class ManifestParser {
   public static SessionManifest Parse(JsonElement data, string expectedSession, int maxPdfBytes) {
@@ -15,7 +19,19 @@ public static class ManifestParser {
     var field = new SignatureField(f.GetProperty("fieldId").GetInt32(), f.GetProperty("pageNumber").GetInt32(), f.GetProperty("x").GetDouble(), f.GetProperty("y").GetDouble(), f.GetProperty("width").GetDouble(), f.GetProperty("height").GetDouble(), f.GetProperty("pageWidth").GetDouble(), f.GetProperty("pageHeight").GetDouble(), f.GetProperty("pageRotation").GetInt32(), f.GetProperty("coordinateSystem").GetString() ?? "");
     if (field.PageNumber < 1 || field.Width <= 0 || field.Height <= 0 || field.PageWidth <= 0 || field.PageHeight <= 0 || field.X < 0 || field.Y < 0 || field.X + field.Width > 1 || field.Y + field.Height > 1 || !new[] { 0, 90, 180, 270 }.Contains(field.PageRotation) || field.CoordinateSystem != "normalized_top_left_v1") throw new InvalidDataException("Field ký trong manifest không hợp lệ.");
     var appearance = data.TryGetProperty("appearance", out var value) ? value.Clone() : default;
-    return new SessionManifest(expectedSession, Text("documentName"), hash, size, data.GetProperty("expiresAt").GetDateTimeOffset(), field, appearance);
+    var metadata = data.TryGetProperty("signatureMetadata", out var metadataValue) && metadataValue.ValueKind == JsonValueKind.Object
+      ? new SignatureMetadata(MetadataText(metadataValue, "reason"), MetadataText(metadataValue, "location"))
+      : new SignatureMetadata(null, null);
+    return new SessionManifest(expectedSession, Text("documentName"), hash, size, data.GetProperty("expiresAt").GetDateTimeOffset(), field, appearance) { Metadata = metadata };
+  }
+
+  private static string? MetadataText(JsonElement metadata, string name) {
+    if (!metadata.TryGetProperty(name, out var value) || value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
+    if (value.ValueKind != JsonValueKind.String) throw new InvalidDataException($"Signature metadata {name} không hợp lệ.");
+    var text = value.GetString()?.Trim();
+    if (string.IsNullOrEmpty(text)) return null;
+    if (text.Length > 200 || text.Any(char.IsControl)) throw new InvalidDataException($"Signature metadata {name} không hợp lệ.");
+    return text;
   }
 }
 public sealed record PdfVisualBox(int Page, float XFromLeft, float YFromTop, float Width, float Height, int PageRotation);

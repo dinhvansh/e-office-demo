@@ -132,7 +132,7 @@
         <TextBlock Grid.Row="3" Text="Web Origin được phép gọi localhost Agent" Margin="0,14,0,6" FontSize="13" FontWeight="SemiBold" Foreground="#334155"/>
         <TextBox Grid.Row="4" x:Name="BrowserOrigin" Style="{StaticResource SettingsTextBox}"/>
 
-        <TextBlock Grid.Row="5"
+        <TextBlock Grid.Row="5" x:Name="OriginHelp"
                    Text="Chỉ nhận HTTPS ở production; HTTP chỉ dành cho localhost development. Không dùng wildcard."
                    Margin="0,10,0,0"
                    TextWrapping="Wrap"

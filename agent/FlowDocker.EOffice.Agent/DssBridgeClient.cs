@@ -13,6 +13,8 @@ public sealed class DssBridgeClient {
     var appearanceType = AppearanceString(manifest, "appearance_type") ?? "TEXT_ONLY";
     var layout = AppearanceString(manifest, "layout") ?? "AUTO";
     var args = new List<string> { "-jar", jar, "sign", "--source", source, "--output", output, "--thumbprint", certificate.Certificate.Thumbprint ?? throw new InvalidOperationException("Certificate fingerprint unavailable."), "--page", box.Page.ToString(CultureInfo.InvariantCulture), "--x", box.XFromLeft.ToString(CultureInfo.InvariantCulture), "--y", box.YFromTop.ToString(CultureInfo.InvariantCulture), "--width", box.Width.ToString(CultureInfo.InvariantCulture), "--height", box.Height.ToString(CultureInfo.InvariantCulture), "--rotation", box.PageRotation.ToString(CultureInfo.InvariantCulture), "--appearance-type", appearanceType, "--layout", layout, "--text64", Convert.ToBase64String(Encoding.UTF8.GetBytes(appearance)) };
+    AddMetadataArgument(args, "--reason64", manifest.Metadata.Reason);
+    AddMetadataArgument(args, "--location64", manifest.Metadata.Location);
     if (manifest.Appearance.ValueKind == System.Text.Json.JsonValueKind.Object && manifest.Appearance.TryGetProperty("signature_image_data", out var image) && image.ValueKind == System.Text.Json.JsonValueKind.String) {
       var raw = image.GetString() ?? ""; var match = System.Text.RegularExpressions.Regex.Match(raw, "^data:image/(png|jpeg);base64,([A-Za-z0-9+/=\\r\\n]+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase); if (!match.Success || raw.Length > 5 * 1024 * 1024) throw new InvalidDataException("Signature image is invalid."); var imagePath = temp.CreatePath(match.Groups[1].Value.Equals("png", StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg"); await File.WriteAllBytesAsync(imagePath, Convert.FromBase64String(match.Groups[2].Value), cancellationToken); args.Add("--image"); args.Add(imagePath);
     }
@@ -24,6 +26,12 @@ public sealed class DssBridgeClient {
     manifest.Appearance.ValueKind == System.Text.Json.JsonValueKind.Object &&
     manifest.Appearance.TryGetProperty(name, out var value) &&
     value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() : null;
+
+  private static void AddMetadataArgument(List<string> args, string name, string? value) {
+    if (string.IsNullOrWhiteSpace(value)) return;
+    args.Add(name);
+    args.Add(Convert.ToBase64String(Encoding.UTF8.GetBytes(value)));
+  }
 
   private static bool AppearanceBoolean(SessionManifest manifest, string name) =>
     manifest.Appearance.ValueKind == System.Text.Json.JsonValueKind.Object &&

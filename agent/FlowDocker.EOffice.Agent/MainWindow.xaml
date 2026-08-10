@@ -152,10 +152,14 @@
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto"/>
           <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <Ellipse Width="7" Height="7" Fill="#2563EB" VerticalAlignment="Center" Margin="0,0,9,0"/>
         <TextBlock x:Name="Status" Grid.Column="1" Foreground="#1E3A8A" FontSize="13"
                    Text="Agent sẵn sàng." TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button x:Name="OriginSettingsButton" Grid.Column="2" Content="Mở cấu hình"
+                Visibility="Collapsed" Click="OriginSettings_Click"
+                Style="{StaticResource SecondaryButton}" Height="32" Margin="12,0,0,0"/>
       </Grid>
     </Border>
 

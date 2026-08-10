@@ -58,6 +58,7 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
   const [session, setSession] = useState<Session | null>(null);
   const [uiState, setUiState] = useState<UsbSigningUiState>('LOADING_SESSION');
   const [agentUnavailable, setAgentUnavailable] = useState(false);
+  const [connectionOrigin, setConnectionOrigin] = useState<string | null>(null);
   const [progressOpen, setProgressOpen] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [drawingOpen, setDrawingOpen] = useState(false);
@@ -205,10 +206,12 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
     flowLock.current = true;
     setProgressOpen(true);
     setAgentUnavailable(false);
+    setConnectionOrigin(null);
     try {
       setUiState('CHECKING_AGENT');
       if (!await ensureAgentReady()) {
         setAgentUnavailable(true);
+        setConnectionOrigin(window.location.origin);
         setUiState('FAILED');
         return;
       }
@@ -401,6 +404,10 @@ export function UsbTokenSigningPanel({ signRequestId, field, signerName, onCompl
 
     {agentUnavailable && <div className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
       <p className="font-medium">Không thể kết nối FlowDocker E-Office Agent</p>
+      {connectionOrigin && <p className="text-sm">
+        Nếu Agent đang mở, website có thể chưa được cấp quyền. Trong Agent chọn <b>Mở cấu hình</b> và đặt Web Origin được phép là{' '}
+        <code className="break-all rounded bg-white px-1.5 py-0.5 font-mono text-xs">{connectionOrigin}</code>, sau đó lưu và thử lại.
+      </p>}
       <div className="grid grid-cols-2 gap-2">
         {downloadUrl ? <Button variant="outline" asChild><a href={downloadUrl}>Tải Agent</a></Button> : <Button variant="outline" disabled title="NEXT_PUBLIC_AGENT_DOWNLOAD_URL chưa được cấu hình">Tải Agent</Button>}
         <Button variant="outline" onClick={() => void begin()} disabled={busy}>Mở Agent</Button>

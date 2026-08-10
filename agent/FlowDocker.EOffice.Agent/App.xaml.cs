@@ -64,7 +64,11 @@ public partial class App : System.Windows.Application
                 else if (result.Status is AgentStartStatus.Accepted or AgentStartStatus.AlreadyRunning)
                     Dispatcher.Invoke(() => _window.Hide());
                 return result;
-            });
+            }, onUntrustedOrigin: origin => Dispatcher.Invoke(() =>
+            {
+                _window.ShowUntrustedOrigin(origin);
+                ShowAgent();
+            }));
         }
         catch
         {

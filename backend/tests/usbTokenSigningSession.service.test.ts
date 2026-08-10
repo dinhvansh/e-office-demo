@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { toUsbTokenSessionDTO } from "../src/modules/signRequests/usbTokenSigningSession.service";
+import { buildUsbSignatureMetadata, toUsbTokenSessionDTO } from "../src/modules/signRequests/usbTokenSigningSession.service";
+
+test("USB Token manifest uses the bounded E-Office business signing reason", () => {
+  const metadata = buildUsbSignatureMetadata();
+  assert.deepEqual(metadata, { reason: "Ký xác nhận tài liệu trên E-Office" });
+  assert.ok(metadata.reason.length <= 200);
+});
 
 test("USB Token session status DTO never exposes storage keys or credential hashes", () => {
   const now = new Date("2026-07-27T10:00:00.000Z");

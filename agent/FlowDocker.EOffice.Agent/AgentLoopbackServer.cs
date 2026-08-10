@@ -38,16 +38,22 @@ public sealed class AgentLoopbackServer : IAsyncDisposable
     private readonly SemaphoreSlim _concurrency = new(4, 4);
     private readonly TrustedOriginPolicy _trustedOrigins;
     private readonly Func<string, Task<AgentStartResult>> _startSigning;
+    private readonly Action<string>? _onUntrustedOrigin;
     private readonly Task _serverLoop;
+    private readonly object _originNoticeSync = new();
+    private string? _lastUntrustedOrigin;
+    private DateTimeOffset _lastUntrustedNoticeAt;
 
     private AgentLoopbackServer(
         HttpListener listener,
         AgentSettings settings,
-        Func<string, Task<AgentStartResult>> startSigning)
+        Func<string, Task<AgentStartResult>> startSigning,
+        Action<string>? onUntrustedOrigin)
     {
         _listener = listener;
         _trustedOrigins = new TrustedOriginPolicy(settings);
         _startSigning = startSigning;
+        _onUntrustedOrigin = onUntrustedOrigin;
         _serverLoop = RunAsync();
     }
 
@@ -55,7 +61,8 @@ public sealed class AgentLoopbackServer : IAsyncDisposable
         AgentSettings settings,
         Func<string, Task<AgentStartResult>> startSigning,
         int port = DefaultPort,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Action<string>? onUntrustedOrigin = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (port is < 1024 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
@@ -65,7 +72,7 @@ public sealed class AgentLoopbackServer : IAsyncDisposable
         };
         listener.Prefixes.Add($"http://127.0.0.1:{port}/");
         listener.Start();
-        return Task.FromResult(new AgentLoopbackServer(listener, settings, startSigning));
+        return Task.FromResult(new AgentLoopbackServer(listener, settings, startSigning, onUntrustedOrigin));
     }
 
     public void UpdateSettings(AgentSettings settings) => _trustedOrigins.Update(settings);
@@ -119,6 +126,12 @@ public sealed class AgentLoopbackServer : IAsyncDisposable
         var origin = request.Headers["Origin"] ?? "";
         if (!_trustedOrigins.Contains(origin))
         {
+            var safeOrigin = SafeOriginForDisplay(origin);
+            if (ShouldNotifyUntrustedOrigin(safeOrigin))
+            {
+                AgentDiagnostics.WriteUntrustedOrigin(safeOrigin);
+                _onUntrustedOrigin?.Invoke(safeOrigin);
+            }
             response.StatusCode = (int)HttpStatusCode.Forbidden;
             await WriteJson(response, new { status = "failed", error_code = "UNTRUSTED_ORIGIN" });
             return;
@@ -151,6 +164,30 @@ public sealed class AgentLoopbackServer : IAsyncDisposable
 
         response.StatusCode = (int)HttpStatusCode.NotFound;
         await WriteJson(response, new { status = "failed", error_code = "NOT_FOUND" });
+    }
+
+    internal static string SafeOriginForDisplay(string? value)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp) ||
+            string.IsNullOrWhiteSpace(uri.Host))
+            return "Origin không hợp lệ";
+        var origin = uri.GetLeftPart(UriPartial.Authority);
+        return origin[..Math.Min(origin.Length, 200)];
+    }
+
+    private bool ShouldNotifyUntrustedOrigin(string origin)
+    {
+        lock (_originNoticeSync)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (string.Equals(_lastUntrustedOrigin, origin, StringComparison.OrdinalIgnoreCase) &&
+                now - _lastUntrustedNoticeAt < TimeSpan.FromSeconds(10))
+                return false;
+            _lastUntrustedOrigin = origin;
+            _lastUntrustedNoticeAt = now;
+            return true;
+        }
     }
 
     private async Task StartSigning(HttpListenerContext context)

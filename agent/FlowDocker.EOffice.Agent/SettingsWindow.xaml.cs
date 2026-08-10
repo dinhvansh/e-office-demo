@@ -4,7 +4,7 @@ namespace FlowDocker.EOffice.Agent;
 
 public partial class SettingsWindow : Window
 {
-    public SettingsWindow()
+    public SettingsWindow(string? suggestedBrowserOrigin = null)
     {
         InitializeComponent();
         try
@@ -15,6 +15,13 @@ public partial class SettingsWindow : Window
             Startup.IsChecked = settings.StartWithWindows;
         }
         catch { ApiOrigin.Text = "https://"; BrowserOrigin.Text = "https://"; }
+        if (AgentSettings.TryNormalize(suggestedBrowserOrigin, out var suggestedOrigin))
+        {
+            BrowserOrigin.Text = suggestedOrigin.ToString().TrimEnd('/');
+            OriginHelp.Text = "Origin vừa bị từ chối đã được điền sẵn. Hãy kiểm tra rồi lưu để cấp quyền kết nối.";
+            OriginHelp.Foreground = new System.Windows.Media.SolidColorBrush(
+                (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#B45309"));
+        }
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;

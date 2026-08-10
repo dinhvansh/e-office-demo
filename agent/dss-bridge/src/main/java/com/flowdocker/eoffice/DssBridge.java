@@ -19,6 +19,8 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
+import javax.naming.ldap.LdapName;
+import javax.naming.ldap.Rdn;
 import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
@@ -49,6 +51,11 @@ public final class DssBridge {
     try (MSCAPISignatureToken token = new MSCAPISignatureToken()) {
       DSSPrivateKeyEntry key = token.getKeys().stream().filter(k -> fingerprint(k.getCertificate().getCertificate()).equals(requested)).findFirst().orElseThrow(() -> new IllegalStateException("selected certificate/private key is unavailable"));
       PAdESSignatureParameters parameters = new PAdESSignatureParameters(); parameters.setSignatureLevel(SignatureLevel.PAdES_BASELINE_B); parameters.setDigestAlgorithm(DigestAlgorithm.SHA256); parameters.setSigningCertificate(key.getCertificate()); parameters.setCertificateChain(key.getCertificateChain()); parameters.setSignerName(key.getCertificate().getSubject().getPrettyPrintRFC2253());
+      String reason = optionalBase64(a, "reason64", 200);
+      String location = optionalBase64(a, "location64", 200);
+      if (location.isBlank()) location = locationFromDistinguishedName(key.getCertificate().getCertificate().getSubjectX500Principal().getName());
+      if (!reason.isBlank()) parameters.setReason(reason);
+      if (!location.isBlank()) parameters.setLocation(location);
       SignatureFieldParameters field = new SignatureFieldParameters(); field.setPage(page); field.setOriginX(x); field.setOriginY(y); field.setWidth(width); field.setHeight(height); field.setRotation(VisualSignatureRotation.AUTOMATIC);
       if (!"INVISIBLE".equals(appearanceType)) {
         SignatureImageParameters image = new SignatureImageParameters();
@@ -167,6 +174,31 @@ public final class DssBridge {
 
   private static String ellipsize(String value, FontMetrics metrics, int width) {
     if (metrics.stringWidth(value) <= width) return value; String suffix = "…"; int end = value.length(); while (end > 0 && metrics.stringWidth(value.substring(0, end) + suffix) > width) end--; return value.substring(0, end) + suffix;
+  }
+
+  static String optionalBase64(Map<String,String> args, String key, int maxLength) {
+    String encoded = args.get(key);
+    if (encoded == null || encoded.isBlank()) return "";
+    String value;
+    try { value = new String(Base64.getDecoder().decode(encoded), java.nio.charset.StandardCharsets.UTF_8).trim(); }
+    catch (IllegalArgumentException error) { throw new IllegalArgumentException("invalid " + key); }
+    if (value.length() > maxLength || value.chars().anyMatch(Character::isISOControl)) throw new IllegalArgumentException("invalid " + key);
+    return value;
+  }
+
+  static String locationFromDistinguishedName(String distinguishedName) {
+    if (distinguishedName == null || distinguishedName.isBlank()) return "";
+    String locality = "", country = "";
+    try {
+      for (Rdn rdn : new LdapName(distinguishedName).getRdns()) {
+        String type = rdn.getType();
+        if ("L".equalsIgnoreCase(type) || "LOCALITYNAME".equalsIgnoreCase(type)) locality = String.valueOf(rdn.getValue()).trim();
+        if ("C".equalsIgnoreCase(type) || "COUNTRYNAME".equalsIgnoreCase(type)) country = String.valueOf(rdn.getValue()).trim();
+      }
+    } catch (Exception ignored) { return ""; }
+    if (locality.isBlank()) return country;
+    if (country.isBlank()) return locality;
+    return locality + ", " + country;
   }
   private static byte[] png(BufferedImage image) throws IOException { ByteArrayOutputStream out = new ByteArrayOutputStream(); ImageIO.write(image, "png", out); return out.toByteArray(); }
 

@@ -40,17 +40,34 @@ public class AgentLoopbackServerTests
     public async Task RejectsUntrustedOriginAndExpandedRequest()
     {
         var port = FreePort();
+        var rejectedOrigins = new List<string>();
         await using var server = await AgentLoopbackServer.StartAsync(
             Settings(),
             _ => Task.FromResult(new AgentStartResult(AgentStartStatus.Accepted)),
-            port);
+            port,
+            onUntrustedOrigin: origin => rejectedOrigins.Add(origin));
         using var untrusted = Client(port, "https://attacker.example");
         using var forbidden = await untrusted.GetAsync("health");
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var repeated = await untrusted.GetAsync("health");
+        Assert.Equal(HttpStatusCode.Forbidden, repeated.StatusCode);
+        Assert.Equal(["https://attacker.example"], rejectedOrigins);
 
         using var trusted = Client(port, TrustedOrigin);
         using var expanded = await trusted.PostAsJsonAsync("signing-sessions/start", new { sessionId = Session, jwt = "secret" });
         Assert.Equal(HttpStatusCode.BadRequest, expanded.StatusCode);
+    }
+
+    [Fact]
+    public void UntrustedOriginWarningOpensSettingsWithoutAutomaticallyGrantingAccess()
+    {
+        var app = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "FlowDocker.EOffice.Agent", "App.xaml.cs"));
+        var window = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "FlowDocker.EOffice.Agent", "MainWindow.xaml.cs"));
+        var settings = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "FlowDocker.EOffice.Agent", "SettingsWindow.xaml.cs"));
+        Assert.Contains("ShowUntrustedOrigin(origin)", app);
+        Assert.Contains("new SettingsWindow(_blockedOrigin)", window);
+        Assert.Contains("Origin vừa bị từ chối đã được điền sẵn", settings);
+        Assert.DoesNotContain("AgentSettings.Save(apiOrigin, suggestedOrigin", settings);
     }
 
     [Fact]

@@ -74,11 +74,12 @@ export class UsbTokenAgentController {
   manifest = async (req: Request, res: Response) => {
     const session = await this.session(req); const manifest = session.appearance_manifest as Record<string, unknown>;
     const field = manifest.field as Record<string, unknown>; const appearance = manifest.appearance as Record<string, unknown>;
+    const signatureMetadata = manifest.signature_metadata as Record<string, unknown> | undefined;
     res.set("Cache-Control", "no-store").json({ success: true, data: {
       sessionId: session.id, documentId: session.document_id, documentName: session.document.original_file_name || session.document.title || "document.pdf",
       sourceSha256: session.source_sha256, sourceSizeBytes: session.source_size_bytes, expiresAt: session.expires_at,
       field: { fieldId: field.id, pageNumber: field.page_number, x: field.x_pct, y: field.y_pct, width: field.width_pct, height: field.height_pct, pageWidth: field.page_width_pt, pageHeight: field.page_height_pt, pageRotation: field.page_rotation, coordinateSystem: manifest.coordinate_system },
-      appearance, expectedSigner: { name: session.signer.name || null, role: session.signer.role || null }, protocolVersion: "1",
+      appearance, signatureMetadata: signatureMetadata || {}, expectedSigner: { name: session.signer.name || null, role: session.signer.role || null }, protocolVersion: "1",
     } });
   };
 

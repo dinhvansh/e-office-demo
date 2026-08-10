@@ -32,6 +32,12 @@ public static class AgentDiagnostics
 
     public static void WriteError(string code) => Write($"error code={SafeStage(code)}");
 
+    public static void WriteUntrustedOrigin(string origin)
+    {
+        var safe = new string(origin.Where(character => char.IsAsciiLetterOrDigit(character) || character is ':' or '/' or '.' or '-').ToArray());
+        Write($"error code=UNTRUSTED_ORIGIN origin={safe[..Math.Min(safe.Length, 200)]}");
+    }
+
     public static void WriteFailureDetail(string detail)
     {
         var safe = new string(detail.Where(character => char.IsLetterOrDigit(character) || character is ' ' or '_' or '-' or '.' or ':' or ',' or '(' or ')').ToArray());

@@ -13,6 +13,7 @@ import { parseSignatureAppearance, resolveActualAppearanceType, type SignatureAp
 
 const ACTIVE_STATUSES = ["issued", "activated", "uploading"];
 const SESSION_TTL_MS = 10 * 60 * 1000;
+const DEFAULT_USB_SIGNATURE_REASON = "Ký xác nhận tài liệu trên E-Office";
 
 type CanonicalValue = null | boolean | number | string | CanonicalValue[] | { [key: string]: CanonicalValue };
 
@@ -24,6 +25,10 @@ function canonicalize(value: CanonicalValue): string {
 
 function sha256(value: string | Uint8Array): string {
   return crypto.createHash("sha256").update(value).digest("hex");
+}
+
+export function buildUsbSignatureMetadata() {
+  return { reason: DEFAULT_USB_SIGNATURE_REASON };
 }
 
 export class UsbTokenSigningSessionService {
@@ -204,6 +209,7 @@ export class UsbTokenSigningSessionService {
         y_pct: normalized.yPct,
       },
       sign_request_id: input.signRequestId,
+      signature_metadata: buildUsbSignatureMetadata(),
       signer_id: signer.id,
       source_sha256: sha256(sourceBytes),
       tenant_id: input.tenantId,
