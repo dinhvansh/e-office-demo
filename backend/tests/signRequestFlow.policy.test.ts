@@ -7,7 +7,7 @@ test("characterizes editable and sendable sign request statuses", () => {
   assert.equal(isEditableSignRequestStatus("rejected"), true);
   assert.equal(isEditableSignRequestStatus("pending"), false);
   assert.equal(canSendSignRequestStatus("completed"), false);
-  assert.equal(canSendSignRequestStatus("cancelled"), false);
+  assert.equal(canSendSignRequestStatus("cancelled"), true);
   assert.equal(canSendSignRequestStatus("pending"), true);
 });
 

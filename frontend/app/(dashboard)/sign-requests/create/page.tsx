@@ -589,8 +589,9 @@ export default function CreateSignRequestPage() {
     onError: (error: any) => {
       setSubmissionLocked(false);
       submittingRef.current = false;
-      setSubmitError('Không thể gửi yêu cầu. Bản nháp vẫn được giữ nguyên để bạn kiểm tra và thử lại.');
-      toast.error(error.message || 'Không thể gửi yêu cầu');
+      const reason = error?.message || 'Hệ thống chưa chấp nhận cấu hình hiện tại';
+      setSubmitError(`Không thể gửi yêu cầu: ${reason}. Bản nháp vẫn được giữ nguyên để bạn kiểm tra và thử lại.`);
+      toast.error(reason);
     },
   });
 
@@ -668,8 +669,8 @@ export default function CreateSignRequestPage() {
           else void persistDraftAndContinue();
         }}
       >
-        <InlineActionFeedback error={submitError} success={submitSuccess} />
-        {submitError && <AsyncErrorState message="Không thể lưu cấu hình. Dữ liệu đã nhập vẫn được giữ nguyên." onRetry={retryCreate} />}
+        <InlineActionFeedback success={submitSuccess} />
+        {submitError && <AsyncErrorState message={submitError} onRetry={retryCreate} />}
         <nav aria-label="Các bước tạo trình ký" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {steps.map((label, index) => { const step = index + 1; const canNavigate = isEditMode || step <= currentStep; return <button key={label} type="button" onClick={() => { if (canNavigate) setCurrentStep(step); }} disabled={!canNavigate} className={`rounded-lg border p-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring ${step === currentStep ? 'border-blue-600 bg-blue-50 font-semibold' : canNavigate ? 'border-emerald-300 bg-emerald-50' : 'text-muted-foreground'}`}><span className="mr-2">{step < currentStep ? '✓' : step}.</span>{label}</button>; })}
         </nav>
