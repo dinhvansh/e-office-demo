@@ -857,6 +857,7 @@ class SignRequestsService {
     const signers = await signersRepository.findBySignRequest(signRequestId);
     for (const signer of signers) {
       await signersRepository.update(signer.id, {
+        workflow_task: { disconnect: true },
         status: "draft",
         signed_at: null,
         signature_data: null,
@@ -1474,14 +1475,44 @@ class SignRequestsService {
     }
 
     await prisma.$transaction(async (tx) => {
-      await tx.workflow_steps.deleteMany({
+      const historicalRunCount = await tx.workflow_instances.count({
         where: { workflow_id: workflow.id },
       });
+      let targetWorkflowId = workflow.id;
+
+      if (historicalRunCount > 0) {
+        const snapshotCount = await tx.workflows.count({
+          where: { tenant_id: tenantId, created_for_doc: documentId },
+        });
+        const replacement = await tx.workflows.create({
+          data: {
+            tenant_id: tenantId,
+            name: `Quy trình tài liệu #${documentId} - bản ${snapshotCount + 1}`,
+            description: workflow.description,
+            document_type_id: workflow.document_type_id,
+            is_template: false,
+            created_for_doc: documentId,
+            based_on_template: workflow.based_on_template,
+            is_active: true,
+            approval_mode: workflow.approval_mode,
+            created_by: workflow.created_by,
+          },
+        });
+        await tx.workflows.update({
+          where: { id: workflow.id },
+          data: { is_active: false },
+        });
+        targetWorkflowId = replacement.id;
+      } else {
+        await tx.workflow_steps.deleteMany({
+          where: { workflow_id: workflow.id },
+        });
+      }
 
       for (const step of normalizedSteps) {
         const createdStep = await tx.workflow_steps.create({
           data: {
-            workflow_id: workflow.id,
+            workflow_id: targetWorkflowId,
             step_order: step.order,
             step_name: step.step_name,
             step_type: step.step_type,
@@ -1760,6 +1791,18 @@ class SignRequestsService {
       await prisma.sign_request_fields.deleteMany({ where: { assigned_signer_id: { in: staleManualDuplicateIds } } });
       await prisma.signers.deleteMany({ where: { id: { in: staleManualDuplicateIds } } });
     }
+
+    // A signer row is the editable projection reused by the next run. Runtime
+    // tasks and participants remain immutable history, so only detach the
+    // projection after the replacement draft has been saved successfully.
+    await prisma.signers.updateMany({
+      where: {
+        sign_request_id: signRequestId,
+        workflow_task_id: { not: null },
+        sign_request: { tenant_id: tenantId },
+      },
+      data: { workflow_task_id: null },
+    });
 
     return this.getSignRequest(signRequestId, tenantId);
   }

@@ -22,6 +22,10 @@ test("resubmit preserves run 1 approval/runtime history and creates a numbered r
   assert.doesNotMatch(prepareResubmission, /document_approvals\.deleteMany/);
   assert.doesNotMatch(prepareResubmission, /workflow_instances\.deleteMany/);
   assert.match(prepareResubmission, /workflow_instances\.updateMany/);
+  assert.match(prepareResubmission, /workflow_task:\s*\{\s*disconnect:\s*true\s*\}/);
+  assert.match(resubmission, /historicalRunCount\s*>\s*0/);
+  assert.match(resubmission, /data:\s*\{\s*is_active:\s*false\s*\}/);
+  assert.match(resubmission, /data:\s*\{\s*workflow_task_id:\s*null\s*\}/);
   assert.match(workflowRuntime, /const runNumber = \(previous\?\.run_number \?\? 0\) \+ 1/);
   assert.match(workflowRuntime, /workflow_instance_id: instance\.id/);
   assert.match(schema, /workflow_instance_id\s+Int/);
