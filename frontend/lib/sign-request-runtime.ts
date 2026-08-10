@@ -48,6 +48,7 @@ export type RuntimeExecutionView = RuntimeExecutionSummary & {
       task_status: string | null;
       due_at: string | null;
       acted_at: string | null;
+      comment?: string | null;
       signing_method: WorkflowRuntimeStepType | null;
     }>;
   }>;

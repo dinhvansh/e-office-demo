@@ -129,10 +129,10 @@ export default function DocumentsPage() {
   });
 
   const { data: creatableDocumentTypesData } = useQuery({
-    queryKey: ["document-types", "create-purpose"],
+    queryKey: ["document-types", "document-upload-purpose"],
     enabled: canCreateDocuments,
     queryFn: async () => {
-      return fetchJson<DocumentType[]>("/document-types?purpose=create").catch(() => []);
+      return fetchJson<DocumentType[]>("/document-types?purpose=document_upload").catch(() => []);
     },
   });
 

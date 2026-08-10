@@ -514,7 +514,7 @@ export default function DocumentFlowPage() {
   const flowHeaderActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-9 px-3 text-sm"><ArrowLeft className="mr-2 h-4 w-4" />Quay lại</Button>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label="Thêm thao tác"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DocumentDownloadMenu documentId={Number(documentId)} documentNumber={document.document_number} originalFileName={document.original_file_name} status={document.status} signedFilePath={document.signed_file_path} archived={isArchived} itemsOnly />

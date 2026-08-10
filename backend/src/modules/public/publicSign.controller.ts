@@ -12,6 +12,8 @@ import { createSigningSession, getSigningSessionErrorCode, isSigningSessionValid
 import { publicSigningCommandService } from "./publicSigningCommand.service";
 import { buildPreOtpSigningMetadata, buildVerifiedSigningMetadata } from "./publicSigning.response";
 import { assertPublicSigningActionable } from "./publicSigningLifecycle.policy";
+import { getPublicSigningCompletionView } from "./publicSigningCompletion.view";
+import { getClientIp } from "../../core/http/clientIp";
 
 const OTP_MAX_VERIFY_ATTEMPTS = 5;
 
@@ -73,6 +75,9 @@ export class PublicSignController {
                 id: true,
                 title: true,
                 original_file_name: true,
+                document_number: true,
+                status: true,
+                signed_file_path: true,
               },
             },
           },
@@ -85,12 +90,20 @@ export class PublicSignController {
     }
 
     if (signer.status === "signed" || signer.status === "completed") {
+      const completion = await getPublicSigningCompletionView({
+        workflowTaskId: signer.workflow_task_id,
+        tenantId: signer.sign_request.tenant_id,
+        signRequestStatus: signer.sign_request.status,
+        documentStatus: signer.sign_request.document.status,
+        signedFilePath: signer.sign_request.document.signed_file_path,
+      });
       res.json(
         ok({
           already_signed: true,
           signed_at: signer.signed_at,
           message: "You have already signed this document",
           ...buildVerifiedSigningMetadata({ signer, signRequest: signer.sign_request }),
+          completion,
         }),
       );
       return;
@@ -246,6 +259,16 @@ export class PublicSignController {
     }
 
     const document = signer.sign_request.document;
+    const completion = await getPublicSigningCompletionView({
+      workflowTaskId: signer.workflow_task_id,
+      tenantId: signer.sign_request.tenant_id,
+      signRequestStatus: signer.sign_request.status,
+      documentStatus: document.status,
+      signedFilePath: document.signed_file_path,
+    });
+    if (!completion.workflow_complete) {
+      throw ApiError.conflict("Workflow is still waiting for the next step", "WORKFLOW_NOT_COMPLETED");
+    }
     if (!document.signed_file_path) {
       throw ApiError.conflict("Signed PDF is still being generated", "SIGNED_ARTIFACT_NOT_READY");
     }
@@ -276,7 +299,7 @@ export class PublicSignController {
       signatureData: body.signature_data,
       signatureType: body.signature_type,
       fieldValues: body.field_values as FieldValueInput[],
-      ipAddress: req.ip || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers["user-agent"],
     });
 
@@ -295,7 +318,7 @@ export class PublicSignController {
       invitationToken: token,
       signingSession,
       reason: body.reason,
-      ipAddress: req.ip || req.socket.remoteAddress,
+      ipAddress: getClientIp(req),
       userAgent: req.headers["user-agent"],
     });
     res.json(ok(result));

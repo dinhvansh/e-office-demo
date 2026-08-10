@@ -9,10 +9,19 @@ export const documentTypesService = {
   async getDocumentTypes(tenantId: number, filters?: { category?: string; is_active?: boolean }, userId?: number, purpose?: string) {
     const allDocumentTypes = await documentTypesRepository.findByTenant(tenantId, filters);
     const documentTypes = purpose === 'sign_request'
-      ? allDocumentTypes.filter((documentType) => documentType.is_active)
+      ? allDocumentTypes.filter((documentType) =>
+          documentType.is_active
+          && documentType.default_workflow?.is_active
+          && documentType.default_workflow.steps.length > 0
+        )
+      : purpose === 'document_upload'
+        ? allDocumentTypes.filter((documentType) =>
+            documentType.is_active
+            && !(documentType.default_workflow?.is_active && documentType.default_workflow.steps.length > 0)
+          )
       : allDocumentTypes;
 
-    if (!['create', 'sign_request'].includes(purpose || '') || !userId) {
+    if (!['create', 'sign_request', 'document_upload'].includes(purpose || '') || !userId) {
       return documentTypes;
     }
 
@@ -88,19 +97,19 @@ export const documentTypesService = {
       name: data.name,
       description: data.description,
       category: data.category,
-      require_numbering: data.require_numbering,
+      require_numbering: true,
       default_workflow_id: data.default_workflow_id,
       allow_workflow_override: data.allow_workflow_override,
       tenant_id: tenantId,
     });
 
     // Create numbering rule if required
-    if (data.require_numbering && data.numbering_pattern) {
+    {
       await prisma.numbering_rules.create({
         data: {
           tenant_id: tenantId,
           document_type_id: documentType.id,
-          pattern: data.numbering_pattern,
+          pattern: data.numbering_pattern?.trim() || '{TYPE}-{DAY}{MONTH}{YEAR}',
           reset_yearly: true,
           last_number: 0,
         },
@@ -133,14 +142,14 @@ export const documentTypesService = {
       name: data.name,
       description: data.description,
       category: data.category,
-      require_numbering: data.require_numbering,
+      require_numbering: true,
       default_workflow_id: data.default_workflow_id,
       allow_workflow_override: data.allow_workflow_override,
       is_active: data.is_active,
     });
 
     // Update or create numbering rule
-    if (data.require_numbering && data.numbering_pattern) {
+    {
       await prisma.numbering_rules.upsert({
         where: {
           tenant_id_document_type_id: {
@@ -148,13 +157,13 @@ export const documentTypesService = {
             document_type_id: id,
           },
         },
-        update: {
-          pattern: data.numbering_pattern,
-        },
+        update: data.numbering_pattern?.trim()
+          ? { pattern: data.numbering_pattern.trim() }
+          : {},
         create: {
           tenant_id: tenantId,
           document_type_id: id,
-          pattern: data.numbering_pattern,
+          pattern: data.numbering_pattern?.trim() || '{TYPE}-{DAY}{MONTH}{YEAR}',
           reset_yearly: true,
           last_number: 0,
         },

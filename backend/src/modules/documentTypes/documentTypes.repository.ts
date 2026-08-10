@@ -19,6 +19,15 @@ export const documentTypesRepository = {
       where,
       include: {
         numbering_rules: true,
+        default_workflow: {
+          select: {
+            id: true,
+            is_active: true,
+            steps: {
+              select: { step_type: true },
+            },
+          },
+        },
         _count: {
           select: { documents: true },
         },
@@ -32,6 +41,15 @@ export const documentTypesRepository = {
       where: { id, tenant_id: tenantId },
       include: {
         numbering_rules: true,
+        default_workflow: {
+          select: {
+            id: true,
+            is_active: true,
+            steps: {
+              select: { step_type: true },
+            },
+          },
+        },
         _count: {
           select: { documents: true },
         },

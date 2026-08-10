@@ -88,6 +88,16 @@ signRequestsRouter.post(
   asyncHandler(controller.retryArtifact)
 );
 signRequestsRouter.post(
+  "/:id/signers/:signerId/sign-link",
+  requirePermission("sign_requests", "update"),
+  asyncHandler(controller.getExternalSignerLink)
+);
+signRequestsRouter.post(
+  "/:id/signers/:signerId/resend-invite",
+  requirePermission("sign_requests", "update"),
+  asyncHandler(controller.resendExternalSignerInvitation)
+);
+signRequestsRouter.post(
   "/:id/usb-token-sessions",
   requirePermission("sign_requests", "read"),
   asyncHandler(controller.createUsbTokenSession)

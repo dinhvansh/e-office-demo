@@ -43,7 +43,6 @@ export const organization = {
   "organization.unsaved": "Có thay đổi chưa lưu",
   "organization.activeMembers": "{count} nhân sự",
   "organization.supportHint": "Có thể chọn nhiều người",
-  "organization.oldScreensHint": "Màn hình mới đang chạy thử song song; các màn quản lý cũ vẫn hoạt động.",
   "organization.legacyManagerWarning": "Có {count} quan hệ quản lý trực tiếp cũ đang trỏ sang phòng khác. Hệ thống đã chuyển về “Chưa chỉ định”; hãy chọn lại quản lý phù hợp và lưu thay đổi.",
   "organization.createPerson": "Tạo nhân sự mới",
   "organization.fullName": "Họ và tên",

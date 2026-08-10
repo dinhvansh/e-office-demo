@@ -18,6 +18,8 @@ const originalFindUnique = prisma.signers.findUnique;
 const originalStorageGet = storageService.get;
 const originalSendOtp = signersService.sendOtp;
 const originalUpdateMany = prisma.signers.updateMany;
+const originalTaskFindFirst = prisma.workflow_tasks.findFirst;
+const originalTaskFindMany = prisma.workflow_tasks.findMany;
 
 const replaceFindUnique = (value: unknown) => {
   (prisma.signers as unknown as { findUnique: unknown }).findUnique = value;
@@ -32,6 +34,8 @@ afterEach(() => {
   replaceStorageGet(originalStorageGet);
   (signersService as unknown as { sendOtp: unknown }).sendOtp = originalSendOtp;
   (prisma.signers as unknown as { updateMany: unknown }).updateMany = originalUpdateMany;
+  (prisma.workflow_tasks as unknown as { findFirst: unknown }).findFirst = originalTaskFindFirst;
+  (prisma.workflow_tasks as unknown as { findMany: unknown }).findMany = originalTaskFindMany;
 });
 
 const signer = {
@@ -137,6 +141,37 @@ test("public signed download streams the stored Final PDF bytes unchanged", asyn
     crypto.createHash("sha256").update(canonicalBytes).digest("hex"));
 });
 
+test("public signed download remains blocked while Runtime V2 has an active next task", async () => {
+  let storageReads = 0;
+  replaceFindUnique(async () => ({
+    ...signer,
+    workflow_task_id: 99,
+    sign_request: {
+      ...signer.sign_request,
+      document: {
+        ...signer.sign_request.document,
+        status: "pending_approval",
+        signed_file_path: "storage/1/stale.pdf",
+      },
+    },
+  }));
+  (prisma.workflow_tasks as unknown as { findFirst: unknown }).findFirst = async () => ({
+    workflow_instance_id: 3,
+    workflow_instance: { runtime_status: "ACTIVE" },
+  });
+  (prisma.workflow_tasks as unknown as { findMany: unknown }).findMany = async () => [{
+    workflow_instance_step: { step_order: 3, name: "Final approval", step_type: "APPROVAL" },
+    participant: { role_label: null, external_name: null, user: { full_name: "Manager", email: "manager@example.test" } },
+  }];
+  replaceStorageGet(async () => { storageReads += 1; return Readable.from(Buffer.from("stale")); });
+
+  await assert.rejects(
+    new PublicSignController().downloadSignedPdf(controllerRequest(), response() as unknown as Response),
+    (error: unknown) => error instanceof ApiError && error.code === "WORKFLOW_NOT_COMPLETED",
+  );
+  assert.equal(storageReads, 0);
+});
+
 test("an expired signing session cannot fetch the original PDF", async () => {
   let storageReads = 0;
   replaceFindUnique(async () => signer);
@@ -199,7 +234,14 @@ test("a completed signer sees the completion page after refresh without another 
         id: signer.sign_request.document.id,
         title: undefined,
         original_file_name: signer.sign_request.document.original_file_name,
+        document_number: undefined,
         created_at: undefined,
+      },
+      completion: {
+        workflow_complete: false,
+        artifact_ready: false,
+        artifact_status: "waiting_workflow",
+        next_step: null,
       },
     },
   });

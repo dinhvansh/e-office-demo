@@ -43,17 +43,33 @@ async function expectDomainCode(operation: Promise<unknown>, code: string) {
   await assert.rejects(operation, (error: unknown) => error instanceof ApiError && error.code === code);
 }
 
-test("sign-request document-type lookup returns every active type", async () => {
+test("sign-request document-type lookup only returns active types with an assigned active workflow", async () => {
   replace(documentTypesRepository, "findByTenant", async () => [
-    { id: 1, is_active: true },
-    { id: 2, is_active: true },
-    { id: 3, is_active: false },
+    { id: 1, is_active: true, default_workflow: { is_active: true, steps: [{ step_type: "APPROVAL" }] } },
+    { id: 2, is_active: true, default_workflow: null },
+    { id: 3, is_active: false, default_workflow: { is_active: true, steps: [{ step_type: "USB_TOKEN_SIGN" }] } },
+    { id: 4, is_active: true, default_workflow: { is_active: false, steps: [{ step_type: "APPROVAL" }] } },
+    { id: 5, is_active: true, default_workflow: { is_active: true, steps: [] } },
   ]);
   replace(prisma.users, "findUnique", async () => ({ id: 9, tenant_id: 7, user_roles: [] }));
   replace(prisma.tenant_settings, "findMany", async () => []);
 
   const result = await documentTypesService.getDocumentTypes(7, undefined, 9, "sign_request");
-  assert.deepEqual(result.map((item) => item.id), [1, 2]);
+  assert.deepEqual(result.map((item) => item.id), [1]);
+});
+
+test("document upload lookup excludes types assigned to an active workflow", async () => {
+  replace(documentTypesRepository, "findByTenant", async () => [
+    { id: 1, is_active: true, default_workflow: { is_active: true, steps: [{ step_type: "APPROVAL" }] } },
+    { id: 2, is_active: true, default_workflow: null },
+    { id: 3, is_active: true, default_workflow: { is_active: false, steps: [{ step_type: "APPROVAL" }] } },
+    { id: 4, is_active: false, default_workflow: null },
+  ]);
+  replace(prisma.users, "findUnique", async () => ({ id: 9, tenant_id: 7, user_roles: [] }));
+  replace(prisma.tenant_settings, "findMany", async () => []);
+
+  const result = await documentTypesService.getDocumentTypes(7, undefined, 9, "document_upload");
+  assert.deepEqual(result.map((item) => item.id), [2, 3]);
 });
 
 function installDraftTransaction(signerCount: number) {

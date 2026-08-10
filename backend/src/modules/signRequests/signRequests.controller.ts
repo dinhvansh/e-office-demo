@@ -8,6 +8,7 @@ import { toUsbTokenSessionDTO, usbTokenSigningSessionService } from "./usbTokenS
 import { usbTokenSigningFinalizeService } from "./usbTokenSigningFinalize.service";
 import { signatureAppearanceSchema } from "./signatureAppearance";
 import { WorkflowStepType } from "@prisma/client";
+import { getClientIp } from "../../core/http/clientIp";
 
 const signerSchema = z.object({
   email: z.string().email(),
@@ -29,7 +30,38 @@ const idSchema = z.coerce.number().int().positive();
 const rejectInternalSchema = z.object({
   comment: z.string().trim().min(1, "Comment is required"),
 });
-const draftConfigSchema = z.object({
+const draftWorkflowAssignmentSchema = z.union([
+  z.object({
+    assignment_type: z.literal('USER'),
+    user_id: z.number().int().positive(),
+  }),
+  z.object({
+    assignment_type: z.literal('EXTERNAL_PLACEHOLDER'),
+    role_label: z.string().trim().min(1).optional().nullable(),
+    quantity: z.number().int().positive().optional().nullable(),
+  }),
+]);
+
+const draftWorkflowStepSchema = z.object({
+  step_name: z.string().min(1),
+  step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']),
+  assignments: z.array(draftWorkflowAssignmentSchema).min(1),
+  due_in_days: z.number().int().min(1).max(365).optional(),
+  order: z.number().int().min(1).optional(),
+}).superRefine((step, context) => {
+  const expectedAssignmentType = step.step_type === 'EXTERNAL_SIGN' ? 'EXTERNAL_PLACEHOLDER' : 'USER';
+  step.assignments.forEach((assignment, index) => {
+    if (assignment.assignment_type !== expectedAssignmentType) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['assignments', index, 'assignment_type'],
+        message: `${step.step_type} requires ${expectedAssignmentType} assignments`,
+      });
+    }
+  });
+});
+
+export const draftConfigSchema = z.object({
   message: z.string().trim().max(4000).optional(),
   signers: z.array(
     z.object({
@@ -46,18 +78,7 @@ const draftConfigSchema = z.object({
     role: z.literal('signer').optional(),
   })).optional(),
   workflow_steps: z
-    .array(
-      z.object({
-        step_name: z.string().min(1),
-        step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']),
-        assignments: z.array(z.object({
-          assignment_type: z.literal('USER'),
-          user_id: z.number().int().positive(),
-        })).min(1),
-        due_in_days: z.number().int().min(1).max(365).optional(),
-        order: z.number().int().min(1).optional(),
-      })
-    )
+    .array(draftWorkflowStepSchema)
     .nullable()
     .optional(),
 });
@@ -125,7 +146,25 @@ export class SignRequestsController {
   getById = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params.id);
     const signRequest = await signRequestsService.getSignRequest(id, req.auth!.tenantId, req.auth!.userId);
-    res.json(ok({ sign_request: signRequest }));
+    res.json(ok({
+      sign_request: {
+        ...signRequest,
+        signers: signRequest.signers.map((signer) => ({
+          id: signer.id,
+          sign_request_id: signer.sign_request_id,
+          user_id: signer.user_id,
+          email: signer.email,
+          name: signer.name,
+          role: signer.role,
+          signing_order: signer.signing_order,
+          is_internal: signer.is_internal,
+          status: signer.status,
+          signed_at: signer.signed_at,
+          signing_method: signer.signing_method,
+          workflow_task_id: signer.workflow_task_id,
+        })),
+      },
+    }));
   };
 
   listComments = async (req: Request, res: Response): Promise<void> => {
@@ -382,6 +421,20 @@ export class SignRequestsController {
     res.json(ok(result));
   };
 
+  getExternalSignerLink = async (req: Request, res: Response): Promise<void> => {
+    const id = idSchema.parse(req.params.id);
+    const signerId = idSchema.parse(req.params.signerId);
+    const result = await signRequestsService.getExternalSignerLink(id, signerId, req.auth!.tenantId, req.auth!.userId);
+    res.json(ok(result));
+  };
+
+  resendExternalSignerInvitation = async (req: Request, res: Response): Promise<void> => {
+    const id = idSchema.parse(req.params.id);
+    const signerId = idSchema.parse(req.params.signerId);
+    const result = await signRequestsService.resendExternalSignerInvitation(id, signerId, req.auth!.tenantId, req.auth!.userId);
+    res.json(ok(result));
+  };
+
   updateDraftConfig = async (req: Request, res: Response): Promise<void> => {
     const id = idSchema.parse(req.params.id);
     const body = draftConfigSchema.parse(req.body);
@@ -448,7 +501,7 @@ export class SignRequestsController {
       signRequestId: id,
       tenantId: req.auth!.tenantId,
       userId: req.auth!.userId,
-      ipAddress: req.ip,
+      ipAddress: getClientIp(req),
       userAgent: req.get("user-agent"),
     });
     res.json(ok(result));
@@ -494,7 +547,7 @@ export class SignRequestsController {
       req.auth!.tenantId,
       body.signature_data || body.field_signatures!,
       body.signature_type,
-      req.ip || 'unknown',
+      getClientIp(req),
       req.get('user-agent') || 'unknown',
       body.appearance,
     );
@@ -511,7 +564,7 @@ export class SignRequestsController {
       req.auth!.userId,
       req.auth!.tenantId,
       body.comment,
-      req.ip || 'unknown',
+      getClientIp(req),
       req.get('user-agent') || 'unknown'
     );
 

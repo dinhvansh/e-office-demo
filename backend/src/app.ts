@@ -12,6 +12,12 @@ import { publicSignRouter } from "./modules/public/publicSign.routes";
 
 export const app = express();
 
+if (process.env.TRUST_PROXY === "true") {
+  // Trust only private/loopback proxy hops. Public client addresses then come
+  // from the proxy-managed X-Forwarded-For chain instead of arbitrary headers.
+  app.set("trust proxy", "loopback, linklocal, uniquelocal");
+}
+
 // Security headers
 app.use(
   helmet({

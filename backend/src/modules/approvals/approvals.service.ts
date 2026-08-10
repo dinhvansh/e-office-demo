@@ -291,6 +291,8 @@ class ApprovalsService {
     comment?: string,
     signatureData?: string,
     signatureType?: 'drawn' | 'uploaded' | 'typed' | 'certificate',
+    ip?: string,
+    ua?: string,
   ) {
     const approval = await approvalsRepository.findApprovalById(approvalId);
     if (!approval) throw ApiError.notFound('Approval not found', 'APPROVAL_NOT_FOUND');
@@ -306,7 +308,7 @@ class ApprovalsService {
     if (!approval.workflow_task_id) {
       throw ApiError.conflict('Approval is not bound to Workflow Runtime V2', 'WORKFLOW_TASK_REQUIRED');
     }
-    await workflowRuntimeService.completeApproval({ approvalId, tenantId, userId, comment, signatureData, signatureType });
+    await workflowRuntimeService.completeApproval({ approvalId, tenantId, userId, comment, signatureData, signatureType, ip, ua });
     return { message: 'Approval completed.', status: 'approved' };
   }
 
@@ -319,6 +321,8 @@ class ApprovalsService {
     userId: number,
     tenantId: number,
     comment?: string,
+    ip?: string,
+    ua?: string,
   ) {
     const approval = await approvalsRepository.findApprovalById(approvalId);
     if (!approval) throw ApiError.notFound('Approval not found', 'APPROVAL_NOT_FOUND');
@@ -338,6 +342,8 @@ class ApprovalsService {
       approvalId,
       tenantId,
       userId,
+      ip,
+      ua,
       comment: comment?.trim() || 'Từ chối',
     });
     return { message: 'Document rejected.', status: 'rejected' };

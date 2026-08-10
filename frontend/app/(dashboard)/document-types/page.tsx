@@ -122,7 +122,6 @@ export default function DocumentTypesPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingType, setEditingType] = useState<DocumentType | null>(null);
-  const [showNumberingPattern, setShowNumberingPattern] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [defaultVisibilityScope, setDefaultVisibilityScope] = useState<VisibilityScope>('department');
   const [autoAssignCreatorDepartment, setAutoAssignCreatorDepartment] = useState(true);
@@ -178,7 +177,6 @@ export default function DocumentTypesPage() {
   const handleOpenDialog = (type: DocumentType | null) => {
     setEditingType(type);
     setSelectedCategory(type?.category || '');
-    setShowNumberingPattern(type?.require_numbering ?? true);
     setDefaultVisibilityScope('department');
     setAutoAssignCreatorDepartment(true);
     setForcePrivateOnCreate(false);
@@ -781,14 +779,13 @@ export default function DocumentTypesPage() {
             onSubmit={(event) => {
               event.preventDefault();
               const formData = new FormData(event.currentTarget);
-              const requireNumbering = formData.get('require_numbering') === 'on';
               const data = {
                 code: formData.get('code') as string,
                 name: formData.get('name') as string,
                 description: formData.get('description') as string,
                 category: formData.get('category') as string,
-                require_numbering: requireNumbering,
-                numbering_pattern: requireNumbering ? (formData.get('numbering_pattern') as string) : null,
+                require_numbering: true,
+                numbering_pattern: (formData.get('numbering_pattern') as string) || '{TYPE}-{DAY}{MONTH}{YEAR}',
               };
 
               if (editingType) {
@@ -849,18 +846,11 @@ export default function DocumentTypesPage() {
             </div>
 
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-slate-100 p-6">
-              <label className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  name="require_numbering"
-                  defaultChecked={editingType?.require_numbering ?? true}
-                  onChange={(event) => setShowNumberingPattern(event.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-2 focus:ring-blue-500/20"
-                />
-                <span className="text-sm font-semibold text-slate-800">🔢 Yêu cầu đánh số tự động</span>
-              </label>
+              <div className="flex items-center gap-3">
+                <span className="flex h-5 w-5 items-center justify-center rounded bg-blue-600 text-xs text-white">✓</span>
+                <span className="text-sm font-semibold text-slate-800">🔢 Đánh số tự động (bắt buộc)</span>
+              </div>
 
-              {showNumberingPattern && (
                 <div className="ml-7 space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                   <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Cấu hình đánh số
@@ -871,6 +861,7 @@ export default function DocumentTypesPage() {
                       ['+ Số tự động', '{AUTO}', 'bg-blue-50 text-blue-700'],
                       ['+ Năm', '{YEAR}', 'bg-green-50 text-green-700'],
                       ['+ Tháng', '{MONTH}', 'bg-purple-50 text-purple-700'],
+                      ['+ Ngày', '{DAY}', 'bg-cyan-50 text-cyan-700'],
                       ['+ Mã loại', '{TYPE}', 'bg-orange-50 text-orange-700'],
                       ['+ Dấu /', '/', 'bg-slate-100 text-slate-700'],
                       ['+ Dấu -', '-', 'bg-slate-100 text-slate-700'],
@@ -892,18 +883,17 @@ export default function DocumentTypesPage() {
                   <input
                     type="text"
                     name="numbering_pattern"
-                    defaultValue={editingType?.numbering_rules?.[0]?.pattern || '{AUTO}/{YEAR}'}
-                    placeholder="VD: {AUTO}/{YEAR}"
+                    defaultValue={editingType?.numbering_rules?.[0]?.pattern || '{TYPE}-{DAY}{MONTH}{YEAR}'}
+                    placeholder="VD: {TYPE}-{DAY}{MONTH}{YEAR}"
+                    required
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                   />
 
                   <div className="space-y-1 text-xs text-slate-500">
                     <p className="font-medium">Ví dụ kết quả:</p>
-                    <p className="rounded bg-slate-50 px-2 py-1 font-mono">001/2025 hoặc CV-001/11/2025</p>
+                    <p className="rounded bg-slate-50 px-2 py-1 font-mono">CV-09082026</p>
                   </div>
                 </div>
-              )}
-
             </div>
 
             <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-6">

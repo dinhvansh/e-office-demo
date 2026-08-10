@@ -3,6 +3,8 @@ import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { requireWorkflowStepType } from "./workflowStepType";
 import { workflowStateService } from "./workflowState.service";
+import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
+import { NotificationType } from "../notifications/notifications.types";
 
 type ExternalParticipantInput = {
   name: string;
@@ -25,6 +27,62 @@ type RuntimeDb = DbClient;
  * during the cutover; specialist signing handlers report completion here.
  */
 class WorkflowRuntimeService {
+  private async notifyDocumentOwnerOfApprovalAction(
+    tx: RuntimeDb,
+    input: {
+      approvalId: number;
+      tenantId: number;
+      action: "approved" | "rejected";
+      comment?: string;
+    },
+  ) {
+    const approval = await tx.document_approvals.findFirst({
+      where: { id: input.approvalId, document: { tenant_id: input.tenantId } },
+      include: {
+        approver: { select: { full_name: true, email: true } },
+        document: {
+          include: { owner: { select: { id: true, full_name: true, email: true } } },
+        },
+      },
+    });
+    const owner = approval?.document.owner;
+    if (!approval || !owner) return;
+
+    const approverName = approval.approver.full_name || approval.approver.email;
+    const documentTitle = approval.document.title || approval.document.original_file_name || "Tài liệu";
+    const approved = input.action === "approved";
+    await tx.notifications.create({
+      data: {
+        tenant_id: input.tenantId,
+        user_id: owner.id,
+        type: approved ? NotificationType.APPROVAL_APPROVED : NotificationType.APPROVAL_REJECTED,
+        title: approved ? "Tài liệu đã được phê duyệt" : "Tài liệu đã bị từ chối",
+        message: `${approverName} đã ${approved ? "phê duyệt" : "từ chối"} tài liệu “${documentTitle}”.`,
+        link: `/documents/${approval.document.id}/flow`,
+      },
+    });
+
+    const appBaseUrl = process.env.APP_BASE_URL || process.env.FRONTEND_URL || "http://localhost:3000";
+    await outboxDeliveryService.enqueueEmail(tx, {
+      tenantId: input.tenantId,
+      aggregateType: "document_approval",
+      aggregateId: approval.id,
+      template: "approval_action",
+      data: {
+        tenantId: input.tenantId,
+        recipientEmail: owner.email,
+        recipientName: owner.full_name || owner.email,
+        documentTitle,
+        documentNumber: approval.document.document_number || "",
+        approverName,
+        action: input.action,
+        comment: input.comment,
+        documentUrl: `${appBaseUrl}/documents/${approval.document.id}/flow`,
+      },
+      deduplicationKey: `approval-action-email:${approval.id}:${input.action}`,
+    });
+  }
+
   async submit(input: SubmitInput) {
     return prisma.$transaction((tx) => this.submitInTransaction(tx, input));
   }
@@ -296,25 +354,55 @@ class WorkflowRuntimeService {
     return prisma.$transaction((tx) => this.completeTaskInTransaction(tx, taskId, tenantId, completionKey));
   }
 
-  async completeApproval(input: { approvalId: number; tenantId: number; userId: number; comment?: string; signatureData?: string; signatureType?: string }) {
+  async completeApproval(input: { approvalId: number; tenantId: number; userId: number; comment?: string; signatureData?: string; signatureType?: string; ip?: string; ua?: string }) {
     return prisma.$transaction(async (tx) => {
       const approval = await tx.document_approvals.findFirst({ where: { id: input.approvalId, approver_user_id: input.userId, document: { tenant_id: input.tenantId } } });
       if (!approval) throw ApiError.notFound("Approval not found", "APPROVAL_NOT_FOUND");
       if (!approval.workflow_task_id) throw ApiError.conflict("Approval is not bound to a V2 workflow task", "APPROVAL_TASK_NOT_BOUND");
       const changed = await tx.document_approvals.updateMany({ where: { id: input.approvalId, action: "pending" }, data: { action: "approved", comment: input.comment, signature_data: input.signatureData, signature_type: input.signatureType, acted_at: new Date() } });
       if (changed.count !== 1) throw ApiError.conflict("Approval was already processed", "CONCURRENT_MODIFICATION");
-      return this.completeTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, `approval:${approval.id}`);
+      const task = await this.completeTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, `approval:${approval.id}`);
+      await tx.audit_logs.create({ data: {
+        document_id: approval.document_id,
+        event: "workflow.approval.approved",
+        user_id: input.userId,
+        ip: input.ip,
+        ua: input.ua,
+        metadata: { approval_id: approval.id, comment: input.comment || null },
+      } });
+      await this.notifyDocumentOwnerOfApprovalAction(tx, {
+        approvalId: approval.id,
+        tenantId: input.tenantId,
+        action: "approved",
+        comment: input.comment,
+      });
+      return task;
     });
   }
 
-  async rejectApproval(input: { approvalId: number; tenantId: number; userId: number; comment: string }) {
+  async rejectApproval(input: { approvalId: number; tenantId: number; userId: number; comment: string; ip?: string; ua?: string }) {
     return prisma.$transaction(async (tx) => {
       const approval = await tx.document_approvals.findFirst({ where: { id: input.approvalId, approver_user_id: input.userId, document: { tenant_id: input.tenantId } } });
       if (!approval) throw ApiError.notFound("Approval not found", "APPROVAL_NOT_FOUND");
       if (!approval.workflow_task_id) throw ApiError.conflict("Approval is not bound to a V2 workflow task", "APPROVAL_TASK_NOT_BOUND");
       const changed = await tx.document_approvals.updateMany({ where: { id: input.approvalId, action: "pending" }, data: { action: "rejected", comment: input.comment, acted_at: new Date() } });
       if (changed.count !== 1) throw ApiError.conflict("Approval was already processed", "CONCURRENT_MODIFICATION");
-      return this.rejectTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, input.comment);
+      const task = await this.rejectTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, input.comment);
+      await tx.audit_logs.create({ data: {
+        document_id: approval.document_id,
+        event: "workflow.approval.rejected",
+        user_id: input.userId,
+        ip: input.ip,
+        ua: input.ua,
+        metadata: { approval_id: approval.id, comment: input.comment },
+      } });
+      await this.notifyDocumentOwnerOfApprovalAction(tx, {
+        approvalId: approval.id,
+        tenantId: input.tenantId,
+        action: "rejected",
+        comment: input.comment,
+      });
+      return task;
     });
   }
 

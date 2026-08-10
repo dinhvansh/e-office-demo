@@ -58,6 +58,17 @@ interface SigningData {
   }>;
   already_signed?: boolean;
   signed_at?: string;
+  completion?: {
+    workflow_complete: boolean;
+    artifact_ready: boolean;
+    artifact_status: 'waiting_workflow' | 'generating' | 'ready';
+    next_step: null | {
+      order: number;
+      name: string;
+      step_type: string;
+      actors: Array<{ name: string; role: string | null }>;
+    };
+  };
 }
 
 export default function PublicSigningPage() {
@@ -132,6 +143,12 @@ export default function PublicSigningPage() {
   useEffect(() => {
     void Promise.resolve().then(fetchSigningData);
   }, [fetchSigningData]);
+
+  useEffect(() => {
+    if (!data?.already_signed || data.completion?.artifact_status !== 'generating') return;
+    const interval = window.setInterval(() => void fetchSigningData(), 3000);
+    return () => window.clearInterval(interval);
+  }, [data?.already_signed, data?.completion?.artifact_status, fetchSigningData]);
 
   const handleSendOtp = async () => {
     if (Date.now() < resendAvailableAt) return;
@@ -515,6 +532,8 @@ export default function PublicSigningPage() {
 
   // Already signed - Thank you screen
   if (data.already_signed) {
+    const completionState = data.completion?.artifact_status || 'generating';
+    const canDownload = data.completion?.artifact_ready === true;
     return (
       <ThankYouPage
         signerName={data.signer?.name}
@@ -525,7 +544,9 @@ export default function PublicSigningPage() {
         originalFileName={data.document?.original_file_name}
         signedAt={data.signed_at || data.signer?.signed_at}
         signRequestTitle={data.sign_request?.title}
-        onDownload={async () => {
+        completionState={completionState}
+        nextStep={data.completion?.next_step}
+        onDownload={canDownload ? async () => {
           try {
             toast.info('Đang tạo file PDF có chữ ký...');
             if (!process.env.NEXT_PUBLIC_API_BASE_URL) {
@@ -558,7 +579,7 @@ export default function PublicSigningPage() {
           } catch (error: any) {
             toast.error(error.message || 'Không thể tải xuống PDF');
           }
-        }}
+        } : undefined}
       />
     );
   }

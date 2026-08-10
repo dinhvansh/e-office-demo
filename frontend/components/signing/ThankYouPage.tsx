@@ -14,6 +14,8 @@ interface ThankYouPageProps {
   signedAt?: string;
   signRequestTitle?: string;
   onDownload?: () => void;
+  completionState?: 'waiting_workflow' | 'generating' | 'ready';
+  nextStep?: { order: number; name: string; actors: Array<{ name: string; role?: string | null }> } | null;
 }
 
 export default function ThankYouPage({
@@ -26,6 +28,8 @@ export default function ThankYouPage({
   signedAt,
   signRequestTitle,
   onDownload,
+  completionState = 'ready',
+  nextStep,
 }: ThankYouPageProps) {
   const signedTime = signedAt
     ? new Date(signedAt).toLocaleString('vi-VN')
@@ -35,6 +39,9 @@ export default function ThankYouPage({
     : signerRole === 'reviewer'
       ? 'Người xem xét'
       : 'Người ký';
+  const workflowContinues = completionState === 'waiting_workflow';
+  const artifactGenerating = completionState === 'generating';
+  const nextActors = nextStep?.actors.map((actor) => actor.role ? `${actor.name} (${actor.role})` : actor.name).join(', ');
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -48,7 +55,7 @@ export default function ThankYouPage({
             </div>
           </div>
           <span className="hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700 sm:inline-flex">
-            <CheckCircle2 className="h-4 w-4" /> Đã hoàn tất
+            <CheckCircle2 className="h-4 w-4" /> {completionState === 'ready' ? 'Đã hoàn tất' : 'Đã ký'}
           </span>
         </div>
       </header>
@@ -59,9 +66,13 @@ export default function ThankYouPage({
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 ring-8 ring-emerald-50/60">
               <CheckCircle2 className="h-11 w-11 text-emerald-600" />
             </div>
-            <h1 className="mt-6 text-3xl font-bold tracking-tight sm:text-4xl">Ký tài liệu thành công</h1>
+            <h1 className="mt-6 text-3xl font-bold tracking-tight sm:text-4xl">{workflowContinues ? 'Phần ký của bạn đã hoàn tất' : artifactGenerating ? 'Đang hoàn tất tài liệu' : 'Ký tài liệu thành công'}</h1>
             <p className="mx-auto mt-3 max-w-xl text-base leading-7 text-slate-500">
-              Tài liệu đã được ghi nhận và lưu trữ. Bạn có thể tải bản hoàn tất xuống ngay bây giờ.
+              {workflowContinues
+                ? `Chữ ký đã được ghi nhận. Quy trình sẽ tiếp tục${nextStep ? ` tới bước ${nextStep.order}: ${nextStep.name}${nextActors ? ` — ${nextActors}` : ''}` : ' tới người xử lý tiếp theo'}.`
+                : artifactGenerating
+                  ? 'Toàn bộ quy trình đã hoàn tất. Hệ thống đang tạo và kiểm tra bản PDF cuối.'
+                  : 'Tài liệu đã được ghi nhận và lưu trữ. Bạn có thể tải bản hoàn tất xuống ngay bây giờ.'}
             </p>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-600">
               <Clock className="h-4 w-4" /> {signedTime}
@@ -95,9 +106,9 @@ export default function ThankYouPage({
               </div>
             </div>
 
-            <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:p-5">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              <div><p className="font-semibold">Bản ký đã sẵn sàng</p><p className="mt-1 leading-6 text-emerald-800">Hệ thống đã lưu thời điểm ký, người ký và lịch sử xử lý cùng tài liệu.</p></div>
+            <div className={`flex items-start gap-3 rounded-2xl border p-4 text-sm sm:p-5 ${completionState === 'ready' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+              <ShieldCheck className={`mt-0.5 h-5 w-5 shrink-0 ${completionState === 'ready' ? 'text-emerald-600' : 'text-blue-600'}`} />
+              <div><p className="font-semibold">{workflowContinues ? 'Quy trình đang tiếp tục' : artifactGenerating ? 'Đang tạo bản PDF hoàn tất' : 'Bản ký đã sẵn sàng'}</p><p className="mt-1 leading-6">{workflowContinues ? `Bước ký đã được lưu vào nhật ký.${nextActors ? ` Người xử lý tiếp theo: ${nextActors}.` : ''}` : artifactGenerating ? 'Nút tải sẽ xuất hiện khi bản PDF cuối đã được tạo và xác minh.' : 'Hệ thống đã lưu thời điểm ký, người ký và lịch sử xử lý cùng tài liệu.'}</p></div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

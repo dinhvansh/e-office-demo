@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, Plus, Trash2, User } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clock, Plus, Trash2, User } from 'lucide-react';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { WORKFLOW_STEP_UX } from '@/lib/workflow-runtime-ux';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface WorkflowStepInput {
+  client_key?: string;
   step_name: string;
   step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
   assignments: Array<{ assignment_type: 'USER' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; role_label?: string | null; quantity?: number | null }>;
@@ -22,10 +23,18 @@ interface WorkflowCustomizerProps {
   defaultWorkflowId?: number | null;
   initialSteps?: WorkflowStepInput[] | null;
   onCustomize: (steps: WorkflowStepInput[] | null) => void;
+  externalSigners?: Array<{ id: string; type: 'manual' | 'external'; email: string; name: string; externalOrgId?: number }>;
+  externalOrgs?: any[];
+  onExternalSignerChange?: (stepKey: string, patch: { type?: 'manual' | 'external'; email?: string; name?: string; externalOrgId?: number | undefined }) => void;
+}
+
+function stepKey(step: any, index: number) {
+  return step.client_key || (step.id ? `workflow-step-${step.id}` : `workflow-step-order-${index + 1}`);
 }
 
 function normalizeTemplateStep(step: any, index: number): WorkflowStepInput {
   return {
+    client_key: stepKey(step, index),
     step_name: step.step_name || `Bước ${index + 1}`,
     assignments: step.assignments || [],
     step_type: step.step_type,
@@ -36,6 +45,7 @@ function normalizeTemplateStep(step: any, index: number): WorkflowStepInput {
 
 function normalizeStep(step: Partial<WorkflowStepInput>, index: number): WorkflowStepInput {
   return {
+    client_key: step.client_key || stepKey(step, index),
     step_name: step.step_name || `Bước ${index + 1}`,
     assignments: step.assignments || [],
     step_type: step.step_type || 'APPROVAL',
@@ -48,7 +58,7 @@ function areStepsEqual(left: WorkflowStepInput[] | null | undefined, right: Work
   return JSON.stringify(left || []) === JSON.stringify(right || []);
 }
 
-export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomize }: WorkflowCustomizerProps) {
+export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomize, externalSigners = [], externalOrgs = [], onExternalSignerChange }: WorkflowCustomizerProps) {
   const { fetchJson } = useAuth();
   const [steps, setSteps] = useState<WorkflowStepInput[]>([]);
   const stepsRef = useRef<WorkflowStepInput[]>([]);
@@ -68,7 +78,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
     syncSteps(nextSteps);
   }, [syncSteps]);
 
-  const { data: workflowData, isLoading: isLoadingWorkflow } = useQuery({
+  const { data: workflowData, isLoading: isLoadingWorkflow, isFetched: isWorkflowFetched } = useQuery({
     queryKey: ['workflow', defaultWorkflowId, 'customizer'],
     enabled: !!defaultWorkflowId,
     queryFn: async () => {
@@ -96,6 +106,10 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
     const sourceKey = `${defaultWorkflowId || 'custom'}:${restoredSteps?.length ? 'restored' : 'template'}`;
     if (initializedSourceRef.current === sourceKey) return;
 
+    // Wait for the workflow request before initializing the template source.
+    // Otherwise the empty first render prevents the fetched default steps from loading.
+    if (defaultWorkflowId && !restoredSteps?.length && !isWorkflowFetched) return;
+
     const timer = window.setTimeout(() => {
       if (restoredSteps?.length) {
         if (!areStepsEqual(stepsRef.current, restoredSteps)) syncSteps(restoredSteps, false);
@@ -113,12 +127,13 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
       initializedSourceRef.current = sourceKey;
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [defaultWorkflowId, restoredSteps, syncSteps, templateSteps]);
+  }, [defaultWorkflowId, isWorkflowFetched, restoredSteps, syncSteps, templateSteps]);
 
   const handleAddStep = () => {
     updateSteps((current) => [
       ...current,
       {
+        client_key: `workflow-step-new-${crypto.randomUUID()}`,
         step_name: `Bước ${current.length + 1}`,
         step_type: 'APPROVAL',
         assignments: [],
@@ -126,6 +141,16 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
         order: current.length + 1,
       },
     ]);
+  };
+
+  const handleMoveStep = (index: number, direction: -1 | 1) => {
+    updateSteps((current) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= current.length) return current;
+      const reordered = [...current];
+      [reordered[index], reordered[targetIndex]] = [reordered[targetIndex], reordered[index]];
+      return reordered.map((step, currentIndex) => ({ ...step, order: currentIndex + 1 }));
+    });
   };
 
   const handleRemoveStep = (index: number) => {
@@ -191,6 +216,8 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
       <div className="space-y-3">
         {steps.map((step, index) => {
           const hasApprover = step.step_type === 'EXTERNAL_SIGN' || !!step.assignments[0]?.user_id;
+          const currentStepKey = stepKey(step, index);
+          const externalSigner = externalSigners.find((signer) => signer.id === `workflow-external-${currentStepKey}`);
 
           return (
             <div
@@ -275,10 +302,42 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                   </div>
                 </div>
 
-                <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveStep(index)} className="flex-shrink-0">
-                  <Trash2 className="h-4 w-4 text-red-500" />
-                </Button>
+                <div className="flex flex-shrink-0 flex-col gap-1">
+                  <Button type="button" variant="ghost" size="icon" onClick={() => handleMoveStep(index, -1)} disabled={index === 0} aria-label={`Đưa bước ${index + 1} lên`}><ArrowUp className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => handleMoveStep(index, 1)} disabled={index === steps.length - 1} aria-label={`Đưa bước ${index + 1} xuống`}><ArrowDown className="h-4 w-4" /></Button>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveStep(index)} aria-label={`Xóa bước ${index + 1}`}><Trash2 className="h-4 w-4 text-red-500" /></Button>
+                </div>
               </div>
+
+              {step.step_type === 'EXTERNAL_SIGN' && (
+                <div className="mt-4 space-y-3 border-t border-purple-200 pt-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="space-y-1 text-xs font-medium text-slate-700">Nguồn người ký
+                      <Select value={externalSigner?.type || 'manual'} onValueChange={(value) => onExternalSignerChange?.(currentStepKey, { type: value as 'manual' | 'external', externalOrgId: undefined, email: '', name: '' })}>
+                        <SelectTrigger className="mt-1 h-10 bg-white"><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="manual">Nhập email thủ công</SelectItem><SelectItem value="external">Chọn tổ chức bên ngoài</SelectItem></SelectContent>
+                      </Select>
+                    </label>
+                    {externalSigner?.type === 'external' && <label className="space-y-1 text-xs font-medium text-slate-700">Tổ chức bên ngoài *
+                      <Select value={externalSigner.externalOrgId?.toString() || ''} onValueChange={(value) => {
+                        const org = externalOrgs.find((item: any) => item.id === Number(value));
+                        if (org) onExternalSignerChange?.(currentStepKey, { externalOrgId: org.id, email: org.email || org.contact_email || '', name: org.contact_person || org.name || '' });
+                      }}>
+                        <SelectTrigger className="mt-1 h-10 bg-white"><SelectValue placeholder="Chọn tổ chức" /></SelectTrigger>
+                        <SelectContent>{externalOrgs.map((org: any) => <SelectItem key={org.id} value={String(org.id)}>{org.name} ({org.code})</SelectItem>)}</SelectContent>
+                      </Select>
+                    </label>}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="space-y-1 text-xs font-medium text-slate-700">Email người ký *
+                      <input type="email" value={externalSigner?.email || ''} onChange={(event) => onExternalSignerChange?.(currentStepKey, { email: event.target.value })} placeholder="email@example.com" className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal" />
+                    </label>
+                    <label className="space-y-1 text-xs font-medium text-slate-700">Họ tên người ký *
+                      <input value={externalSigner?.name || ''} onChange={(event) => onExternalSignerChange?.(currentStepKey, { name: event.target.value })} placeholder="Nguyễn Văn A" className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal" />
+                    </label>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}

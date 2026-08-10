@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Upload } from 'lucide-react';
@@ -12,7 +12,7 @@ import { WorkflowCustomizer } from '@/components/workflow/WorkflowCustomizer';
 import { WorkflowPreview } from '@/components/workflow/WorkflowPreview';
 import { AttachmentsSection } from '@/components/documents/AttachmentsSection';
 import { CCEmailsSection } from '@/components/documents/CCEmailsSection';
-import { Signer, SignersSection } from '@/components/documents/SignersSection';
+import { Signer } from '@/components/documents/SignersSection';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -141,6 +141,11 @@ export default function CreateSignRequestPage() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const customizedStepsRef = useRef<any[] | null>(null);
   const adhocStepsRef = useRef<any[] | null>(null);
+  const handleCustomizeWorkflow = useCallback((steps: any[] | null) => {
+    customizedStepsRef.current = steps;
+    setCustomizedSteps(steps);
+    setHasUnsavedChanges(true);
+  }, []);
   const steps = ['Tài liệu', 'Quy trình', 'Thông báo & đính kèm', 'Kiểm tra và gửi'];
 
   const validateStep = (step: number) => {
@@ -208,7 +213,7 @@ export default function CreateSignRequestPage() {
     queryFn: async () => fetchJson(`/sign-requests/${existingSignRequestId}`) as Promise<ExistingSignRequestResponse>,
   });
 
-  const { data: externalOrgs } = useQuery({
+  const { data: externalOrgs } = useQuery<any[]>({
     queryKey: ['external-orgs'],
     queryFn: async () => {
       const data = await fetchJson<any>('/external-orgs');
@@ -259,6 +264,7 @@ export default function CreateSignRequestPage() {
   const externalWorkflowPlan = JSON.stringify(
     externalWorkflowSteps.map((step: any, index: number) => ({
       id: step.id,
+      key: step.client_key || (step.id ? `workflow-step-${step.id}` : `workflow-step-order-${index + 1}`),
       order: step.step_order || step.order || index + 1,
     })),
   );
@@ -268,23 +274,35 @@ export default function CreateSignRequestPage() {
 
   useEffect(() => {
     if (workflowMode === null) return;
-    const plannedExternalSteps = JSON.parse(externalWorkflowPlan) as Array<{ id?: number; order: number }>;
+    const plannedExternalSteps = JSON.parse(externalWorkflowPlan) as Array<{ id?: number; key: string; order: number }>;
     const frame = window.requestAnimationFrame(() => {
       setSigners((current) => {
-        const next = plannedExternalSteps.map((step, index) => ({
-          ...(current[index] || {}),
-          id: current[index]?.id || `workflow-external-${step.id || step.order}`,
-          type: current[index]?.type || 'manual',
-          email: current[index]?.email || '',
-          name: current[index]?.name || '',
-          order: Number(step.order),
-          role: 'signer',
-        })) as Signer[];
+        const next = plannedExternalSteps.map((step, index) => {
+          const signerId = `workflow-external-${step.key}`;
+          // Existing drafts have database IDs; align them once by snapshot order,
+          // then keep the stable workflow-step key through later reordering.
+          const existing = current.find((signer) => signer.id === signerId) || current[index];
+          return {
+            ...(existing || {}),
+            id: signerId,
+            type: existing?.type || 'manual',
+            email: existing?.email || '',
+            name: existing?.name || '',
+            order: Number(step.order),
+            role: 'signer',
+          } as Signer;
+        }) as Signer[];
         return JSON.stringify(current) === JSON.stringify(next) ? current : next;
       });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [externalWorkflowPlan, workflowMode]);
+
+  const handleExternalSignerChange = useCallback((stepKey: string, patch: Partial<Pick<Signer, 'type' | 'email' | 'name' | 'externalOrgId'>>) => {
+    const signerId = `workflow-external-${stepKey}`;
+    setSigners((current) => current.map((signer) => signer.id === signerId ? { ...signer, ...patch } : signer));
+    setHasUnsavedChanges(true);
+  }, []);
 
   const existingInternalSignerCount = useMemo(
     () => (existingSignRequestData?.sign_request?.signers || []).filter((signer) => signer.is_internal).length,
@@ -316,10 +334,15 @@ export default function CreateSignRequestPage() {
 
     const docType = activeDocumentTypes.find((item) => item.id === documentTypeId) || null;
     setSelectedDocType(docType);
-    setCustomizedSteps(null);
-    setAdhocSteps(null);
-    customizedStepsRef.current = null;
-    adhocStepsRef.current = null;
+    // In edit/review mode the saved workflow snapshot is the source of truth.
+    // Clearing here races with draft hydration and can replace customized steps
+    // with the document type's original template after returning from the editor.
+    if (!isEditMode) {
+      setCustomizedSteps(null);
+      setAdhocSteps(null);
+      customizedStepsRef.current = null;
+      adhocStepsRef.current = null;
+    }
 
     if (!docType) {
       setSelectedWorkflowId(null);
@@ -336,7 +359,7 @@ export default function CreateSignRequestPage() {
     setSelectedWorkflowId(null);
       setWorkflowMode('adhoc');
     });
-  }, [documentTypeId, activeDocumentTypes]);
+  }, [documentTypeId, activeDocumentTypes, isEditMode]);
 
   useEffect(() => {
     if (!isEditMode || !existingSignRequestData?.sign_request) return;
@@ -346,10 +369,16 @@ export default function CreateSignRequestPage() {
     setDocumentTypeId(signRequest.document?.document_type_id || null);
     setMessage(signRequest.message || '');
 
+    const externalSnapshotSteps = (signRequest.workflow_snapshot?.steps || [])
+      .filter((step) => step.step_type === 'EXTERNAL_SIGN')
+      .sort((left, right) => left.order - right.order);
     const externalSigners: Signer[] = (signRequest.signers || [])
       .filter((signer) => !signer.is_internal)
       .map((signer, index) => ({
-        id: String(signer.id),
+        id: externalSnapshotSteps[index]
+          ? `workflow-external-workflow-step-${externalSnapshotSteps[index].id}`
+          : String(signer.id),
+        persistedId: signer.id,
         type: (signer.position_data?.external_org_id ? 'external' : 'manual') as 'manual' | 'external',
         email: signer.email || '',
         name: signer.name || '',
@@ -380,6 +409,7 @@ export default function CreateSignRequestPage() {
 
     const workflowSnapshotSteps =
       existingSignRequestData.sign_request.workflow_snapshot?.steps?.map((step) => ({
+        client_key: `workflow-step-${step.id}`,
         step_name: step.step_name || `Bước ${step.order}`,
         step_type: step.step_type,
         assignments: step.assignments || [],
@@ -437,7 +467,7 @@ export default function CreateSignRequestPage() {
           body: JSON.stringify({
             message,
             signers: signers.map((signer) => ({
-              id: /^\d+$/.test(signer.id) ? Number(signer.id) : null,
+              id: signer.persistedId || (/^\d+$/.test(signer.id) ? Number(signer.id) : null),
               email: signer.email,
               name: signer.name,
               role: signer.role || 'signer',
@@ -777,10 +807,10 @@ export default function CreateSignRequestPage() {
                 <WorkflowCustomizer
                   defaultWorkflowId={selectedWorkflowId}
                   initialSteps={isEditMode ? customizedSteps : null}
-                  onCustomize={(steps) => {
-                    customizedStepsRef.current = steps;
-                    setCustomizedSteps(steps);
-                  }}
+                  onCustomize={handleCustomizeWorkflow}
+                  externalSigners={signers}
+                  externalOrgs={externalOrgs || []}
+                  onExternalSignerChange={handleExternalSignerChange}
                 />
               )}
 
@@ -825,25 +855,8 @@ export default function CreateSignRequestPage() {
                   )}
                 </div>
               )}
-              <div className="space-y-3 border-t pt-5">
-                <div>
-                  <h4 className="font-semibold text-slate-900">Người ký theo quy trình</h4>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Người ký nội bộ được xác định bởi assignment. Chỉ điền danh tính cho placeholder của bước ký ngoài hệ thống.
-                  </p>
-                </div>
-                {externalWorkflowSteps.length > 0 ? (
-                  <div className="rounded-xl border border-slate-200 p-4">
-                    <SignersSection signers={signers} onChange={(value) => { setSigners(value); setHasUnsavedChanges(true); }} externalOrgs={externalOrgs || []} lockedStructure stepLabels={externalWorkflowSteps.map((step: any, index: number) => `${index + 1}. ${step.step_name || 'Người ký bên ngoài'}`)} />
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-                    Quy trình không có bước ký ngoài hệ thống; không thể thêm người ngoài luồng.
-                  </div>
-                )}
-                {Object.entries(stepErrors).some(([key]) => key.startsWith('signer-')) && <p className="text-sm text-destructive" role="alert">Vui lòng hoàn thiện thông tin người ký ngoài.</p>}
-                {stepErrors.signerRequired && <p className="text-sm text-destructive" role="alert">{stepErrors.signerRequired}</p>}
-              </div>
+              {Object.entries(stepErrors).some(([key]) => key.startsWith('signer-')) && <p className="text-sm text-destructive" role="alert">Vui lòng hoàn thiện email và họ tên ngay tại bước ký ngoài hệ thống.</p>}
+              {stepErrors.signerRequired && <p className="text-sm text-destructive" role="alert">{stepErrors.signerRequired}</p>}
               {stepErrors.workflow && <p className="text-sm text-destructive" role="alert">{stepErrors.workflow}</p>}
             </CardContent>
           </Card>

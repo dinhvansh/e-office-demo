@@ -60,6 +60,10 @@ test('approve ignores client identity and assignee fields and uses authenticated
         assignee_user_id: 999,
         approver_user_id: 999,
       },
+      ip: '127.0.0.1',
+      get(header: string) {
+        return header.toLowerCase() === 'user-agent' ? 'approval-contract-test' : undefined;
+      },
     } as unknown as Request;
     const res = {
       json(payload: unknown) {
@@ -69,7 +73,16 @@ test('approve ignores client identity and assignee fields and uses authenticated
 
     await approvalsController.approve(req, res);
 
-    assert.deepEqual(received, [51, 7, 2, 'Approved', undefined, undefined]);
+    assert.deepEqual(received, [
+      51,
+      7,
+      2,
+      'Approved',
+      undefined,
+      undefined,
+      '127.0.0.1',
+      'approval-contract-test',
+    ]);
   } finally {
     (approvalsService as unknown as { approve: typeof originalApprove }).approve = originalApprove;
   }

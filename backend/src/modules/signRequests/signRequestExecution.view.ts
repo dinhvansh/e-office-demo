@@ -53,6 +53,7 @@ export type RuntimeExecutionView = {
       task_status: string | null;
       due_at: Date | null;
       acted_at: Date | null;
+      comment?: string | null;
       signing_method: WorkflowStepType | null;
     }>;
   }>;
@@ -87,7 +88,7 @@ export async function loadLatestRuntimeExecutions(
             orderBy: { id: 'asc' },
             include: { user: { select: { id: true, full_name: true, email: true } } },
           },
-          tasks: { orderBy: { id: 'asc' } },
+          tasks: { orderBy: { id: 'asc' }, include: { approval_detail: { select: { comment: true } } } },
         },
       },
     },
@@ -118,6 +119,7 @@ export async function loadLatestRuntimeExecutions(
           task_status: task?.status ?? null,
           due_at: task?.due_at ?? null,
           acted_at: task?.completed_at || task?.rejected_at || task?.cancelled_at || null,
+          comment: task?.approval_detail?.comment || null,
           signing_method: step.step_type === WorkflowStepType.APPROVAL ? null : step.step_type,
         };
       }),

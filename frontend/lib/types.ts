@@ -147,6 +147,7 @@ export type AuditLogRecord = {
   user_id: number | null;
   ip: string | null;
   ua: string | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   user?: {
     id: number;

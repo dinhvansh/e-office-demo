@@ -8,6 +8,7 @@ import { permissionsService } from "../src/modules/documents/permissions.service
 import { licenseService } from "../src/modules/licenses/license.service";
 import { storageService } from "../src/core/storage/storage.service";
 import { prisma } from "../src/config/prisma";
+import { numberingService } from "../src/modules/numbering/numbering.service";
 
 const originals = {
   create: documentsRepository.create,
@@ -22,6 +23,7 @@ const originals = {
   documentTypeFindFirst: prisma.document_types.findFirst,
   tenantSettingFindFirst: prisma.tenant_settings.findFirst,
   transaction: prisma.$transaction,
+  generateNumberForDocument: numberingService.generateNumberForDocument,
 };
 
 function replace(target: object, key: string, value: unknown) {
@@ -41,6 +43,7 @@ afterEach(() => {
   replace(prisma.document_types, "findFirst", originals.documentTypeFindFirst);
   replace(prisma.tenant_settings, "findFirst", originals.tenantSettingFindFirst);
   replace(prisma, "$transaction", originals.transaction);
+  replace(numberingService, "generateNumberForDocument", originals.generateNumberForDocument);
 });
 
 function installDocumentCreation(documentId = 30) {
@@ -59,6 +62,10 @@ function installDocumentCreation(documentId = 30) {
     default_workflow: null,
   }));
   replace(prisma.tenant_settings, "findFirst", async () => null);
+  replace(numberingService, "generateNumberForDocument", async () => ({
+    documentNumber: "TEST-0001",
+    ruleId: 1,
+  }));
   replace(prisma.users, "findUnique", async () => ({
     id: 2,
     tenant_id: 1,

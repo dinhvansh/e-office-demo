@@ -15,6 +15,7 @@ import {
 
 export interface Signer {
   id: string;
+  persistedId?: number;
   type: "manual" | "external";
   email: string;
   name: string;

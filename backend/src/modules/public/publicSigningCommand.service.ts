@@ -55,6 +55,21 @@ export class PublicSigningCommandService {
         },
       });
       if (changed.count !== 1) throw ApiError.conflict("Signing request was already processed", "CONCURRENT_MODIFICATION");
+      await tx.audit_logs.create({
+        data: {
+          document_id: signer.sign_request.document_id,
+          event: "sign.external_rejected",
+          ip: input.ipAddress,
+          ua: input.userAgent,
+          metadata: {
+            actor_type: "external_signer",
+            signer_id: signer.id,
+            actor_name: signer.name,
+            actor_email: signer.email,
+            comment: input.reason,
+          },
+        },
+      });
       await tx.sign_request_comments.create({
         data: { tenant_id: signer.sign_request.tenant_id, sign_request_id: signer.sign_request_id, body: `Người ký bên ngoài từ chối: ${input.reason}` },
       });
@@ -131,6 +146,22 @@ export class PublicSigningCommandService {
         },
       });
       if (updated.count !== 1) return { updated, allSigned: false };
+
+      await tx.audit_logs.create({
+        data: {
+          document_id: signer.sign_request.document_id,
+          event: "sign.external_signed",
+          ip: input.ipAddress,
+          ua: input.userAgent,
+          metadata: {
+            actor_type: "external_signer",
+            signer_id: signer.id,
+            actor_name: signer.name,
+            actor_email: signer.email,
+            signing_method: "electronic",
+          },
+        },
+      });
 
       await tx.outbox_events.createMany({
         data: [{

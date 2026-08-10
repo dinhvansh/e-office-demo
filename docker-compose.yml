@@ -54,6 +54,7 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       LICENSE_SERVER_URL: ${LICENSE_SERVER_URL:-}
       NODE_ENV: production
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN is required}
       APP_BASE_URL: ${APP_BASE_URL:?APP_BASE_URL is required}
       AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-esign_rt}

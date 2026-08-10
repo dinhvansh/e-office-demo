@@ -24,6 +24,7 @@ export const numberingService = {
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const currentDay = String(now.getDate()).padStart(2, '0');
 
     // Increment number (with transaction)
     const { number } = await numberingRepository.incrementNumber(rule.id, tenantId, currentYear);
@@ -36,6 +37,7 @@ export const numberingService = {
       AUTO: formattedNumber,
       YEAR: String(currentYear),
       MONTH: currentMonth,
+      DAY: currentDay,
       DEPT: '', // Empty for now, will be filled in Phase 2
       TYPE: rule.document_type.code,
     };
@@ -43,7 +45,7 @@ export const numberingService = {
     // Replace tokens in pattern
     let documentNumber = rule.pattern;
     Object.entries(tokens).forEach(([key, value]) => {
-      documentNumber = documentNumber.replace(`{${key}}`, value);
+      documentNumber = documentNumber.split(`{${key}}`).join(value);
     });
 
     return { documentNumber, ruleId: rule.id };
@@ -81,6 +83,7 @@ export const numberingService = {
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const currentDay = String(now.getDate()).padStart(2, '0');
 
     // Increment number (with transaction)
     const { number } = await numberingRepository.incrementNumber(rule.id, tenantId, currentYear);
@@ -93,6 +96,7 @@ export const numberingService = {
       AUTO: formattedNumber,
       YEAR: String(currentYear),
       MONTH: currentMonth,
+      DAY: currentDay,
       DEPT: options?.departmentCode || '',
       TYPE: rule.document_type.code,
       ...options?.customTokens,
@@ -101,7 +105,7 @@ export const numberingService = {
     // Replace tokens in pattern
     let documentNumber = rule.pattern;
     Object.entries(tokens).forEach(([key, value]) => {
-      documentNumber = documentNumber.replace(`{${key}}`, value);
+      documentNumber = documentNumber.split(`{${key}}`).join(value);
     });
 
     return documentNumber;
@@ -161,19 +165,21 @@ export const numberingService = {
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+    const currentDay = String(now.getDate()).padStart(2, '0');
     const nextNumber = String(lastNumber + 1).padStart(3, '0');
 
     const tokens: Record<string, string> = {
       AUTO: nextNumber,
       YEAR: String(currentYear),
       MONTH: currentMonth,
+      DAY: currentDay,
       DEPT: options?.departmentCode || 'DEPT',
       TYPE: options?.documentTypeCode || 'TYPE',
     };
 
     let preview = pattern;
     Object.entries(tokens).forEach(([key, value]) => {
-      preview = preview.replace(`{${key}}`, value);
+      preview = preview.split(`{${key}}`).join(value);
     });
 
     return preview;

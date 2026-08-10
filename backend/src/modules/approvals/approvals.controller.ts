@@ -133,7 +133,9 @@ export class ApprovalsController {
       req.auth!.tenantId,
       body.comment,
       body.signature_data,
-      body.signature_type
+      body.signature_type,
+      req.ip,
+      req.get('user-agent')
     );
     res.json(ok(result));
   };
@@ -146,7 +148,9 @@ export class ApprovalsController {
       approvalId,
       req.auth!.userId,
       req.auth!.tenantId,
-      body.comment
+      body.comment,
+      req.ip,
+      req.get('user-agent')
     );
     res.json(ok(result));
   };

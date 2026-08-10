@@ -701,6 +701,23 @@ class DocumentsService {
         "SIGN_REQUEST_PDF_REQUIRED"
       );
     }
+    if (input.documentTypeId && !input.forceSignRequest) {
+      const workflowBoundType = await prisma.document_types.findFirst({
+        where: {
+          id: input.documentTypeId,
+          tenant_id: tenantId,
+          is_active: true,
+          default_workflow: { is: { is_active: true, steps: { some: {} } } },
+        },
+        select: { id: true },
+      });
+      if (workflowBoundType) {
+        throw ApiError.badRequest(
+          "Document types with an approval or signing workflow must be created from Sign Requests",
+          "DOCUMENT_TYPE_REQUIRES_SIGN_REQUEST"
+        );
+      }
+    }
     await licenseService.enforceDocumentLimit(tenantId);
     let filePath: string;
     let hash: string;
@@ -764,8 +781,8 @@ class DocumentsService {
 
       documentTypeId = documentType.id;
 
-      // Generate document number if required
-      if (documentType.require_numbering) {
+      // Numbering is mandatory for every document type.
+      {
         try {
           const result = await numberingService.generateNumberForDocument(tenantId, documentType.id);
           documentNumber = result.documentNumber;

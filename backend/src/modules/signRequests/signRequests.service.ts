@@ -48,6 +48,18 @@ export interface CreateSignRequestInput {
   signers: SignerInput[];
 }
 
+type DraftWorkflowAssignment =
+  | { assignment_type: "USER"; user_id: number }
+  | { assignment_type: "EXTERNAL_PLACEHOLDER"; role_label?: string | null; quantity?: number | null };
+
+type DraftWorkflowStep = {
+  step_name: string;
+  step_type: WorkflowStepType;
+  assignments: DraftWorkflowAssignment[];
+  due_in_days?: number;
+  order?: number;
+};
+
 class SignRequestsService {
   private isEditableStatus(status: string | null | undefined) {
     return isEditableSignRequestStatus(status);
@@ -707,6 +719,103 @@ class SignRequestsService {
     };
   }
 
+  private async getShareableExternalSigner(signRequestId: number, signerId: number, tenantId: number, userId: number) {
+    const signRequest = await this.ensureCanManageSignRequest(signRequestId, tenantId, userId);
+    const signer = await prisma.signers.findFirst({
+      where: { id: signerId, sign_request_id: signRequestId, sign_request: { tenant_id: tenantId } },
+      include: { workflow_task: { select: { status: true } } },
+    });
+    if (!signer) throw ApiError.notFound("Signer not found", "SIGNER_NOT_FOUND");
+    if (signer.is_internal) throw ApiError.badRequest("Signing links are only available for external signers", "SIGNER_NOT_EXTERNAL");
+    if (!["pending", "otp_sent"].includes(signer.status || "")) {
+      throw ApiError.conflict("External signer is not currently waiting to sign", "SIGNER_LINK_NOT_ACTIVE");
+    }
+    if (signer.workflow_task_id && signer.workflow_task?.status !== "ACTIVE") {
+      throw ApiError.conflict("External signer has not reached the active workflow step", "SIGNER_TASK_NOT_ACTIVE");
+    }
+    return { signRequest, signer };
+  }
+
+  async getExternalSignerLink(signRequestId: number, signerId: number, tenantId: number, userId: number) {
+    const { signRequest, signer } = await this.getShareableExternalSigner(signRequestId, signerId, tenantId, userId);
+    const signingToken = signer.signing_token || crypto.randomBytes(32).toString("hex");
+    await prisma.$transaction(async (tx) => {
+      if (!signer.signing_token) {
+        await tx.signers.updateMany({
+          where: { id: signer.id, sign_request_id: signRequestId, sign_request: { tenant_id: tenantId } },
+          data: { signing_token: signingToken },
+        });
+      }
+      await tx.audit_logs.create({
+        data: {
+          document_id: signRequest.document_id,
+          event: "sign.external_link_accessed",
+          user_id: userId,
+          metadata: { signer_id: signer.id, actor_name: signer.name, actor_email: signer.email },
+        },
+      });
+    });
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+    return { signer_id: signer.id, sign_url: `${frontendUrl}/sign/${signingToken}` };
+  }
+
+  async resendExternalSignerInvitation(signRequestId: number, signerId: number, tenantId: number, userId: number) {
+    const { signRequest, signer } = await this.getShareableExternalSigner(signRequestId, signerId, tenantId, userId);
+    if (!signer.email) throw ApiError.badRequest("External signer email is required", "SIGNER_EMAIL_REQUIRED");
+    const cooldownSince = new Date(Date.now() - 60_000);
+    const recent = await prisma.outbox_events.findFirst({
+      where: {
+        tenant_id: tenantId,
+        aggregate_type: "signer",
+        aggregate_id: String(signer.id),
+        event_type: "EMAIL_DELIVERY_REQUESTED",
+        deduplication_key: { startsWith: `manual-sign-invite:${signer.id}:` },
+        created_at: { gte: cooldownSince },
+      },
+      select: { id: true },
+    });
+    if (recent) throw ApiError.conflict("Please wait before resending the signing invitation", "SIGNER_INVITE_COOLDOWN");
+
+    const signingToken = signer.signing_token || crypto.randomBytes(32).toString("hex");
+    const sender = await prisma.users.findFirst({ where: { id: userId, tenant_id: tenantId }, select: { full_name: true, email: true } });
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3000";
+    const bucket = Math.floor(Date.now() / 60_000);
+    await prisma.$transaction(async (tx) => {
+      if (!signer.signing_token) {
+        await tx.signers.updateMany({
+          where: { id: signer.id, sign_request_id: signRequestId, sign_request: { tenant_id: tenantId } },
+          data: { signing_token: signingToken },
+        });
+      }
+      await outboxDeliveryService.enqueueEmail(tx, {
+        tenantId,
+        aggregateType: "signer",
+        aggregateId: signer.id,
+        template: "sign_request",
+        data: {
+          tenantId,
+          recipientEmail: signer.email,
+          recipientName: signer.name,
+          documentTitle: signRequest.title || signRequest.document?.title || "Document",
+          documentNumber: signRequest.document?.document_number || undefined,
+          senderName: sender?.full_name || sender?.email || "System",
+          message: signRequest.message,
+          signUrl: `${frontendUrl}/sign/${signingToken}`,
+        },
+        deduplicationKey: `manual-sign-invite:${signer.id}:${bucket}`,
+      });
+      await tx.audit_logs.create({
+        data: {
+          document_id: signRequest.document_id,
+          event: "sign.external_invite_resent",
+          user_id: userId,
+          metadata: { signer_id: signer.id, actor_name: signer.name, actor_email: signer.email },
+        },
+      });
+    });
+    return { queued: true, signer_id: signer.id };
+  }
+
   private async getSignRequestWithFlowHints(id: number, tenantId: number) {
     return signRequestQueriesService.getSignRequestWithFlowHints(id, tenantId);
   }
@@ -1291,18 +1400,11 @@ class SignRequestsService {
     signRequestId: number,
     tenantId: number,
     documentId: number,
-    workflowSteps: Array<{
-      step_name: string;
-      step_type: WorkflowStepType;
-      assignments: Array<{ assignment_type: "USER"; user_id: number }>;
-      due_in_days?: number;
-      order?: number;
-    }>
+    workflowSteps: DraftWorkflowStep[]
   ) {
     const normalizedSteps = workflowSteps
       .map((step, index) => ({
         step_name: step.step_name?.trim() || `Bước ${index + 1}`,
-        user_id: step.assignments[0]?.user_id || null,
         assignments: step.assignments,
         step_type: step.step_type,
         due_in_days: step.due_in_days && step.due_in_days > 0 ? step.due_in_days : 3,
@@ -1315,7 +1417,13 @@ class SignRequestsService {
       }));
 
     for (const step of normalizedSteps) {
-      if (!step.user_id || step.user_id <= 0) {
+      const expectedAssignmentType = step.step_type === WorkflowStepType.EXTERNAL_SIGN
+        ? "EXTERNAL_PLACEHOLDER"
+        : "USER";
+      if (
+        step.assignments.length === 0 ||
+        step.assignments.some((assignment) => assignment.assignment_type !== expectedAssignmentType)
+      ) {
         throw ApiError.badRequest("Mỗi bước phải chọn đúng người phụ trách", "INVALID_WORKFLOW_STEP");
       }
     }
@@ -1338,8 +1446,9 @@ class SignRequestsService {
         tenant_id: tenantId,
         id: {
           in: normalizedSteps
-            .map((step) => step.user_id)
-            .filter((userId): userId is number => typeof userId === "number"),
+            .flatMap((step) => step.assignments)
+            .filter((assignment): assignment is Extract<DraftWorkflowAssignment, { assignment_type: "USER" }> => assignment.assignment_type === "USER")
+            .map((assignment) => assignment.user_id),
         },
       },
       select: {
@@ -1352,8 +1461,13 @@ class SignRequestsService {
 
     const userMap = new Map(resolvedUsers.map((user) => [user.id, user]));
 
-    for (const step of normalizedSteps) {
-      const user = step.user_id ? userMap.get(step.user_id) : null;
+    const assignedUserIds = normalizedSteps
+      .flatMap((step) => step.assignments)
+      .filter((assignment): assignment is Extract<DraftWorkflowAssignment, { assignment_type: "USER" }> => assignment.assignment_type === "USER")
+      .map((assignment) => assignment.user_id);
+
+    for (const userId of assignedUserIds) {
+      const user = userMap.get(userId);
       if (!user || user.status !== "active") {
         throw ApiError.badRequest("Có bước đang chọn người không hợp lệ hoặc đã bị khóa", "INVALID_WORKFLOW_APPROVER");
       }
@@ -1375,21 +1489,26 @@ class SignRequestsService {
             is_required: true,
           },
         });
-        await tx.workflow_step_assignments.create({
-          data: {
+        await tx.workflow_step_assignments.createMany({
+          data: step.assignments.map((assignment) => ({
             tenant_id: tenantId,
             workflow_step_id: createdStep.id,
-            assignment_type: "USER",
-            user_id: step.user_id,
-            role_label: step.step_name,
-          },
+            assignment_type: assignment.assignment_type,
+            user_id: assignment.assignment_type === "USER" ? assignment.user_id : null,
+            role_label: assignment.assignment_type === "EXTERNAL_PLACEHOLDER"
+              ? assignment.role_label || step.step_name
+              : step.step_name,
+            quantity: assignment.assignment_type === "EXTERNAL_PLACEHOLDER" ? assignment.quantity || 1 : null,
+          })),
         });
       }
 
-      const signerSteps = normalizedSteps.filter((step) => step.step_type !== WorkflowStepType.APPROVAL);
+      const signerSteps = normalizedSteps.filter(
+        (step) => step.step_type === WorkflowStepType.INTERNAL_ELECTRONIC_SIGN || step.step_type === WorkflowStepType.USB_TOKEN_SIGN
+      );
       const signerUsers = signerSteps
-        .map((step) => {
-          const user = step.user_id ? userMap.get(step.user_id) : null;
+        .flatMap((step) => step.assignments.map((assignment) => {
+          const user = assignment.assignment_type === "USER" ? userMap.get(assignment.user_id) : null;
           return user
             ? {
                 id: user.id,
@@ -1399,7 +1518,7 @@ class SignRequestsService {
                 signatureMethod: step.step_type === WorkflowStepType.USB_TOKEN_SIGN ? "usb_token" as const : "electronic" as const,
               }
             : null;
-        })
+        }))
         .filter((user): user is { id: number; email: string; name: string; order: number; signatureMethod: "electronic" | "usb_token" } => !!user);
 
       const existingInternalSigners = await tx.signers.findMany({
@@ -1469,34 +1588,6 @@ class SignRequestsService {
         });
       }
 
-      const refreshedInternalSigners = await tx.signers.findMany({
-        where: {
-          sign_request_id: signRequestId,
-          is_internal: true,
-        },
-      });
-
-      const internalMaxOrder = refreshedInternalSigners.reduce(
-        (max, signer) => Math.max(max, signer.signing_order || 0),
-        0
-      );
-
-      const externalSigners = await tx.signers.findMany({
-        where: {
-          sign_request_id: signRequestId,
-          is_internal: false,
-        },
-        orderBy: { signing_order: "asc" },
-      });
-
-      for (let index = 0; index < externalSigners.length; index += 1) {
-        await tx.signers.update({
-          where: { id: externalSigners[index].id },
-          data: {
-            signing_order: internalMaxOrder + index + 1,
-          },
-        });
-      }
     });
   }
 
@@ -1518,17 +1609,15 @@ class SignRequestsService {
         signing_order?: number;
         role?: "signer";
       }>;
-      workflow_steps?: Array<{
-        step_name: string;
-        step_type: WorkflowStepType;
-        assignments: Array<{ assignment_type: "USER"; user_id: number }>;
-        due_in_days?: number;
-        order?: number;
-      }> | null;
+      workflow_steps?: DraftWorkflowStep[] | null;
     }
   ) {
     const signRequest = await this.ensureCanManageSignRequest(signRequestId, tenantId, userId);
     this.ensureEditableStatus(signRequest.status);
+    const externalStepOrders = (payload.workflow_steps || [])
+      .filter((step) => step.step_type === WorkflowStepType.EXTERNAL_SIGN)
+      .sort((left, right) => (left.order || 0) - (right.order || 0))
+      .map((step, index) => step.order || index + 1);
 
     if (payload.message !== undefined) {
       await prisma.sign_requests.updateMany({
@@ -1621,7 +1710,7 @@ class SignRequestsService {
 
     for (let index = 0; index < payload.signers.length; index += 1) {
       const signerInput = payload.signers[index];
-      const externalOrder = internalMaxOrder + index + 1;
+      const externalOrder = externalStepOrders[index] || internalMaxOrder + index + 1;
       const existingSigner =
         typeof signerInput.id === "number" ? existingExternalById.get(signerInput.id) : null;
 

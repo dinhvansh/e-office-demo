@@ -46,7 +46,6 @@ export const organization = {
   "organization.unsaved": "Unsaved changes",
   "organization.activeMembers": "{count} people",
   "organization.supportHint": "Multiple selections allowed",
-  "organization.oldScreensHint": "This new screen is running in parallel; the existing management screens remain available.",
   "organization.legacyManagerWarning": "{count} legacy direct-manager relationship(s) point to another department. They were reset to “Not assigned”; select valid managers and save the changes.",
   "organization.createPerson": "Create new person",
   "organization.fullName": "Full name",

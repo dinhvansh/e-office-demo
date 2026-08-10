@@ -17,6 +17,9 @@ export type PublicSigningPageSource = {
       id: number;
       title: string | null;
       original_file_name: string | null;
+      document_number?: string | null;
+      status?: string | null;
+      signed_file_path?: string | null;
     };
   };
 };
@@ -49,6 +52,7 @@ export function buildVerifiedSigningMetadata(source: PublicSigningPageSource) {
       id: source.signRequest.document.id,
       title: source.signRequest.document.title,
       original_file_name: source.signRequest.document.original_file_name,
+      document_number: source.signRequest.document.document_number,
       created_at: source.signRequest.created_at,
     },
   };

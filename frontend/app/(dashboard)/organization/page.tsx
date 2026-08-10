@@ -388,7 +388,6 @@ export default function OrganizationPage() {
 
   return <div className="space-y-5">
     <DashboardHeaderPortal icon={Building2} title={t('organization.title')} description={t('organization.description')} iconColor="text-cyan-600" />
-    <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-800">{t('organization.oldScreensHint')}</div>
     <div className="grid min-h-[650px] gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
       <Card className="h-fit xl:sticky xl:top-4">
         <CardHeader className="space-y-3 pb-3">

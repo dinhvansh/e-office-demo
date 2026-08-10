@@ -1,9 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import dayjs from "dayjs";
-import { ArrowLeft, Download, Eye, FileDown, FileSearch, Paperclip, ShieldCheck } from "lucide-react";
+import { Activity, ArrowLeft, CheckCircle2, Download, Eye, FileDown, FileSearch, Paperclip, ShieldCheck, XCircle } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { AuditLogRecord, DocumentAuditSummary } from "@/lib/types";
@@ -33,11 +34,46 @@ const eventIconMap: Record<string, typeof Eye> = {
   "document.attachment_downloaded": Paperclip,
 };
 
-function actorLabel(log: AuditLogRecord) {
-  return log.user?.full_name || log.user?.email || (log.user_id ? "Người dùng không xác định" : "Hệ thống");
+Object.assign(eventLabelMap, {
+  "workflow.approval.approved": "Đã phê duyệt tài liệu",
+  "workflow.approval.rejected": "Đã từ chối tài liệu",
+  "sign.internal_signed": "Đã ký điện tử",
+  "sign.external_signed": "Người ký bên ngoài đã ký",
+  "sign.external_rejected": "Người ký bên ngoài từ chối",
+});
+
+Object.assign(eventIconMap, {
+  "workflow.approval.approved": CheckCircle2,
+  "workflow.approval.rejected": XCircle,
+  "sign.internal_signed": ShieldCheck,
+  "sign.external_signed": ShieldCheck,
+  "sign.external_rejected": XCircle,
+});
+
+const eventThemeMap: Record<string, { icon: string; box: string; border: string; badge: string }> = {
+  "workflow.approval.approved": { icon: "text-emerald-700", box: "bg-emerald-100", border: "border-emerald-200", badge: "bg-emerald-50 text-emerald-700" },
+  "workflow.approval.rejected": { icon: "text-red-700", box: "bg-red-100", border: "border-red-200", badge: "bg-red-50 text-red-700" },
+  "sign.internal_signed": { icon: "text-violet-700", box: "bg-violet-100", border: "border-violet-200", badge: "bg-violet-50 text-violet-700" },
+  "sign.external_signed": { icon: "text-blue-700", box: "bg-blue-100", border: "border-blue-200", badge: "bg-blue-50 text-blue-700" },
+  "sign.external_rejected": { icon: "text-red-700", box: "bg-red-100", border: "border-red-200", badge: "bg-red-50 text-red-700" },
+};
+
+function browserLabel(ua?: string | null) {
+  if (!ua || ua.trim().startsWith("{")) return null;
+  if (ua.includes("Edg/")) return "Microsoft Edge";
+  if (ua.includes("Chrome/")) return "Google Chrome";
+  if (ua.includes("Firefox/")) return "Mozilla Firefox";
+  if (ua.includes("Safari/")) return "Safari";
+  return "Trình duyệt khác";
 }
 
-const statCards = (summary?: DocumentAuditSummary) => [
+function actorLabel(log: AuditLogRecord) {
+  const externalName = typeof log.metadata?.actor_name === "string" ? log.metadata.actor_name : null;
+  const externalEmail = typeof log.metadata?.actor_email === "string" ? log.metadata.actor_email : null;
+  return log.user?.full_name || log.user?.email || externalName || externalEmail || (log.user_id ? "Người dùng không xác định" : "Hệ thống");
+}
+
+const statCards = (summary?: DocumentAuditSummary, logs: AuditLogRecord[] = []) => [
   {
     key: "views",
     label: "Lượt mở",
@@ -62,6 +98,18 @@ const statCards = (summary?: DocumentAuditSummary) => [
     value: summary?.totalSignedDownloads ?? 0,
     icon: FileDown,
   },
+  {
+    key: "approved",
+    label: "Lượt phê duyệt",
+    value: logs.filter((log) => log.event === "workflow.approval.approved").length,
+    icon: CheckCircle2,
+  },
+  {
+    key: "rejected",
+    label: "Lượt từ chối",
+    value: logs.filter((log) => log.event === "workflow.approval.rejected").length,
+    icon: XCircle,
+  },
 ];
 
 export default function AuditPage() {
@@ -69,6 +117,7 @@ export default function AuditPage() {
   const router = useRouter();
   const params = useParams<{ documentId: string }>();
   const documentId = Number(params.documentId);
+  const [showTechnicalLogs, setShowTechnicalLogs] = useState(false);
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["audit", documentId],
@@ -77,6 +126,9 @@ export default function AuditPage() {
     },
     enabled: Number.isFinite(documentId),
   });
+
+  const technicalLogCount = (data?.logs || []).filter((log) => log.event?.startsWith("authz.")).length;
+  const visibleLogs = (data?.logs || []).filter((log) => showTechnicalLogs || !log.event?.startsWith("authz."));
 
   return (
     <section className="space-y-6">
@@ -99,18 +151,18 @@ export default function AuditPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards(data?.summary).map((item) => {
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {statCards(data?.summary, data?.logs).map((item) => {
           const Icon = item.icon;
           return (
-            <Card key={item.key}>
-              <CardContent className="flex items-center gap-3 p-4">
-                <div className="rounded-xl bg-slate-100 p-2">
+            <Card key={item.key} className="overflow-hidden border-slate-200 shadow-sm">
+              <CardContent className="flex min-h-28 items-center gap-4 p-5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-100">
                   <Icon className="h-5 w-5 text-slate-700" />
                 </div>
-                <div>
-                  <p className="text-sm text-slate-500">{item.label}</p>
-                  <p className="text-2xl font-semibold text-slate-900">{item.value}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-500">{item.label}</p>
+                  <p className="mt-1 text-3xl font-semibold leading-none tabular-nums text-slate-900">{item.value}</p>
                 </div>
               </CardContent>
             </Card>
@@ -168,40 +220,51 @@ export default function AuditPage() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Timeline chi tiết</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between gap-4 border-b bg-slate-50/60">
+          <div>
+            <CardTitle>Timeline chi tiết</CardTitle>
+            <p className="mt-1 text-sm text-slate-500">Các mốc nghiệp vụ quan trọng theo thứ tự mới nhất.</p>
+          </div>
+          {technicalLogCount > 0 && <Button type="button" variant="outline" size="sm" onClick={() => setShowTechnicalLogs((value) => !value)}>
+            <Activity className="mr-2 h-4 w-4" />
+            {showTechnicalLogs ? "Ẩn log kỹ thuật" : `Log kỹ thuật (${technicalLogCount})`}
+          </Button>}
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="p-0">
           {isLoading ? (
             <p className="text-sm text-slate-500">Đang tải...</p>
-          ) : data?.logs.length ? (
-            data.logs.map((log) => {
+          ) : visibleLogs.length ? (
+            <div className="overflow-x-auto">
+              <div className="grid min-w-[1100px] grid-cols-[165px_220px_190px_320px_180px] gap-4 border-b bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <span>Thời gian</span><span>Hoạt động</span><span>Người thực hiện</span><span>Chi tiết</span><span>Thiết bị</span>
+              </div>
+              <div className="min-w-[1100px] divide-y divide-slate-100">
+            {visibleLogs.map((log) => {
               const Icon = eventIconMap[log.event || ""] || ShieldCheck;
+              const theme = eventThemeMap[log.event || ""] || { icon: "text-slate-700", box: "bg-slate-100", border: "border-slate-200", badge: "bg-slate-100 text-slate-600" };
+              const browser = browserLabel(log.ua);
+              const comment = typeof log.metadata?.comment === "string" ? log.metadata.comment : null;
               return (
-                <div key={log.id} className="flex gap-3 rounded-xl border border-slate-100 px-4 py-3">
-                  <div className="mt-0.5 rounded-lg bg-slate-100 p-2">
-                    <Icon className="h-4 w-4 text-slate-700" />
+                <div key={log.id} className="grid grid-cols-[165px_220px_190px_320px_180px] items-center gap-4 px-5 py-3 text-sm hover:bg-slate-50/80">
+                  <div className="font-mono text-xs text-slate-500">{dayjs(log.created_at).format("DD/MM/YYYY HH:mm:ss")}</div>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${theme.box}`}><Icon className={`h-4 w-4 ${theme.icon}`} /></span>
+                    <span className="truncate font-medium text-slate-900" title={eventLabelMap[log.event || ""] || log.event || "Sự kiện"}>{eventLabelMap[log.event || ""] || log.event || "Sự kiện"}</span>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-slate-900">
-                        {eventLabelMap[log.event || ""] || log.event || "Sự kiện"}
-                      </p>
-                      <span className="text-xs text-slate-400">
-                        {dayjs(log.created_at).format("DD/MM/YYYY HH:mm:ss")}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {actorLabel(log)}
-                    </p>
-                    <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-400">
-                      <span>IP: {log.ip || "-"}</span>
-                      <span>User-Agent: {log.ua || "-"}</span>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-slate-700">{actorLabel(log)}</p>
+                    {(log.user?.email || (typeof log.metadata?.actor_email === "string" ? log.metadata.actor_email : null)) && <p className="truncate text-xs text-slate-400">{log.user?.email || String(log.metadata?.actor_email)}</p>}
+                  </div>
+                  <div className="min-w-0 text-slate-600">{comment ? <p className="max-w-[38ch] whitespace-normal break-words leading-5" title={comment}>“{comment}”</p> : <span className="text-slate-300">—</span>}</div>
+                  <div className="min-w-0 text-xs text-slate-500">
+                    <p className="truncate">{browser || "Hệ thống"}</p>
+                    <p className="truncate text-slate-400">{log.ip ? `IP ${log.ip}` : "—"}</p>
                   </div>
                 </div>
               );
-            })
+            })}
+              </div>
+            </div>
           ) : (
             <p className="text-sm text-slate-500">Chưa có log nào.</p>
           )}
