@@ -197,7 +197,9 @@ class WorkflowRuntimeService {
             ?? existingSigners.find((item) => !reservedSignerIds.has(item.id) && item.is_internal && item.user_id === userId) ?? null,
         })),
       });
-      stepPlans.at(-1)?.participants.forEach((participant) => { if (participant.signer) reservedSignerIds.add(participant.signer.id); });
+      stepPlans[stepPlans.length - 1]?.participants.forEach((participant) => {
+        if (participant.signer) reservedSignerIds.add(participant.signer.id);
+      });
     }
     const userIds = [...new Set(stepPlans.flatMap((plan) => plan.participants.flatMap((participant) => participant.userId ? [participant.userId] : [])))];
     const users = userIds.length ? await tx.users.findMany({ where: { tenant_id: input.tenantId, id: { in: userIds }, status: "active" }, select: { id: true, email: true, full_name: true } }) : [];

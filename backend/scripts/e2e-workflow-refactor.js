@@ -204,8 +204,18 @@ async function run() {
         tenant_id: tenantId,
         code: `E2E_ROLLBACK_${Date.now()}`,
         name: "E2E package rollback",
-        require_numbering: false,
+        require_numbering: true,
         default_workflow_id: null,
+        is_active: true,
+      },
+    });
+    await prisma.numbering_rules.create({
+      data: {
+        tenant_id: tenantId,
+        document_type_id: packageFailureDocType.id,
+        pattern: "E2E-ROLLBACK-{YEAR}-{AUTO}",
+        reset_yearly: true,
+        last_number: 0,
         is_active: true,
       },
     });
@@ -247,6 +257,9 @@ async function run() {
     if (orphanDocumentCount !== 0 || orphanSignRequestCount !== 0 || orphanPermissionCount !== 0 || leftoverUploads.length !== 0) {
       throw new Error(`Package rollback left orphans: documents=${orphanDocumentCount}, signRequests=${orphanSignRequestCount}, permissions=${orphanPermissionCount}, uploads=${leftoverUploads.length}`);
     }
+    await prisma.numbering_rules.deleteMany({
+      where: { tenant_id: tenantId, document_type_id: packageFailureDocType.id },
+    });
     await prisma.document_types.delete({ where: { id: packageFailureDocType.id } });
     console.log("Failed package creation left no document, sign request, ACL, or upload orphan");
 

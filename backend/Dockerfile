@@ -1,4 +1,4 @@
-FROM node:20-bookworm-slim AS base
+FROM node:24-bookworm-slim AS base
 WORKDIR /app
 
 FROM base AS deps
@@ -26,7 +26,7 @@ COPY dss-validator/pom.xml ./pom.xml
 COPY dss-validator/src ./src
 RUN mvn --batch-mode --no-transfer-progress clean package -DskipTests
 
-FROM node:20-bookworm-slim AS production
+FROM node:24-bookworm-slim AS production
 WORKDIR /app
 ENV NODE_ENV=production
 
