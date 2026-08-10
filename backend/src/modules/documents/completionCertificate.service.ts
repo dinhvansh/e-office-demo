@@ -34,6 +34,19 @@ const BRAND_TEXT_GAP = 16.5; // 22 CSS pixels at 96 DPI
 const HEADER_HEIGHT = 128; // approximately 170 CSS pixels at 96 DPI
 const HEADER_BOTTOM = PAGE_HEIGHT - HEADER_HEIGHT;
 const HEADER_CENTER_Y = HEADER_BOTTOM + HEADER_HEIGHT / 2;
+const CONTENT_TOP = HEADER_BOTTOM - 32;
+const CONTENT_BOTTOM = 76;
+const FIRST_PAGE_METADATA_HEIGHT = 120;
+const SECTION_HEADER_HEIGHT = 56;
+const SECTION_GAP = 12;
+const APPROVAL_ROW_HEIGHT = 29;
+const SIGNER_ROW_HEIGHT = 16;
+
+type CertificateSection =
+  | { kind: "approval"; rows: CertificateApproval[] }
+  | { kind: "signing"; rows: CertificateSigner[] };
+
+type CertificatePagePlan = { sections: CertificateSection[] };
 
 function outcomeLabel(action: string | null) {
   if (action === "approved") return "APPROVED";
@@ -58,6 +71,39 @@ function drawText(page: PDFPage, text: string, x: number, y: number, font: PDFFo
 function chunks<T>(items: T[], size: number): T[][] {
   if (items.length === 0) return [];
   return Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, index * size + size));
+}
+
+function sectionHeight(section: CertificateSection) {
+  const rowHeight = section.kind === "approval" ? APPROVAL_ROW_HEIGHT : SIGNER_ROW_HEIGHT;
+  return SECTION_HEADER_HEIGHT + section.rows.length * rowHeight;
+}
+
+function planCertificatePages(sections: CertificateSection[]): CertificatePagePlan[] {
+  const pages: CertificatePagePlan[] = [];
+
+  for (const section of sections) {
+    let page = pages[pages.length - 1];
+    if (!page) {
+      page = { sections: [] };
+      pages.push(page);
+    }
+
+    const pageIndex = pages.length - 1;
+    const capacity = CONTENT_TOP - CONTENT_BOTTOM - (pageIndex === 0 ? FIRST_PAGE_METADATA_HEIGHT : 0);
+    const used = page.sections.reduce(
+      (height, item, index) => height + sectionHeight(item) + (index > 0 ? SECTION_GAP : 0),
+      0,
+    );
+    const required = sectionHeight(section) + (page.sections.length > 0 ? SECTION_GAP : 0);
+
+    if (page.sections.length > 0 && used + required > capacity) {
+      pages.push({ sections: [section] });
+    } else {
+      page.sections.push(section);
+    }
+  }
+
+  return pages;
 }
 
 async function loadTenantLogo(pdf: PDFDocument, logoUrl: string | null | undefined): Promise<PDFImage | undefined> {
@@ -158,12 +204,13 @@ class CompletionCertificateService {
     const tenantLogo = await loadTenantLogo(pdf, document.tenant?.logo_url);
     const productLogo = tenantLogo ? undefined : await loadProductLogo(pdf);
     const originalPageCount = pdf.getPageCount();
-    const sections: Array<{ kind: "approval"; rows: CertificateApproval[] } | { kind: "signing"; rows: CertificateSigner[] }> = [
+    const sections: CertificateSection[] = [
       ...chunks(approvals, APPROVAL_ROWS_PER_PAGE).map((rows) => ({ kind: "approval" as const, rows })),
       ...chunks(completedSigners, SIGNER_ROWS_PER_PAGE).map((rows) => ({ kind: "signing" as const, rows })),
     ];
+    const certificatePages = planCertificatePages(sections);
 
-    sections.forEach((section, pageIndex) => {
+    certificatePages.forEach((certificatePage, pageIndex) => {
       const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
       // The true FlowDocker mark sits directly on this light-blue header;
       // there is intentionally no mock logo or separate white badge.
@@ -175,7 +222,12 @@ class CompletionCertificateService {
       const subtitleY = HEADER_CENTER_Y - (boldFont.heightAtSize(20) + font.heightAtSize(9) + 5) / 2 + 7;
       const titleY = subtitleY + font.heightAtSize(9) + 5;
       page.drawText("CERTIFICATE OF COMPLETION", { x: headingX, y: titleY, size: 20, font: boldFont, color: rgb(0.0863, 0.2275, 0.4) });
-      const subtitle = section.kind === "approval" ? "Approval workflow completion record" : "Electronic signing completion record";
+      const pageKinds = new Set(certificatePage.sections.map((section) => section.kind));
+      const subtitle = pageKinds.size > 1
+        ? "Approval and electronic signing completion record"
+        : pageKinds.has("approval")
+          ? "Approval workflow completion record"
+          : "Electronic signing completion record";
       page.drawText(subtitle, { x: headingX, y: subtitleY, size: 9, font, color: rgb(0.3255, 0.4392, 0.5608) });
 
       let y = HEADER_BOTTOM - 32;
@@ -206,50 +258,53 @@ class CompletionCertificateService {
         y -= 30;
       }
 
-      const sectionTitle = section.kind === "approval" ? "APPROVAL HISTORY" : "SIGNING HISTORY";
-      page.drawRectangle({ x: 36, y: y - 18, width: PAGE_WIDTH - 72, height: 22, color: section.kind === "approval" ? rgb(0.9, 0.94, 0.98) : rgb(0.9, 0.97, 0.92) });
-      drawText(page, sectionTitle, 42, y - 10, boldFont, 7);
-      y -= 28;
+      certificatePage.sections.forEach((section, sectionIndex) => {
+        if (sectionIndex > 0) y -= SECTION_GAP;
+        const sectionTitle = section.kind === "approval" ? "APPROVAL HISTORY" : "SIGNING HISTORY";
+        page.drawRectangle({ x: 36, y: y - 18, width: PAGE_WIDTH - 72, height: 22, color: section.kind === "approval" ? rgb(0.9, 0.94, 0.98) : rgb(0.9, 0.97, 0.92) });
+        drawText(page, sectionTitle, 42, y - 10, boldFont, 7);
+        y -= 28;
 
-      page.drawRectangle({ x: 36, y: y - 18, width: PAGE_WIDTH - 72, height: 22, color: rgb(0.96, 0.97, 0.98) });
-      if (section.kind === "approval") {
-        drawText(page, "Step", 42, y - 10, boldFont, 7);
-        drawText(page, "Approver", 82, y - 10, boldFont, 7);
-        drawText(page, "Outcome", 300, y - 10, boldFont, 7);
-        drawText(page, "Timestamp", 375, y - 10, boldFont, 7);
-      } else {
-        drawText(page, "Signer", 42, y - 10, boldFont, 7);
-        drawText(page, "Outcome", 245, y - 10, boldFont, 7);
-        drawText(page, "Timestamp", 330, y - 10, boldFont, 7);
-        drawText(page, "IP address", 448, y - 10, boldFont, 7);
-      }
-      y -= 28;
+        page.drawRectangle({ x: 36, y: y - 18, width: PAGE_WIDTH - 72, height: 22, color: rgb(0.96, 0.97, 0.98) });
+        if (section.kind === "approval") {
+          drawText(page, "Step", 42, y - 10, boldFont, 7);
+          drawText(page, "Approver", 82, y - 10, boldFont, 7);
+          drawText(page, "Outcome", 300, y - 10, boldFont, 7);
+          drawText(page, "Timestamp", 375, y - 10, boldFont, 7);
+        } else {
+          drawText(page, "Signer", 42, y - 10, boldFont, 7);
+          drawText(page, "Outcome", 245, y - 10, boldFont, 7);
+          drawText(page, "Timestamp", 330, y - 10, boldFont, 7);
+          drawText(page, "IP address", 448, y - 10, boldFont, 7);
+        }
+        y -= 28;
 
-      if (section.kind === "approval") {
-        section.rows.forEach((approval) => {
-          drawText(page, String(approval.workflow_step.step_order), 42, y, font, 7);
-          drawText(page, safeText(approval.approver.full_name || approval.approver.email, 34), 82, y, font, 7);
-          drawText(page, outcomeLabel(approval.action), 300, y, boldFont, 7);
-          drawText(page, formatTimestamp(approval.acted_at), 375, y, font, 6.5);
-          y -= 12;
-          drawText(page, safeText(approval.workflow_step.step_name, 45), 82, y, font, 6.5);
-          if (approval.comment) drawText(page, safeText(approval.comment, 48), 300, y, font, 6.5);
-          y -= 17;
-          page.drawLine({ start: { x: 42, y: y + 8 }, end: { x: PAGE_WIDTH - 42, y: y + 8 }, thickness: 0.3, color: rgb(0.82, 0.84, 0.87) });
-        });
-      } else {
-        section.rows.forEach((signer) => {
-          drawText(page, safeText(signer.name || signer.email, 32), 42, y, font, 7);
-          drawText(page, signer.status?.toUpperCase() || "SIGNED", 245, y, boldFont, 7);
-          drawText(page, formatTimestamp(signer.signed_at), 330, y, font, 6.25);
-          drawText(page, safeText(signer.ip_address || "Not recorded", 18), 448, y, font, 6.5);
-          y -= 16;
-          page.drawLine({ start: { x: 42, y: y + 8 }, end: { x: PAGE_WIDTH - 42, y: y + 8 }, thickness: 0.3, color: rgb(0.82, 0.84, 0.87) });
-        });
-      }
+        if (section.kind === "approval") {
+          section.rows.forEach((approval) => {
+            drawText(page, String(approval.workflow_step.step_order), 42, y, font, 7);
+            drawText(page, safeText(approval.approver.full_name || approval.approver.email, 34), 82, y, font, 7);
+            drawText(page, outcomeLabel(approval.action), 300, y, boldFont, 7);
+            drawText(page, formatTimestamp(approval.acted_at), 375, y, font, 6.5);
+            y -= 12;
+            drawText(page, safeText(approval.workflow_step.step_name, 45), 82, y, font, 6.5);
+            if (approval.comment) drawText(page, safeText(approval.comment, 48), 300, y, font, 6.5);
+            y -= 17;
+            page.drawLine({ start: { x: 42, y: y + 8 }, end: { x: PAGE_WIDTH - 42, y: y + 8 }, thickness: 0.3, color: rgb(0.82, 0.84, 0.87) });
+          });
+        } else {
+          section.rows.forEach((signer) => {
+            drawText(page, safeText(signer.name || signer.email, 32), 42, y, font, 7);
+            drawText(page, signer.status?.toUpperCase() || "SIGNED", 245, y, boldFont, 7);
+            drawText(page, formatTimestamp(signer.signed_at), 330, y, font, 6.25);
+            drawText(page, safeText(signer.ip_address || "Not recorded", 18), 448, y, font, 6.5);
+            y -= 16;
+            page.drawLine({ start: { x: 42, y: y + 8 }, end: { x: PAGE_WIDTH - 42, y: y + 8 }, thickness: 0.3, color: rgb(0.82, 0.84, 0.87) });
+          });
+        }
+      });
 
       page.drawLine({ start: { x: 42, y: 58 }, end: { x: PAGE_WIDTH - 42, y: 58 }, thickness: 0.5, color: rgb(0.55, 0.6, 0.66) });
-      drawText(page, `Document ID ${document.id} | Workflow run ${run?.run_number || "-"} | Certificate page ${pageIndex + 1}/${sections.length}`, 42, 42, font, 6.5);
+      drawText(page, `Document ID ${document.id} | Workflow run ${run?.run_number || "-"} | Certificate page ${pageIndex + 1}/${certificatePages.length}`, 42, 42, font, 6.5);
     });
 
     return { fileBytes: Buffer.from(await pdf.save()), applied: true };
