@@ -10,6 +10,7 @@ interface SignatureCanvasProps {
   penColor?: string;
   minWidth?: number;
   maxWidth?: number;
+  onChange?: (dataUrl: string | null) => void;
 }
 
 export interface SignatureCanvasRef {
@@ -20,7 +21,7 @@ export interface SignatureCanvasRef {
 }
 
 const SignatureCanvas = forwardRef<SignatureCanvasRef, SignatureCanvasProps>(
-  ({ width = 500, height = 200, className = '', penColor = '#111827', minWidth = 1, maxWidth = 3 }, ref) => {
+  ({ width = 500, height = 200, className = '', penColor = '#111827', minWidth = 1, maxWidth = 3, onChange }, ref) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const signaturePadRef = useRef<SignaturePad | null>(null);
 
@@ -39,6 +40,8 @@ const SignatureCanvas = forwardRef<SignatureCanvasRef, SignatureCanvasProps>(
       });
 
       signaturePadRef.current = signaturePad;
+      const handleEndStroke = () => onChange?.(signaturePad.toDataURL('image/png'));
+      signaturePad.addEventListener('endStroke', handleEndStroke);
 
       // Resize canvas to match display size
       const resizeCanvas = () => {
@@ -54,9 +57,10 @@ const SignatureCanvas = forwardRef<SignatureCanvasRef, SignatureCanvasProps>(
 
       return () => {
         window.removeEventListener('resize', resizeCanvas);
+        signaturePad.removeEventListener('endStroke', handleEndStroke);
         signaturePad.off();
       };
-    }, []);
+    }, [onChange]);
 
     useEffect(() => {
       if (!signaturePadRef.current) return;
@@ -68,6 +72,7 @@ const SignatureCanvas = forwardRef<SignatureCanvasRef, SignatureCanvasProps>(
     useImperativeHandle(ref, () => ({
       clear: () => {
         signaturePadRef.current?.clear();
+        onChange?.(null);
       },
       isEmpty: () => {
         return signaturePadRef.current?.isEmpty() ?? true;
@@ -77,8 +82,9 @@ const SignatureCanvas = forwardRef<SignatureCanvasRef, SignatureCanvasProps>(
       },
       fromDataURL: (dataURL: string) => {
         signaturePadRef.current?.fromDataURL(dataURL);
+        onChange?.(dataURL);
       },
-    }));
+    }), [onChange]);
 
     return (
       <canvas

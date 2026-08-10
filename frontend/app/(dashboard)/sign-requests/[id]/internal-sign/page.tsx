@@ -4,10 +4,9 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, PenTool, Check, FileText, XCircle } from 'lucide-react';
-import SignatureCanvas from 'react-signature-canvas';
 import InternalSigningSidebar from '@/components/signing/InternalSigningSidebar';
+import SignatureModal from '@/components/signature/SignatureModal';
 import PDFSigningViewer from '@/components/pdf/PDFSigningViewer';
 import SimplePDFViewer from '@/components/pdf/SimplePDFViewer';
 import { DossierAttachments } from '@/components/documents/dossier-attachments';
@@ -18,7 +17,6 @@ import { toast } from 'sonner';
 import { UsbTokenSigningPanel } from '@/components/signing/UsbTokenSigningPanel';
 import {
   DEFAULT_SIGNER_APPEARANCE,
-  SignatureAppearancePicker,
   type SignatureAppearanceConfig,
 } from '@/components/signing/SignatureAppearancePicker';
 
@@ -73,7 +71,6 @@ export default function InternalSigningPage() {
   const router = useRouter();
   const { fetchJson, user, tokens } = useAuth();
   const signRequestId = parseInt(params.id as string);
-  const sigCanvasRef = useRef<SignatureCanvas>(null);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<SigningData | null>(null);
@@ -192,14 +189,12 @@ export default function InternalSigningPage() {
     return () => clearInterval(interval);
   }, [data?.sign_request?.status, fetchSigningData]);
 
-  const handleClear = () => {
-    sigCanvasRef.current?.clear();
-    setSignatureData('');
-  };
-
-  const handleSubmit = async () => {
+  const handleSubmit = async (
+    signatures = fieldSignatures,
+    signatureType: 'drawn' | 'uploaded' | 'typed' = 'drawn',
+  ) => {
     // Check if all fields are completed
-    if (myFields.length > 0 && completedFields.length < myFields.length) {
+    if (myFields.some((field) => !signatures[field.id]?.trim())) {
       toast.error(`Vui lòng hoàn thành tất cả ${myFields.length} vùng ký`);
       return;
     }
@@ -211,8 +206,8 @@ export default function InternalSigningPage() {
       const result = await fetchJson(`/sign-requests/${signRequestId}/sign-internal`, {
         method: 'POST',
         body: JSON.stringify({
-          field_signatures: fieldSignatures,
-          signature_type: 'drawn',
+          field_signatures: signatures,
+          signature_type: signatureType,
           appearance,
         })
       });
@@ -291,6 +286,9 @@ export default function InternalSigningPage() {
     return typeof value === 'string' && value.trim().length > 0;
   };
   const remainingSignatureFields = signatureFields.filter((field) => !hasFieldValue(field.id));
+  const incompleteNonSignatureFields = myFields.filter(
+    (field) => field.type !== 'signature' && !hasFieldValue(field.id),
+  );
   const usbField = signatureFields[0];
   const canApplySignatureToAll =
     !alreadySigned &&
@@ -312,6 +310,18 @@ export default function InternalSigningPage() {
     setFieldSignatures(nextSignatures);
     setCompletedFields((prev) => Array.from(new Set([...prev, ...remainingSignatureFields.map((field) => field.id)])));
     toast.success(`Đã áp dụng chữ ký cho ${remainingSignatureFields.length} ô ký còn lại`);
+  };
+
+  const handleConfirmSignatureAndAppearance = async (
+    signature: string,
+    signatureType: 'drawn' | 'uploaded' | 'typed',
+  ) => {
+    const nextSignatures = { ...fieldSignatures };
+    for (const field of signatureFields) nextSignatures[field.id] = signature;
+    setSignatureData(signature);
+    setFieldSignatures(nextSignatures);
+    setCompletedFields((current) => Array.from(new Set([...current, ...signatureFields.map((field) => field.id)])));
+    await handleSubmit(nextSignatures, signatureType);
   };
 
   return (
@@ -399,12 +409,14 @@ export default function InternalSigningPage() {
                     fields={alreadySigned ? [] : myFields}
                     signerId={mySigner.id}
                     onFieldClick={(field) => {
+                      if (field.type === 'signature') setAppearanceOpen(true);
                     }}
                     guidedMode={false}
                     currentFieldId={undefined}
                     completedFieldIds={completedFields}
                     existingFieldValues={fieldSignatures}
                     readOnly={signingMethod === 'usb'}
+                    manageSignatureExternally={signingMethod === 'electronic'}
                     onFieldComplete={(fieldId, signature) => {
                       const signedField = myFields.find((field) => field.id === fieldId);
                       if (signedField?.type === 'signature') {
@@ -530,7 +542,7 @@ export default function InternalSigningPage() {
                   <div className="flex flex-col gap-2 pt-4 border-t">
                     <Button
                       onClick={() => setAppearanceOpen(true)}
-                      disabled={submitting || rejecting || completedFields.length < myFields.length}
+                      disabled={submitting || rejecting || incompleteNonSignatureFields.length > 0}
                       className="w-full bg-green-600 hover:bg-green-700"
                     >
                       {submitting ? (
@@ -541,7 +553,7 @@ export default function InternalSigningPage() {
                       ) : (
                         <>
                           <Check className="w-4 h-4 mr-2" />
-                          Ký ({completedFields.length}/{myFields.length})
+                          Chọn chữ ký và xác nhận
                         </>
                       )}
                     </Button>
@@ -603,28 +615,19 @@ export default function InternalSigningPage() {
                       Hủy
                     </Button>
                   </div>
-                  <Dialog open={appearanceOpen} onOpenChange={setAppearanceOpen}>
-                    <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-                      <DialogHeader>
-                        <DialogTitle>Chọn cách hiển thị chữ ký</DialogTitle>
-                        <DialogDescription>Chọn một mẫu đề xuất hoặc tùy chỉnh phần hiển thị trên PDF trước khi ký.</DialogDescription>
-                      </DialogHeader>
-                      <SignatureAppearancePicker
-                        value={appearance}
-                        onChange={setAppearance}
-                        signerName={mySigner.name}
-                        digital={false}
-                        disabled={submitting || rejecting}
-                      />
-                      <DialogFooter>
-                        <Button variant="outline" onClick={() => setAppearanceOpen(false)}>Hủy</Button>
-                        <Button onClick={() => {
-                          setAppearanceOpen(false);
-                          void handleSubmit();
-                        }} disabled={submitting || rejecting}>Xác nhận và ký</Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
+                  <SignatureModal
+                    open={appearanceOpen}
+                    onClose={() => setAppearanceOpen(false)}
+                    onConfirm={(signature, signatureType) => {
+                      void handleConfirmSignatureAndAppearance(signature, signatureType);
+                    }}
+                    signerName={mySigner.name || mySigner.email || user?.full_name || user?.email || 'Người ký'}
+                    title={user?.signature_image_url ? 'Xác nhận chữ ký và cách hiển thị' : 'Tạo chữ ký và chọn cách hiển thị'}
+                    appearance={appearance}
+                    onAppearanceChange={setAppearance}
+                    appearanceDigital={false}
+                    confirmLabel="Xác nhận và ký"
+                  />
                   </>
                   )}
                 </div>

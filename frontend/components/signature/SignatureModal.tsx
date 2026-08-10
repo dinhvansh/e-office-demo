@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import Image from 'next/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { BadgeCheck, Check, Pencil, Upload, Type, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useI18n } from '@/components/providers/i18n-provider';
+import { SignatureAppearancePicker, type SignatureAppearanceConfig } from '@/components/signing/SignatureAppearancePicker';
 
 interface SignatureModalProps {
   open: boolean;
@@ -20,6 +21,10 @@ interface SignatureModalProps {
   onConfirm: (signatureData: string, signatureType: 'drawn' | 'uploaded' | 'typed') => void;
   signerName: string;
   title?: string;
+  appearance?: SignatureAppearanceConfig;
+  onAppearanceChange?: (appearance: SignatureAppearanceConfig) => void;
+  appearanceDigital?: boolean;
+  confirmLabel?: string;
 }
 
 export default function SignatureModal({
@@ -28,12 +33,17 @@ export default function SignatureModal({
   onConfirm,
   signerName,
   title = 'Ký tài liệu',
+  appearance,
+  onAppearanceChange,
+  appearanceDigital = false,
+  confirmLabel,
 }: SignatureModalProps) {
   const { user, fetchMedia } = useAuth();
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<'saved' | 'draw' | 'upload' | 'type'>('draw');
   const [uploadedImage, setUploadedImage] = useState<string>('');
   const [savedSignature, setSavedSignature] = useState<string>('');
+  const [drawnPreview, setDrawnPreview] = useState<string>('');
   const [typedName, setTypedName] = useState<string>(signerName);
   const [penColor, setPenColor] = useState('#111827');
   const [strokeSize, setStrokeSize] = useState<'thin' | 'medium' | 'bold'>('medium');
@@ -118,6 +128,20 @@ export default function SignatureModal({
 
     return canvas.toDataURL('image/png');
   };
+
+  const handleDrawnSignatureChange = useCallback((dataUrl: string | null) => {
+    setDrawnPreview(dataUrl || '');
+  }, []);
+
+  const selectedSignaturePreview = activeTab === 'saved'
+    ? savedSignature
+    : activeTab === 'draw'
+      ? drawnPreview
+      : activeTab === 'upload'
+        ? uploadedImage
+        : typedName.trim()
+          ? generateTypedSignature(typedName.trim())
+          : '';
 
   const addVerificationMark = (source: string) => new Promise<string>((resolve, reject) => {
     const image = new window.Image();
@@ -226,7 +250,7 @@ export default function SignatureModal({
             <TabsContent value="draw" className="space-y-4">
               <div className="flex flex-col items-center rounded-2xl border bg-slate-50 p-3 sm:p-5">
                 <div className="relative flex w-full justify-center overflow-hidden rounded-xl bg-white shadow-inner">
-                  <SignatureCanvas ref={canvasRef} width={700} height={260} penColor={penColor} minWidth={strokeWidths.min} maxWidth={strokeWidths.max} className="border-0" />
+                  <SignatureCanvas ref={canvasRef} width={700} height={260} penColor={penColor} minWidth={strokeWidths.min} maxWidth={strokeWidths.max} onChange={handleDrawnSignatureChange} className="border-0" />
                   {showVerificationMark && <div className="pointer-events-none absolute right-5 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center text-green-600"><Check className="h-12 w-12 stroke-[3.5]" /></div>}
                 </div>
                 <p className="text-sm text-gray-500 mt-2">
@@ -306,6 +330,17 @@ export default function SignatureModal({
             </TabsContent>
           </Tabs>
 
+          {appearance && onAppearanceChange ? (
+            <SignatureAppearancePicker
+              value={appearance}
+              onChange={onAppearanceChange}
+              signerName={signerName}
+              digital={appearanceDigital}
+              signatureImageSrc={selectedSignaturePreview || null}
+              disabled={isComposing}
+            />
+          ) : null}
+
           <div className="flex items-center justify-between gap-4 rounded-xl border border-green-200 bg-green-50/70 p-4">
             <div className="flex min-w-0 items-start gap-3"><BadgeCheck className="mt-0.5 h-6 w-6 shrink-0 text-green-600" /><div><p className="font-medium text-slate-900">{t('signature.verified.title')}</p><p className="text-sm text-slate-600">{t('signature.verified.description')}</p></div></div>
             <Switch checked={showVerificationMark} onCheckedChange={setShowVerificationMark} aria-label={t('signature.verified.title')} />
@@ -326,7 +361,7 @@ export default function SignatureModal({
                 {t('common.cancel')}
               </Button>
               <Button onClick={() => void handleConfirm()} disabled={isComposing} className="h-11 bg-blue-600 px-5 hover:bg-blue-700">
-                ✅ {t('signature.confirm')}
+                ✅ {confirmLabel || t('signature.confirm')}
               </Button>
             </div>
           </div>

@@ -36,6 +36,7 @@ interface PDFSigningViewerProps {
   onFieldComplete?: (fieldId: number, signature: string) => void;
   existingFieldValues?: Record<number, string>;
   readOnly?: boolean;
+  manageSignatureExternally?: boolean;
 }
 
 export default function PDFSigningViewer({
@@ -51,6 +52,7 @@ export default function PDFSigningViewer({
   onFieldComplete,
   existingFieldValues = {},
   readOnly = false,
+  manageSignatureExternally = false,
 }: PDFSigningViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const signaturePadRef = useRef<any>(null);
@@ -96,8 +98,9 @@ export default function PDFSigningViewer({
     const hasSigned = field.id in fieldValues || completedFieldIds.includes(field.id);
     const isDisabled = guidedMode && field.id !== currentFieldId && !hasSigned;
     if (isDisabled || hasSigned) return;
-    setActiveFieldId(field.id);
     onFieldClick(field);
+    if (manageSignatureExternally && field.type === 'signature') return;
+    setActiveFieldId(field.id);
   };
 
   return (

@@ -143,17 +143,13 @@ async function signInUi(page: Page, signRequestId: number, evidence: string) {
   await page.goto('/my-tasks');
   await expect(page.getByRole('heading', { name: 'Công việc của tôi' })).toBeVisible();
   await page.goto(`/sign-requests/${signRequestId}/internal-sign`);
-  await page.getByRole('button', { name: 'Ký tại đây, bắt buộc' }).click();
+  await page.getByRole('button', { name: 'Chọn chữ ký và xác nhận' }).click();
   const signatureDialog = page.getByRole('dialog');
   await signatureDialog.getByRole('tab', { name: 'Gõ tên' }).click();
-  await signatureDialog.getByRole('button', { name: /Xác nhận/ }).click();
-  const submit = page.getByRole('button', { name: 'Ký (1/1)' });
-  await expect(submit).toBeEnabled();
-  await submit.click();
   const signResponsePromise = page.waitForResponse((response) =>
     response.request().method() === 'POST' && response.url().endsWith(`/sign-requests/${signRequestId}/sign-internal`),
   );
-  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận và ký' }).click();
+  await signatureDialog.getByRole('button', { name: 'Xác nhận và ký' }).click();
   const signResponse = await signResponsePromise;
   expect(signResponse.ok(), await signResponse.text()).toBeTruthy();
   await expect(page.getByText(/Đã ký thành công/).first()).toBeVisible({ timeout: 15_000 });
