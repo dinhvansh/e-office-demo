@@ -28,7 +28,7 @@ public class InstallerScriptTests
 
     [Fact]
     public void BackgroundSigningHotfixHasAnUpgradeVersion() =>
-        Assert.Contains("#define AppVersion \"0.2.1\"", InstallerScript());
+        Assert.Contains("#define AppVersion \"0.2.2\"", InstallerScript());
 
     [Fact]
     public void CommandLineOriginIsRejectedBeforeSilentWizardStarts()

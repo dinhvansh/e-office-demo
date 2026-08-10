@@ -1,5 +1,5 @@
 #define AppName "FlowDocker E-Office USB Token Agent"
-#define AppVersion "0.2.1"
+#define AppVersion "0.2.2"
 #define SourceDir "..\artifacts\package"
 [Setup]
 AppId={{A5774E73-A2B0-4EB2-9D40-BCB765CB8B9A}
