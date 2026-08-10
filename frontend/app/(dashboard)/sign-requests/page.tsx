@@ -795,7 +795,7 @@ function ActionMenu({
     RETRY_ARTIFACT: { label: "Tạo lại bản hoàn tất", icon: RefreshCw },
   };
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="icon" aria-label="Thao tác khác">
           <MoreVertical className="h-4 w-4" />
