@@ -285,7 +285,9 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                       onChange={(event) => handleUpdateStep(index, 'due_in_days', parseInt(event.target.value, 10) || 1)}
                       min="1"
                       max="365"
-                      className="h-11 rounded-lg border border-slate-300 px-3 text-sm"
+                      className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
+                      aria-label={`Số ngày xử lý bước ${index + 1}`}
+                      title="SLA của bước, tính từ lúc bước được kích hoạt"
                     />
 
                     <div className="flex items-center gap-2 text-xs text-slate-500">

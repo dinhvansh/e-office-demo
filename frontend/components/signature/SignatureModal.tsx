@@ -147,20 +147,25 @@ export default function SignatureModal({
     const image = new window.Image();
     image.onload = () => {
       const canvas = document.createElement('canvas');
-      canvas.width = 640;
-      canvas.height = 240;
+      // Preserve the source bitmap geometry. Expanding every signature to a
+      // fixed 640x240 canvas changes its aspect ratio and shifts it when the
+      // PDF renderer fits the result into the configured signature field.
+      canvas.width = image.naturalWidth || image.width;
+      canvas.height = image.naturalHeight || image.height;
       const ctx = canvas.getContext('2d');
       if (!ctx) return reject(new Error('Canvas is unavailable'));
-      const scale = Math.min(510 / image.width, 220 / image.height);
-      const width = image.width * scale;
-      const height = image.height * scale;
-      ctx.drawImage(image, 10, (240 - height) / 2, width, height);
+
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+      const markSize = Math.max(18, Math.min(canvas.width, canvas.height) * 0.24);
+      const right = canvas.width - Math.max(4, markSize * 0.18);
+      const centerY = canvas.height / 2;
       ctx.beginPath();
-      ctx.moveTo(550, 119);
-      ctx.lineTo(573, 142);
-      ctx.lineTo(614, 94);
+      ctx.moveTo(right - markSize, centerY);
+      ctx.lineTo(right - markSize * 0.62, centerY + markSize * 0.38);
+      ctx.lineTo(right, centerY - markSize * 0.42);
       ctx.strokeStyle = '#16a34a';
-      ctx.lineWidth = 12;
+      ctx.lineWidth = Math.max(3, markSize * 0.14);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.stroke();
