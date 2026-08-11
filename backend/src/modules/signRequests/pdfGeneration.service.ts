@@ -382,31 +382,18 @@ export class PdfGenerationService {
           const textY = y + (stackVertically ? 0 : 0);
           const textWidth = Math.max(1, x + fieldWidth - textX - this.fieldPaddingPt);
           const textHeight = stackVertically ? fieldHeight * 0.5 : fieldHeight;
-          const wrapLine = (line: string, size: number): string[] => {
-            const words = line.trim().split(/\s+/).filter(Boolean);
-            if (words.length === 0) return [];
-            const wrapped: string[] = [];
-            let current = words[0];
-            for (const word of words.slice(1)) {
-              const candidate = `${current} ${word}`;
-              if (font.widthOfTextAtSize(candidate, size) <= textWidth) current = candidate;
-              else {
-                wrapped.push(current);
-                current = word;
-              }
-            }
-            wrapped.push(current);
-            return wrapped;
-          };
-
-          let fontSize = 9;
-          let wrappedLines = lines.flatMap((line) => wrapLine(line, fontSize));
-          while (fontSize > 5 && wrappedLines.length * fontSize * 1.2 > textHeight - this.fieldPaddingPt * 2) {
-            fontSize -= 0.5;
-            wrappedLines = lines.flatMap((line) => wrapLine(line, fontSize));
-          }
-          const maxVisibleLines = Math.max(1, Math.floor((textHeight - this.fieldPaddingPt * 2) / (fontSize * 1.2)));
-          wrappedLines.slice(0, maxVisibleLines).forEach((display, lineIndex) => {
+          const availableTextHeight = Math.max(1, textHeight - this.fieldPaddingPt * 2);
+          const heightBound = availableTextHeight / Math.max(lines.length * 1.2, 1);
+          const widthBound = Math.min(
+            ...lines.map((line) => {
+              const widthAtOnePoint = font.widthOfTextAtSize(line, 1);
+              return widthAtOnePoint > 0 ? textWidth / widthAtOnePoint : 9;
+            }),
+          );
+          // A signature stamp reads more naturally with one semantic item per
+          // line. Fit the font to both axes instead of truncating or wrapping.
+          const fontSize = Math.max(2.5, Math.min(9, heightBound, widthBound));
+          lines.forEach((display, lineIndex) => {
             page.drawText(display, {
               x: textX,
               y: textY + textHeight - this.fieldPaddingPt - fontSize * (lineIndex + 1) * 1.2,
