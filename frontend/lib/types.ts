@@ -25,6 +25,8 @@ export type DocumentRecord = {
   document_number?: string | null;
   confidential_level?: string | null;
     visibility_scope?: string | null;
+    department_id?: number | null;
+    visibility_department_ids?: number[];
     sign_request_id?: number | null;
     signed_file_path?: string | null;
 };

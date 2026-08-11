@@ -188,6 +188,10 @@ export class DocumentsRepository {
       include: {
         cc_emails: true,
         attachments: true,
+        permissions: {
+          where: { permission_source: "visibility", subject_type: "department" },
+          select: { permission_source: true, subject_type: true, subject_id: true },
+        },
         document_type: true,
         superseded_by: { select: { id: true }, take: 1 },
         owner: {

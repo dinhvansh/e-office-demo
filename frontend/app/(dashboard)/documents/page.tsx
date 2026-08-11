@@ -11,6 +11,7 @@ import { DashboardHeaderPortal as PageHeader } from "@/components/ui/dashboard-h
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AddRecipientsDialog } from "@/components/sign-requests/AddRecipientsDialog";
 import { CCEmailsSection } from "@/components/documents/CCEmailsSection";
 import { AttachmentsSection } from "@/components/documents/AttachmentsSection";
+import { DepartmentMultiSelect } from "@/components/documents/department-multi-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MoreVertical } from "lucide-react";
 import { useDestructiveConfirmation } from "@/components/providers/destructive-confirmation-provider";
@@ -67,6 +69,7 @@ export default function DocumentsPage() {
   const [fileName, setFileName] = useState("");
   const [selectedDocumentTypeId, setSelectedDocumentTypeId] = useState<number | null>(null);
   const [visibilityScope, setVisibilityScope] = useState("public");
+  const [selectedDepartmentIds, setSelectedDepartmentIds] = useState<number[]>([]);
   const [effectiveDate, setEffectiveDate] = useState('');
   const [expirationDate, setExpirationDate] = useState('');
   const [intakeMode, setIntakeMode] = useState<'new' | 'revision'>('new');
@@ -136,6 +139,18 @@ export default function DocumentsPage() {
     },
   });
 
+  const { data: departmentsData = [] } = useQuery({
+    queryKey: ["departments", "document-visibility-scope"],
+    enabled: canCreateDocuments,
+    queryFn: async () => {
+      const data = await fetchJson<any>("/departments").catch(() => []);
+      const departments = Array.isArray(data)
+        ? data
+        : data?.departments || data?.data?.departments || data?.data || [];
+      return Array.isArray(departments) ? departments : [];
+    },
+  });
+
   const { data: workflowsData } = useQuery({
     queryKey: ["workflows"],
     enabled: canCreateDocuments,
@@ -156,6 +171,10 @@ export default function DocumentsPage() {
   const activeDocumentTypes = useMemo(
     () => (creatableDocumentTypesData ?? []).filter((type) => type.is_active),
     [creatableDocumentTypesData],
+  );
+  const activeDepartments = useMemo(
+    () => departmentsData.filter((department: any) => department.is_active !== false),
+    [departmentsData],
   );
   const activeWorkflows = Array.isArray(workflowsData) ? workflowsData.filter((wf) => wf.is_active) : [];
 
@@ -188,6 +207,9 @@ export default function DocumentsPage() {
       if (!selectedDocumentTypeId) {
         throw new Error("Vui lòng chọn loại văn bản");
       }
+      if (visibilityScope === "department" && selectedDepartmentIds.length === 0) {
+        throw new Error("Vui lòng chọn ít nhất một phòng ban được phép xem tài liệu");
+      }
       
       const base64 = await fileToBase64(selectedFile);
       const payload: any = {
@@ -195,6 +217,7 @@ export default function DocumentsPage() {
         file_base64: base64,
         document_type_id: selectedDocumentTypeId,
         visibility_scope: visibilityScope,
+        visibility_department_ids: visibilityScope === "department" ? selectedDepartmentIds : undefined,
         effective_date: effectiveDate || undefined,
         expiration_date: expirationDate || undefined,
         intake_mode: intakeMode,
@@ -235,6 +258,7 @@ export default function DocumentsPage() {
       setFileName("");
       setSelectedDocumentTypeId(null);
       setVisibilityScope("public");
+      setSelectedDepartmentIds([]);
       setCcEmails([]);
       setAttachments([]);
       toast.success("Tải tài liệu thành công!");
@@ -567,12 +591,12 @@ export default function DocumentsPage() {
               <Button type="button" size="sm" variant={intakeMode === 'new' ? 'default' : 'ghost'} onClick={() => {
                 if (intakeMode === 'revision' && revisionSource) {
                   confirmDestructive({ title: 'Chuyển sang tài liệu mới?', targetName: revisionSource.title || revisionSource.original_file_name || `Tài liệu #${revisionSource.id}`, description: 'Tài liệu gốc sẽ không còn được chọn. File và các thông tin đã nhập vẫn được giữ lại.', confirmLabel: 'Chuyển', destructive: false }, async () => {
-                    setIntakeMode('new'); setRevisionSource(null); setSelectedDocumentTypeId(null);
+                    setIntakeMode('new'); setRevisionSource(null); setSelectedDocumentTypeId(null); setSelectedDepartmentIds([]);
                     return undefined;
                   });
                   return;
                 }
-                setIntakeMode('new'); setRevisionSource(null);
+                setIntakeMode('new'); setRevisionSource(null); setSelectedDepartmentIds([]);
               }}>Tài liệu mới</Button>
               <Button type="button" size="sm" variant={intakeMode === 'revision' ? 'default' : 'ghost'} onClick={() => setIntakeMode('revision')}>
                 <GitBranch className="mr-2 h-4 w-4" />Phiên bản mới
@@ -584,7 +608,7 @@ export default function DocumentsPage() {
                   <Label htmlFor="revision-source-search">Tài liệu gốc</Label>
                   <Input id="revision-source-search" value={revisionSearch} onChange={(event) => setRevisionSearch(event.target.value)} placeholder="Tìm theo tên hoặc mã văn bản..." className="mt-2 bg-white" />
                 </div>
-                {!revisionSource && <div className="max-h-48 space-y-2 overflow-y-auto">{isFetchingRevisionSources ? <p className="text-sm text-muted-foreground">Đang tìm tài liệu...</p> : revisionSources.map((source) => <button key={source.id} type="button" className="w-full rounded-lg border bg-white p-3 text-left hover:border-blue-400 hover:bg-blue-50" onClick={() => { setRevisionSource(source); setSelectedDocumentTypeId(source.document_type_id ?? null); setVisibilityScope(source.visibility_scope || 'public'); setEffectiveDate(source.effective_date ? String(source.effective_date).slice(0, 10) : ''); setExpirationDate(source.expiration_date ? String(source.expiration_date).slice(0, 10) : ''); }}><p className="font-medium">{source.document_number || `#${source.id}`} · {source.title || source.original_file_name}</p><p className="mt-1 text-xs text-muted-foreground">{getDocumentTypeName(source) || 'Chưa có loại'} · v{source.revision_no || 1}</p></button>)}{!isFetchingRevisionSources && revisionSources.length === 0 && <p className="text-sm text-muted-foreground">Không có tài liệu hiện hành phù hợp để tạo phiên bản mới.</p>}</div>}
+                {!revisionSource && <div className="max-h-48 space-y-2 overflow-y-auto">{isFetchingRevisionSources ? <p className="text-sm text-muted-foreground">Đang tìm tài liệu...</p> : revisionSources.map((source) => <button key={source.id} type="button" className="w-full rounded-lg border bg-white p-3 text-left hover:border-blue-400 hover:bg-blue-50" onClick={() => { setRevisionSource(source); setSelectedDocumentTypeId(source.document_type_id ?? null); setVisibilityScope(source.visibility_scope || 'public'); setSelectedDepartmentIds(source.visibility_department_ids ?? (source.department_id ? [source.department_id] : [])); setEffectiveDate(source.effective_date ? String(source.effective_date).slice(0, 10) : ''); setExpirationDate(source.expiration_date ? String(source.expiration_date).slice(0, 10) : ''); }}><p className="font-medium">{source.document_number || `#${source.id}`} · {source.title || source.original_file_name}</p><p className="mt-1 text-xs text-muted-foreground">{getDocumentTypeName(source) || 'Chưa có loại'} · v{source.revision_no || 1}</p></button>)}{!isFetchingRevisionSources && revisionSources.length === 0 && <p className="text-sm text-muted-foreground">Không có tài liệu hiện hành phù hợp để tạo phiên bản mới.</p>}</div>}
                 {revisionSource && <><div className="rounded-lg border border-blue-200 bg-white p-3"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{revisionSource.document_number || `#${revisionSource.id}`} · {revisionSource.title || revisionSource.original_file_name}</p><p className="mt-1 text-sm text-muted-foreground">{getDocumentTypeName(revisionSource) || 'Chưa có loại'} · v{revisionSource.revision_no || 1} → <strong>v{(revisionSource.revision_no || 1) + 1}</strong></p><p className="mt-1 text-xs text-muted-foreground">Hiệu lực: {revisionSource.effective_date ? dayjs(revisionSource.effective_date).format('DD/MM/YYYY') : 'Chưa đặt'} · Hết hiệu lực: {revisionSource.expiration_date ? dayjs(revisionSource.expiration_date).format('DD/MM/YYYY') : 'Không thời hạn'}</p></div><Button type="button" variant="ghost" size="sm" onClick={() => { setRevisionSource(null); setSelectedDocumentTypeId(null); setRevisionComment(''); }}>Đổi</Button></div><p className="mt-2 text-sm text-blue-700">Sẽ tạo phiên bản v{(revisionSource.revision_no || 1) + 1} của tài liệu này.</p></div><div className="space-y-2"><Label htmlFor="revision-comment">Ghi chú thay thế</Label><Textarea id="revision-comment" value={revisionComment} onChange={(event) => setRevisionComment(event.target.value)} placeholder="Ví dụ: Cập nhật điều khoản thanh toán theo phụ lục mới" maxLength={1000} className="bg-white" /><p className="text-xs text-muted-foreground">Ghi chú này xuất hiện trong lịch sử phiên bản để giải thích bản mới thay thế nội dung nào.</p></div></>}
               </div>
             )}
@@ -613,18 +637,39 @@ export default function DocumentsPage() {
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2"><Label htmlFor="effective-date">Ngày có hiệu lực</Label><Input id="effective-date" type="date" value={effectiveDate} onChange={(event) => setEffectiveDate(event.target.value)} /></div>
-                  <div className="space-y-2"><Label htmlFor="expiration-date">Ngày hết hiệu lực</Label><Input id="expiration-date" type="date" min={effectiveDate || undefined} value={expirationDate} onChange={(event) => setExpirationDate(event.target.value)} /><p className="text-xs text-muted-foreground">Hệ thống nhắc trước 30, 14, 7 và 1 ngày; sau đó nhắc lại mỗi tuần.</p></div>
+                  <div className="space-y-2"><Label htmlFor="effective-date">Ngày có hiệu lực</Label><DatePicker id="effective-date" value={effectiveDate} onChange={setEffectiveDate} placeholder="Chọn ngày có hiệu lực" /></div>
+                  <div className="space-y-2"><Label htmlFor="expiration-date">Ngày hết hiệu lực</Label><DatePicker id="expiration-date" min={effectiveDate || undefined} value={expirationDate} onChange={setExpirationDate} placeholder="Không thời hạn" /><p className="text-xs text-muted-foreground">Hệ thống nhắc trước 30, 14, 7 và 1 ngày; sau đó nhắc lại mỗi tuần.</p></div>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="visibility-scope">Phạm vi hiển thị</Label>
-                    <Select value={visibilityScope} onValueChange={setVisibilityScope}>
+                    <Select value={visibilityScope} onValueChange={(value) => {
+                      setVisibilityScope(value);
+                      if (value !== "department") setSelectedDepartmentIds([]);
+                    }}>
                       <SelectTrigger id="visibility-scope"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="public">🌐 Công khai</SelectItem><SelectItem value="department">🏢 Trong phòng ban</SelectItem><SelectItem value="private">🔒 Riêng tư</SelectItem></SelectContent>
+                      <SelectContent><SelectItem value="public">🌐 Toàn công ty</SelectItem><SelectItem value="department">🏢 Trong phòng ban</SelectItem><SelectItem value="private">🔒 Riêng tư</SelectItem></SelectContent>
                     </Select>
+                    <p className="text-xs text-muted-foreground">
+                      {visibilityScope === "public" && "Mọi người trong công ty có thể xem tài liệu."}
+                      {visibilityScope === "department" && "Chỉ thành viên và người quản lý phòng ban được chọn có thể xem."}
+                      {visibilityScope === "private" && "Chỉ bạn và những người được cấp quyền rõ ràng có thể xem."}
+                    </p>
                   </div>
+                  {visibilityScope === "department" && (
+                    <div className="space-y-2">
+                      <Label htmlFor="visibility-department">Phòng ban được phép xem <span className="text-red-500">*</span></Label>
+                      <DepartmentMultiSelect
+                        departments={activeDepartments}
+                        values={selectedDepartmentIds}
+                        onChange={setSelectedDepartmentIds}
+                        disabled={intakeMode === 'revision' && Boolean(revisionSource)}
+                      />
+                      {intakeMode === 'revision' && revisionSource && <p className="text-xs text-muted-foreground">Phiên bản mới kế thừa phạm vi phòng ban của tài liệu gốc.</p>}
+                      {selectedDepartmentIds.length === 0 && <p className="text-xs font-medium text-red-600">Vui lòng chọn ít nhất một phòng ban được phép xem tài liệu.</p>}
+                    </div>
+                  )}
                 </div>
 
                 {/* CC Emails Section */}
@@ -642,7 +687,7 @@ export default function DocumentsPage() {
                 <div className="flex justify-end pt-4 border-t">
                   <Button
                     onClick={() => uploadMutation.mutate()}
-                    disabled={uploadMutation.isPending || !selectedFile || !selectedDocumentTypeId || (intakeMode === 'revision' && !revisionSource)}
+                    disabled={uploadMutation.isPending || !selectedFile || !selectedDocumentTypeId || (visibilityScope === 'department' && selectedDepartmentIds.length === 0) || (intakeMode === 'revision' && !revisionSource)}
                     size="lg"
                   >
                     {uploadMutation.isPending ? (

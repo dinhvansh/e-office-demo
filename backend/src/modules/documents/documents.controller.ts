@@ -33,6 +33,7 @@ const createSchema = z
     storage_path: z.string().optional(),
     document_type_id: z.coerce.number().int().positive().optional(),
     department_id: z.coerce.number().int().positive().optional(),
+    visibility_department_ids: z.array(z.coerce.number().int().positive()).max(50).optional(),
     title: z.string().optional(),
     message: z.string().trim().max(4000).optional(),
     summary: z.string().optional(),
@@ -115,6 +116,18 @@ const createSchema = z
   .refine((data) => data.file_base64 || data.storage_path, {
     message: "file_base64 or storage_path is required",
     path: ["file_base64"],
+  })
+  .superRefine((data, ctx) => {
+    const departmentIds = data.visibility_department_ids ?? [];
+    if (new Set(departmentIds).size !== departmentIds.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "visibility_department_ids must be unique", path: ["visibility_department_ids"] });
+    }
+    if (data.visibility_scope === "department" && departmentIds.length === 0 && !data.department_id) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "At least one visibility department is required", path: ["visibility_department_ids"] });
+    }
+    if (departmentIds.length > 0 && data.visibility_scope !== "department") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "visibility_department_ids is only valid for department scope", path: ["visibility_department_ids"] });
+    }
   });
 
 const idSchema = z.coerce.number().int().positive();
@@ -126,7 +139,7 @@ const ccEmailsSchema = z.object({
   emails: z.array(z.string().email()),
 });
 const documentPermissionSchema = z.object({
-  permission_source: z.enum(["share", "baseline"]).default("baseline"),
+  permission_source: z.enum(["share", "baseline", "visibility"]).default("baseline"),
   subject_type: z.enum(["user", "department", "position_in_department", "role"]),
   subject_id: z.coerce.number().int().positive(),
   scope_department_id: z.coerce.number().int().positive().optional(),
@@ -148,7 +161,7 @@ const documentPermissionSchema = z.object({
   }
 });
 const revokeDocumentPermissionSchema = z.object({
-  permission_source: z.enum(["share", "baseline"]).default("baseline"),
+  permission_source: z.enum(["share", "baseline", "visibility"]).default("baseline"),
   subject_type: z.enum(["user", "department", "position_in_department", "role"]),
   subject_id: z.coerce.number().int().positive(),
   scope_department_id: z.coerce.number().int().positive().optional(),
@@ -207,6 +220,7 @@ export class DocumentsController {
         storagePath: body.storage_path,
         documentTypeId: body.document_type_id,
         departmentId: body.department_id,
+        visibilityDepartmentIds: body.visibility_department_ids,
         title: body.title,
         message: body.message,
         summary: body.summary,

@@ -16,6 +16,7 @@ import { WorkflowRunHistory } from '@/components/workflow/WorkflowRunHistory';
 import { SignRequestDiscussion } from '@/components/sign-requests/sign-request-discussion';
 import { DossierAttachments } from '@/components/documents/dossier-attachments';
 import { DocumentDownloadMenu } from '@/components/documents/document-download-menu';
+import { DepartmentMultiSelect } from '@/components/documents/department-multi-select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ComboboxSelect } from '@/components/ui/combobox-select';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
@@ -28,7 +29,7 @@ import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-h
 
 type SharePermissionRecord = {
   id: number;
-  permission_source: 'share' | 'baseline';
+  permission_source: 'share' | 'baseline' | 'visibility';
   subject_type: 'user' | 'department' | 'position_in_department' | 'role';
   subject_id: number;
   scope_department_id: number;
@@ -130,46 +131,6 @@ function UserShareCombobox({
   );
 }
 
-function DepartmentShareCombobox({
-  departments,
-  values,
-  onChange,
-}: {
-  departments: ShareDepartmentOption[];
-  values: string[];
-  onChange: (values: string[]) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const selectedDepartments = departments.filter((department) => values.includes(String(department.id)));
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" aria-expanded={open} className="h-11 w-full justify-between px-3 font-normal">
-          <span className={cn('truncate', selectedDepartments.length === 0 && 'text-muted-foreground')}>
-            {selectedDepartments.length === 0 ? 'Chọn phòng ban...' : `Đã chọn ${selectedDepartments.length} phòng ban`}
-          </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start" portalled={false}>
-        <Command>
-          <CommandInput placeholder="Tìm phòng ban..." />
-          <CommandEmpty>Không tìm thấy phòng ban phù hợp.</CommandEmpty>
-          <CommandGroup className="max-h-64 overflow-y-auto p-1">
-            {departments.map((department) => {
-              const departmentId = String(department.id);
-              return <CommandItem key={department.id} value={department.name} onSelect={() => onChange(values.includes(departmentId) ? values.filter((id) => id !== departmentId) : [...values, departmentId])} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5">
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{department.name}</span>
-                <Check className={cn('h-4 w-4 text-primary', values.includes(departmentId) ? 'opacity-100' : 'opacity-0')} />
-              </CommandItem>;
-            })}
-          </CommandGroup>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 function UserAvatar({ user }: { user: ShareUserOption }) {
   const [imageFailed, setImageFailed] = useState(false);
   return (
@@ -195,6 +156,7 @@ export default function DocumentFlowPage() {
   const [disposeDialogOpen, setDisposeDialogOpen] = useState(false);
   const [disposeReason, setDisposeReason] = useState('');
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [visibilityPermissionToRemove, setVisibilityPermissionToRemove] = useState<SharePermissionRecord | null>(null);
   const [viewersDialogOpen, setViewersDialogOpen] = useState(false);
   const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
   const [shareForm, setShareForm] = useState({
@@ -273,7 +235,7 @@ export default function DocumentFlowPage() {
 
   const { data: sharePermissionsData } = useQuery<{ permissions: SharePermissionRecord[] }>({
     queryKey: ['document-share-permissions', documentId],
-    enabled: shareDialogOpen && isCompleted,
+    enabled: shareDialogOpen,
     queryFn: () => fetchJson(`/documents/${documentId}/permissions`),
   });
 
@@ -285,7 +247,7 @@ export default function DocumentFlowPage() {
 
   const { data: shareDepartmentsData } = useQuery<any>({
     queryKey: ['document-share-departments'],
-    enabled: shareDialogOpen && isCompleted,
+    enabled: shareDialogOpen,
     queryFn: () => fetchJson('/departments'),
   });
 
@@ -297,11 +259,14 @@ export default function DocumentFlowPage() {
 
   const { data: effectiveViewersData, isLoading: isLoadingEffectiveViewers } = useQuery<{ viewers: EffectiveViewer[] }>({
     queryKey: ['document-effective-viewers', documentId],
-    enabled: (shareDialogOpen || viewersDialogOpen) && isCompleted,
+    enabled: shareDialogOpen || (viewersDialogOpen && isCompleted),
     queryFn: () => fetchJson(`/documents/${documentId}/access-viewers`),
   });
 
   const sharePermissions = (sharePermissionsData?.permissions || []).filter((item) => item.permission_source === 'share');
+  const visibilityPermissions = (sharePermissionsData?.permissions || []).filter(
+    (item) => item.permission_source === 'visibility' && item.subject_type === 'department',
+  );
   const shareUsers = shareUsersData || [];
   const shareDepartments = Array.isArray(shareDepartmentsData)
     ? shareDepartmentsData
@@ -469,6 +434,30 @@ export default function DocumentFlowPage() {
     },
   });
 
+  const revokeVisibilityMutation = useMutation({
+    mutationFn: async (permission: SharePermissionRecord) =>
+      fetchJson(`/documents/${documentId}/permissions`, {
+        method: 'DELETE',
+        body: JSON.stringify({
+          permission_source: 'visibility',
+          subject_type: 'department',
+          subject_id: permission.subject_id,
+        }),
+      }),
+    onSuccess: async () => {
+      toast.success('Đã xóa phòng ban khỏi phạm vi hiển thị');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['document-share-permissions', documentId] }),
+        queryClient.invalidateQueries({ queryKey: ['document-effective-viewers', documentId] }),
+        queryClient.invalidateQueries({ queryKey: ['document-flow', documentId] }),
+        queryClient.invalidateQueries({ queryKey: ['documents'] }),
+      ]);
+    },
+    onError: (error: any) => {
+      toast.error(error?.message || 'Không thể cập nhật phạm vi hiển thị');
+    },
+  });
+
 
 
   if (isLoading) {
@@ -503,6 +492,7 @@ export default function DocumentFlowPage() {
   const canDispose = isCompleted && Boolean(flowData?.can_share);
   const canShareCompletedDocument = isCompleted && Boolean(flowData?.can_share);
   const canViewCompletedDocument = isCompleted;
+  const canManageDocumentPermissions = Boolean(flowData?.can_share);
   const hasWorkflowSteps = steps.length > 0;
 
   // Calculate progress percentage
@@ -522,7 +512,7 @@ export default function DocumentFlowPage() {
           <DropdownMenuSeparator />
           {canManageSignRequest && document.status === 'draft' ? <DropdownMenuItem onClick={() => router.push(`/sign-requests/${document.sign_request_id}/editor`)}><PenLine className="mr-2 h-4 w-4" />Thiết lập vị trí ký</DropdownMenuItem> : null}
           {canRemind ? <DropdownMenuItem onClick={() => remindMutation.mutate()} disabled={remindMutation.isPending}><RefreshCw className={`mr-2 h-4 w-4 ${remindMutation.isPending ? 'animate-spin' : ''}`} />Nhắc nhở</DropdownMenuItem> : null}
-          {canShareCompletedDocument ? <DropdownMenuItem onClick={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />Chia sẻ</DropdownMenuItem> : null}
+          {canManageDocumentPermissions ? <DropdownMenuItem onClick={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />Quyền tài liệu</DropdownMenuItem> : null}
           {!canShareCompletedDocument && canViewCompletedDocument ? <DropdownMenuItem onClick={() => setViewersDialogOpen(true)}><Info className="mr-2 h-4 w-4" />Quyền xem</DropdownMenuItem> : null}
           {isCompleted && flowData?.can_view_audit ? <DropdownMenuItem onClick={() => router.push(`/audit/${documentId}`)}><History className="mr-2 h-4 w-4" />Log tài liệu</DropdownMenuItem> : null}
           {(canCancel || canDelete) ? <DropdownMenuSeparator /> : null}
@@ -660,11 +650,76 @@ export default function DocumentFlowPage() {
       <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Chia sẻ tài liệu đã hoàn thành</DialogTitle>
+            <DialogTitle>Quyền xem tài liệu</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            <div className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm text-blue-700">
+              Phạm vi phòng ban được đặt khi tạo tài liệu. Nếu xóa phòng ban cuối cùng, tài liệu sẽ chuyển sang <strong>Riêng tư</strong>.
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="text-sm font-medium">Phòng ban được phép xem</div>
+                <Badge variant="secondary">{visibilityPermissions.length} phòng ban</Badge>
+              </div>
+              {visibilityPermissions.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Tài liệu không có quyền xem theo phòng ban.</p>
+              ) : (
+                <div className="space-y-2">
+                  {visibilityPermissions.map((permission) => (
+                    <div key={permission.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{getShareSubjectLabel(permission)}</p>
+                        <p className="text-xs text-muted-foreground">Xem và tải xuống</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Xóa quyền của ${getShareSubjectLabel(permission)}`}
+                        className="shrink-0 hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => setVisibilityPermissionToRemove(permission)}
+                        disabled={revokeVisibilityMutation.isPending}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {!isCompleted && (
+              <div className="space-y-3 border-t pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-sm font-medium">Người hiện có quyền xem</div>
+                  <Badge variant="outline">{effectiveViewers.length} người</Badge>
+                </div>
+                {isLoadingEffectiveViewers ? (
+                  <p className="py-4 text-center text-sm text-muted-foreground">Đang kiểm tra quyền hiệu lực...</p>
+                ) : effectiveViewers.length === 0 ? (
+                  <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Chưa có người dùng nào được cấp quyền xem.</p>
+                ) : (
+                  <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                    {effectiveViewers.map((viewer) => (
+                      <div key={viewer.id} className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
+                        <UserAvatar user={viewer} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">{viewer.full_name || viewer.email}</p>
+                          <p className="truncate text-xs text-muted-foreground">{viewer.email}{viewer.department?.name ? ` · ${viewer.department.name}` : ''}</p>
+                        </div>
+                        <Badge variant="outline" className="shrink-0">Có quyền xem</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {isCompleted && <>
+            <div className="border-t pt-4" />
             <div className="rounded-lg border border-green-100 bg-green-50 px-3 py-2 text-sm text-green-700">
-              Chỉ tài liệu đã hoàn thành mới được chia sẻ. Quyền mặc định của share là <strong>xem và tải xuống</strong>.
+              Tài liệu đã hoàn thành có thể chia sẻ thêm. Quyền mặc định là <strong>xem và tải xuống</strong>.
             </div>
 
             <div className="space-y-2">
@@ -704,10 +759,10 @@ export default function DocumentFlowPage() {
             {shareForm.subject_type === 'department' && (
               <div className="space-y-2">
                 <div className="text-sm font-medium">Phòng ban</div>
-                <DepartmentShareCombobox
+                <DepartmentMultiSelect
                   departments={shareDepartments}
-                  values={shareForm.subject_ids}
-                  onChange={(values) => setShareForm((current) => ({ ...current, subject_ids: values }))}
+                  values={shareForm.subject_ids.map(Number)}
+                  onChange={(values) => setShareForm((current) => ({ ...current, subject_ids: values.map(String) }))}
                 />
               </div>
             )}
@@ -831,12 +886,13 @@ export default function DocumentFlowPage() {
                 </TabsContent>
               </Tabs>
             </div>
+            </>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShareDialogOpen(false)}>
               Đóng
             </Button>
-            <Button
+            {isCompleted && <Button
               onClick={() => grantShareMutation.mutate()}
               disabled={
                 grantShareMutation.isPending ||
@@ -848,7 +904,7 @@ export default function DocumentFlowPage() {
               }
             >
               {grantShareMutation.isPending ? 'Đang chia sẻ...' : 'Chia sẻ'}
-            </Button>
+            </Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -882,6 +938,18 @@ export default function DocumentFlowPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={Boolean(visibilityPermissionToRemove)}
+        onOpenChange={(open) => { if (!open) setVisibilityPermissionToRemove(null); }}
+        onConfirm={() => {
+          if (visibilityPermissionToRemove) revokeVisibilityMutation.mutate(visibilityPermissionToRemove);
+        }}
+        title="Xóa quyền xem của phòng ban?"
+        description={visibilityPermissionToRemove
+          ? `${getShareSubjectLabel(visibilityPermissionToRemove)} sẽ không còn được xem tài liệu theo phạm vi phòng ban. Nếu đây là phòng ban cuối cùng, tài liệu sẽ chuyển sang Riêng tư.`
+          : ''}
+        confirmText="Xóa quyền"
+      />
       <ConfirmDialog
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}

@@ -139,7 +139,7 @@ class DocumentPermissionResolverService {
     permissionSource: string | null | undefined,
     permissionName: "read" | "edit" | "approve" | "share" | "delete"
   ) {
-    if ((permissionSource || "baseline") !== "baseline") {
+    if (!["baseline", "visibility"].includes(permissionSource || "baseline")) {
       return true;
     }
 

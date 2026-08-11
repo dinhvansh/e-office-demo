@@ -1,10 +1,11 @@
-import { document_attachments, document_cc_emails, document_types, documents, users } from '@prisma/client';
+import { document_attachments, document_cc_emails, document_permissions, document_types, documents, users } from '@prisma/client';
 
 type DocumentDTOInput = documents & {
   document_type?: Pick<document_types, 'name'> | null;
   cc_emails?: document_cc_emails[];
   attachments?: document_attachments[];
   superseded_by?: Array<{ id: number }>;
+  permissions?: Array<Pick<document_permissions, 'permission_source' | 'subject_type' | 'subject_id'>>;
 };
 
 /**
@@ -37,6 +38,8 @@ export interface DocumentResponseDTO {
   priority_level: string | null;
   confidential_level: string | null;
   visibility_scope: string | null;
+  department_id: number | null;
+  visibility_department_ids?: number[];
   effective_date: Date | null;
   expiration_date: Date | null;
   validity_status: 'no_expiry' | 'upcoming' | 'effective' | 'expiring_soon' | 'expired';
@@ -128,6 +131,15 @@ export function toDocumentDTO(doc: DocumentDTOInput): DocumentResponseDTO {
     priority_level: doc.priority_level || null,
     confidential_level: doc.confidential_level || null,
     visibility_scope: doc.visibility_scope || null,
+    department_id: doc.department_id ?? null,
+    visibility_department_ids: Array.isArray(doc.permissions)
+      ? Array.from(new Set([
+          ...doc.permissions
+            .filter((permission) => permission.permission_source === 'visibility' && permission.subject_type === 'department')
+            .map((permission) => permission.subject_id),
+          ...(doc.visibility_scope === 'department' && doc.department_id ? [doc.department_id] : []),
+        ]))
+      : undefined,
     effective_date: doc.effective_date || null,
     expiration_date: doc.expiration_date || null,
     validity_status: validityStatus,

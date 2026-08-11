@@ -3,7 +3,7 @@ import { ApiError } from "../../core/errors/api-error";
 
 
 type PermissionInput = {
-  permission_source?: "share" | "baseline";
+  permission_source?: "share" | "baseline" | "visibility";
   subject_type: "user" | "department" | "position_in_department" | "role";
   subject_id: number;
   scope_department_id?: number;
@@ -28,7 +28,7 @@ export class PermissionsService {
     permissionSource: string | null | undefined,
     permission: "read" | "edit" | "approve" | "share" | "delete"
   ) {
-    if ((permissionSource || "baseline") !== "baseline") {
+    if (!["baseline", "visibility"].includes(permissionSource || "baseline")) {
       return true;
     }
 
@@ -116,6 +116,12 @@ export class PermissionsService {
     }
 
     const permissionSource = permission.permission_source ?? "baseline";
+    if (permissionSource === "visibility" && permission.subject_type !== "department") {
+      throw ApiError.badRequest(
+        "Visibility permissions only support department subjects",
+        "VISIBILITY_PERMISSION_SUBJECT_INVALID"
+      );
+    }
     if (permissionSource === "share" && (doc.status || "").toLowerCase() !== "completed") {
       throw ApiError.badRequest(
         "Share permissions can only be granted after the document is completed",
@@ -124,6 +130,7 @@ export class PermissionsService {
     }
     const { normalizedScopeDepartmentId } = await this.validatePermissionSubject(tenantId, permission);
 
+    const visibilityPermission = permissionSource === "visibility";
     return prisma.document_permissions.upsert({
       where: {
         document_permissions_lookup_key: {
@@ -138,13 +145,13 @@ export class PermissionsService {
         permission_source: permissionSource,
         scope_department_id: normalizedScopeDepartmentId,
         scope: permission.scope ?? null,
-        permissions_json: permission.permissions_json ?? null,
+        permissions_json: visibilityPermission ? ["VIEW", "DOWNLOAD"] : permission.permissions_json ?? null,
         status_limit_json: permission.status_limit_json ?? null,
-        can_read: permission.can_read ?? true,
-        can_edit: permission.can_edit ?? false,
-        can_approve: permission.can_approve ?? false,
-        can_share: permission.can_share ?? false,
-        can_delete: permission.can_delete ?? false,
+        can_read: visibilityPermission ? true : permission.can_read ?? true,
+        can_edit: visibilityPermission ? false : permission.can_edit ?? false,
+        can_approve: visibilityPermission ? false : permission.can_approve ?? false,
+        can_share: visibilityPermission ? false : permission.can_share ?? false,
+        can_delete: visibilityPermission ? false : permission.can_delete ?? false,
         granted_by: grantedBy,
         granted_at: new Date(),
       },
@@ -155,13 +162,13 @@ export class PermissionsService {
         subject_id: permission.subject_id,
         scope_department_id: normalizedScopeDepartmentId,
         scope: permission.scope ?? null,
-        permissions_json: permission.permissions_json ?? null,
+        permissions_json: visibilityPermission ? ["VIEW", "DOWNLOAD"] : permission.permissions_json ?? null,
         status_limit_json: permission.status_limit_json ?? null,
-        can_read: permission.can_read ?? true,
-        can_edit: permission.can_edit ?? false,
-        can_approve: permission.can_approve ?? false,
-        can_share: permission.can_share ?? false,
-        can_delete: permission.can_delete ?? false,
+        can_read: visibilityPermission ? true : permission.can_read ?? true,
+        can_edit: visibilityPermission ? false : permission.can_edit ?? false,
+        can_approve: visibilityPermission ? false : permission.can_approve ?? false,
+        can_share: visibilityPermission ? false : permission.can_share ?? false,
+        can_delete: visibilityPermission ? false : permission.can_delete ?? false,
         granted_by: grantedBy,
       },
     });
@@ -183,16 +190,27 @@ export class PermissionsService {
       throw ApiError.notFound("Document not found", "DOCUMENT_NOT_FOUND");
     }
 
-    await prisma.document_permissions.delete({
-      where: {
-        document_permissions_lookup_key: {
+    await prisma.$transaction(async (tx) => {
+      await tx.document_permissions.deleteMany({
+        where: {
           document_id: documentId,
           permission_source: permissionSource,
           subject_type: subjectType,
           subject_id: subjectId,
           scope_department_id: scopeDepartmentId ?? 0,
         },
-      },
+      });
+      if (permissionSource === "visibility") {
+        const remaining = await tx.document_permissions.count({
+          where: { document_id: documentId, permission_source: "visibility", subject_type: "department" },
+        });
+        if (remaining === 0) {
+          await tx.documents.update({
+            where: { id: documentId },
+            data: { visibility_scope: "private", department_id: null },
+          });
+        }
+      }
     });
   }
 
@@ -200,15 +218,47 @@ export class PermissionsService {
     // Verify document belongs to tenant
     const doc = await prisma.documents.findFirst({
       where: { id: documentId, tenant_id: tenantId },
+      select: { id: true, visibility_scope: true, department_id: true },
     });
     if (!doc) {
       throw ApiError.notFound("Document not found", "DOCUMENT_NOT_FOUND");
     }
 
-    return prisma.document_permissions.findMany({
+    const permissions = await prisma.document_permissions.findMany({
       where: { document_id: documentId },
       orderBy: { granted_at: "desc" },
     });
+    const hasLegacyVisibilityDepartment =
+      doc.visibility_scope === "department" &&
+      !!doc.department_id &&
+      !permissions.some((permission) =>
+        permission.permission_source === "visibility" &&
+        permission.subject_type === "department" &&
+        permission.subject_id === doc.department_id
+      );
+    if (!hasLegacyVisibilityDepartment) return permissions;
+
+    return [
+      ...permissions,
+      {
+        id: -doc.id,
+        document_id: doc.id,
+        permission_source: "visibility",
+        subject_type: "department",
+        subject_id: doc.department_id!,
+        scope_department_id: 0,
+        scope: "legacy_department_scope",
+        permissions_json: ["VIEW", "DOWNLOAD"],
+        status_limit_json: null,
+        can_read: true,
+        can_edit: false,
+        can_approve: false,
+        can_share: false,
+        can_delete: false,
+        granted_by: null,
+        granted_at: new Date(0),
+      },
+    ];
   }
 
   async checkPermission(

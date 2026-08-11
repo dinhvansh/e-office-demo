@@ -34,6 +34,7 @@ export interface CreateDocumentInput {
   storagePath?: string;
   documentTypeId?: number;
   departmentId?: number;
+  visibilityDepartmentIds?: number[];
   title?: string;
   message?: string;
   summary?: string;
@@ -76,6 +77,22 @@ export interface CreateDocumentInput {
 }
 
 class DocumentsService {
+  private async validateVisibilityDepartments(tenantId: number, departmentIds: number[]) {
+    const uniqueIds = Array.from(new Set(departmentIds));
+    if (uniqueIds.length === 0) return [];
+    const departments = await prisma.departments.findMany({
+      where: { id: { in: uniqueIds }, tenant_id: tenantId, is_active: true },
+      select: { id: true },
+    });
+    if (departments.length !== uniqueIds.length) {
+      throw ApiError.badRequest(
+        "One or more visibility departments are invalid, inactive, or outside the current tenant",
+        "VISIBILITY_DEPARTMENT_INVALID"
+      );
+    }
+    return uniqueIds;
+  }
+
   private crc32(buffer: Buffer) {
     let crc = 0xffffffff;
     for (const byte of buffer) {
@@ -313,6 +330,10 @@ class DocumentsService {
       include: {
         document_type: { select: { id: true, name: true, code: true } },
         owner: { select: { id: true, full_name: true, email: true } },
+        permissions: {
+          where: { permission_source: 'visibility', subject_type: 'department' },
+          select: { permission_source: true, subject_type: true, subject_id: true },
+        },
         workflow_instances: { where: { status: 'in_progress' }, select: { id: true }, take: 1 },
       },
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
@@ -701,6 +722,16 @@ class DocumentsService {
         "SIGN_REQUEST_PDF_REQUIRED"
       );
     }
+    const requestedVisibilityDepartmentIds = await this.validateVisibilityDepartments(
+      tenantId,
+      input.visibilityDepartmentIds ?? (input.departmentId ? [input.departmentId] : []),
+    );
+    if (input.visibilityScope === "department" && requestedVisibilityDepartmentIds.length === 0) {
+      throw ApiError.badRequest(
+        "At least one visibility department is required",
+        "VISIBILITY_DEPARTMENT_REQUIRED"
+      );
+    }
     if (input.documentTypeId && !input.forceSignRequest) {
       const workflowBoundType = await prisma.document_types.findFirst({
         where: {
@@ -889,11 +920,16 @@ class DocumentsService {
       // Confidentiality is no longer a standalone access-control axis. New
       // documents rely on visibility scope and document-type ACL policies.
       confidential_level: "normal",
-      visibility_scope:
-        documentTypeDefaults.policy?.visibility.force_private_on_create
+      visibility_scope: intakeMode === 'revision' && sourceDocument
+        ? sourceDocument.visibility_scope
+        : documentTypeDefaults.policy?.visibility.force_private_on_create
           ? "private"
           : input.visibilityScope ?? documentTypeDefaults.visibilityScope,
-      department_id: input.departmentId ?? documentTypeDefaults.departmentId,
+      department_id: intakeMode === 'revision' && sourceDocument
+        ? sourceDocument.department_id
+        : input.visibilityDepartmentIds?.length
+          ? null
+          : input.departmentId ?? documentTypeDefaults.departmentId,
       effective_date: input.effectiveDate ?? null,
       expiration_date: input.expirationDate ?? null,
     };
@@ -938,6 +974,26 @@ class DocumentsService {
         document.id,
         documentTypeDefaults.policy
       );
+    }
+    if (
+      intakeMode !== 'revision' &&
+      document.visibility_scope === 'department' &&
+      requestedVisibilityDepartmentIds.length > 0
+    ) {
+      for (const departmentId of requestedVisibilityDepartmentIds) {
+        await permissionsService.grantPermission(
+          document.id,
+          {
+            permission_source: "visibility",
+            subject_type: "department",
+            subject_id: departmentId,
+            permissions_json: ["VIEW", "DOWNLOAD"],
+            can_read: true,
+          },
+          ownerId,
+          tenantId,
+        );
+      }
     }
     
     if (shouldCreateSignRequest) {
