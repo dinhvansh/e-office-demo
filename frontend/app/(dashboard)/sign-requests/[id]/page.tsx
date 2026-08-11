@@ -17,6 +17,7 @@ import {
   FileText,
   History,
   Mail,
+  MoreHorizontal,
   RefreshCw,
   Send,
   Signature,
@@ -35,6 +36,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { WorkflowStatusSummary } from "@/components/workflow/WorkflowStatusPanel";
 import { SignRequestDiscussion } from "@/components/sign-requests/sign-request-discussion";
 import SimplePDFViewer from "@/components/pdf/SimplePDFViewer";
+import { DocumentDownloadMenu } from "@/components/documents/document-download-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type {
   RuntimeExecutionView,
   SignRequestAvailableAction,
@@ -63,6 +66,7 @@ type SignRequestDetail = {
     title: string | null;
     original_file_name: string;
     document_number: string | null;
+    status?: string | null;
     signed_file_path?: string | null;
   };
   signers: Signer[];
@@ -203,6 +207,7 @@ export default function SignRequestDetailPage() {
     ? `/documents/${request.document.id}/view-signed`
     : `/documents/${request.document.id}/view`;
   const headerDescription = `${request.document.document_number || `#${request.document.id}`} · Tạo ${createdAt}`;
+  const isCompleted = request.status === "completed";
   const headerActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Badge variant="outline" className="h-9 px-3">
@@ -238,6 +243,25 @@ export default function SignRequestDetailPage() {
           {actionLabel(action)}
         </Button>
       ))}
+      {isCompleted && (
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Thêm thao tác">
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DocumentDownloadMenu
+              documentId={request.document.id}
+              documentNumber={request.document.document_number}
+              originalFileName={request.document.original_file_name}
+              status={request.document.status || "completed"}
+              signedFilePath={request.document.signed_file_path}
+              itemsOnly
+            />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   );
   return (
