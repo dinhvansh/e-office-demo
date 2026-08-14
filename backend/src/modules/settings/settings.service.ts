@@ -12,6 +12,18 @@ import { prisma } from '../../config/prisma';
 type SettingsRecord = Record<string, unknown>;
 type EmailConfig = SettingsRecord & { smtp_port: number; smtp_secure: boolean };
 
+const EMAIL_SECRET_FIELDS = [
+  'smtp_password',
+  'oauth_client_secret',
+  'oauth_refresh_token',
+] as const;
+
+const EMAIL_SECRET_STATUS_FIELDS = {
+  smtp_password: 'smtp_password_configured',
+  oauth_client_secret: 'oauth_client_secret_configured',
+  oauth_refresh_token: 'oauth_refresh_token_configured',
+} as const;
+
 function asSettingsRecord(value: unknown): SettingsRecord {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? value as SettingsRecord
@@ -122,6 +134,35 @@ function normalizeEmailConfig(config: unknown): EmailConfig {
   } as EmailConfig;
 }
 
+function sanitizeEmailConfig(config: unknown): SettingsRecord | null {
+  if (config === null || config === undefined) return null;
+
+  const sanitized = { ...asSettingsRecord(config) };
+  for (const field of EMAIL_SECRET_FIELDS) {
+    sanitized[EMAIL_SECRET_STATUS_FIELDS[field]] = Boolean(sanitized[field]);
+    delete sanitized[field];
+  }
+  return sanitized;
+}
+
+function mergeEmailConfigSecrets(existingConfig: unknown, incomingConfig: unknown): EmailConfig {
+  const existing = asSettingsRecord(existingConfig);
+  const incoming = { ...asSettingsRecord(incomingConfig) };
+
+  for (const statusField of Object.values(EMAIL_SECRET_STATUS_FIELDS)) {
+    delete incoming[statusField];
+  }
+
+  for (const field of EMAIL_SECRET_FIELDS) {
+    if (incoming[field] === undefined || incoming[field] === null || incoming[field] === '') {
+      if (existing[field] !== undefined) incoming[field] = existing[field];
+      else delete incoming[field];
+    }
+  }
+
+  return normalizeEmailConfig(incoming);
+}
+
 function buildSmtpAttempts(config: unknown) {
   const normalized = normalizeEmailConfig(config);
   const host = String(normalized.smtp_host || '').trim();
@@ -155,15 +196,18 @@ function buildSmtpAttempts(config: unknown) {
 export const settingsService = {
   async getEmailConfig(tenantId: number) {
     const setting = await settingsRepository.getSetting(tenantId, 'email_config');
-    return setting?.setting_value || null;
+    return sanitizeEmailConfig(setting?.setting_value || null);
   },
 
   async saveEmailConfig(tenantId: number, config: unknown, userId?: number) {
-    return settingsRepository.upsertSetting(tenantId, 'email_config', toInputJsonValue(normalizeEmailConfig(config)), userId);
+    const existing = await settingsRepository.getSetting(tenantId, 'email_config');
+    const merged = mergeEmailConfigSecrets(existing?.setting_value || null, config);
+    return settingsRepository.upsertSetting(tenantId, 'email_config', toInputJsonValue(merged), userId);
   },
 
   async sendTestEmail(tenantId: number, testEmail: string) {
-    const config = await this.getEmailConfig(tenantId);
+    const setting = await settingsRepository.getSetting(tenantId, 'email_config');
+    const config = setting?.setting_value || null;
     if (!config) {
       throw new Error('Email config not found');
     }
@@ -237,7 +281,9 @@ export const settingsService = {
     const settings = await settingsRepository.getAllSettings(tenantId);
     const result: Record<string, Prisma.JsonValue> = {};
     settings.forEach(s => {
-      result[s.setting_key] = s.setting_value;
+      result[s.setting_key] = s.setting_key === 'email_config'
+        ? toInputJsonValue(sanitizeEmailConfig(s.setting_value)) as Prisma.JsonValue
+        : s.setting_value;
     });
     return result;
   },

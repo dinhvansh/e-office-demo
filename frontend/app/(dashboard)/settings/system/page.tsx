@@ -28,6 +28,9 @@ type EmailConfig = {
   oauth_client_id: string;
   oauth_client_secret: string;
   oauth_refresh_token: string;
+  smtp_password_configured: boolean;
+  oauth_client_secret_configured: boolean;
+  oauth_refresh_token_configured: boolean;
 };
 
 type WatermarkFontFamily =
@@ -79,6 +82,9 @@ const defaultEmailConfig: EmailConfig = {
   oauth_client_id: "",
   oauth_client_secret: "",
   oauth_refresh_token: "",
+  smtp_password_configured: false,
+  oauth_client_secret_configured: false,
+  oauth_refresh_token_configured: false,
 };
 
 const defaultWatermarkConfig: WatermarkConfig = {
@@ -195,8 +201,30 @@ export default function SystemSettingsPage() {
   async function handleSaveEmail() {
     try {
       setSaving(true);
-      const res = await api.post("/settings/email", emailConfig);
-      if (res.data.success) toast.success("Đã lưu cấu hình email");
+      const {
+        smtp_password_configured,
+        oauth_client_secret_configured,
+        oauth_refresh_token_configured,
+        ...editableConfig
+      } = emailConfig;
+      const payload = { ...editableConfig };
+      if (!payload.smtp_password) delete (payload as Partial<EmailConfig>).smtp_password;
+      if (!payload.oauth_client_secret) delete (payload as Partial<EmailConfig>).oauth_client_secret;
+      if (!payload.oauth_refresh_token) delete (payload as Partial<EmailConfig>).oauth_refresh_token;
+
+      const res = await api.post("/settings/email", payload);
+      if (res.data.success) {
+        setEmailConfig((current) => ({
+          ...current,
+          smtp_password: "",
+          oauth_client_secret: "",
+          oauth_refresh_token: "",
+          smtp_password_configured: Boolean(current.smtp_password) || smtp_password_configured,
+          oauth_client_secret_configured: Boolean(current.oauth_client_secret) || oauth_client_secret_configured,
+          oauth_refresh_token_configured: Boolean(current.oauth_refresh_token) || oauth_refresh_token_configured,
+        }));
+        toast.success("Đã lưu cấu hình email");
+      }
     } catch (error: any) {
       toast.error(error.response?.data?.error || "Không thể lưu cấu hình");
     } finally {
@@ -368,7 +396,7 @@ export default function SystemSettingsPage() {
 
                   <div className="space-y-2">
                     <Label htmlFor="smtp_password">SMTP Password / App Password</Label>
-                    <Input id="smtp_password" type="password" value={emailConfig.smtp_password} onChange={(e) => setEmailConfig((current) => ({ ...current, smtp_password: e.target.value }))} placeholder="****************" />
+                    <Input id="smtp_password" type="password" value={emailConfig.smtp_password} onChange={(e) => setEmailConfig((current) => ({ ...current, smtp_password: e.target.value }))} placeholder={emailConfig.smtp_password_configured ? "Đã cấu hình — nhập để thay đổi" : "Nhập App Password"} autoComplete="new-password" />
                     <p className="text-xs text-muted-foreground">Với Gmail, sử dụng App Password thay vì mật khẩu thường.</p>
                   </div>
                 </div>
@@ -380,11 +408,11 @@ export default function SystemSettingsPage() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="oauth_client_secret">OAuth Client Secret</Label>
-                    <Input id="oauth_client_secret" type="password" value={emailConfig.oauth_client_secret} onChange={(e) => setEmailConfig((current) => ({ ...current, oauth_client_secret: e.target.value }))} placeholder="****************" />
+                    <Input id="oauth_client_secret" type="password" value={emailConfig.oauth_client_secret} onChange={(e) => setEmailConfig((current) => ({ ...current, oauth_client_secret: e.target.value }))} placeholder={emailConfig.oauth_client_secret_configured ? "Đã cấu hình — nhập để thay đổi" : "Nhập client secret"} autoComplete="new-password" />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="oauth_refresh_token">OAuth Refresh Token</Label>
-                    <Textarea id="oauth_refresh_token" value={emailConfig.oauth_refresh_token} onChange={(e) => setEmailConfig((current) => ({ ...current, oauth_refresh_token: e.target.value }))} placeholder="Paste refresh token here" rows={3} />
+                    <Textarea id="oauth_refresh_token" value={emailConfig.oauth_refresh_token} onChange={(e) => setEmailConfig((current) => ({ ...current, oauth_refresh_token: e.target.value }))} placeholder={emailConfig.oauth_refresh_token_configured ? "Đã cấu hình — nhập để thay đổi" : "Paste refresh token here"} rows={3} />
                   </div>
                 </div>
               )}
