@@ -10,8 +10,10 @@ test("archive lifecycle preserves history, excludes operational queries, and res
  assert.match(lifecycle,/activeRunCount/); assert.match(lifecycle,/canArchiveDocumentStatus/); assert.doesNotMatch(lifecycle,/workflow_instances\.updateMany/);
  assert.match(requests,/documentsService\.deleteDocument\(document\.id, tenantId, userId\)/);
  assert.match(repo,/status: \{ not: 'archived' \}/); assert.match(signs,/status: \{ not: "archived" \}/); assert.match(approvals,/status: 'pending_approval'/);
- assert.match(routes,/requirePermission\("archive", "view"\)/); assert.match(routes,/requirePermission\("archive", "restore"\)/); assert.doesNotMatch(routes,/delete_permanently/);
+ assert.match(routes,/requirePermission\("archive", "view"\)/); assert.match(routes,/requirePermission\("archive", "restore"\)/); assert.match(routes,/requirePermission\("archive", "delete_permanently"\)/);
+ assert.match(routes,/\/documents\/:id\/permanent/); assert.match(routes,/archiveService\.permanentlyDelete/);
  assert.match(routes,/\/documents\/:id\/flow/); assert.match(routes,/\/documents\/:id\/view-signed/); assert.match(routes,/archiveService\.get\(req\.auth!\.tenantId, id\)/);
  assert.match(archivePage,/router\.push\(`\/documents\/\$\{document\.id\}\/flow`\)/); assert.match(archivePage,/<Eye[^>]*\/>Xem/);
+ assert.match(archivePage,/user\?\.role\?\.toLowerCase\(\) === "super_admin"/); assert.match(archivePage,/archive\.delete\.action/);
  assert.match(flowPage,/\/archive\/documents\/\$\{documentId\}\/flow/); assert.match(flowPage,/const isArchived = normalizedStatus === 'archived'/); assert.match(flowPage,/!isArchived && document\.sign_request_id/);
 });

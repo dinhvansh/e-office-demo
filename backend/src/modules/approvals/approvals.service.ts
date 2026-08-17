@@ -59,7 +59,8 @@ class ApprovalsService {
    * List all approvals for a tenant
    */
   async listApprovals(tenantId: number, userId: number, role?: string | null) {
-    const isAdmin = role === 'admin';
+    const normalizedRole = role?.toLowerCase();
+    const isAdmin = normalizedRole === 'admin' || normalizedRole === 'super_admin';
 
     return await prisma.document_approvals.findMany({
       where: {

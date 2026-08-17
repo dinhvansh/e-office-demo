@@ -78,6 +78,17 @@ test("approval list keeps terminal history while pending remains active-run scop
   assert.deepEqual(whereClauses[1], visibleApprovalWhere);
 });
 
+test("Super Admin dashboard approval list remains tenant-scoped without assignee filtering", async () => {
+  let approvalWhere: unknown;
+  (prisma.document_approvals as unknown as { findMany: unknown }).findMany = async ({ where }: { where: unknown }) => {
+    approvalWhere = where;
+    return [];
+  };
+
+  await approvalsService.listApprovals(2, 7, "super_admin");
+  assert.deepEqual(approvalWhere, { document: { tenant_id: 2 } });
+});
+
 test("combined tasks keep completed approvals and scope pending approvals to the active run", async () => {
   let approvalWhere: unknown;
   (prisma.users as unknown as { findFirst: unknown }).findFirst = async () => ({ email: "approver@example.test" });

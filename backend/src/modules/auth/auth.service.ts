@@ -66,9 +66,10 @@ export class AuthService {
       throw ApiError.unauthorized("Invalid credentials", "INVALID_CREDENTIALS");
     }
     this.assertAuthenticationAllowed(user.status, user.tenant?.status);
-    // Get primary role from user_roles (prioritize Admin role, then first role, fallback to user.role)
+    // The system-level Super Admin marker must take precedence over tenant
+    // RBAC role names such as Admin.
     const roles = user.user_roles?.map(ur => ur.role?.name).filter(Boolean) ?? [];
-    const primaryRole = roles.includes('Admin') ? 'Admin' : (roles[0] ?? user.role);
+    const primaryRole = this.resolvePrimaryRole(user.role, roles);
     return this.buildAuthResponse(user, primaryRole);
   }
 
@@ -101,9 +102,9 @@ export class AuthService {
       });
       throw ApiError.unauthorized("Invalid refresh token", "INVALID_REFRESH_TOKEN");
     }
-    // Get primary role from user_roles (prioritize Admin role, then first role, fallback to user.role)
+    // Keep refresh claims aligned with the current system-level role.
     const roles = user.user_roles?.map(ur => ur.role?.name).filter(Boolean) ?? [];
-    const primaryRole = roles.includes('Admin') ? 'Admin' : (roles[0] ?? user.role);
+    const primaryRole = this.resolvePrimaryRole(user.role, roles);
     const response = await this.buildAuthResponse(user, primaryRole, session.family_id ?? session.id);
     const nextSessionId = this.verifyRefreshToken(response.tokens.refreshToken).jti!;
     try {
@@ -208,6 +209,11 @@ export class AuthService {
       },
     });
     return { accessToken, refreshToken };
+  }
+
+  private resolvePrimaryRole(userRole: string | null | undefined, assignedRoleNames: string[]): string | null | undefined {
+    if (userRole?.toLowerCase() === "super_admin") return "super_admin";
+    return assignedRoleNames.includes("Admin") ? "Admin" : (assignedRoleNames[0] ?? userRole);
   }
 
   private tokenHash(token: string): string {

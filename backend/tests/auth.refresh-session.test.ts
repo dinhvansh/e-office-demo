@@ -54,9 +54,19 @@ test("refresh persists a replacement session and rejects reuse of the rotated to
     }
     return { count: matching.length };
   };
-  const service = new AuthService({ findByEmail: async () => activeUser, findById: async () => activeUser });
+  const superAdminWithTenantAdminRole = {
+    ...activeUser,
+    role: "super_admin",
+    user_roles: [{ role: { name: "Admin" } }],
+  };
+  const service = new AuthService({
+    findByEmail: async () => superAdminWithTenantAdminRole,
+    findById: async () => superAdminWithTenantAdminRole,
+  });
 
   const result = await service.refresh(oldToken);
+  assert.equal(result.user.role, "super_admin");
+  assert.equal((jwt.decode(result.tokens.accessToken) as { role?: string }).role, "super_admin");
   const replacement = result.tokens.refreshToken;
   const replacementId = jwt.decode(replacement) as { jti: string };
   assert.notEqual(replacement, oldToken);

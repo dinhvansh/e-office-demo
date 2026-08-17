@@ -7,6 +7,7 @@ import { documentValidityReminderService } from "../modules/documents/documentVa
 import { notificationsService } from "../modules/notifications/notifications.service";
 import { NotificationType } from "../modules/notifications/notifications.types";
 import { signRequestsService } from "../modules/signRequests/signRequests.service";
+import { storageService } from "../core/storage/storage.service";
 
 const MAX_ATTEMPTS = 5;
 const STALE_LOCK_MS = 5 * 60 * 1000;
@@ -36,14 +37,31 @@ async function notifyActiveWorkflowApprovers(tenantId: number, workflowInstanceI
 }
 
 export async function dispatchOutboxEvent(event: { tenant_id: number | null; event_type: string; payload: unknown }): Promise<void> {
+  if (event.event_type === "DOCUMENT_STORAGE_DELETE_REQUESTED") {
+    if (event.tenant_id === null) throw new Error("DOCUMENT_STORAGE_DELETE_REQUESTED requires a tenant");
+    const payload = event.payload as { document_id?: number; storage_keys?: unknown };
+    if (!payload.document_id || !Array.isArray(payload.storage_keys) || !payload.storage_keys.every((key) => typeof key === "string")) {
+      throw new DeliveryError("Invalid document storage deletion event", false);
+    }
+    for (const key of Array.from(new Set(payload.storage_keys))) {
+      await storageService.delete(key);
+    }
+    return;
+  }
+
   if (event.event_type === "workflow.started" || event.event_type === "workflow.task.completed") {
     if (event.tenant_id === null) throw new Error(`${event.event_type} requires a tenant`);
     const payload = event.payload as { workflowInstanceId?: number; taskId?: number };
     let workflowInstanceId = payload.workflowInstanceId;
-    if (!workflowInstanceId && payload.taskId) {
-      workflowInstanceId = (await prisma.workflow_tasks.findUnique({ where: { id: payload.taskId }, select: { workflow_instance_id: true } }))?.workflow_instance_id;
+    if (payload.taskId) {
+      const task = await prisma.workflow_tasks.findFirst({ where: { id: payload.taskId, tenant_id: event.tenant_id }, select: { workflow_instance_id: true } });
+      if (!task) throw new Error(`${event.event_type} task does not belong to the event tenant`);
+      if (workflowInstanceId && workflowInstanceId !== task.workflow_instance_id) throw new Error(`${event.event_type} task and workflow instance do not match`);
+      workflowInstanceId = task.workflow_instance_id;
     }
     if (!workflowInstanceId) throw new Error(`${event.event_type} requires a workflow instance`);
+    const workflowInstance = await prisma.workflow_instances.findFirst({ where: { id: workflowInstanceId, tenant_id: event.tenant_id }, select: { id: true } });
+    if (!workflowInstance) throw new Error(`${event.event_type} workflow instance does not belong to the event tenant`);
     await notifyActiveWorkflowApprovers(event.tenant_id, workflowInstanceId);
     return;
   }

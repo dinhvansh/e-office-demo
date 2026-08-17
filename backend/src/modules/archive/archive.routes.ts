@@ -46,4 +46,7 @@ archiveRouter.get("/documents/:id/download", requirePermission("archive", "view"
 archiveRouter.get("/documents/:id/download-signed", requirePermission("archive", "view"), archivedFileHandler(true, true));
 archiveRouter.get("/documents/:id", requirePermission("archive", "view"), asyncHandler(async (req, res) => res.json(ok({ document: await archiveService.get(req.auth!.tenantId, z.coerce.number().int().positive().parse(req.params.id)) }))));
 archiveRouter.post("/documents/:id/restore", requirePermission("archive", "restore"), asyncHandler(async (req, res) => res.json(ok(await archiveService.restore(req.auth!.tenantId, z.coerce.number().int().positive().parse(req.params.id), req.auth!.userId)))));
-// Permanent deletion is deliberately not exposed: retention/storage/outbox policy is not implemented.
+archiveRouter.delete("/documents/:id/permanent", requirePermission("archive", "delete_permanently"), asyncHandler(async (req, res) => {
+  const id = z.coerce.number().int().positive().parse(req.params.id);
+  res.json(ok(await archiveService.permanentlyDelete(req.auth!.tenantId, id, req.auth!.userId)));
+}));

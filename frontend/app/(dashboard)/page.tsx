@@ -63,34 +63,38 @@ export default function DashboardPage() {
     },
   });
 
-  const { data: stats, isLoading: isLoadingStats } = useQuery({
-    queryKey: ["dashboard-stats", canReadApprovals, canReadSignRequests, canReadUsers],
-    enabled: canViewAnyMetric,
-    queryFn: async () => {
-      const [approvals, signRequests, users] = await Promise.all([
-        canReadApprovals
-          ? fetchJson<any>("/approvals").catch(() => ({ approvals: [] }))
-          : Promise.resolve({ approvals: [] }),
-        canReadSignRequests
-          ? fetchJson<any>("/sign-requests").catch(() => ({ signRequests: [] }))
-          : Promise.resolve({ signRequests: [] }),
-        canReadUsers ? fetchJson<any>("/users").catch(() => ({ users: [] })) : Promise.resolve({ users: [] }),
-      ]);
-
-      const usersList = users.users || users || [];
-      const approvalsList = approvals.approvals || approvals || [];
-      const signRequestsList = signRequests.signRequests || signRequests || [];
-
-      return {
-        totalApprovals: Array.isArray(approvalsList) ? approvalsList.length : 0,
-        pendingApprovals: Array.isArray(approvalsList)
-          ? approvalsList.filter((item: any) => item.status === "pending").length
-          : 0,
-        totalSignRequests: Array.isArray(signRequestsList) ? signRequestsList.length : 0,
-        totalUsers: Array.isArray(usersList) ? usersList.length : 0,
-      };
-    },
+  const approvalsQuery = useQuery({
+    queryKey: ["dashboard-approvals"],
+    enabled: canReadApprovals,
+    queryFn: () => fetchJson<Array<{ action?: string | null }>>("/approvals"),
   });
+
+  const signRequestsQuery = useQuery({
+    queryKey: ["dashboard-sign-requests"],
+    enabled: canReadSignRequests,
+    queryFn: () => fetchJson<{ sign_requests: Array<{ id: number }> }>("/sign-requests"),
+  });
+
+  const usersStatsQuery = useQuery({
+    queryKey: ["dashboard-users-stats"],
+    enabled: canReadUsers,
+    queryFn: () => fetchJson<{ total: number; active: number }>("/users/stats"),
+  });
+
+  const stats = {
+    totalApprovals: approvalsQuery.data?.length ?? 0,
+    pendingApprovals: approvalsQuery.data?.filter((item) => item.action === "pending").length ?? 0,
+    totalSignRequests: signRequestsQuery.data?.sign_requests.length ?? 0,
+    totalUsers: usersStatsQuery.data?.total ?? 0,
+  };
+  const isLoadingStats =
+    (canReadApprovals && approvalsQuery.isLoading) ||
+    (canReadSignRequests && signRequestsQuery.isLoading) ||
+    (canReadUsers && usersStatsQuery.isLoading);
+  const isStatsError =
+    (canReadApprovals && approvalsQuery.isError) ||
+    (canReadSignRequests && signRequestsQuery.isError) ||
+    (canReadUsers && usersStatsQuery.isError);
 
   const totalDocs = canReadDocuments ? documents?.length ?? 0 : 0;
   const activeDocs = canReadDocuments ? documents?.filter((item) => item.status === "active").length ?? 0 : 0;
@@ -107,14 +111,14 @@ export default function DashboardPage() {
     : [];
 
   const activityData = [
-    { name: "Tài liệu", value: totalDocs },
-    { name: "Phê duyệt", value: canReadApprovals ? stats?.totalApprovals ?? 0 : 0 },
-    { name: "Yêu cầu ký", value: canReadSignRequests ? stats?.totalSignRequests ?? 0 : 0 },
-    { name: "Người dùng", value: canReadUsers ? stats?.totalUsers ?? 0 : 0 },
-  ].filter((item) => item.value > 0 || canViewAnyMetric);
+    ...(canReadDocuments ? [{ name: "Tài liệu", value: totalDocs }] : []),
+    ...(canReadApprovals ? [{ name: "Phê duyệt", value: stats.totalApprovals }] : []),
+    ...(canReadSignRequests ? [{ name: "Yêu cầu ký", value: stats.totalSignRequests }] : []),
+    ...(canReadUsers ? [{ name: "Người dùng", value: stats.totalUsers }] : []),
+  ];
 
-  if (isDocumentsError || isTenantError) {
-    return <div className="space-y-3 p-3 md:space-y-6 md:p-6"><PageHeader icon={TrendingUp} title="Tổng quan" description="Số liệu hệ thống" iconColor="text-blue-600" /><AsyncErrorState message="Không thể tải tổng quan. Vui lòng thử lại." onRetry={() => { void refetchDocuments(); void refetchTenant(); }} /></div>;
+  if (isDocumentsError || isTenantError || isStatsError) {
+    return <div className="space-y-3 p-3 md:space-y-6 md:p-6"><PageHeader icon={TrendingUp} title="Tổng quan" description="Số liệu hệ thống" iconColor="text-blue-600" /><AsyncErrorState message="Không thể tải tổng quan. Vui lòng thử lại." onRetry={() => { if (canReadDocuments) void refetchDocuments(); void refetchTenant(); if (canReadApprovals) void approvalsQuery.refetch(); if (canReadSignRequests) void signRequestsQuery.refetch(); if (canReadUsers) void usersStatsQuery.refetch(); }} /></div>;
   }
 
   return (
@@ -125,7 +129,7 @@ export default function DashboardPage() {
         description="Số liệu hệ thống và hoạt động gần đây theo quyền hiện có"
         iconColor="text-blue-600"
       />
-      <AsyncStatus message={isLoadingDocs || isLoadingStats || isLoadingTenant ? 'Đang tải tổng quan...' : isDocumentsError || isTenantError ? 'Không thể tải tổng quan.' : 'Tổng quan đã tải.'} />
+      <AsyncStatus message={isLoadingDocs || isLoadingStats || isLoadingTenant ? 'Đang tải tổng quan...' : isDocumentsError || isTenantError || isStatsError ? 'Không thể tải tổng quan.' : 'Tổng quan đã tải.'} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 md:gap-4">
         {isLoadingDocs || isLoadingStats ? (
@@ -139,28 +143,28 @@ export default function DashboardPage() {
           <>
             <MetricCard
               title="Tổng tài liệu"
-              value={String(totalDocs)}
+              value={canReadDocuments ? String(totalDocs) : "—"}
               icon={FileText}
               iconColor="text-blue-600"
               description={canReadDocuments ? `${activeDocs} đang hoạt động` : "Không có quyền xem"}
             />
             <MetricCard
               title="Đang hoạt động"
-              value={String(activeDocs)}
+              value={canReadDocuments ? String(activeDocs) : "—"}
               icon={CheckCircle}
               iconColor="text-green-600"
               description={canReadDocuments ? `${totalDocs} tổng số` : "Không có quyền xem"}
             />
             <MetricCard
               title="Chờ xử lý"
-              value={String(pendingDocs + (canReadApprovals ? stats?.pendingApprovals ?? 0 : 0))}
+              value={canReadDocuments || canReadApprovals ? String((canReadDocuments ? pendingDocs : 0) + (canReadApprovals ? stats.pendingApprovals : 0)) : "—"}
               icon={Clock}
               iconColor="text-amber-600"
-              description={canReadApprovals ? `${stats?.pendingApprovals ?? 0} phê duyệt` : "Không có quyền xem"}
+              description={canReadApprovals ? `${stats.pendingApprovals} phê duyệt` : canReadDocuments ? `${pendingDocs} tài liệu` : "Không có quyền xem"}
             />
             <MetricCard
               title="Quy trình ký"
-              value={String(canReadSignRequests ? stats?.totalSignRequests ?? 0 : 0)}
+              value={canReadSignRequests ? String(stats.totalSignRequests) : "—"}
               icon={PenTool}
               iconColor="text-purple-600"
               description={canReadSignRequests ? "Yêu cầu ký điện tử" : "Không có quyền xem"}
@@ -272,9 +276,11 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-2 md:space-y-3">
                 {recentDocs.map((doc) => (
-                  <div
+                  <a
                     key={doc.id}
-                    className="flex items-center justify-between rounded-lg border p-2 transition-colors hover:bg-muted/50 md:p-3"
+                    href={`/documents/${doc.id}/flow`}
+                    aria-label={`Mở tài liệu ${doc.original_file_name || doc.title || `#${doc.id}`}`}
+                    className="flex items-center justify-between rounded-lg border p-2 transition-colors hover:border-primary/40 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:p-3"
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
                       <div className="rounded-lg bg-primary/10 p-1.5 md:p-2">
@@ -297,7 +303,7 @@ export default function DashboardPage() {
                         v{doc.version}
                       </span>
                     </div>
-                  </div>
+                  </a>
                 ))}
               </div>
             )}
@@ -333,7 +339,7 @@ export default function DashboardPage() {
                       <span className="text-xs md:text-sm">Người dùng</span>
                     </div>
                     <Badge variant="secondary" className="text-xs">
-                      {canReadUsers ? stats?.totalUsers ?? 0 : 0} users
+                      {canReadUsers ? stats.totalUsers : "—"} users
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-muted/50 p-2 md:p-3">
@@ -366,22 +372,21 @@ export default function DashboardPage() {
                 </>
               ) : (
                 <>
-                  <div className="flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50 p-2 md:p-3">
+                  {canReadDocuments && <div className="flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50 p-2 md:p-3">
                     <span className="text-xs text-blue-900 md:text-sm">Tài liệu</span>
                     <span className="text-xs font-semibold text-blue-900 md:text-sm">{totalDocs}</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-lg border border-green-100 bg-green-50 p-2 md:p-3">
+                  </div>}
+                  {canReadApprovals && <div className="flex items-center justify-between rounded-lg border border-green-100 bg-green-50 p-2 md:p-3">
                     <span className="text-xs text-green-900 md:text-sm">Phê duyệt</span>
-                    <span className="text-xs font-semibold text-green-900 md:text-sm">
-                      {canReadApprovals ? stats?.totalApprovals ?? 0 : 0}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-lg border border-purple-100 bg-purple-50 p-2 md:p-3">
+                    <span className="text-xs font-semibold text-green-900 md:text-sm">{stats.totalApprovals}</span>
+                  </div>}
+                  {canReadSignRequests && <div className="flex items-center justify-between rounded-lg border border-purple-100 bg-purple-50 p-2 md:p-3">
                     <span className="text-xs text-purple-900 md:text-sm">Yêu cầu ký</span>
-                    <span className="text-xs font-semibold text-purple-900 md:text-sm">
-                      {canReadSignRequests ? stats?.totalSignRequests ?? 0 : 0}
-                    </span>
-                  </div>
+                    <span className="text-xs font-semibold text-purple-900 md:text-sm">{stats.totalSignRequests}</span>
+                  </div>}
+                  {!canReadDocuments && !canReadApprovals && !canReadSignRequests && (
+                    <p className="py-4 text-center text-xs text-muted-foreground">Không có quyền xem thống kê hoạt động.</p>
+                  )}
                 </>
               )}
             </CardContent>

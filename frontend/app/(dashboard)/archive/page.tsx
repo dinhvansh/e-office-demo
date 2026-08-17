@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Archive, Eye, RotateCcw } from "lucide-react";
+import { Archive, Eye, RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -27,12 +27,13 @@ type Item = {
 };
 
 export default function ArchivePage() {
-  const { fetchJson, hasPermission } = useAuth();
+  const { fetchJson, hasPermission, user } = useAuth();
   const { locale, t } = useI18n();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Item | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Item | null>(null);
   const archiveQuery = useQuery({
     queryKey: ["archive", search],
     enabled: hasPermission("archive:view"),
@@ -47,6 +48,17 @@ export default function ArchivePage() {
     },
     onError: () => toast.error(t("archive.restore.error")),
   });
+  const permanentDeleteMutation = useMutation({
+    mutationFn: (id: number) => fetchJson(`/archive/documents/${id}/permanent`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.success(t("archive.delete.success"));
+      queryClient.invalidateQueries({ queryKey: ["archive"] });
+      queryClient.invalidateQueries({ queryKey: ["documents"] });
+      setDeleteTarget(null);
+    },
+    onError: () => toast.error(t("archive.delete.error")),
+  });
+  const isSuperAdmin = user?.role?.toLowerCase() === "super_admin";
 
   return (
     <div className="space-y-6">
@@ -80,6 +92,11 @@ export default function ArchivePage() {
                     <RotateCcw className="mr-2 h-4 w-4" />{t("common.restore")}
                   </Button>
                 )}
+                {isSuperAdmin && (
+                  <Button variant="destructive" disabled={permanentDeleteMutation.isPending} onClick={() => setDeleteTarget(document)}>
+                    <Trash2 className="mr-2 h-4 w-4" />{t("archive.delete.action")}
+                  </Button>
+                )}
               </div>
             </div>
           ))}
@@ -94,6 +111,16 @@ export default function ArchivePage() {
         confirmLabel={t("common.restore")}
         destructive={false}
         onConfirm={() => restoreMutation.mutateAsync(selected!.id)}
+      />
+      <DestructiveConfirmationDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t("archive.delete.title")}
+        targetName={deleteTarget?.document_number || deleteTarget?.title || t("archive.delete.target")}
+        description={t("archive.delete.description")}
+        confirmLabel={t("archive.delete.action")}
+        errorMessage={t("archive.delete.error")}
+        onConfirm={() => permanentDeleteMutation.mutateAsync(deleteTarget!.id)}
       />
     </div>
   );

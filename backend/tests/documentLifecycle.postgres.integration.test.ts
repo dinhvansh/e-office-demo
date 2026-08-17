@@ -495,5 +495,65 @@ test("Delete, Cancel and Archive lifecycle PostgreSQL integration", { skip: !ena
     }
   });
 
+  await suite.test("only a Super Admin can permanently delete an archived tenant document", async () => {
+    try {
+      const tenantA = await createTenantFixture("permanent-delete-a");
+      const tenantB = await createTenantFixture("permanent-delete-b");
+      const archived = await createDocument(tenantA, "archived", "permanent");
+      await prisma.document_versions.create({
+        data: { document_id: archived.id, version_no: 1, file_path: `${tenantA.prefix}-version.pdf` },
+      });
+      await prisma.document_attachments.create({
+        data: { document_id: archived.id, file_name: "attachment.pdf", file_path: `${tenantA.prefix}-attachment.pdf` },
+      });
+      const archivedRequest = await createLinkedRequest(tenantA, archived.id, "archived", "permanent");
+      await prisma.signers.create({
+        data: { sign_request_id: archivedRequest.id, email: "archived-signer@example.test", status: "completed" },
+      });
+      const archivedRun = await createRunWithApproval(tenantA, archived.id, 1, "completed", "approved");
+
+      await expectApiError(
+        archiveService.permanentlyDelete(tenantA.tenant.id, archived.id, tenantA.admin.id),
+        ["SUPER_ADMIN_REQUIRED"],
+      );
+      await prisma.users.update({ where: { id: tenantA.admin.id }, data: { role: "super_admin" } });
+
+      const active = await createDocument(tenantA, "active", "active-not-archived");
+      await expectApiError(
+        archiveService.permanentlyDelete(tenantA.tenant.id, active.id, tenantA.admin.id),
+        ["ARCHIVE_NOT_FOUND"],
+      );
+      await prisma.users.update({ where: { id: tenantB.admin.id }, data: { role: "super_admin" } });
+      await expectApiError(
+        archiveService.permanentlyDelete(tenantB.tenant.id, archived.id, tenantB.admin.id),
+        ["ARCHIVE_NOT_FOUND"],
+      );
+
+      const result = await archiveService.permanentlyDelete(tenantA.tenant.id, archived.id, tenantA.admin.id);
+      assert.equal(result.deleted, true);
+      assert.equal(await prisma.documents.count({ where: { id: archived.id } }), 0);
+      assert.equal(await prisma.document_versions.count({ where: { document_id: archived.id } }), 0);
+      assert.equal(await prisma.document_attachments.count({ where: { document_id: archived.id } }), 0);
+      assert.equal(await prisma.sign_requests.count({ where: { id: archivedRequest.id } }), 0);
+      assert.equal(await prisma.workflow_instances.count({ where: { id: archivedRun.run.id } }), 0);
+      assert.equal(await prisma.document_approvals.count({ where: { id: archivedRun.approval.id } }), 0);
+      const cleanup = await prisma.outbox_events.findFirstOrThrow({
+        where: {
+          tenant_id: tenantA.tenant.id,
+          aggregate_type: "document_storage_cleanup",
+          aggregate_id: String(archived.id),
+        },
+        orderBy: { created_at: "desc" },
+      });
+      assert.equal(cleanup.event_type, "DOCUMENT_STORAGE_DELETE_REQUESTED");
+      assert.deepEqual(
+        new Set((cleanup.payload as { storage_keys: string[] }).storage_keys),
+        new Set([archived.file_path, `${tenantA.prefix}-version.pdf`, `${tenantA.prefix}-attachment.pdf`]),
+      );
+    } finally {
+      await resetTestData();
+    }
+  });
+
   await resetTestData();
 });

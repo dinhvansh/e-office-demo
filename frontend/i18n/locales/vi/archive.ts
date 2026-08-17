@@ -12,4 +12,10 @@ export const archive = {
   "archive.restore.success": "Đã khôi phục về Đã hủy",
   "archive.restore.error": "Không thể khôi phục tài liệu",
   "archive.restore.target": "tài liệu",
+  "archive.delete.action": "Xóa vĩnh viễn",
+  "archive.delete.title": "Xóa vĩnh viễn tài liệu",
+  "archive.delete.description": "Chỉ Super Admin có thể thực hiện. Tài liệu, lịch sử quy trình, chữ ký và tệp đính kèm sẽ bị xóa vĩnh viễn và không thể khôi phục.",
+  "archive.delete.success": "Đã xóa vĩnh viễn tài liệu",
+  "archive.delete.error": "Không thể xóa vĩnh viễn tài liệu",
+  "archive.delete.target": "tài liệu lưu trữ",
 } as const;

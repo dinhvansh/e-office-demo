@@ -5,6 +5,7 @@ import { emailService } from "../src/modules/common/email.service";
 import { DeliveryError } from "../src/modules/outbox/deliveryError";
 import { outboxDeliveryService } from "../src/modules/outbox/outboxDelivery.service";
 import { prisma } from "../src/config/prisma";
+import { storageService } from "../src/core/storage/storage.service";
 
 test("outbox retry delay grows exponentially and is bounded", () => {
   const now = Date.now();
@@ -37,6 +38,62 @@ test("invalid email delivery events are permanent failures", async () => {
     dispatchOutboxEvent({ tenant_id: 1, event_type: "EMAIL_DELIVERY_REQUESTED", payload: {} }),
     (error: unknown) => error instanceof DeliveryError && error.retryable === false,
   );
+});
+
+test("document storage deletion removes each unique object key idempotently", async () => {
+  const storage = storageService as unknown as { delete(key: string): Promise<void> };
+  const originalDelete = storage.delete;
+  const deleted: string[] = [];
+  storage.delete = async (key) => { deleted.push(key); };
+  try {
+    await dispatchOutboxEvent({
+      tenant_id: 7,
+      event_type: "DOCUMENT_STORAGE_DELETE_REQUESTED",
+      payload: { document_id: 42, storage_keys: ["storage/a.pdf", "storage/a.pdf", "storage/b.pdf"] },
+    });
+    assert.deepEqual(deleted, ["storage/a.pdf", "storage/b.pdf"]);
+  } finally {
+    storage.delete = originalDelete;
+  }
+});
+
+test("invalid document storage deletion events are permanent failures", async () => {
+  await assert.rejects(
+    dispatchOutboxEvent({ tenant_id: 1, event_type: "DOCUMENT_STORAGE_DELETE_REQUESTED", payload: { document_id: 1 } }),
+    (error: unknown) => error instanceof DeliveryError && error.retryable === false,
+  );
+});
+
+test("workflow event rejects a task from another tenant before notification", async () => {
+  const tasks = prisma.workflow_tasks as unknown as { findFirst: (input: unknown) => Promise<unknown> };
+  const originalFindTask = tasks.findFirst;
+  let where: unknown;
+  tasks.findFirst = async (input: unknown) => { where = (input as { where: unknown }).where; return null; };
+  try {
+    await assert.rejects(
+      dispatchOutboxEvent({ tenant_id: 1, event_type: "workflow.task.completed", payload: { taskId: 200 } }),
+      /task does not belong to the event tenant/,
+    );
+    assert.deepEqual(where, { id: 200, tenant_id: 1 });
+  } finally {
+    tasks.findFirst = originalFindTask;
+  }
+});
+
+test("workflow event rejects a workflow instance from another tenant before notification", async () => {
+  const instances = prisma.workflow_instances as unknown as { findFirst: (input: unknown) => Promise<unknown> };
+  const originalFindInstance = instances.findFirst;
+  let where: unknown;
+  instances.findFirst = async (input: unknown) => { where = (input as { where: unknown }).where; return null; };
+  try {
+    await assert.rejects(
+      dispatchOutboxEvent({ tenant_id: 1, event_type: "workflow.started", payload: { workflowInstanceId: 300 } }),
+      /workflow instance does not belong to the event tenant/,
+    );
+    assert.deepEqual(where, { id: 300, tenant_id: 1 });
+  } finally {
+    instances.findFirst = originalFindInstance;
+  }
 });
 
 test("repeating an email business action keeps one delivery event and its stable dedupe key", async () => {
