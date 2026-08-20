@@ -93,7 +93,7 @@ export function SearchableSelect({
   }, [isOpen]);
 
   return (
-    <div ref={containerRef} className={cn('relative', className)}>
+    <div ref={containerRef} className={cn('relative min-w-0 w-full', className)}>
       <button
         type="button"
         onClick={(e) => {
@@ -102,12 +102,12 @@ export function SearchableSelect({
           setIsOpen(!isOpen);
         }}
         className={cn(
-          'w-full px-3 py-2 text-sm text-left bg-white border border-gray-300 rounded-md',
+          'w-full min-w-0 px-3 py-2 text-sm text-left bg-white border border-gray-300 rounded-md',
           'hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500',
           'flex items-center justify-between gap-2'
         )}
       >
-        <span className={cn('truncate', !selectedOption && 'text-gray-400')}>
+        <span className={cn('min-w-0 flex-1 truncate', !selectedOption && 'text-gray-400')}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
         <ChevronDown className={cn('w-4 h-4 text-gray-400 flex-shrink-0 transition-transform', isOpen && 'rotate-180')} />

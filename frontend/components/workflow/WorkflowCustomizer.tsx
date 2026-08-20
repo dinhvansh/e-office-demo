@@ -194,15 +194,15 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
-        <div>
+    <div className="min-w-0 space-y-4">
+      <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h4 className="text-sm font-semibold text-slate-900">Quy trình đang áp dụng</h4>
           <p className="mt-1 text-xs text-slate-600">
             Đây là workflow đang được áp vào tài liệu này. Nếu loại văn bản cho phép tùy chỉnh, anh sửa trực tiếp ngay trên danh sách bước bên dưới.
           </p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={handleReset}>
+        <Button type="button" variant="outline" size="sm" onClick={handleReset} className="w-full shrink-0 sm:w-auto">
           Dùng lại mặc định
         </Button>
       </div>
@@ -222,28 +222,28 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
           return (
             <div
               key={`${defaultWorkflowId || 'custom'}-${index}`}
-              className={`rounded-xl border p-4 ${hasApprover ? WORKFLOW_STEP_UX[step.step_type].nodeClassName : 'border-amber-300 bg-amber-50'}`}
+              className={`min-w-0 rounded-xl border p-3 sm:p-4 ${hasApprover ? WORKFLOW_STEP_UX[step.step_type].nodeClassName : 'border-amber-300 bg-amber-50'}`}
             >
-              <div className="flex items-start gap-3">
+              <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                 <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700">
                   {index + 1}
                 </div>
 
-                <div className="flex-1 space-y-3">
-                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+                <div className="min-w-0 space-y-3">
+                  <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
                     <input
                       type="text"
                       value={step.step_name}
                       onChange={(event) => handleUpdateStep(index, 'step_name', event.target.value)}
                       placeholder="Tên bước"
-                      className="h-11 rounded-lg border border-slate-300 px-3 text-sm"
+                      className="h-11 min-w-0 w-full rounded-lg border border-slate-300 px-3 text-sm"
                     />
 
                     <Select value={step.step_type} onValueChange={(stepType) => {
                       handleUpdateStep(index, 'step_type', stepType as WorkflowStepInput['step_type']);
                       if (stepType === 'EXTERNAL_SIGN') handleUpdateStep(index, 'assignments', [{ assignment_type: 'EXTERNAL_PLACEHOLDER', role_label: step.step_name, quantity: 1 }]);
                     }}>
-                      <SelectTrigger className="h-11 bg-white"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-11 min-w-0 w-full bg-white"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="APPROVAL">Phê duyệt</SelectItem>
                         <SelectItem value="INTERNAL_ELECTRONIC_SIGN">Ký điện tử nội bộ</SelectItem>
@@ -253,14 +253,15 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                     </Select>
                   </div>
 
-                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_120px_auto]">
-                    <div>
+                  <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_120px_auto]">
+                    <div className="min-w-0">
                       {step.step_type === 'EXTERNAL_SIGN' ? (
                         <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
                           Người ký bên ngoài sẽ được nhập khi tạo trình ký; workflow không lưu email cố định.
                         </div>
                       ) : <>
                       <SearchableSelect
+                        className="min-w-0 w-full"
                         options={users.map((user: any) => ({
                           value: user.id,
                           label: `${user.full_name || user.email}${user.full_name ? ` (${user.email})` : ''}`,
@@ -285,7 +286,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                       onChange={(event) => handleUpdateStep(index, 'due_in_days', parseInt(event.target.value, 10) || 1)}
                       min="1"
                       max="365"
-                      className="h-10 rounded-lg border border-slate-300 px-3 text-sm"
+                      className="h-10 min-w-0 w-full rounded-lg border border-slate-300 px-3 text-sm"
                       aria-label={`Số ngày xử lý bước ${index + 1}`}
                       title="SLA của bước, tính từ lúc bước được kích hoạt"
                     />
@@ -304,7 +305,7 @@ export function WorkflowCustomizer({ defaultWorkflowId, initialSteps, onCustomiz
                   </div>
                 </div>
 
-                <div className="flex flex-shrink-0 flex-col gap-1">
+                <div className="col-start-2 flex justify-end gap-1 sm:col-start-3 sm:row-start-1 sm:flex-col">
                   <Button type="button" variant="ghost" size="icon" onClick={() => handleMoveStep(index, -1)} disabled={index === 0} aria-label={`Đưa bước ${index + 1} lên`}><ArrowUp className="h-4 w-4" /></Button>
                   <Button type="button" variant="ghost" size="icon" onClick={() => handleMoveStep(index, 1)} disabled={index === steps.length - 1} aria-label={`Đưa bước ${index + 1} xuống`}><ArrowDown className="h-4 w-4" /></Button>
                   <Button type="button" variant="ghost" size="icon" onClick={() => handleRemoveStep(index)} aria-label={`Xóa bước ${index + 1}`}><Trash2 className="h-4 w-4 text-red-500" /></Button>

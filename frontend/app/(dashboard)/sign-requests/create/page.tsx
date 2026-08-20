@@ -1288,7 +1288,7 @@ export default function CreateSignRequestPage() {
 
         {currentStep === 2 && selectedDocType && (
           <Card>
-            <CardContent className="space-y-5 p-6">
+            <CardContent className="min-w-0 space-y-5 p-4 sm:p-6">
               <div>
                 <h3 className="text-lg font-semibold">2. Workflow áp dụng</h3>
                 <p className="mt-1 text-sm text-slate-500">
@@ -1615,12 +1615,12 @@ export default function CreateSignRequestPage() {
           </Card>
         )}
 
-        <div className="sticky bottom-20 z-10 -mx-1 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur sm:static sm:mx-0 sm:flex-row sm:border-0 sm:bg-transparent sm:p-0 sm:shadow-none">
+        <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-4 sm:flex sm:border-0 sm:pt-0">
           <Button
             type="button"
             variant="outline"
             onClick={goBackInWizard}
-            className="w-full sm:w-auto"
+            className="min-w-0 w-full sm:w-auto"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
             {currentStep > 1 ? "Quay lại" : "Hủy"}
@@ -1630,7 +1630,7 @@ export default function CreateSignRequestPage() {
               type="button"
               disabled={submissionLocked || createMutation.isPending}
               onClick={continueWizard}
-              className="w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
+              className="min-w-0 w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
             >
               {currentStep === 3 && workflowProfile.has_signing
                 ? "Lưu và đặt trường ký"
@@ -1647,7 +1647,7 @@ export default function CreateSignRequestPage() {
                 sendMutation.isPending ||
                 (isEditMode && isLoadingExisting)
               }
-              className="w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
+              className="min-w-0 w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
             >
               {createMutation.isPending || sendMutation.isPending
                 ? "Đang gửi..."
