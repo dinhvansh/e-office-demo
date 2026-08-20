@@ -42,5 +42,7 @@ export const navigation = {
   "navigation.mobile": "Điều hướng chính trên thiết bị di động",
   "navigation.more": "Thêm",
   "navigation.moreOpen": "Mở thêm mục điều hướng",
+  "navigation.moreClose": "Đóng menu điều hướng",
+  "navigation.mobileMenu": "Menu điều hướng",
   "navigation.loadingWorkspace": "Đang tải không gian làm việc...",
 } as const;

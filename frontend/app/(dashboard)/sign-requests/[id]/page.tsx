@@ -208,38 +208,32 @@ export default function SignRequestDetailPage() {
     : `/documents/${request.document.id}/view`;
   const headerDescription = `${request.document.document_number || `#${request.document.id}`} · Tạo ${createdAt}`;
   const isCompleted = request.status === "completed";
+  const mainHeaderActions = primaryActions.filter((action) => action !== "REMIND");
+  const secondaryHeaderActions = primaryActions.filter((action) => action === "REMIND");
   const headerActions = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <Badge variant="outline" className="h-9 px-3">
-        Yêu cầu #{request.id}
-      </Badge>
+    <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:flex md:w-auto md:flex-wrap md:justify-end">
       <Button
-        variant="ghost"
+        variant="outline"
         size="sm"
         onClick={() => router.push("/sign-requests")}
+        className="h-9 px-2.5 md:border-transparent md:px-3 md:shadow-none"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
         Quay lại
       </Button>
-      {primaryActions.map((action) => (
+      <Badge variant="outline" className="h-9 min-w-0 justify-center truncate px-3">
+        Yêu cầu #{request.id}
+      </Badge>
+      {secondaryHeaderActions.map((action) => (
         <Button
           key={action}
           size="sm"
-          variant={action === "REMIND" ? "outline" : "default"}
+          variant="outline"
           onClick={() => act(action)}
           disabled={retry.isPending || remind.isPending}
+          className="h-9 px-2.5 md:px-3"
         >
-          {action === "EDIT_DRAFT" && <FilePenLine className="mr-2 h-4 w-4" />}
-          {action === "PLACE_FIELDS" && <Signature className="mr-2 h-4 w-4" />}
-          {action === "SEND" && <Send className="mr-2 h-4 w-4" />}
-          {action === "APPROVE" && <CheckCircle2 className="mr-2 h-4 w-4" />}
-          {(action === "INTERNAL_SIGN" || action === "USB_TOKEN_SIGN") && (
-            <Signature className="mr-2 h-4 w-4" />
-          )}
-          {action === "RETRY_ARTIFACT" && (
-            <RefreshCw className="mr-2 h-4 w-4" />
-          )}
-          {action === "REMIND" && <CalendarClock className="mr-2 h-4 w-4" />}
+          <CalendarClock className="mr-2 h-4 w-4" />
           {actionLabel(action)}
         </Button>
       ))}
@@ -262,6 +256,25 @@ export default function SignRequestDetailPage() {
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {mainHeaderActions.map((action) => (
+        <Button
+          key={action}
+          size="sm"
+          onClick={() => act(action)}
+          disabled={retry.isPending || remind.isPending}
+          className="col-span-3 h-10 w-full shadow-sm md:col-span-1 md:h-9 md:w-auto"
+        >
+          {action === "EDIT_DRAFT" && <FilePenLine className="mr-2 h-4 w-4" />}
+          {action === "PLACE_FIELDS" && <Signature className="mr-2 h-4 w-4" />}
+          {action === "SEND" && <Send className="mr-2 h-4 w-4" />}
+          {action === "APPROVE" && <CheckCircle2 className="mr-2 h-4 w-4" />}
+          {(action === "INTERNAL_SIGN" || action === "USB_TOKEN_SIGN") && (
+            <Signature className="mr-2 h-4 w-4" />
+          )}
+          {action === "RETRY_ARTIFACT" && <RefreshCw className="mr-2 h-4 w-4" />}
+          {actionLabel(action)}
+        </Button>
+      ))}
     </div>
   );
   return (

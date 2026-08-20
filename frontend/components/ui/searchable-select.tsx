@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 interface Option {
   value: string | number;
   label: string;
+  description?: string;
+  leading?: ReactNode;
 }
 
 interface SearchableSelectProps {
@@ -34,7 +36,7 @@ export function SearchableSelect({
   const selectedOption = options.find((opt) => opt.value === value);
   
   const filteredOptions = options.filter((opt) =>
-    opt.label.toLowerCase().includes(search.toLowerCase())
+    `${opt.label} ${opt.description || ''}`.toLowerCase().includes(search.toLowerCase())
   );
 
   // Update dropdown position when opening
@@ -107,8 +109,14 @@ export function SearchableSelect({
           'flex items-center justify-between gap-2'
         )}
       >
-        <span className={cn('min-w-0 flex-1 truncate', !selectedOption && 'text-gray-400')}>
-          {selectedOption ? selectedOption.label : placeholder}
+        {selectedOption?.leading}
+        <span className={cn('min-w-0 flex-1', !selectedOption && 'truncate text-gray-400')}>
+          {selectedOption ? (
+            <>
+              <span className="block truncate font-medium text-slate-900">{selectedOption.label}</span>
+              {selectedOption.description && <span className="block truncate text-xs text-slate-500">{selectedOption.description}</span>}
+            </>
+          ) : placeholder}
         </span>
         <ChevronDown className={cn('w-4 h-4 text-gray-400 flex-shrink-0 transition-transform', isOpen && 'rotate-180')} />
       </button>
@@ -168,15 +176,17 @@ export function SearchableSelect({
                     )}
                   >
                     {/* Icon */}
-                    <div className={cn(
-                      'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
-                      option.value === value ? 'bg-blue-100' : 'bg-gray-100'
-                    )}>
-                      <User className={cn(
-                        'w-4 h-4',
-                        option.value === value ? 'text-blue-600' : 'text-gray-600'
-                      )} />
-                    </div>
+                    {option.leading || (
+                      <div className={cn(
+                        'w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0',
+                        option.value === value ? 'bg-blue-100' : 'bg-gray-100'
+                      )}>
+                        <User className={cn(
+                          'w-4 h-4',
+                          option.value === value ? 'text-blue-600' : 'text-gray-600'
+                        )} />
+                      </div>
+                    )}
                     
                     {/* Content */}
                     <div className="flex-1 min-w-0">
@@ -184,9 +194,14 @@ export function SearchableSelect({
                       <div className="font-semibold text-sm text-gray-900 truncate">
                         {name}
                       </div>
+                      {option.description && (
+                        <div className="text-xs text-gray-500 truncate mt-0.5">
+                          {option.description}
+                        </div>
+                      )}
                       
                       {/* Department (if exists) */}
-                      {department && (
+                      {department && !option.description && (
                         <div className="text-xs text-gray-500 truncate mt-0.5">
                           {department}
                         </div>

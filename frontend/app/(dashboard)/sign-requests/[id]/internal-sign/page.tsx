@@ -386,8 +386,8 @@ export default function InternalSigningPage() {
 
   const documentTitle = data.sign_request.document.title || data.sign_request.document.original_file_name;
   const headerActions = (
-    <div className="flex items-center gap-2">
-      <Button variant="ghost" size="sm" onClick={() => router.back()}>
+    <div className="grid w-full grid-cols-2 items-center gap-2 md:flex md:w-auto">
+      <Button variant="outline" size="sm" onClick={() => router.back()} className="h-9 w-full md:w-auto md:border-transparent md:shadow-none">
         <ArrowLeft className="mr-2 h-4 w-4" />
         Quay lại
       </Button>
@@ -397,8 +397,9 @@ export default function InternalSigningPage() {
         originalFileName={data.sign_request.document.original_file_name}
         status={data.sign_request.document.status}
         signedFilePath={data.sign_request.document.signed_file_path}
+        className="h-9 w-full md:w-auto"
       />
-      <span className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium ${alreadySigned ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>
+      <span className={`col-span-2 flex h-9 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium md:col-span-1 ${alreadySigned ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>
         {alreadySigned ? <Check className="h-4 w-4" /> : <PenTool className="h-4 w-4" />}
         {alreadySigned ? 'Đã ký' : 'Chờ ký'}
       </span>

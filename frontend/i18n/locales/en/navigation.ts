@@ -45,5 +45,7 @@ export const navigation = {
   "navigation.mobile": "Primary mobile navigation",
   "navigation.more": "More",
   "navigation.moreOpen": "Open more navigation items",
+  "navigation.moreClose": "Close navigation menu",
+  "navigation.mobileMenu": "Navigation menu",
   "navigation.loadingWorkspace": "Loading workspace...",
 } satisfies MessageShape<typeof vi>;
