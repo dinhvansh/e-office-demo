@@ -13,8 +13,9 @@ test("final Runtime V2 USB task completes from the already persisted PAdES artif
     status: "ACTIVE",
     workflow_instance_id: 7,
     workflow_instance_step_id: 8,
-    workflow_instance_step: { id: 8, step_type: "USB_TOKEN_SIGN" },
-    workflow_instance: { id: 7, document_id: 9 },
+    completion_key: null,
+    workflow_instance_step: { id: 8, step_type: "USB_TOKEN_SIGN", status: "ACTIVE", completion_mode: "ALL", minimum_required: null, eligible_count: 1, workflow_instance_block_id: 12 },
+    workflow_instance: { id: 7, document_id: 9, runtime_status: "ACTIVE" },
   };
   const artifactMetadata = {
     origin: "usb_token_pades",
@@ -23,44 +24,61 @@ test("final Runtime V2 USB task completes from the already persisted PAdES artif
   };
 
   const tx = {
+    $queryRaw: async () => [{ id: 7 }],
     workflow_tasks: {
       findFirst: async () => task,
+      findMany: async () => [{ id: 15, status: "COMPLETED", counts_toward_policy: true }],
       updateMany: async () => ({ count: 1 }),
-      count: async () => 0,
       findUniqueOrThrow: async () => completedTask,
     },
     workflow_instance_steps: {
-      update: async () => ({}),
+      updateMany: async () => ({ count: 1 }),
+    },
+    workflow_instance_blocks: {
+      findFirstOrThrow: async () => ({ id: 12, completion_mode: "ALL", minimum_required: null, eligible_count: 1, steps: [{ id: 8, status: "COMPLETED", counts_toward_policy: true }] }),
+      updateMany: async () => ({ count: 1 }),
       findFirst: async () => null,
     },
     workflow_instances: {
-      update: async (input: { data: Record<string, unknown> }) => {
+      updateMany: async (input: { data: Record<string, unknown> }) => {
         runtimeUpdates.push(input.data);
-        return {};
+        return { count: 1 };
       },
     },
     documents: {
-      findUniqueOrThrow: async () => ({
+      findFirstOrThrow: async () => ({
         sign_request_id: 10,
         signed_file_path: artifactMetadata.storage_key,
         hash: "signed-sha256",
         artifact_metadata: artifactMetadata,
       }),
-      findUnique: async () => ({ status: "in_progress" }),
+      findFirst: async () => ({ status: "in_progress" }),
       update: async (input: { data: Record<string, unknown> }) => {
         documentUpdates.push(input.data);
         return {};
       },
+      updateMany: async (input: { data: Record<string, unknown> }) => {
+        documentUpdates.push(input.data);
+        return { count: 1 };
+      },
     },
     sign_requests: {
+      findFirst: async () => ({ id: 10 }),
       update: async (input: { data: Record<string, unknown> }) => {
         requestUpdates.push(input.data);
         return {};
+      },
+      updateMany: async (input: { data: Record<string, unknown> }) => {
+        requestUpdates.push(input.data);
+        return { count: 1 };
       },
     },
     outbox_events: {
       create: async () => ({}),
       createMany: async () => ({ count: 1 }),
+    },
+    audit_logs: {
+      create: async () => ({}),
     },
   };
 

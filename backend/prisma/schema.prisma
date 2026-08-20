@@ -27,6 +27,21 @@ enum WorkflowParticipantType {
   EXTERNAL_SIGNER
 }
 
+enum WorkflowCompletionMode {
+  ALL
+  ANY
+  MINIMUM_N
+}
+
+enum WorkflowBlockStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  REJECTED
+  CANCELLED
+  FAILED
+}
+
 enum WorkflowInstanceStatus {
   DRAFT
   ACTIVE
@@ -43,6 +58,7 @@ enum WorkflowInstanceStepStatus {
   REJECTED
   CANCELLED
   FAILED
+  SKIPPED
 }
 
 enum WorkflowTaskStatus {
@@ -53,6 +69,7 @@ enum WorkflowTaskStatus {
   CANCELLED
   EXPIRED
   FAILED
+  SKIPPED
 }
 
 model tenants {
@@ -79,7 +96,10 @@ model tenants {
   settings                       tenant_settings[]
   usb_token_signing_sessions     usb_token_signing_sessions[]
   workflow_step_assignments      workflow_step_assignments[]
+  workflow_blocks                workflow_blocks[]
+  workflow_steps                 workflow_steps[]
   workflow_instances             workflow_instances[]
+  workflow_instance_blocks       workflow_instance_blocks[]
   workflow_instance_steps        workflow_instance_steps[]
   workflow_instance_participants workflow_instance_participants[]
   workflow_tasks                 workflow_tasks[]
@@ -167,10 +187,10 @@ model documents {
   archive_reason             String?
   previous_status            String?
   tenant                     tenants                      @relation(fields: [tenant_id], references: [id])
-  owner                      users?                       @relation("documents_owner", fields: [owner_id], references: [id])
-  document_type              document_types?              @relation(fields: [document_type_id], references: [id])
-  department                 departments?                 @relation(fields: [department_id], references: [id])
-  sign_request               sign_requests?               @relation("document_sign_request", fields: [sign_request_id], references: [id])
+  owner                      users?                       @relation("documents_owner", fields: [owner_id, tenant_id], references: [id, tenant_id])
+  document_type              document_types?              @relation(fields: [document_type_id, tenant_id], references: [id, tenant_id])
+  department                 departments?                 @relation(fields: [department_id, tenant_id], references: [id, tenant_id])
+  sign_request               sign_requests?               @relation("document_sign_request", fields: [sign_request_id, tenant_id], references: [id, tenant_id])
   sign_requests              sign_requests[]              @relation("document_all_sign_requests")
   audit_logs                 audit_logs[]
   tags                       document_tags[]
@@ -188,6 +208,7 @@ model documents {
   usb_token_signing_sessions usb_token_signing_sessions[]
 
   @@unique([id, tenant_id], map: "documents_id_tenant_key")
+  @@unique([sign_request_id, tenant_id], map: "documents_sign_request_id_tenant_key")
   @@index([department_id])
   @@index([sign_request_id])
   @@index([tenant_id, archived_at])
@@ -214,7 +235,7 @@ model sign_requests {
   archive_reason             String?
   previous_status            String?
   tenant                     tenants                      @relation(fields: [tenant_id], references: [id])
-  document                   documents                    @relation("document_all_sign_requests", fields: [document_id], references: [id])
+  document                   documents                    @relation("document_all_sign_requests", fields: [document_id, tenant_id], references: [id, tenant_id])
   linked_document            documents?                   @relation("document_sign_request")
   signers                    signers[]
   fields                     sign_request_fields[]
@@ -222,6 +243,7 @@ model sign_requests {
   usb_token_signing_sessions usb_token_signing_sessions[]
   workflow_tasks             workflow_tasks[]
 
+  @@unique([id, tenant_id], map: "sign_requests_id_tenant_key")
   @@index([tenant_id, archived_at])
 }
 
@@ -418,6 +440,7 @@ model document_types {
   default_workflow workflows?        @relation("default_workflow", fields: [default_workflow_id], references: [id])
 
   @@unique([tenant_id, code])
+  @@unique([id, tenant_id], map: "document_types_id_tenant_key")
 }
 
 model numbering_rules {
@@ -531,34 +554,67 @@ model workflows {
   tenant             tenants              @relation(fields: [tenant_id], references: [id])
   document_type      document_types?      @relation(fields: [document_type_id], references: [id])
   steps              workflow_steps[]
+  blocks             workflow_blocks[]
   instances          workflow_instances[]
   template_instances workflow_instances[] @relation("workflow_instance_template")
   approvals          document_approvals[]
   as_default         document_types[]     @relation("default_workflow")
 
   @@unique([tenant_id, name])
+  @@unique([id, tenant_id], map: "workflows_id_tenant_key")
+}
+
+model workflow_blocks {
+  id               Int                    @id @default(autoincrement())
+  tenant_id        Int
+  workflow_id      Int
+  block_order      Int
+  name             String
+  completion_mode  WorkflowCompletionMode @default(ALL)
+  minimum_required Int?
+  created_at       DateTime               @default(now())
+  updated_at       DateTime               @updatedAt
+
+  tenant             tenants                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow           workflows                  @relation(fields: [workflow_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  steps              workflow_steps[]
+  instance_snapshots workflow_instance_blocks[]
+
+  @@unique([workflow_id, block_order])
+  @@unique([id, tenant_id], map: "workflow_blocks_id_tenant_key")
+  @@index([tenant_id, workflow_id, block_order])
 }
 
 model workflow_steps {
-  id                     Int              @id @default(autoincrement())
-  workflow_id            Int
-  step_order             Int
-  step_name              String
-  description            String?
-  due_in_days            Int              @default(3)
-  is_required            Boolean          @default(true)
-  conditions             Json?
+  id                Int                    @id @default(autoincrement())
+  tenant_id         Int
+  workflow_id       Int
+  workflow_block_id Int
+  step_order        Int
+  order_in_block    Int                    @default(1)
+  step_name         String
+  description       String?
+  due_in_days       Int                    @default(3)
+  is_required       Boolean                @default(true)
+  conditions        Json?
+  completion_mode   WorkflowCompletionMode @default(ALL)
+  minimum_required  Int?
   // Runtime V2 source of truth.
-  step_type              WorkflowStepType
-  created_at             DateTime         @default(now())
+  step_type         WorkflowStepType
+  created_at        DateTime               @default(now())
 
-  workflow                workflows                   @relation(fields: [workflow_id], references: [id], onDelete: Cascade)
+  tenant                  tenants                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow                workflows                   @relation(fields: [workflow_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  block                   workflow_blocks             @relation(fields: [workflow_block_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
   approvals               document_approvals[]
   instances               workflow_instances[]        @relation("current_step")
   assignments             workflow_step_assignments[]
   instance_step_snapshots workflow_instance_steps[]
 
   @@unique([workflow_id, step_order])
+  @@unique([workflow_block_id, order_in_block])
+  @@unique([id, tenant_id], map: "workflow_steps_id_tenant_key")
+  @@index([tenant_id, workflow_id])
 }
 
 model workflow_instances {
@@ -587,16 +643,44 @@ model workflow_instances {
   workflow_template workflows?      @relation("workflow_instance_template", fields: [workflow_template_id], references: [id])
   creator           users?          @relation("workflow_instance_creator", fields: [created_by], references: [id])
 
-  approvals      document_approvals[]
-  instance_steps workflow_instance_steps[]
-  participants   workflow_instance_participants[]
-  tasks          workflow_tasks[]
+  approvals       document_approvals[]
+  instance_steps  workflow_instance_steps[]
+  instance_blocks workflow_instance_blocks[]
+  participants    workflow_instance_participants[]
+  tasks           workflow_tasks[]
 
   @@unique([document_id, run_number])
   @@unique([id, tenant_id], map: "workflow_instances_id_tenant_key")
   @@index([document_id, status])
   @@index([tenant_id, document_id])
   @@index([tenant_id, runtime_status])
+}
+
+model workflow_instance_blocks {
+  id                       Int                    @id @default(autoincrement())
+  tenant_id                Int
+  workflow_instance_id     Int
+  source_workflow_block_id Int?
+  block_order              Int
+  name                     String
+  completion_mode          WorkflowCompletionMode
+  minimum_required         Int?
+  eligible_count           Int
+  status                   WorkflowBlockStatus    @default(PENDING)
+  activated_at             DateTime?
+  completed_at             DateTime?
+  created_at               DateTime               @default(now())
+  updated_at               DateTime               @updatedAt
+
+  tenant                tenants                   @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow_instance     workflow_instances        @relation(fields: [workflow_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  source_workflow_block workflow_blocks?          @relation(fields: [source_workflow_block_id], references: [id], onDelete: SetNull)
+  steps                 workflow_instance_steps[]
+
+  @@unique([workflow_instance_id, block_order])
+  @@unique([id, tenant_id], map: "workflow_instance_blocks_id_tenant_key")
+  @@index([tenant_id, workflow_instance_id, block_order])
+  @@index([tenant_id, status])
 }
 
 model document_approvals {
@@ -639,7 +723,7 @@ model workflow_step_assignments {
   updated_at       DateTime               @updatedAt
 
   tenant        tenants                          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  workflow_step workflow_steps                   @relation(fields: [workflow_step_id], references: [id], onDelete: Cascade)
+  workflow_step workflow_steps                   @relation(fields: [workflow_step_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
   user          users?                           @relation("workflow_step_assignment_user", fields: [user_id, tenant_id], references: [id, tenant_id])
   department    departments?                     @relation("workflow_step_assignment_department", fields: [department_id, tenant_id], references: [id, tenant_id])
   position      positions?                       @relation("workflow_step_assignment_position", fields: [position_id, tenant_id], references: [id, tenant_id])
@@ -651,29 +735,39 @@ model workflow_step_assignments {
 }
 
 model workflow_instance_steps {
-  id                      Int                        @id @default(autoincrement())
-  tenant_id               Int
-  workflow_instance_id    Int
-  source_workflow_step_id Int?
-  step_type               WorkflowStepType
-  step_order              Int
-  name                    String
-  description             String?
-  status                  WorkflowInstanceStepStatus @default(PENDING)
-  is_required             Boolean                    @default(true)
-  due_in_days             Int?
-  activated_at            DateTime?
-  completed_at            DateTime?
-  created_at              DateTime                   @default(now())
-  updated_at              DateTime                   @updatedAt
+  id                         Int                        @id @default(autoincrement())
+  tenant_id                  Int
+  workflow_instance_id       Int
+  workflow_instance_block_id Int
+  source_workflow_step_id    Int?
+  step_type                  WorkflowStepType
+  step_order                 Int
+  order_in_block             Int                        @default(1)
+  name                       String
+  description                String?
+  status                     WorkflowInstanceStepStatus @default(PENDING)
+  completion_mode            WorkflowCompletionMode     @default(ALL)
+  minimum_required           Int?
+  eligible_count             Int
+  counts_toward_policy       Boolean                    @default(true)
+  is_required                Boolean                    @default(true)
+  due_in_days                Int?
+  activated_at               DateTime?
+  completed_at               DateTime?
+  skipped_at                 DateTime?
+  skip_reason                String?
+  created_at                 DateTime                   @default(now())
+  updated_at                 DateTime                   @updatedAt
 
-  tenant               tenants                          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
-  workflow_instance    workflow_instances               @relation(fields: [workflow_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
-  source_workflow_step workflow_steps?                  @relation(fields: [source_workflow_step_id], references: [id])
-  participants         workflow_instance_participants[]
-  tasks                workflow_tasks[]
+  tenant                  tenants                          @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  workflow_instance       workflow_instances               @relation(fields: [workflow_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  workflow_instance_block workflow_instance_blocks         @relation(fields: [workflow_instance_block_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  source_workflow_step    workflow_steps?                  @relation(fields: [source_workflow_step_id], references: [id])
+  participants            workflow_instance_participants[]
+  tasks                   workflow_tasks[]
 
   @@unique([workflow_instance_id, step_order])
+  @@unique([workflow_instance_block_id, order_in_block])
   @@unique([id, tenant_id], map: "workflow_instance_steps_id_tenant_key")
   @@index([tenant_id, workflow_instance_id, step_order])
   @@index([tenant_id, status])
@@ -721,6 +815,9 @@ model workflow_tasks {
   due_at                           DateTime?
   attempt_count                    Int                @default(0)
   completion_key                   String?
+  counts_toward_policy             Boolean            @default(true)
+  skipped_at                       DateTime?
+  skip_reason                      String?
   sign_request_id                  Int?
   created_at                       DateTime           @default(now())
   updated_at                       DateTime           @updatedAt
@@ -955,6 +1052,7 @@ model usb_token_signing_sessions {
   initiated_by               Int
   status                     String    @default("issued")
   source_storage_key         String
+  source_version_no          Int       @default(0)
   source_sha256              String
   source_size_bytes          Int
   appearance_manifest        Json
@@ -1000,6 +1098,7 @@ model usb_token_signing_sessions {
   @@index([tenant_id, sign_request_id])
   @@index([tenant_id, signer_id])
   @@index([tenant_id, workflow_task_id])
+  @@index([document_id, source_version_no])
   @@index([agent_token_expires_at])
   @@index([expires_at])
   @@index([result_sha256])

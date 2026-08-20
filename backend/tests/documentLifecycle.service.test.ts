@@ -32,6 +32,7 @@ test("active request must cancel before archive and revoked signer credentials s
   };
 
   const tx = {
+    $queryRaw: async () => [{ id: 41 }],
     documents: {
       update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(state.document, data),
     },
@@ -46,6 +47,7 @@ test("active request must cancel before archive and revoked signer credentials s
     usb_token_signing_sessions: { updateMany: async () => ({ count: 0 }) },
     workflow_tasks: { updateMany: async () => ({ count: 1 }) },
     workflow_instance_steps: { updateMany: async () => ({ count: 1 }) },
+    workflow_instance_blocks: { updateMany: async () => ({ count: 1 }) },
     workflow_instances: {
       findMany: async () => state.runs.filter((run) => run.runtime_status === "ACTIVE").map(({ id }) => ({ id })),
       findFirst: async () => null,

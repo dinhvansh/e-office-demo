@@ -1,20 +1,9 @@
 'use client';
 
-import Image from 'next/image';
-import { Check } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SignatureAppearanceStamp, type SignatureAppearanceConfig } from './SignatureAppearanceStamp';
 
-export type SignatureAppearanceConfig = {
-  appearanceType: 'TEXT_ONLY' | 'IMAGE_ONLY' | 'IMAGE_AND_TEXT' | 'INVISIBLE';
-  useSignerImage: boolean;
-  useSeal: boolean;
-  showSignerName: boolean;
-  showPosition: boolean;
-  showSigningTime: boolean;
-  showIssuer: boolean;
-  customLabel: string | null;
-  layout: 'AUTO' | 'LEFT_IMAGE_RIGHT_TEXT' | 'TOP_IMAGE_BOTTOM_TEXT';
-};
+export type { SignatureAppearanceConfig } from './SignatureAppearanceStamp';
 
 export const DEFAULT_SIGNER_APPEARANCE: SignatureAppearanceConfig = {
   appearanceType: 'IMAGE_AND_TEXT',
@@ -92,8 +81,6 @@ export function SignatureAppearancePicker({
   signatureImageSrc?: string | null;
 }) {
   const update = (patch: Partial<SignatureAppearanceConfig>) => onChange({ ...value, ...patch });
-  const showImage = value.appearanceType === 'IMAGE_ONLY' || value.appearanceType === 'IMAGE_AND_TEXT';
-  const showText = value.appearanceType === 'TEXT_ONLY' || value.appearanceType === 'IMAGE_AND_TEXT';
   const defaultLabel = digital ? 'ĐÃ KÝ SỐ' : 'ĐÃ XÁC NHẬN ĐIỆN TỬ';
   const availablePresets = PRESETS.filter((preset) => digital || preset.id !== 'organization');
   const selectedPresetId = availablePresets.find(
@@ -128,16 +115,17 @@ export function SignatureAppearancePicker({
         </SelectContent>
       </Select>
     </div>
-    <div className={`${value.layout === 'TOP_IMAGE_BOTTOM_TEXT' ? 'flex-col' : 'items-center'} flex min-h-28 gap-3 rounded-lg border bg-white p-3 text-xs`}>
-      {showImage ? (
-        <div className="flex min-h-16 min-w-24 items-center justify-center overflow-hidden rounded bg-slate-100 text-slate-500">
-          {signatureImageSrc ? (
-            <Image src={signatureImageSrc} alt="Chữ ký vừa vẽ" width={240} height={96} unoptimized className="max-h-20 max-w-40 object-contain" />
-          ) : 'Ảnh / dấu'}
-        </div>
-      ) : null}
-      {showText ? <div className="leading-5"><strong className="inline-flex items-center gap-1 text-emerald-700">{digital ? <Check className="h-4 w-4 stroke-[3]" /> : null}{value.customLabel || defaultLabel}</strong>{value.showSignerName ? <><br/><b>{signerName || 'Người ký'}</b></> : null}{value.showPosition ? <><br/>Chức vụ: …</> : null}{value.showSigningTime ? <><br/>Thời gian ký: dd/MM/yyyy HH:mm:ss</> : null}{value.showIssuer && digital ? <><br/>Chứng thư số: Viettel-CA</> : null}</div> : null}
-      {value.appearanceType === 'INVISIBLE' ? <span className="m-auto text-slate-500">Không tạo hình hiển thị trên PDF</span> : null}
+    <div className="min-h-28 overflow-hidden rounded-lg border bg-white text-xs">
+      <SignatureAppearanceStamp
+        config={value}
+        signatureImageSrc={signatureImageSrc}
+        signerName={signerName}
+        signerPosition="…"
+        issuer={digital ? 'Viettel-CA' : undefined}
+        digital={digital}
+        showPlaceholderValues
+        showInvisibleLabel
+      />
     </div>
     <details className="rounded-lg border bg-white p-3">
       <summary className="cursor-pointer text-sm font-medium">Tùy chỉnh mẫu đã chọn</summary>

@@ -16,7 +16,7 @@ test("Workflow Runtime V2 schema exposes only the approved release step types", 
     stepType.match(/[A-Z][A-Z_]+/g),
     ["APPROVAL", "INTERNAL_ELECTRONIC_SIGN", "USB_TOKEN_SIGN", "EXTERNAL_SIGN"],
   );
-  assert.doesNotMatch(schema, /\b(?:ANY|MINIMUM|NOTIFICATION|REASSIGNED)\b/);
+  assert.match(schema, /enum WorkflowCompletionMode \{\s+ALL\s+ANY\s+MINIMUM_N\s+\}/);
 });
 
 test("Workflow Runtime V2 migration is additive and contains the tenant isolation constraints", () => {

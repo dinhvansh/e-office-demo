@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createBlockStep } from "../src/modules/workflows/workflowBlockPersistence";
 import type { NextFunction, Request, Response } from "express";
 import { prisma } from "../src/config/prisma";
 import { ApiError } from "../src/core/errors/api-error";
@@ -66,17 +67,13 @@ async function createTenantFixture(label: string) {
       tenant_id: tenant.id,
       name: `${prefix}-workflow`,
       created_by: admin.id,
-      steps: {
-        create: {
-          step_order: 1,
-          step_name: "Approval",
-          step_type: "APPROVAL",
-        },
-      },
     },
-    include: { steps: { include: { assignments: true } } },
   });
-  return { prefix, tenant, admin, approver, workflow, step: workflow.steps[0] };
+  const step = await createBlockStep(prisma, {
+    tenantId: tenant.id, workflowId: workflow.id, blockOrder: 1, blockName: "Approval",
+    stepOrder: 1, stepName: "Approval", stepType: "APPROVAL",
+  });
+  return { prefix, tenant, admin, approver, workflow, step };
 }
 
 type Fixture = Awaited<ReturnType<typeof createTenantFixture>>;

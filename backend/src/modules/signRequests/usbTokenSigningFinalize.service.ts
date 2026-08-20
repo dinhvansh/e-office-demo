@@ -93,6 +93,15 @@ export class UsbTokenSigningFinalizeService {
     try {
       const currentSourceKey = session.document.signed_file_path || session.document.file_path;
       if (currentSourceKey !== session.source_storage_key) throw ApiError.conflict("Document source revision changed", "SOURCE_REVISION_CHANGED");
+      const sourceVersion = await prisma.document_versions.findFirst({
+        where: { document_id: session.document_id },
+        orderBy: { version_no: "desc" },
+        select: { version_no: true, file_path: true, sha256: true },
+      });
+      const currentSourceVersionNo = !sourceVersion ? 0
+        : sourceVersion.file_path === session.source_storage_key && sourceVersion.sha256 === session.source_sha256
+          ? sourceVersion.version_no : -1;
+      if (currentSourceVersionNo !== session.source_version_no) throw ApiError.conflict("Document source revision changed", "SOURCE_REVISION_CHANGED");
       const [sourceBytes, resultBytes] = await Promise.all([
         readStoredFile(storageService, session.source_storage_key).catch(() => { throw ApiError.notFound("Source file is missing", "SOURCE_FILE_MISSING"); }),
         readStoredFile(storageService, session.result_storage_key).catch(() => { throw ApiError.notFound("Signed result is missing", "RESULT_FILE_MISSING"); }),
@@ -184,14 +193,23 @@ export class UsbTokenSigningFinalizeService {
       }
 
       const finalized = await prisma.$transaction(async (tx) => {
-        const current = await tx.usb_token_signing_sessions.findUnique({
+        let current = await tx.usb_token_signing_sessions.findUnique({
           where: { id: session.id },
           include: { document: true, signer: true, sign_request: { include: { signers: { orderBy: { signing_order: "asc" } } } }, field: true },
         });
         if (!current || current.tenant_id !== input.tenantId || current.initiated_by !== input.userId) throw ApiError.forbidden("Signing session ownership changed", "SESSION_OWNERSHIP_CHANGED");
         if (current.status === "imported") return { versionId: current.result_version_id!, status: "imported", idempotent: true };
+        if (current.workflow_task_id) {
+          await workflowRuntimeService.requireActiveTaskWithLock(tx, current.workflow_task_id, input.tenantId, "USB_TOKEN_SIGN");
+          current = await tx.usb_token_signing_sessions.findUnique({
+            where: { id: session.id },
+            include: { document: true, signer: true, sign_request: { include: { signers: { orderBy: { signing_order: "asc" } } } }, field: true },
+          });
+          if (!current || current.tenant_id !== input.tenantId || current.initiated_by !== input.userId) throw ApiError.forbidden("Signing session ownership changed", "SESSION_OWNERSHIP_CHANGED");
+        }
+        const runtimeBound = Boolean(current.workflow_task_id);
         if (current.status !== "validating" || current.result_sha256 !== session.result_sha256) throw ApiError.conflict("Finalize state changed", "CONCURRENT_FINALIZE");
-        if ((current.document.signed_file_path || current.document.file_path) !== current.source_storage_key) throw ApiError.conflict("Document source revision changed", "SOURCE_REVISION_CHANGED");
+        if ((current.document.signed_file_path || current.document.file_path) !== current.source_storage_key) throw ApiError.conflict("Document source revision changed", "SIGNING_SOURCE_STALE");
         if (!["pending", "in_progress"].includes(current.sign_request.status) || !["pending_signature", "in_progress"].includes(current.document.status || "")) {
           throw ApiError.conflict("Sign request is no longer active", "SIGN_REQUEST_NOT_ACTIVE");
         }
@@ -202,9 +220,17 @@ export class UsbTokenSigningFinalizeService {
           && current.sign_request.workflow_type === "sequential"
           && isFinalRequiredSigner(current.signer_id, current.sign_request.signers);
         if (currentFinalSigner !== finalSigner) throw ApiError.conflict("Signing state changed during LT enrichment", "PADES_LT_CONCURRENT_STATE_CHANGED");
-        if (!canSignerActInOrder(current.sign_request.workflow_type, current.signer.signing_order, current.sign_request.signers)) throw ApiError.conflict("Signing order changed", "SIGNING_ORDER_CHANGED");
+        if (!runtimeBound && !canSignerActInOrder(current.sign_request.workflow_type, current.signer.signing_order, current.sign_request.signers)) throw ApiError.conflict("Signing order changed", "SIGNING_ORDER_CHANGED");
 
-        const latest = await tx.document_versions.findFirst({ where: { document_id: current.document_id }, orderBy: { version_no: "desc" }, select: { version_no: true } });
+        const latest = await tx.document_versions.findFirst({
+          where: { document_id: current.document_id },
+          orderBy: { version_no: "desc" },
+          select: { version_no: true, file_path: true, sha256: true },
+        });
+        const latestSourceVersionNo = !latest ? 0
+          : latest.file_path === current.source_storage_key && latest.sha256 === current.source_sha256
+            ? latest.version_no : -1;
+        if (latestSourceVersionNo !== current.source_version_no) throw ApiError.conflict("Document source revision changed", "SIGNING_SOURCE_STALE");
         const versionNo = (latest?.version_no || 0) + 1;
         const createdVersion = await tx.document_versions.create({
           data: {
@@ -236,7 +262,7 @@ export class UsbTokenSigningFinalizeService {
         if (current.signer.signing_order) {
           const currentOrder = signers.filter((item) => item.signing_order === current.signer.signing_order);
           const stepComplete = currentOrder.every((item) => complete(item.status));
-          if (stepComplete && current.sign_request.workflow_type === "sequential") {
+          if (!runtimeBound && stepComplete && current.sign_request.workflow_type === "sequential") {
             nextOrder = findNextWaitingSigningOrder(signers);
             if (nextOrder !== null) {
               const activated = await tx.signers.updateMany({ where: { sign_request_id: current.sign_request_id, signing_order: nextOrder, status: "waiting_signing" }, data: { status: "pending" } });
@@ -245,7 +271,6 @@ export class UsbTokenSigningFinalizeService {
           }
         }
         const allSigned = (await tx.signers.findMany({ where: { sign_request_id: current.sign_request_id } })).every((item) => complete(item.status));
-        const runtimeBound = Boolean(current.workflow_task_id);
         const artifactMetadata = {
           origin: "usb_token_pades", storage_key: versionKey, sha256: persistedSha,
           size_bytes: persistedBytes.byteLength, content_type: "application/pdf", preserve_exact_bytes: true,
@@ -261,6 +286,7 @@ export class UsbTokenSigningFinalizeService {
           certificate_applied: false, watermark_applied: false,
         } as Prisma.InputJsonValue;
         await workflowStateService.transitionUsbTokenSigningPair(tx, {
+          tenantId: input.tenantId,
           documentId: current.document_id, signRequestId: current.sign_request_id,
           documentStatus: allSigned && !runtimeBound ? "completed" : "in_progress",
           signRequestStatus: allSigned && !runtimeBound ? "completed" : "in_progress",
@@ -282,7 +308,7 @@ export class UsbTokenSigningFinalizeService {
             error_code: null, error_message: null, version: { increment: 1 },
           },
         });
-        const auditMetadata = { session_id: current.id, signer_id: current.signer_id, sign_request_id: current.sign_request_id, raw_sha256: current.result_sha256, final_sha256: persistedSha, result_size: persistedBytes.byteLength, certificate_fingerprint: persistedReport.fingerprint, validation_status: persistedReport.validationStatus, requested_pades_level: persistedReport.requestedPadesLevel, actual_pades_level: persistedReport.actualPadesLevel, revocation_source: persistedReport.revocationSource, lt_enrichment_mode: ltMode, lt_enrichment_status: enrichmentStatus, lt_enrichment_error_code: enrichmentErrorCode, version_id: createdVersion.id };
+        const auditMetadata = { session_id: current.id, signer_id: current.signer_id, sign_request_id: current.sign_request_id, source_version_no: current.source_version_no, result_version_no: versionNo, source_sha256: current.source_sha256, raw_sha256: current.result_sha256, final_sha256: persistedSha, result_size: persistedBytes.byteLength, certificate_fingerprint: persistedReport.fingerprint, validation_status: persistedReport.validationStatus, requested_pades_level: persistedReport.requestedPadesLevel, actual_pades_level: persistedReport.actualPadesLevel, revocation_source: persistedReport.revocationSource, lt_enrichment_mode: ltMode, lt_enrichment_status: enrichmentStatus, lt_enrichment_error_code: enrichmentErrorCode, version_id: createdVersion.id };
         await tx.audit_logs.createMany({ data: [
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.validation_succeeded", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },
           { document_id: current.document_id, user_id: input.userId, event: "usb_token.result_imported", ip: input.ipAddress, ua: input.userAgent, metadata: auditMetadata },
@@ -292,12 +318,9 @@ export class UsbTokenSigningFinalizeService {
         ] });
         await tx.outbox_events.create({ data: { tenant_id: input.tenantId, aggregate_type: "sign_request", aggregate_id: String(current.sign_request_id), event_type: "SIGNATURE_SUBMITTED", payload: { sign_request_id: current.sign_request_id, signer_id: current.signer_id, is_internal: true, signing_method: "usb_token" }, deduplication_key: `usb-token-signature-submitted:${current.id}` } });
         if (allSigned && !runtimeBound) await tx.outbox_events.create({ data: { tenant_id: input.tenantId, aggregate_type: "sign_request", aggregate_id: String(current.sign_request_id), event_type: "SIGN_COMPLETED", payload: { sign_request_id: current.sign_request_id, document_id: current.document_id, signing_method: "usb_token" }, deduplication_key: `usb-token-sign-completed:${current.sign_request_id}` } });
-        const task = current.workflow_task_id
-          ? await tx.workflow_tasks.findFirst({ where: { id: current.workflow_task_id, tenant_id: input.tenantId, status: "ACTIVE", workflow_instance_step: { step_type: "USB_TOKEN_SIGN" } }, select: { id: true } })
-          : null;
-        if (task) await workflowRuntimeService.completeTaskInTransaction(tx, task.id, input.tenantId, `usb-session:${current.id}`);
+        if (current.workflow_task_id) await workflowRuntimeService.completeTaskInTransaction(tx, current.workflow_task_id, input.tenantId, `usb-session:${current.id}`);
         return { versionId: createdVersion.id, status: "imported", idempotent: false };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      });
 
       if (enrichmentStatus !== "SUCCEEDED" && session.result_storage_key !== versionKey) await storageService.delete(session.result_storage_key).catch(() => undefined);
       return { sessionId: session.id, ...finalized, validationStatus: persistedReport.validationStatus, signingMethod: "usb_token" };

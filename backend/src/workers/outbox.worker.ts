@@ -49,6 +49,58 @@ export async function dispatchOutboxEvent(event: { tenant_id: number | null; eve
     return;
   }
 
+  if (event.event_type === "WORKFLOW_POLICY_CLEANUP_REQUESTED" || event.event_type === "WORKFLOW_RUNTIME_CLEANUP_REQUESTED") {
+    if (event.tenant_id === null) throw new DeliveryError("Workflow policy cleanup requires a tenant", false);
+    const policyCleanup = event.event_type === "WORKFLOW_POLICY_CLEANUP_REQUESTED";
+    const payload = event.payload as { tenantId?: number; instanceId?: number; skippedTaskIds?: unknown; taskIds?: unknown };
+    const rawTaskIds = policyCleanup ? payload.skippedTaskIds : payload.taskIds;
+    if (payload.tenantId !== event.tenant_id || !payload.instanceId || !Array.isArray(rawTaskIds)
+      || !rawTaskIds.every((id) => Number.isInteger(id) && Number(id) > 0)) {
+      throw new DeliveryError("Invalid workflow policy cleanup event", false);
+    }
+    const taskIds = [...new Set(rawTaskIds as number[])];
+    const storageKeys = await prisma.$transaction(async (tx) => {
+      const tasks = await tx.workflow_tasks.findMany({
+        where: {
+          id: { in: taskIds },
+          tenant_id: event.tenant_id!,
+          workflow_instance_id: payload.instanceId,
+          status: policyCleanup ? "SKIPPED" : { in: ["FAILED", "EXPIRED", "CANCELLED"] },
+        },
+        select: { id: true },
+      });
+      if (tasks.length !== taskIds.length) throw new DeliveryError("Cleanup task is missing, foreign, or not skipped", false);
+      const sessions = await tx.usb_token_signing_sessions.findMany({
+        where: {
+          tenant_id: event.tenant_id!,
+          workflow_task_id: { in: taskIds },
+          status: { in: ["issued", "activated", "uploading", "received", "validating"] },
+          result_version_id: null,
+        },
+        select: { result_storage_key: true },
+      });
+      await tx.signers.updateMany({
+        where: { workflow_task_id: { in: taskIds }, status: { in: ["draft", "pending", "waiting_signing", "otp_sent"] } },
+        data: { status: "cancelled", otp: null, otp_expire: null, signing_token: null },
+      });
+      await tx.document_approvals.updateMany({
+        where: { workflow_task_id: { in: taskIds }, action: { in: ["waiting", "pending"] } },
+        data: { action: policyCleanup ? "skipped" : "cancelled" },
+      });
+      await tx.usb_token_signing_sessions.updateMany({
+        where: {
+          tenant_id: event.tenant_id!,
+          workflow_task_id: { in: taskIds },
+          status: { in: ["issued", "activated", "uploading", "received", "validating"] },
+        },
+        data: { status: "cancelled", cancelled_at: new Date(), version: { increment: 1 } },
+      });
+      return sessions.flatMap((session) => session.result_storage_key ? [session.result_storage_key] : []);
+    });
+    for (const key of [...new Set(storageKeys)]) await storageService.delete(key);
+    return;
+  }
+
   if (event.event_type === "workflow.started" || event.event_type === "workflow.task.completed") {
     if (event.tenant_id === null) throw new Error(`${event.event_type} requires a tenant`);
     const payload = event.payload as { workflowInstanceId?: number; taskId?: number };

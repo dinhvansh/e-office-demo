@@ -76,7 +76,7 @@ interface WorkflowFlowStep {
   order: number;
   sign_request_id?: number;
   user: { id: number; name: string; email: string } | null;
-  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested';
+  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested' | 'skipped' | 'cancelled' | 'failed';
   started_at?: string;
   completed_at?: string;
   comment?: string;

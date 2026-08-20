@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../src/config/prisma";
 import { approvalsService } from "../src/modules/approvals/approvals.service";
+import { createBlockStep } from "../src/modules/workflows/workflowBlockPersistence";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 
@@ -66,23 +67,13 @@ test("Workflow Runtime V2 approval PostgreSQL integration", { skip: !enabled }, 
           created_by: owner.id,
         },
       });
-      const firstStep = await prisma.workflow_steps.create({
-        data: {
-          workflow_id: workflow.id,
-          step_order: 1,
-          step_name: "First approval",
-          step_type: "APPROVAL",
-          due_in_days: 3,
-        },
+      const firstStep = await createBlockStep(prisma, {
+        tenantId: tenant.id, workflowId: workflow.id, blockOrder: 1, blockName: "First approval",
+        stepOrder: 1, stepName: "First approval", stepType: "APPROVAL", dueInDays: 3,
       });
-      const secondStep = await prisma.workflow_steps.create({
-        data: {
-          workflow_id: workflow.id,
-          step_order: 2,
-          step_name: "Second approval",
-          step_type: "APPROVAL",
-          due_in_days: 3,
-        },
+      const secondStep = await createBlockStep(prisma, {
+        tenantId: tenant.id, workflowId: workflow.id, blockOrder: 2, blockName: "Second approval",
+        stepOrder: 2, stepName: "Second approval", stepType: "APPROVAL", dueInDays: 3,
       });
       await prisma.workflow_step_assignments.createMany({
         data: [
@@ -138,6 +129,7 @@ test("Workflow Runtime V2 approval PostgreSQL integration", { skip: !enabled }, 
       await prisma.workflow_instance_participants.deleteMany({ where: { workflow_instance_id: instanceId } });
       await prisma.workflow_instance_steps.deleteMany({ where: { workflow_instance_id: instanceId } });
       await prisma.workflow_instances.delete({ where: { id: instanceId } });
+      await prisma.audit_logs.deleteMany({ where: { document_id: document.id } });
       await prisma.documents.delete({ where: { id: document.id } });
       await prisma.workflows.delete({ where: { id: workflow.id } });
     });
@@ -151,6 +143,7 @@ test("Workflow Runtime V2 approval PostgreSQL integration", { skip: !enabled }, 
     await prisma.workflow_step_assignments.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.workflow_steps.deleteMany({ where: { workflow: { tenant_id: tenant.id } } });
     await prisma.workflows.deleteMany({ where: { tenant_id: tenant.id } });
+    await prisma.audit_logs.deleteMany({ where: { document: { tenant_id: tenant.id } } });
     await prisma.documents.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.users.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.tenants.delete({ where: { id: tenant.id } });

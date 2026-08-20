@@ -51,6 +51,42 @@ router.delete(
   asyncHandler(workflowsController.delete)
 );
 
+router.post(
+  '/:id/blocks',
+  requirePermission('workflows', 'update'),
+  asyncHandler(workflowsController.createBlock)
+);
+
+router.post(
+  '/:id/layout-mode',
+  requirePermission('workflows', 'update'),
+  asyncHandler(workflowsController.applyLayoutMode)
+);
+
+router.post(
+  '/:id/blocks/reorder',
+  requirePermission('workflows', 'update'),
+  asyncHandler(workflowsController.reorderBlocks)
+);
+
+router.post(
+  '/:id/blocks/:blockId/steps/reorder',
+  requirePermission('workflows', 'update'),
+  asyncHandler(workflowsController.reorderBlockSteps)
+);
+
+router.put(
+  '/blocks/:blockId',
+  requirePermission('workflows', 'update'),
+  asyncHandler(workflowsController.updateBlock)
+);
+
+router.delete(
+  '/blocks/:blockId',
+  requirePermission('workflows', 'delete'),
+  asyncHandler(workflowsController.deleteBlock)
+);
+
 // Workflow Steps
 router.get(
   '/:id/steps',

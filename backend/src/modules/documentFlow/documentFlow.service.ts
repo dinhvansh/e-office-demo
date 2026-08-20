@@ -15,7 +15,7 @@ interface FlowStep {
     email: string;
     avatar?: string;
   } | null;
-  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested';
+  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested' | 'skipped' | 'cancelled' | 'failed';
   started_at?: string;
   completed_at?: string;
   comment?: string;
@@ -70,6 +70,24 @@ export class DocumentFlowService {
           orderBy: { run_number: 'desc' },
           include: {
             workflow: true,
+            instance_blocks: {
+              orderBy: { block_order: 'asc' },
+              include: {
+                steps: {
+                  orderBy: [{ order_in_block: 'asc' }, { id: 'asc' }],
+                  include: {
+                    tasks: {
+                      orderBy: { id: 'asc' },
+                      include: {
+                        participant: {
+                          include: { user: { select: { id: true, email: true, full_name: true } } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
             instance_steps: {
               orderBy: { step_order: 'asc' },
               include: {
@@ -374,6 +392,49 @@ export class DocumentFlowService {
       },
       phases,
       steps,
+      runtime_blocks: currentWorkflowInstance?.instance_blocks.map((block) => ({
+        id: block.id,
+        order: block.block_order,
+        name: block.name,
+        status: block.status,
+        completion_mode: block.completion_mode,
+        minimum_required: block.minimum_required,
+        eligible_count: block.eligible_count,
+        activated_at: block.activated_at?.toISOString() || null,
+        completed_at: block.completed_at?.toISOString() || null,
+        steps: block.steps.map((step) => ({
+          id: step.id,
+          order: step.order_in_block,
+          name: step.name,
+          step_type: step.step_type,
+          status: step.status,
+          completion_mode: step.completion_mode,
+          minimum_required: step.minimum_required,
+          eligible_count: step.eligible_count,
+          skipped_at: step.skipped_at?.toISOString() || null,
+          skip_reason: step.skip_reason,
+          tasks: step.tasks.map((task) => ({
+            id: task.id,
+            status: task.status,
+            counts_toward_policy: task.counts_toward_policy,
+            skipped_at: task.skipped_at?.toISOString() || null,
+            skip_reason: task.skip_reason,
+            participant: task.participant.user
+              ? {
+                  type: 'internal',
+                  id: task.participant.user.id,
+                  name: task.participant.user.full_name || task.participant.user.email,
+                  email: task.participant.user.email,
+                }
+              : {
+                  type: 'external',
+                  id: null,
+                  name: task.participant.external_name,
+                  email: task.participant.external_email,
+                },
+          })),
+        })),
+      })) || [],
       activities,
       workflow_runs: loadedDocument.workflow_instances.map((instance) => ({
         id: instance.id,
@@ -427,6 +488,10 @@ export class DocumentFlowService {
       case 'COMPLETED': return isApproval ? 'approved' : 'signed';
       case 'REJECTED': return 'rejected';
       case 'ACTIVE': return 'in_progress';
+      case 'SKIPPED': return 'skipped';
+      case 'CANCELLED': return 'cancelled';
+      case 'FAILED':
+      case 'EXPIRED': return 'failed';
       default: return 'pending';
     }
   }

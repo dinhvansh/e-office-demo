@@ -174,7 +174,8 @@ test("runtime v2 list distinguishes every processing step type and external plac
 });
 
 test("quick preview reuses the detailed workflow preview", async ({ page }) => {
-  await prepare(page, [workflow(5, "Preview nhanh", "parallel", steps(["A", "B"], 30))]);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await prepare(page, [workflow(5, "Preview nhanh", "parallel", steps(["A", "B", "C"], 30))]);
   await page.goto("/workflows");
 
   await visibleFlow(page, 5).getByRole("button", { name: "Xem luồng của Preview nhanh" }).click();
@@ -182,6 +183,8 @@ test("quick preview reuses the detailed workflow preview", async ({ page }) => {
   await expect(dialog.getByRole("heading", { name: "Luồng xử lý: Preview nhanh" })).toBeVisible();
   await expect(dialog.getByText("Tuần tự", { exact: true })).toBeVisible();
   await expect(dialog.getByText("Các bước được kích hoạt lần lượt theo thứ tự.")).toBeVisible();
+  await expect.poll(async () => (await dialog.boundingBox())?.width || 0).toBeGreaterThan(1200);
+  await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 });
 
 test("closing workflow detail opened from action menu does not block the page", async ({ page }) => {
@@ -200,19 +203,13 @@ test("closing workflow detail opened from action menu does not block the page", 
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents)).not.toBe("none");
 });
 
-test("editing a workflow keeps sequential mode fixed", async ({ page }) => {
+test("editing a workflow opens the block-aware Workflow Studio", async ({ page }) => {
   await prepare(page, [workflow(6, "Đổi chế độ", "sequential", steps(["A", "B"], 40))]);
   await page.goto("/workflows");
 
-  await page.locator("tr").filter({ hasText: "Đổi chế độ" }).getByTitle("Chỉnh sửa").click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Chế độ duyệt")).toHaveCount(0);
-  await dialog.getByPlaceholder("VD: Phê duyệt hợp đồng").fill("Đổi tên tuần tự");
-  await dialog.getByRole("button", { name: "Lưu" }).click();
-
-  await expect(page.locator("tr").filter({ hasText: "Đổi tên tuần tự" })).toBeVisible();
-  await expect(visibleFlow(page, 6)).toContainText("Tuần tự");
-  await expect(visibleFlow(page, 6).getByTestId("sequential-connector")).toHaveCount(1);
+  await page.getByRole("button", { name: "Sửa Đổi chế độ" }).click();
+  await expect(page).toHaveURL(/\/workflows\/6\/configure$/);
+  await expect(page.getByLabel("Chế độ duyệt")).toHaveCount(0);
 });
 
 test("language switch updates flow labels and mobile layout does not overflow", async ({ page }) => {

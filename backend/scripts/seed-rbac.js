@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 async function seedRBAC() {
   console.log('Seeding RBAC system...');
 
-  const tenant = await prisma.tenants.findFirst();
+  const tenant = await prisma.tenants.findFirst({ where: { domain: 'acme.local' } });
   if (!tenant) {
     console.log('No tenant found. Run seed.js first.');
     return;

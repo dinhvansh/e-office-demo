@@ -11,8 +11,8 @@ import { documentFileService } from "../src/modules/documents/documentFile.servi
 import { completionCertificateService } from "../src/modules/documents/completionCertificate.service";
 
 const originalTransaction = prisma.$transaction;
-const originalFindSignRequest = prisma.sign_requests.findUnique;
-const originalFindDocument = prisma.documents.findUnique;
+const originalFindSignRequest = prisma.sign_requests.findFirst;
+const originalFindDocument = prisma.documents.findFirst;
 const originalGenerateSignedPdf = pdfGenerationService.generateSignedPdf;
 const originalStorageGet = storageService.get;
 const originalStoragePut = storageService.put;
@@ -21,8 +21,8 @@ const originalCertificate = completionCertificateService.appendApprovalCertifica
 
 afterEach(() => {
   (prisma as unknown as { $transaction: unknown }).$transaction = originalTransaction;
-  (prisma.sign_requests as unknown as { findUnique: unknown }).findUnique = originalFindSignRequest;
-  (prisma.documents as unknown as { findUnique: unknown }).findUnique = originalFindDocument;
+  (prisma.sign_requests as unknown as { findFirst: unknown }).findFirst = originalFindSignRequest;
+  (prisma.documents as unknown as { findFirst: unknown }).findFirst = originalFindDocument;
   (pdfGenerationService as unknown as { generateSignedPdf: unknown }).generateSignedPdf = originalGenerateSignedPdf;
   (storageService as unknown as { get: unknown }).get = originalStorageGet;
   (storageService as unknown as { put: unknown }).put = originalStoragePut;
@@ -34,15 +34,21 @@ function installArtifactTransactionHarness(initialStatus: string, transitions: s
   let status = initialStatus;
   const tx = {
     documents: {
-      findUnique: async () => ({ status }),
+      findFirst: async () => ({ id: 30, status }),
+      findUnique: async () => ({ id: 30, status }),
       update: async ({ data }: { data: { status: string } & Record<string, unknown> }) => {
         status = data.status;
         transitions.push(`document:${status}`);
         if (data.hash) artifactWrites.push(data);
       },
+      updateMany: async ({ data }: { data: { status?: string } & Record<string, unknown> }) => {
+        if (data.status) { status = data.status; transitions.push(`document:${status}`); }
+        if (data.hash) artifactWrites.push(data);
+        return { count: 1 };
+      },
     },
     sign_requests: {
-      findUnique: async () => ({
+      findFirst: async () => ({
         id: 20,
         tenant_id: 1,
         document_id: 30,
@@ -51,7 +57,9 @@ function installArtifactTransactionHarness(initialStatus: string, transitions: s
         document: { status, signed_file_path: null, hash: null, title: "Signing test", document_number: "DOC-30" },
         signers: [{ id: 7, name: "External signer", email: "external@example.test", signing_token: "stable-token", is_internal: false, status: "signed" }],
       }),
+      findUnique: async () => ({ id: 20, tenant_id: 1, document_id: 30, status }),
       update: async ({ data }: { data: { status: string } }) => { status = data.status; transitions.push(`request:${status}`); },
+      updateMany: async ({ data }: { data: { status: string } }) => { status = data.status; transitions.push(`request:${status}`); return { count: 1 }; },
     },
     audit_logs: { create: async ({ data }: { data: { event: string } }) => { transitions.push(data.event); } },
     outbox_events: { create: async ({ data }: { data: Record<string, unknown> }) => { emailOutboxes.push(data); } },
@@ -63,7 +71,7 @@ function installArtifactTransactionHarness(initialStatus: string, transitions: s
 test("a missing Unicode font marks the artifact failed without completing the document", async () => {
   const transitions: string[] = [];
   installArtifactTransactionHarness("generating_artifact", transitions);
-  (prisma.sign_requests as unknown as { findUnique: unknown }).findUnique = async () => ({
+  (prisma.sign_requests as unknown as { findFirst: unknown }).findFirst = async () => ({
     document_id: 30,
     status: "generating_artifact",
     document: { id: 30, tenant_id: 1, status: "generating_artifact", signed_file_path: null, hash: null },
@@ -72,7 +80,7 @@ test("a missing Unicode font marks the artifact failed without completing the do
     throw new Error("Unicode PDF font is unavailable: configured path");
   };
 
-  await assert.rejects(signedArtifactWorker.processSignedArtifactEvent({ payload: { sign_request_id: 20 } }));
+  await assert.rejects(signedArtifactWorker.processSignedArtifactEvent({ tenant_id: 1, payload: { sign_request_id: 20 } }));
   assert.deepEqual(transitions, ["document:artifact_failed", "request:artifact_failed", "artifact.generation_failed"]);
   assert.equal(transitions.some((entry) => entry.includes("completed")), false);
 });
@@ -85,7 +93,7 @@ test("worker success persists one readable, hashed artifact and duplicate proces
   let generationCalls = 0;
   const storedBodies: Buffer[] = [];
   let artifactLookupCount = 0;
-  (prisma.sign_requests as unknown as { findUnique: unknown }).findUnique = async () => {
+  (prisma.sign_requests as unknown as { findFirst: unknown }).findFirst = async () => {
     artifactLookupCount += 1;
     return artifactLookupCount === 1
       ? { document_id: 30, status: "generating_artifact", document: { id: 30, tenant_id: 1, status: "generating_artifact", signed_file_path: null, hash: null } }
@@ -97,8 +105,8 @@ test("worker success persists one readable, hashed artifact and duplicate proces
   (completionCertificateService as unknown as { appendApprovalCertificate: unknown }).appendApprovalCertificate = async () => ({ fileBytes: Buffer.from("canonical-final-pdf"), applied: true });
   (storageService as unknown as { put: unknown }).put = async ({ body }: { body: Uint8Array }) => { storedBodies.push(Buffer.from(body)); };
 
-  await signedArtifactWorker.processSignedArtifactEvent({ payload: { sign_request_id: 20 } });
-  await signedArtifactWorker.processSignedArtifactEvent({ payload: { sign_request_id: 20 } });
+  await signedArtifactWorker.processSignedArtifactEvent({ tenant_id: 1, payload: { sign_request_id: 20 } });
+  await signedArtifactWorker.processSignedArtifactEvent({ tenant_id: 1, payload: { sign_request_id: 20 } });
   assert.deepEqual(transitions, ["document:completed", "request:completed", "artifact.generation_succeeded"]);
   assert.equal(generationCalls, 1);
   assert.deepEqual(storedBodies, [Buffer.from("canonical-final-pdf")]);
@@ -134,7 +142,7 @@ test("approval-only completion persists one final artifact before setting COMPLE
   const artifactWrites: Array<Record<string, unknown>> = [];
   installArtifactTransactionHarness("generating_artifact", transitions, [], artifactWrites);
   const storedBodies: Buffer[] = [];
-  (prisma.documents as unknown as { findUnique: unknown }).findUnique = async () => ({
+  (prisma.documents as unknown as { findFirst: unknown }).findFirst = async () => ({
     id: 31,
     tenant_id: 1,
     status: "generating_artifact",
@@ -147,12 +155,47 @@ test("approval-only completion persists one final artifact before setting COMPLE
   (completionCertificateService as unknown as { appendApprovalCertificate: unknown }).appendApprovalCertificate = async () => ({ fileBytes: Buffer.from("approval-canonical-final"), applied: true });
   (storageService as unknown as { put: unknown }).put = async ({ body }: { body: Uint8Array }) => { storedBodies.push(Buffer.from(body)); };
 
-  await signedArtifactWorker.processSignedArtifactEvent({ payload: { document_id: 31 } });
+  await signedArtifactWorker.processSignedArtifactEvent({ tenant_id: 1, payload: { document_id: 31 } });
 
   assert.deepEqual(transitions, ["document:completed", "artifact.generation_succeeded"]);
   assert.deepEqual(storedBodies, [Buffer.from("approval-canonical-final")]);
   assert.equal(artifactWrites.length, 1);
   assert.equal(artifactWrites[0].hash, crypto.createHash("sha256").update(storedBodies[0]).digest("hex"));
+});
+
+test("signed artifact event rejects a sign request from another tenant before side effects", async () => {
+  let generated = false;
+  let transactionStarted = false;
+  (prisma.sign_requests as unknown as { findFirst: unknown }).findFirst = async ({ where }: { where: Record<string, unknown> }) => {
+    assert.equal(where.id, 20);
+    assert.equal(where.tenant_id, 1);
+    assert.deepEqual(where.document, { tenant_id: 1 });
+    return null;
+  };
+  (prisma as unknown as { $transaction: unknown }).$transaction = async () => { transactionStarted = true; };
+  (pdfGenerationService as unknown as { generateSignedPdf: unknown }).generateSignedPdf = async () => { generated = true; return "unexpected.pdf"; };
+
+  await assert.rejects(
+    signedArtifactWorker.processSignedArtifactEvent({ tenant_id: 1, payload: { sign_request_id: 20 } }),
+    /Sign request not found/,
+  );
+  assert.equal(generated, false);
+  assert.equal(transactionStarted, false);
+});
+
+test("signed artifact event rejects a document from another tenant before storage access", async () => {
+  let storageRead = false;
+  (prisma.documents as unknown as { findFirst: unknown }).findFirst = async ({ where }: { where: Record<string, unknown> }) => {
+    assert.deepEqual(where, { id: 31, tenant_id: 1 });
+    return null;
+  };
+  (storageService as unknown as { get: unknown }).get = async () => { storageRead = true; return Readable.from(Buffer.from("unexpected")); };
+
+  await assert.rejects(
+    signedArtifactWorker.processSignedArtifactEvent({ tenant_id: 1, payload: { document_id: 31 } }),
+    /Document not found/,
+  );
+  assert.equal(storageRead, false);
 });
 
 test("retry action only requeues a failed artifact", async () => {

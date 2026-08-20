@@ -4,6 +4,7 @@
 - [Workflow Runtime V2](workflow-runtime-v2.md) — templates, snapshots, tasks, policy and compatibility
 - [Signing flow](signing-flow.md) — internal, USB Token, external, Agent/DSS and failure handling
 - [Database model](database-model.md) — domain model table and migration risk
+- [Full current database model](database/CURRENT_DATABASE_MODEL.md) — 43-table field, key, relation and constraint catalog with editable ERD
 - [Test strategy](test-strategy.md) — suites and change-to-gate matrix
 - [Migration policy](migration-policy.md) — safe schema/data evolution
 

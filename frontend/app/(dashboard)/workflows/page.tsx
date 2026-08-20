@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronLeft, ChevronRight, Copy, Edit3, Eye, FileText, MoreHorizontal, Plus, RotateCcw, Search, Upload, Workflow } from 'lucide-react';
 import { toast } from 'sonner';
@@ -14,17 +15,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { WORKFLOW_STEP_UX, getWorkflowAssignmentLabel, type WorkflowRuntimeStepType } from '@/lib/workflow-runtime-ux';
+import { WorkflowListFlowSummary } from '@/components/workflow/WorkflowListFlowSummary';
+import { WorkflowPreview } from '@/components/workflow/WorkflowPreview';
 
 type Assignment = { assignment_type: 'USER' | 'MANAGER' | 'DEPARTMENT' | 'POSITION' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; department_id?: number | null; position_id?: number | null };
 type WorkflowStep = { id: number; step_order: number; step_name: string; step_type: WorkflowRuntimeStepType; assignments: Assignment[] };
-type WorkflowItem = { id: number; name: string; description?: string | null; is_active: boolean; updated_at?: string; created_at?: string; document_type?: { id: number; name: string; code?: string | null } | null; steps: WorkflowStep[] };
+type WorkflowBlock = { id: number; block_order: number; name: string; steps: WorkflowStep[] };
+type WorkflowItem = { id: number; name: string; description?: string | null; is_active: boolean; updated_at?: string; created_at?: string; document_type?: { id: number; name: string; code?: string | null } | null; steps: WorkflowStep[]; blocks?: WorkflowBlock[] };
 type DocumentType = { id: number; name: string; code?: string | null; default_workflow_id?: number | null };
 type StatusFilter = 'all' | 'draft' | 'active' | 'paused' | 'invalid';
 
 const PAGE_SIZE = 10;
 
 function workflowStatus(workflow: WorkflowItem) {
-  if (!workflow.steps.length) return { key: 'invalid' as const, label: 'Chưa cấu hình', className: 'border-red-200 bg-red-50 text-red-700' };
+  if (!workflow.steps.length) return { key: 'invalid' as const, label: 'Cần cấu hình', className: 'border-red-200 bg-red-50 text-red-700' };
   if (workflow.is_active) return { key: 'active' as const, label: 'Đang hoạt động', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' };
   return { key: 'draft' as const, label: 'Bản nháp', className: 'border-slate-200 bg-slate-50 text-slate-600' };
 }
@@ -53,6 +57,14 @@ export default function WorkflowsPage() {
   const documentTypeByWorkflow = useMemo(() => {
     const map = new Map<number, DocumentType>();
     documentTypes.forEach((type) => { if (type.default_workflow_id) map.set(type.default_workflow_id, type); });
+    return map;
+  }, [documentTypes]);
+  const documentTypesByWorkflow = useMemo(() => {
+    const map = new Map<number, DocumentType[]>();
+    documentTypes.forEach((type) => {
+      if (!type.default_workflow_id) return;
+      map.set(type.default_workflow_id, [...(map.get(type.default_workflow_id) || []), type]);
+    });
     return map;
   }, [documentTypes]);
 
@@ -126,7 +138,56 @@ export default function WorkflowsPage() {
     </section>
 
     <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
-      {isLoading ? <div className="space-y-0 divide-y">{Array.from({length:6}).map((_, index) => <div key={index} className="h-16 animate-pulse bg-slate-50" />)}</div> : isError ? <div className="flex flex-col items-center gap-3 py-16"><AlertTriangle className="h-8 w-8 text-amber-500" /><p>Không thể tải danh sách quy trình.</p><Button variant="outline" onClick={() => void refetch()}>Thử lại</Button></div> : rows.length === 0 ? <div className="py-20 text-center"><Workflow className="mx-auto h-10 w-10 text-slate-300" /><h2 className="mt-4 font-semibold">Không có quy trình phù hợp</h2><p className="mt-1 text-sm text-slate-500">Thay đổi bộ lọc hoặc tạo quy trình mới.</p></div> : <div className="overflow-x-auto"><table className="min-w-[1080px] w-full"><thead className="border-b bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-4">Mã quy trình</th><th className="px-5 py-4">Tên quy trình</th><th className="px-5 py-4">Loại văn bản</th><th className="px-5 py-4 text-center">Số bước</th><th className="px-5 py-4">Trạng thái</th><th className="px-5 py-4">Cập nhật lần cuối</th><th className="px-5 py-4 text-right">Thao tác</th></tr></thead><tbody className="divide-y">{rows.map((workflow) => { const current = workflowStatus(workflow); const type = workflow.document_type || documentTypeByWorkflow.get(workflow.id); return <tr key={workflow.id} className="hover:bg-slate-50/70"><td className="px-5 py-4 font-medium text-blue-600">WF-PR-{String(workflow.id).padStart(3, '0')}</td><td className="px-5 py-4"><button className="text-left font-medium hover:text-blue-600" onClick={() => setPreview(workflow)}>{workflow.name}</button><p className="mt-1 max-w-xs truncate text-xs text-slate-500">{workflow.description || 'Không có mô tả'}</p></td><td className="px-5 py-4 text-sm text-slate-600">{type?.name || 'Chưa gán'}</td><td className="px-5 py-4 text-center font-medium">{workflow.steps.length}</td><td className="px-5 py-4"><Badge variant="outline" className={current.className}>● {current.label}</Badge></td><td className="px-5 py-4 text-sm text-slate-600">{workflow.updated_at ? new Date(workflow.updated_at).toLocaleString('vi-VN') : '—'}</td><td className="px-5 py-4"><div className="flex justify-end gap-1"><Button variant="ghost" size="icon" aria-label={`Xem ${workflow.name}`} onClick={() => setPreview(workflow)}><Eye className="h-4 w-4" /></Button>{canUpdate && <Button variant="ghost" size="icon" aria-label={`Sửa ${workflow.name}`} onClick={() => router.push(`/workflows/${workflow.id}/configure`)}><Edit3 className="h-4 w-4" /></Button>}{canCreate && <Button variant="ghost" size="icon" aria-label={`Nhân bản ${workflow.name}`} onClick={() => { setSourceMode('clone'); clone.mutate(workflow); }}><Copy className="h-4 w-4" /></Button>}<DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Thêm thao tác ${workflow.name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{canUpdate && <DropdownMenuItem onClick={() => toggleActive.mutate({id:workflow.id,active:!workflow.is_active})}>{workflow.is_active ? 'Tạm dừng' : 'Kích hoạt'}</DropdownMenuItem>}<DropdownMenuItem onClick={() => setPreview(workflow)}>Xem chi tiết</DropdownMenuItem>{canDelete && <><DropdownMenuSeparator /><DropdownMenuItem className="text-red-600" onClick={() => { if (window.confirm(`Xóa quy trình “${workflow.name}”?`)) remove.mutate(workflow.id); }}>Xóa quy trình</DropdownMenuItem></>}</DropdownMenuContent></DropdownMenu></div></td></tr>; })}</tbody></table></div>}
+      {isLoading ? (
+        <div className="divide-y">{Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-16 animate-pulse bg-slate-50" />)}</div>
+      ) : isError ? (
+        <div className="flex flex-col items-center gap-3 py-16"><AlertTriangle className="h-8 w-8 text-amber-500" /><p>Không thể tải danh sách quy trình.</p><Button variant="outline" onClick={() => void refetch()}>Thử lại</Button></div>
+      ) : rows.length === 0 ? (
+        <div className="py-20 text-center"><Workflow className="mx-auto h-10 w-10 text-slate-300" /><h2 className="mt-4 font-semibold">Không có quy trình phù hợp</h2><p className="mt-1 text-sm text-slate-500">Thay đổi bộ lọc hoặc tạo quy trình mới.</p></div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1080px]">
+            <thead className="border-b bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr><th className="px-5 py-4">Mã quy trình</th><th className="px-5 py-4">Tên quy trình</th><th className="px-5 py-4">Loại văn bản</th><th className="px-5 py-4 text-center">Cấu trúc</th><th className="px-5 py-4">Trạng thái</th><th className="px-5 py-4">Cập nhật lần cuối</th><th className="px-5 py-4 text-right">Thao tác</th></tr>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((workflow) => {
+                const current = workflowStatus(workflow);
+                const assignedTypes = workflow.document_type
+                  ? [workflow.document_type]
+                  : documentTypesByWorkflow.get(workflow.id) || [];
+                const type = assignedTypes[0] || documentTypeByWorkflow.get(workflow.id);
+                return (
+                  <tr key={workflow.id} className="hover:bg-slate-50/70">
+                    <td className="px-5 py-4 font-medium text-blue-600">WF-PR-{String(workflow.id).padStart(3, '0')}</td>
+                    <td className="px-5 py-4"><button className="text-left font-medium hover:text-blue-600" onClick={() => setPreview(workflow)}>{workflow.name}</button><p className="mt-1 max-w-xs truncate text-xs text-slate-500">{workflow.description || 'Không có mô tả'}</p></td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{assignedTypes.length ? <div className="space-y-1">{assignedTypes.map((item) => <span key={item.id} className="block"><span>{item.name}</span>{item.code && <span className="ml-1 text-xs text-slate-400">{item.code}</span>}</span>)}<Link href="/document-types" className="text-xs text-blue-600 hover:underline">Chỉnh gán</Link></div> : 'Chưa gán loại văn bản'}</td>
+                    <td className="px-5 py-4"><WorkflowListFlowSummary workflowId={workflow.id} workflowName={workflow.name} steps={workflow.steps.map((step) => ({ id: step.id, label: step.step_name, stepType: step.step_type, assignmentLabel: getWorkflowAssignmentLabel(step) }))} blocks={workflow.blocks} documentTypeName={type?.name} onViewFlow={() => setPreview(workflow)} /></td>
+                    <td className="px-5 py-4"><Badge variant="outline" className={current.className}>● {current.label}</Badge></td>
+                    <td className="px-5 py-4 text-sm text-slate-600">{workflow.updated_at ? new Date(workflow.updated_at).toLocaleString('vi-VN') : '—'}</td>
+                    <td className="px-5 py-4">
+                      <div className="flex justify-end gap-1">
+                        <Button variant="ghost" size="icon" aria-label={`Xem ${workflow.name}`} onClick={() => setPreview(workflow)}><Eye className="h-4 w-4" /></Button>
+                        {canUpdate && <Button variant="ghost" size="icon" aria-label={`Sửa ${workflow.name}`} onClick={() => router.push(`/workflows/${workflow.id}/configure`)}><Edit3 className="h-4 w-4" /></Button>}
+                        {canCreate && <Button variant="ghost" size="icon" aria-label={`Nhân bản ${workflow.name}`} onClick={() => { setSourceMode('clone'); clone.mutate(workflow); }}><Copy className="h-4 w-4" /></Button>}
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Thêm thao tác cho ${workflow.name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canUpdate && <DropdownMenuItem onClick={() => toggleActive.mutate({ id: workflow.id, active: !workflow.is_active })}>{workflow.is_active ? 'Tạm dừng' : 'Kích hoạt'}</DropdownMenuItem>}
+                            <DropdownMenuItem onSelect={() => window.setTimeout(() => setPreview(workflow), 0)}>Xem chi tiết</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => window.setTimeout(() => setPreview(workflow), 0)}>Cấu hình bước xử lý</DropdownMenuItem>
+                            {canDelete && <><DropdownMenuSeparator /><DropdownMenuItem className="text-red-600" onClick={() => { if (window.confirm(`Xóa quy trình “${workflow.name}”?`)) remove.mutate(workflow.id); }}>Xóa quy trình</DropdownMenuItem></>}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="flex flex-col justify-between gap-4 border-t px-5 py-4 text-sm text-slate-500 sm:flex-row sm:items-center"><span>Hiển thị {filtered.length ? (safePage-1)*PAGE_SIZE+1 : 0}–{Math.min(safePage*PAGE_SIZE,filtered.length)} của {filtered.length} kết quả</span><div className="flex items-center gap-2"><Button variant="outline" size="icon" disabled={safePage<=1} onClick={() => setPage(safePage-1)}><ChevronLeft className="h-4 w-4" /></Button><span className="rounded-md bg-blue-600 px-3 py-2 text-white">{safePage}</span><span>/ {totalPages}</span><Button variant="outline" size="icon" disabled={safePage>=totalPages} onClick={() => setPage(safePage+1)}><ChevronRight className="h-4 w-4" /></Button></div></div>
     </section>
 
@@ -134,7 +195,18 @@ export default function WorkflowsPage() {
 
     <Dialog open={Boolean(sourceMode)} onOpenChange={(open) => { if (!open) setSourceMode(null); }}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>{sourceMode === 'template' ? 'Chọn mẫu quy trình' : 'Chọn quy trình để nhân bản'}</DialogTitle><p className="text-sm text-slate-500">Bản mới là draft độc lập; không sao chép runtime, task hoặc lịch sử.</p></DialogHeader><Input aria-label="Tìm quy trình nguồn" placeholder="Tìm theo tên hoặc mô tả..." value={sourceSearch} onChange={(event) => setSourceSearch(event.target.value)} /><div className="max-h-[55vh] space-y-2 overflow-y-auto">{sourceRows.map((workflow) => <button key={workflow.id} disabled={clone.isPending} onClick={() => clone.mutate(workflow)} className="flex w-full items-center justify-between rounded-lg border p-4 text-left hover:border-blue-300 hover:bg-blue-50"><span><b>{workflow.name}</b><small className="mt-1 block text-slate-500">{workflow.steps.length} bước · {workflow.steps.slice(0,3).map((step)=>WORKFLOW_STEP_UX[step.step_type].shortLabel).join(' → ') || 'Chưa cấu hình'}</small></span><ChevronRight className="h-4 w-4" /></button>)}</div></DialogContent></Dialog>
 
-    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}><DialogContent className="max-w-2xl"><DialogHeader><DialogTitle>{preview?.name}</DialogTitle><p className="text-sm text-slate-500">WF-PR-{String(preview?.id || 0).padStart(3,'0')} · {preview?.steps.length || 0} bước</p></DialogHeader><div className="space-y-3">{preview?.steps.map((step,index)=><div key={step.id} className="flex gap-3 rounded-lg border p-4"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">{index+1}</span><div><b>{step.step_name}</b><p className="text-sm text-slate-500">{WORKFLOW_STEP_UX[step.step_type].label} · {getWorkflowAssignmentLabel(step)}</p></div></div>)}</div><DialogFooter>{canUpdate && preview && <Button onClick={() => openConfiguration(preview.id)}>Cấu hình quy trình</Button>}</DialogFooter></DialogContent></Dialog>
+    <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
+      <DialogContent className="max-h-[94vh] w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-[calc(100vw-3rem)] xl:max-w-7xl">
+        <DialogHeader>
+          <DialogTitle>Luồng xử lý: {preview?.name}</DialogTitle>
+          <p className="text-sm text-slate-500">WF-PR-{String(preview?.id || 0).padStart(3, '0')} · {preview?.steps.length || 0} bước</p>
+        </DialogHeader>
+        <div className="min-h-0 min-w-0 overflow-y-auto pr-1">
+          {preview && <WorkflowPreview workflowId={preview.id} />}
+        </div>
+        <DialogFooter>{canUpdate && preview && <Button onClick={() => openConfiguration(preview.id)}>Cấu hình quy trình</Button>}</DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle, Clock, XCircle, AlertCircle, User } from 'lucide-react';
+import { CheckCircle, Clock, XCircle, AlertCircle, User, MinusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -15,7 +15,7 @@ interface FlowStep {
     name: string;
     email: string;
   } | null;
-  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested';
+  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested' | 'skipped' | 'cancelled' | 'failed';
   started_at?: string;
   completed_at?: string;
   comment?: string;
@@ -39,7 +39,11 @@ export function FlowTimeline({ steps, canApprove, canSign, currentUserId, embedd
       case 'signed':
         return <CheckCircle className="w-5 h-5 text-green-600" />;
       case 'rejected':
+      case 'failed':
         return <XCircle className="w-5 h-5 text-red-600" />;
+      case 'skipped':
+      case 'cancelled':
+        return <MinusCircle className="w-5 h-5 text-slate-500" />;
       case 'info_requested':
         return <AlertCircle className="w-5 h-5 text-yellow-600" />;
       case 'in_progress':
@@ -55,7 +59,11 @@ export function FlowTimeline({ steps, canApprove, canSign, currentUserId, embedd
       case 'signed':
         return 'border-green-600 bg-green-50';
       case 'rejected':
+      case 'failed':
         return 'border-red-600 bg-red-50';
+      case 'skipped':
+      case 'cancelled':
+        return 'border-slate-300 bg-slate-50 opacity-75';
       case 'info_requested':
         return 'border-yellow-600 bg-yellow-50';
       case 'in_progress':
@@ -73,6 +81,12 @@ export function FlowTimeline({ steps, canApprove, canSign, currentUserId, embedd
         return 'Đã ký';
       case 'rejected':
         return 'Đã từ chối';
+      case 'skipped':
+        return 'Bỏ qua do đã đạt chính sách';
+      case 'cancelled':
+        return 'Đã hủy';
+      case 'failed':
+        return 'Không thể hoàn tất';
       case 'info_requested':
         return 'Yêu cầu bổ sung';
       case 'in_progress':

@@ -1,6 +1,6 @@
 'use client';
 
-import { User, CheckCircle, Clock, XCircle } from 'lucide-react';
+import { User, CheckCircle, Clock, XCircle, MinusCircle } from 'lucide-react';
 
 interface FlowStep {
   id: string;
@@ -10,7 +10,7 @@ interface FlowStep {
     name: string;
     email: string;
   } | null;
-  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested';
+  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested' | 'skipped' | 'cancelled' | 'failed';
 }
 
 interface FlowParticipantsProps {
@@ -24,7 +24,11 @@ export function FlowParticipants({ steps }: FlowParticipantsProps) {
       case 'signed':
         return <CheckCircle className="w-4 h-4 text-green-600" />;
       case 'rejected':
+      case 'failed':
         return <XCircle className="w-4 h-4 text-red-600" />;
+      case 'skipped':
+      case 'cancelled':
+        return <MinusCircle className="w-4 h-4 text-slate-500" />;
       case 'in_progress':
         return <Clock className="w-4 h-4 text-blue-600" />;
       default:
@@ -40,6 +44,12 @@ export function FlowParticipants({ steps }: FlowParticipantsProps) {
         return <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">Đã ký</span>;
       case 'rejected':
         return <span className="text-xs px-2 py-1 rounded-full bg-red-100 text-red-700">Từ chối</span>;
+      case 'skipped':
+        return <span className="text-xs px-2 py-1 rounded-full bg-slate-100 text-slate-600">Bỏ qua</span>;
+      case 'cancelled':
+        return <span className="text-xs px-2 py-1 rounded-full bg-slate-100 text-slate-600">Đã hủy</span>;
+      case 'failed':
+        return <span className="text-xs px-2 py-1 rounded-full bg-red-100 text-red-700">Lỗi</span>;
       case 'in_progress':
         return <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">Đang xử lý</span>;
       default:

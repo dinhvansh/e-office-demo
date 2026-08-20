@@ -262,26 +262,27 @@ export class PermissionsService {
   }
 
   async checkPermission(
+    tenantId: number,
     documentId: number,
     userId: number,
     permission: "read" | "edit" | "approve" | "share" | "delete"
   ): Promise<boolean> {
     // Get user's roles and department
-    const user = await prisma.users.findUnique({
-      where: { id: userId },
+    const user = await prisma.users.findFirst({
+      where: { id: userId, tenant_id: tenantId },
       select: { department_id: true, position_id: true, role: true },
     });
 
     if (!user) return false;
     const userRoles = await prisma.user_roles.findMany({
-      where: { user_id: userId },
+      where: { user_id: userId, role: { tenant_id: tenantId } },
       select: { role_id: true },
     });
     const roleIds = userRoles.map((r) => r.role_id);
 
     // Check permissions for user, role, or department
-    const document = await prisma.documents.findUnique({
-      where: { id: documentId },
+    const document = await prisma.documents.findFirst({
+      where: { id: documentId, tenant_id: tenantId },
       select: { status: true },
     });
     if (!document) return false;

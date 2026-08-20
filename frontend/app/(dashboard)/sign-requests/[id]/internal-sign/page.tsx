@@ -4,7 +4,27 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, PenTool, Check, FileText, XCircle } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
+import {
+  ArrowLeft,
+  CalendarDays,
+  Check,
+  CheckSquare2,
+  FileText,
+  PenLine,
+  PenTool,
+  TextCursorInput,
+  UserRound,
+  XCircle,
+} from 'lucide-react';
 import InternalSigningSidebar from '@/components/signing/InternalSigningSidebar';
 import SignatureModal from '@/components/signature/SignatureModal';
 import PDFSigningViewer from '@/components/pdf/PDFSigningViewer';
@@ -12,14 +32,13 @@ import SimplePDFViewer from '@/components/pdf/SimplePDFViewer';
 import { DossierAttachments } from '@/components/documents/dossier-attachments';
 import { SignRequestDiscussion } from '@/components/sign-requests/sign-request-discussion';
 import { DocumentDownloadMenu } from '@/components/documents/document-download-menu';
-import type { SignFieldType } from '@/lib/sign-field.helper';
+import { getResolvedFieldLabel, type SignFieldType } from '@/lib/sign-field.helper';
 import { toast } from 'sonner';
 import { UsbTokenSigningPanel } from '@/components/signing/UsbTokenSigningPanel';
 import {
   DEFAULT_SIGNER_APPEARANCE,
   type SignatureAppearanceConfig,
 } from '@/components/signing/SignatureAppearancePicker';
-
 
 interface SignatureField {
   id: number;
@@ -30,8 +49,19 @@ interface SignatureField {
   yPct: number;
   widthPct: number;
   heightPct: number;
+  label?: string;
+  placeholder?: string;
   assigned_signer_id?: number;
   appearance_config?: SignatureAppearanceConfig;
+}
+
+function SigningFieldIcon({ field }: { field: SignatureField }) {
+  const label = getResolvedFieldLabel(field).trim().toLocaleLowerCase('vi');
+  if (field.type === 'signature') return <PenLine className="h-4 w-4" aria-hidden="true" />;
+  if (field.type === 'date') return <CalendarDays className="h-4 w-4" aria-hidden="true" />;
+  if (field.type === 'checkbox') return <CheckSquare2 className="h-4 w-4" aria-hidden="true" />;
+  if (label === 'họ và tên') return <UserRound className="h-4 w-4" aria-hidden="true" />;
+  return <TextCursorInput className="h-4 w-4" aria-hidden="true" />;
 }
 
 interface SigningData {
@@ -59,6 +89,7 @@ interface SigningData {
       status: string;
       signed_at?: string;
       role: string;
+      position?: string | null;
       signing_order?: number;
       signing_method?: 'electronic' | 'usb_token' | null;
     }>;
@@ -70,6 +101,7 @@ export default function InternalSigningPage() {
   const params = useParams();
   const router = useRouter();
   const { fetchJson, user, tokens } = useAuth();
+  const accessToken = tokens?.accessToken;
   const signRequestId = parseInt(params.id as string);
 
   const [loading, setLoading] = useState(true);
@@ -82,100 +114,106 @@ export default function InternalSigningPage() {
   const [mySigner, setMySigner] = useState<any>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [myFields, setMyFields] = useState<SignatureField[]>([]);
-  const [currentFieldId, setCurrentFieldId] = useState<number | null>(null);
   const [pdfLoading, setPdfLoading] = useState(false);
-  const [guidedMode, setGuidedMode] = useState(true);  // Enable guided mode
+  const [guidedMode, setGuidedMode] = useState(true); // Enable guided mode
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
   const [completedFields, setCompletedFields] = useState<number[]>([]);
   const [fieldSignatures, setFieldSignatures] = useState<Record<number, string>>({});
-  const [appearance, setAppearance] = useState<SignatureAppearanceConfig>({ ...DEFAULT_SIGNER_APPEARANCE });
+  const [appearance, setAppearance] = useState<SignatureAppearanceConfig>({
+    ...DEFAULT_SIGNER_APPEARANCE,
+  });
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [finalConfirmOpen, setFinalConfirmOpen] = useState(false);
+  const [selectedSignatureType, setSelectedSignatureType] = useState<'drawn' | 'uploaded' | 'typed'>('drawn');
   const appearanceInitialized = useRef(false);
+  const dataRef = useRef<SigningData | null>(null);
+  const pdfUrlRef = useRef<string | null>(null);
+  const pdfSourceKeyRef = useRef<string | null>(null);
 
-  const fetchSigningData = useCallback(async (forceRefresh = false) => {
-    // Guard: only fetch once unless force refresh
-    if (data && !forceRefresh) return;
-    
-    try {
-      const result = await fetchJson<SigningData>(`/sign-requests/${signRequestId}`);
-      
-      // Find current user's signer record
-      const currentSigner = result.sign_request.signers?.find(
-        (s: any) => s.user_id === user?.id
-      );
+  const fetchSigningData = useCallback(
+    async (forceRefresh = false) => {
+      // Guard: only fetch once unless force refresh
+      if (dataRef.current && !forceRefresh) return;
 
-      if (!currentSigner) {
-        toast.error('Bạn không phải là người ký của tài liệu này');
-        router.push('/sign-requests');
-        return;
-      }
+      try {
+        const result = await fetchJson<SigningData>(`/sign-requests/${signRequestId}`);
 
-      setMySigner(currentSigner);
-      setData(result);
+        // Find current user's signer record
+        const currentSigner = result.sign_request.signers?.find((s: any) => s.user_id === user?.id);
 
-      // Filter fields assigned to current signer
-      const fieldsForMe = result.sign_request.fields?.filter(
-        (f: SignatureField) => f.assigned_signer_id === currentSigner.id
-      ) || [];
-
-
-      setMyFields(fieldsForMe);
-      if (!appearanceInitialized.current) {
-        const suggestedAppearance = fieldsForMe.find((field: SignatureField) => field.type === 'signature')?.appearance_config;
-        if (suggestedAppearance) setAppearance(suggestedAppearance);
-        appearanceInitialized.current = true;
-      }
-
-      // Load PDF - use signed version if available
-      if (result.sign_request.document.file_path) {
-        setPdfLoading(true);
-        try {
-          // Check if signed file exists
-          const hasSignedFile = result.sign_request.document.signed_file_path && 
-                                result.sign_request.document.signed_file_path.length > 0;
-          
-          const endpoint = hasSignedFile 
-            ? `/documents/${result.sign_request.document.id}/view-signed`
-            : `/documents/${result.sign_request.document.id}/view`;
-          
-          // Add timestamp to bust cache
-          const timestamp = Date.now();
-          const cacheBuster = hasSignedFile ? `?t=${timestamp}` : '';
-          
-          const pdfResponse = await fetch(
-            `${process.env.NEXT_PUBLIC_API_BASE_URL}${endpoint}${cacheBuster}`,
-            {
-              headers: {
-                'Authorization': `Bearer ${tokens?.accessToken}`
-              }
-            }
-          );
-          if (pdfResponse.ok) {
-            const blob = await pdfResponse.blob();
-            
-            // Revoke old URL to prevent memory leak
-            if (pdfUrl) {
-              URL.revokeObjectURL(pdfUrl);
-            }
-            
-            const url = URL.createObjectURL(blob);
-            setPdfUrl(url);
-          }
-        } catch (err) {
-        } finally {
-          setPdfLoading(false);
+        if (!currentSigner) {
+          toast.error('Bạn không phải là người ký của tài liệu này');
+          router.push('/sign-requests');
+          return;
         }
-      }
 
-      // The completed state is rendered in the page itself. This loader also
-      // runs after signing, so it must not emit duplicate success feedback.
-    } catch (error: any) {
-      toast.error(error.message || 'Không thể tải dữ liệu');
-      router.push('/sign-requests');
-    } finally {
-      setLoading(false);
-    }
-  }, [data, fetchJson, pdfUrl, router, signRequestId, tokens, user]);
+        setMySigner(currentSigner);
+        dataRef.current = result;
+        setData(result);
+
+        // Filter fields assigned to current signer
+        const fieldsForMe =
+          result.sign_request.fields?.filter((f: SignatureField) => f.assigned_signer_id === currentSigner.id) || [];
+
+        setMyFields(fieldsForMe);
+        if (!appearanceInitialized.current) {
+          const suggestedAppearance = fieldsForMe.find(
+            (field: SignatureField) => field.type === 'signature',
+          )?.appearance_config;
+          if (suggestedAppearance) setAppearance(suggestedAppearance);
+          appearanceInitialized.current = true;
+        }
+
+        // Load PDF - use signed version if available
+        if (result.sign_request.document.file_path) {
+          const signedFilePath = result.sign_request.document.signed_file_path || '';
+          const pdfSourceKey = `${result.sign_request.document.id}:${signedFilePath || result.sign_request.document.file_path}`;
+          if (pdfSourceKeyRef.current !== pdfSourceKey) {
+            setPdfLoading(true);
+            try {
+              // Check if signed file exists
+              const hasSignedFile = signedFilePath.length > 0;
+
+              const endpoint = hasSignedFile
+                ? `/documents/${result.sign_request.document.id}/view-signed`
+                : `/documents/${result.sign_request.document.id}/view`;
+
+              // Add timestamp to bust cache only when a new signed artifact appears.
+              const cacheBuster = hasSignedFile ? `?t=${Date.now()}` : '';
+
+              const pdfResponse = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}${endpoint}${cacheBuster}`, {
+                headers: {
+                  Authorization: `Bearer ${accessToken}`,
+                },
+              });
+              if (pdfResponse.ok) {
+                const blob = await pdfResponse.blob();
+                const nextUrl = URL.createObjectURL(blob);
+                const previousUrl = pdfUrlRef.current;
+
+                pdfUrlRef.current = nextUrl;
+                pdfSourceKeyRef.current = pdfSourceKey;
+                setPdfUrl(nextUrl);
+                if (previousUrl) URL.revokeObjectURL(previousUrl);
+              }
+            } catch (err) {
+            } finally {
+              setPdfLoading(false);
+            }
+          }
+        }
+
+        // The completed state is rendered in the page itself. This loader also
+        // runs after signing, so it must not emit duplicate success feedback.
+      } catch (error: any) {
+        toast.error(error.message || 'Không thể tải dữ liệu');
+        router.push('/sign-requests');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [accessToken, fetchJson, router, signRequestId, user?.id],
+  );
 
   useEffect(() => {
     void Promise.resolve().then(() => fetchSigningData());
@@ -188,6 +226,10 @@ export default function InternalSigningPage() {
 
     return () => clearInterval(interval);
   }, [data?.sign_request?.status, fetchSigningData]);
+
+  useEffect(() => () => {
+    if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
+  }, []);
 
   const handleSubmit = async (
     signatures = fieldSignatures,
@@ -209,22 +251,21 @@ export default function InternalSigningPage() {
           field_signatures: signatures,
           signature_type: signatureType,
           appearance,
-        })
+        }),
       });
-      
+
       toast.success((result as any).message || 'Ký thành công!');
-      
+
       // Turn off guided mode
       setGuidedMode(false);
-      
+
       // Refetch data to update PDF with signatures
       await fetchSigningData(true);
-      
+
       // Redirect to my-tasks page
       setTimeout(() => {
         router.push('/my-tasks');
       }, 1500);
-      
     } catch (error: any) {
       toast.error(error.message || 'Không thể ký tài liệu');
     } finally {
@@ -243,7 +284,7 @@ export default function InternalSigningPage() {
     try {
       const result = await fetchJson(`/sign-requests/${signRequestId}/reject-internal`, {
         method: 'POST',
-        body: JSON.stringify({ comment: reason })
+        body: JSON.stringify({ comment: reason }),
       });
 
       toast.success((result as any).message || 'Đã từ chối tài liệu');
@@ -286,9 +327,8 @@ export default function InternalSigningPage() {
     return typeof value === 'string' && value.trim().length > 0;
   };
   const remainingSignatureFields = signatureFields.filter((field) => !hasFieldValue(field.id));
-  const incompleteNonSignatureFields = myFields.filter(
-    (field) => field.type !== 'signature' && !hasFieldValue(field.id),
-  );
+  const completedFieldCount = myFields.filter((field) => hasFieldValue(field.id)).length;
+  const allFieldsComplete = myFields.length > 0 && completedFieldCount === myFields.length;
   const usbField = signatureFields[0];
   const canApplySignatureToAll =
     !alreadySigned &&
@@ -312,63 +352,67 @@ export default function InternalSigningPage() {
     toast.success(`Đã áp dụng chữ ký cho ${remainingSignatureFields.length} ô ký còn lại`);
   };
 
-  const handleConfirmSignatureAndAppearance = async (
+  const handleSelectSignatureAndAppearance = (
     signature: string,
     signatureType: 'drawn' | 'uploaded' | 'typed',
   ) => {
     const nextSignatures = { ...fieldSignatures };
     for (const field of signatureFields) nextSignatures[field.id] = signature;
     setSignatureData(signature);
+    setSelectedSignatureType(signatureType);
     setFieldSignatures(nextSignatures);
     setCompletedFields((current) => Array.from(new Set([...current, ...signatureFields.map((field) => field.id)])));
-    await handleSubmit(nextSignatures, signatureType);
+    setAppearanceOpen(false);
+    toast.success('Đã lưu chữ ký. Bạn vẫn có thể chỉnh sửa trước khi xác nhận hoàn tất.');
   };
+
+  const handleClearField = (fieldId: number) => {
+    const field = myFields.find((item) => item.id === fieldId);
+    setFieldSignatures((current) => {
+      const next = { ...current };
+      delete next[fieldId];
+      return next;
+    });
+    setCompletedFields((current) => current.filter((id) => id !== fieldId));
+    if (field?.type === 'signature') setSignatureData('');
+  };
+
+  const openFieldEditor = (field: SignatureField, index: number) => {
+    setCurrentFieldIndex(index);
+    const element = document.getElementById(`field-${field.id}`);
+    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element?.click();
+  };
+
+  const documentTitle = data.sign_request.document.title || data.sign_request.document.original_file_name;
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <Button variant="ghost" size="sm" onClick={() => router.back()}>
+        <ArrowLeft className="mr-2 h-4 w-4" />
+        Quay lại
+      </Button>
+      <DocumentDownloadMenu
+        documentId={data.sign_request.document.id}
+        documentNumber={data.sign_request.document.document_number}
+        originalFileName={data.sign_request.document.original_file_name}
+        status={data.sign_request.document.status}
+        signedFilePath={data.sign_request.document.signed_file_path}
+      />
+      <span className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium ${alreadySigned ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}`}>
+        {alreadySigned ? <Check className="h-4 w-4" /> : <PenTool className="h-4 w-4" />}
+        {alreadySigned ? 'Đã ký' : 'Chờ ký'}
+      </span>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => router.back()}
-                className="shrink-0"
-              >
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Quay lại
-              </Button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <FileText className="h-4 w-4 shrink-0 text-gray-400 sm:h-5 sm:w-5" />
-                  <h1 className="truncate text-base font-semibold sm:text-xl">
-                    {data.sign_request.document.title || data.sign_request.document.original_file_name}
-                  </h1>
-                </div>
-                <p className="mt-1 truncate text-xs text-gray-500 sm:text-sm">
-                  {data.sign_request.document.document_number}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 self-start sm:self-auto">
-              <DocumentDownloadMenu documentId={data.sign_request.document.id} documentNumber={data.sign_request.document.document_number} originalFileName={data.sign_request.document.original_file_name} status={data.sign_request.document.status} signedFilePath={data.sign_request.document.signed_file_path} />
-              {alreadySigned ? (
-                <div className="flex items-center gap-2 text-green-600 bg-green-50 px-4 py-2 rounded-lg">
-                  <Check className="w-4 h-4" />
-                  <span className="text-sm font-medium">Đã ký</span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 text-blue-600 bg-blue-50 px-4 py-2 rounded-lg">
-                  <PenTool className="w-4 h-4" />
-                  <span className="text-sm font-medium">Chờ ký</span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        icon={FileText}
+        title={documentTitle}
+        description={data.sign_request.document.document_number || `Yêu cầu #${signRequestId}`}
+        actions={headerActions}
+      />
 
       {/* Main Content */}
       <div className="max-w-[1800px] mx-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
@@ -389,60 +433,55 @@ export default function InternalSigningPage() {
 
           {/* Center: PDF Viewer with Signature Fields */}
           <div className="order-1 xl:order-2 xl:col-span-6">
-            <div className="bg-white rounded-lg shadow-sm border">
-              <div className="p-4 border-b">
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-gray-600" />
-                  Xem tài liệu
-                </h2>
-                {myFields.length > 0 && (
-                  <p className="text-sm text-gray-500 mt-1">
-                    {signingMethod === 'usb' ? 'Vùng ký đã được workflow xác định' : 'Click vào vùng màu xanh để ký'}
-                  </p>
-                )}
-              </div>
-              <div className="p-4">
-                <div className="h-[calc(100vh-250px)] min-h-[520px] sm:min-h-[620px] xl:h-[760px]">
-                {pdfUrl && myFields.length > 0 ? (
-                  <PDFSigningViewer
-                    pdfUrl={pdfUrl}
-                    fields={alreadySigned ? [] : myFields}
-                    signerId={mySigner.id}
-                    onFieldClick={(field) => {
-                      if (field.type === 'signature') setAppearanceOpen(true);
-                    }}
-                    guidedMode={false}
-                    currentFieldId={undefined}
-                    completedFieldIds={completedFields}
-                    existingFieldValues={fieldSignatures}
-                    readOnly={signingMethod === 'usb'}
-                    manageSignatureExternally={signingMethod === 'electronic'}
-                    onFieldComplete={(fieldId, signature) => {
-                      const signedField = myFields.find((field) => field.id === fieldId);
-                      if (signedField?.type === 'signature') {
-                        setSignatureData(signature);
-                      }
-                      setFieldSignatures(prev => ({ ...prev, [fieldId]: signature }));
-                      setCompletedFields(prev => Array.from(new Set([...prev, fieldId])));
-                      
-                      // Move to next field in guided mode
-                      if (guidedMode && currentFieldIndex < myFields.length - 1) {
-                        setCurrentFieldIndex(prev => prev + 1);
-                      }
-                    }}
-                  />
-                ) : pdfUrl ? (
-                  <SimplePDFViewer pdfUrl={pdfUrl} />
-                ) : (
-                  <div className="flex h-full items-center justify-center rounded-lg bg-gray-100">
-                    <div className="text-center">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                      <p className="text-gray-600">Đang tải PDF...</p>
+            <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
+                <div className="h-[calc(100vh-130px)] min-h-[620px] xl:h-[calc(100vh-120px)]">
+                  {pdfUrl && myFields.length > 0 ? (
+                    <PDFSigningViewer
+                      pdfUrl={pdfUrl}
+                      fields={alreadySigned ? [] : myFields}
+                      signerId={mySigner.id}
+                      onFieldClick={(field) => {
+                        if (field.type === 'signature') setAppearanceOpen(true);
+                      }}
+                      guidedMode={false}
+                      currentFieldId={undefined}
+                      completedFieldIds={completedFields}
+                      existingFieldValues={fieldSignatures}
+                      signatureAppearance={appearance}
+                      signatureSignerName={mySigner.name || mySigner.email || user?.full_name || user?.email || 'Người ký'}
+                      signatureSignerPosition={mySigner.position}
+                      signatureSigningTimeLabel="Khi xác nhận"
+                      readOnly={signingMethod === 'usb'}
+                      manageSignatureExternally={signingMethod === 'electronic'}
+                      onFieldClear={handleClearField}
+                      onFieldComplete={(fieldId, signature) => {
+                        const signedField = myFields.find((field) => field.id === fieldId);
+                        if (signedField?.type === 'signature') {
+                          setSignatureData(signature);
+                        }
+                        setFieldSignatures((prev) => ({
+                          ...prev,
+                          [fieldId]: signature,
+                        }));
+                        setCompletedFields((prev) => Array.from(new Set([...prev, fieldId])));
+
+                        // Move to next field in guided mode
+                        if (guidedMode && currentFieldIndex < myFields.length - 1) {
+                          setCurrentFieldIndex((prev) => prev + 1);
+                        }
+                      }}
+                    />
+                  ) : pdfUrl ? (
+                    <SimplePDFViewer pdfUrl={pdfUrl} />
+                  ) : (
+                    <div className="flex h-full items-center justify-center rounded-lg bg-gray-100">
+                      <div className="text-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                        <p className="text-gray-600">Đang tải PDF...</p>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
                 </div>
-              </div>
             </div>
           </div>
 
@@ -463,172 +502,233 @@ export default function InternalSigningPage() {
                     </p>
                   )}
                   {signingMethod === 'usb' && usbField && (
-                    <UsbTokenSigningPanel signRequestId={signRequestId} field={usbField} signerName={mySigner.name} onComplete={() => { void fetchSigningData(true); }} />
+                    <UsbTokenSigningPanel
+                      signRequestId={signRequestId}
+                      field={usbField}
+                      signerName={mySigner.name}
+                      onComplete={() => {
+                        void fetchSigningData(true);
+                      }}
+                    />
                   )}
-                  {signingMethod === 'usb' && !usbField && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Chưa có field chữ ký được gán cho bạn.</p>}
+                  {signingMethod === 'usb' && !usbField && (
+                    <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                      Chưa có field chữ ký được gán cho bạn.
+                    </p>
+                  )}
                   {signingMethod === 'electronic' && (
-                  <>
-                  {/* Progress */}
-                  {myFields.length > 0 && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-600">Đã hoàn thành</span>
-                        <span className="font-semibold text-blue-600">
-                          {completedFields.length} / {myFields.length}
-                        </span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div 
-                          className="bg-blue-600 h-2 rounded-full transition-all"
-                          style={{ width: `${(completedFields.length / myFields.length) * 100}%` }}
-                        />
-                      </div>
-                      
-                      {/* Field list */}
-                      <div className="space-y-2 mt-4">
-                        {myFields.map((field, idx) => {
-                          const isCompleted = completedFields.includes(field.id);
-                          const isCurrent = guidedMode && idx === currentFieldIndex;
-                          return (
-                            <div 
-                              key={field.id}
-                              className={`flex items-center gap-2 p-2 rounded text-sm ${
-                                isCurrent ? 'bg-blue-50 border border-blue-200' :
-                                isCompleted ? 'bg-green-50' : 'bg-gray-50'
-                              }`}
-                            >
-                              {isCompleted ? (
-                                <Check className="w-4 h-4 text-green-600" />
-                              ) : isCurrent ? (
-                                <div className="w-4 h-4 rounded-full border-2 border-blue-600 animate-pulse" />
-                              ) : (
-                                <div className="w-4 h-4 rounded-full border-2 border-gray-300" />
-                              )}
-                              <span className={isCompleted ? 'text-green-700' : 'text-gray-700'}>
-                                {field.type === 'signature' ? '✍️ Chữ ký' : '📝 Văn bản'} - Trang {field.pageIndex + 1}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      
-                      <p className="text-xs text-gray-500 mt-3">
-                        💡 Click vào vùng màu vàng trên PDF để ký
-                      </p>
-
-                      {signatureFields.length > 1 && (
-                        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
-                          <div className="mb-2 text-sm font-medium text-blue-900">
-                            Áp dụng chữ ký hàng loạt
+                    <>
+                      {/* Progress */}
+                      {myFields.length > 0 && (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-gray-600">Đã hoàn thành</span>
+                            <span className="font-semibold text-blue-600">
+                              {completedFieldCount} / {myFields.length}
+                            </span>
                           </div>
-                          <p className="mb-3 text-xs text-blue-700">
-                            Ký một ô đầu tiên rồi dùng lại đúng chữ ký đó cho các ô chữ ký còn lại.
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div
+                              className="bg-blue-600 h-2 rounded-full transition-all"
+                              style={{
+                                width: `${(completedFieldCount / myFields.length) * 100}%`,
+                              }}
+                            />
+                          </div>
+
+                          {/* Field list */}
+                          <div className="space-y-2 mt-4">
+                            {myFields.map((field, idx) => {
+                              const isCompleted = hasFieldValue(field.id);
+                              const isCurrent = guidedMode && idx === currentFieldIndex;
+                              return (
+                                <button
+                                  type="button"
+                                  key={field.id}
+                                  onClick={() => openFieldEditor(field, idx)}
+                                  className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition ${
+                                    isCurrent
+                                      ? 'border-blue-300 bg-blue-50 shadow-sm ring-2 ring-blue-100'
+                                      : isCompleted
+                                        ? 'border-emerald-200 bg-emerald-50/70'
+                                        : 'border-slate-200 bg-white hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-sm'
+                                  }`}
+                                >
+                                  <span
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${isCompleted ? 'bg-emerald-100 text-emerald-700' : isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}
+                                  >
+                                    {isCompleted ? (
+                                      <Check className="h-4 w-4" aria-hidden="true" />
+                                    ) : (
+                                      <SigningFieldIcon field={field} />
+                                    )}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span
+                                      className={`block truncate font-semibold ${isCompleted ? 'text-emerald-800' : 'text-slate-800'}`}
+                                    >
+                                      {getResolvedFieldLabel(field)}
+                                    </span>
+                                    <span
+                                      className={`mt-0.5 block text-xs ${isCompleted ? 'text-emerald-600' : 'text-slate-500'}`}
+                                    >
+                                      Trang {field.pageIndex + 1} ·{' '}
+                                      {isCompleted ? 'Đã hoàn thành' : isCurrent ? 'Đang thực hiện' : 'Chưa hoàn thành'}
+                                    </span>
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                            <span aria-hidden="true">💡</span>
+                            Chọn trường trong danh sách hoặc trên PDF để nhập và chỉnh sửa trước khi xác nhận.
                           </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleApplySignatureToAll}
-                            disabled={!canApplySignatureToAll || submitting || rejecting}
-                            className="w-full border-blue-300 bg-white text-blue-700 hover:bg-blue-100"
-                          >
-                            Áp dụng chữ ký này cho {remainingSignatureFields.length} ô còn lại
-                          </Button>
+
+                          {signatureFields.length > 1 && (
+                            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
+                              <div className="mb-2 text-sm font-medium text-blue-900">Áp dụng chữ ký hàng loạt</div>
+                              <p className="mb-3 text-xs text-blue-700">
+                                Ký một ô đầu tiên rồi dùng lại đúng chữ ký đó cho các ô chữ ký còn lại.
+                              </p>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleApplySignatureToAll}
+                                disabled={!canApplySignatureToAll || submitting || rejecting}
+                                className="w-full border-blue-300 bg-white text-blue-700 hover:bg-blue-100"
+                              >
+                                Áp dụng chữ ký này cho {remainingSignatureFields.length} ô còn lại
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       )}
-                    </div>
-                  )}
 
-                  {/* Submit Button */}
-                  <div className="flex flex-col gap-2 pt-4 border-t">
-                    <Button
-                      onClick={() => setAppearanceOpen(true)}
-                      disabled={submitting || rejecting || incompleteNonSignatureFields.length > 0}
-                      className="w-full bg-green-600 hover:bg-green-700"
-                    >
-                      {submitting ? (
-                        <>
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                          Đang ký...
-                        </>
-                      ) : (
-                        <>
-                          <Check className="w-4 h-4 mr-2" />
-                          Chọn chữ ký và xác nhận
-                        </>
-                      )}
-                    </Button>
-                    {showRejectForm ? (
-                      <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
-                        <label className="mb-2 block font-medium text-red-900">
-                          Lý do từ chối
-                        </label>
-                        <textarea
-                          value={rejectReason}
-                          onChange={(event) => setRejectReason(event.target.value)}
-                          placeholder="Nhập lý do từ chối ký tài liệu này..."
-                          className="min-h-[96px] w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm outline-none ring-0 placeholder:text-gray-400 focus:border-red-400"
-                          disabled={rejecting || submitting}
-                        />
-                        <div className="mt-3 flex gap-2">
+                      {/* Submit Button */}
+                      <div className="flex flex-col gap-2 pt-4 border-t">
+                        <Button
+                          onClick={() => setFinalConfirmOpen(true)}
+                          disabled={submitting || rejecting || !allFieldsComplete}
+                          className="w-full bg-green-600 hover:bg-green-700"
+                        >
+                          {submitting ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                              Đang ký...
+                            </>
+                          ) : (
+                            <>
+                              <Check className="w-4 h-4 mr-2" />
+                              Xác nhận và hoàn tất
+                            </>
+                          )}
+                        </Button>
+                        {showRejectForm ? (
+                          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
+                            <label className="mb-2 block font-medium text-red-900">Lý do từ chối</label>
+                            <textarea
+                              value={rejectReason}
+                              onChange={(event) => setRejectReason(event.target.value)}
+                              placeholder="Nhập lý do từ chối ký tài liệu này..."
+                              className="min-h-[96px] w-full rounded-md border border-red-200 bg-white px-3 py-2 text-sm outline-none ring-0 placeholder:text-gray-400 focus:border-red-400"
+                              disabled={rejecting || submitting}
+                            />
+                            <div className="mt-3 flex gap-2">
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                onClick={handleReject}
+                                disabled={rejecting || submitting}
+                                className="flex-1"
+                              >
+                                <XCircle className="mr-2 h-4 w-4" />
+                                {rejecting ? 'Đang từ chối...' : 'Xác nhận từ chối'}
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => {
+                                  setShowRejectForm(false);
+                                  setRejectReason('');
+                                }}
+                                disabled={rejecting || submitting}
+                              >
+                                Hủy
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
                           <Button
                             type="button"
                             variant="destructive"
-                            onClick={handleReject}
-                            disabled={rejecting || submitting}
-                            className="flex-1"
+                            onClick={() => setShowRejectForm(true)}
+                            disabled={submitting || rejecting}
+                            className="w-full"
                           >
                             <XCircle className="mr-2 h-4 w-4" />
-                            {rejecting ? 'Đang từ chối...' : 'Xác nhận từ chối'}
+                            Từ chối ký
                           </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                              setShowRejectForm(false);
-                              setRejectReason('');
-                            }}
-                            disabled={rejecting || submitting}
-                          >
-                            Hủy
-                          </Button>
-                        </div>
+                        )}
+                        <Button
+                          variant="outline"
+                          onClick={() => router.back()}
+                          disabled={submitting || rejecting}
+                          className="w-full"
+                          size="sm"
+                        >
+                          Hủy
+                        </Button>
                       </div>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        onClick={() => setShowRejectForm(true)}
-                        disabled={submitting || rejecting}
-                        className="w-full"
-                      >
-                        <XCircle className="mr-2 h-4 w-4" />
-                        Từ chối ký
-                      </Button>
-                    )}
-                    <Button
-                      variant="outline"
-                      onClick={() => router.back()}
-                      disabled={submitting || rejecting}
-                      className="w-full"
-                      size="sm"
-                    >
-                      Hủy
-                    </Button>
-                  </div>
-                  <SignatureModal
-                    open={appearanceOpen}
-                    onClose={() => setAppearanceOpen(false)}
-                    onConfirm={(signature, signatureType) => {
-                      void handleConfirmSignatureAndAppearance(signature, signatureType);
-                    }}
-                    signerName={mySigner.name || mySigner.email || user?.full_name || user?.email || 'Người ký'}
-                    title={user?.signature_image_url ? 'Xác nhận chữ ký và cách hiển thị' : 'Tạo chữ ký và chọn cách hiển thị'}
-                    appearance={appearance}
-                    onAppearanceChange={setAppearance}
-                    appearanceDigital={false}
-                    confirmLabel="Xác nhận và ký"
-                  />
-                  </>
+                      <SignatureModal
+                        open={appearanceOpen}
+                        onClose={() => setAppearanceOpen(false)}
+                        onConfirm={(signature, signatureType) => {
+                          handleSelectSignatureAndAppearance(signature, signatureType);
+                        }}
+                        signerName={mySigner.name || mySigner.email || user?.full_name || user?.email || 'Người ký'}
+                        title={user?.signature_image_url ? 'Xác nhận chữ ký và cách hiển thị' : 'Tạo chữ ký và chọn cách hiển thị'}
+                        appearance={appearance}
+                        onAppearanceChange={setAppearance}
+                        appearanceDigital={false}
+                        confirmLabel="Lưu chữ ký"
+                      />
+                      <Dialog open={finalConfirmOpen} onOpenChange={setFinalConfirmOpen}>
+                        <DialogContent className="max-w-lg">
+                          <DialogHeader>
+                            <DialogTitle>Xác nhận hoàn tất ký</DialogTitle>
+                            <DialogDescription>
+                              Bạn đã hoàn thành đủ {completedFieldCount}/{myFields.length} trường. Sau khi xác nhận,
+                              nội dung và chữ ký sẽ được gửi vào quy trình và không thể chỉnh sửa tại màn hình này.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                              <Check className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span>Tất cả trường đã sẵn sàng. Bạn vẫn có thể đóng hộp thoại để quay lại chỉnh sửa.</span>
+                          </div>
+                          <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setFinalConfirmOpen(false)}>
+                              Quay lại chỉnh sửa
+                            </Button>
+                            <Button
+                              type="button"
+                              className="bg-green-600 hover:bg-green-700"
+                              disabled={submitting}
+                              onClick={() => {
+                                setFinalConfirmOpen(false);
+                                void handleSubmit(fieldSignatures, selectedSignatureType);
+                              }}
+                            >
+                              <Check className="mr-2 h-4 w-4" />
+                              {submitting ? 'Đang hoàn tất...' : 'Xác nhận ký'}
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </>
                   )}
                 </div>
               </div>
@@ -636,13 +736,10 @@ export default function InternalSigningPage() {
               <div className="bg-green-50 border border-green-200 rounded-lg shadow-sm">
                 <div className="p-6 text-center">
                   <Check className="w-12 h-12 text-green-600 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-green-900 mb-2">
-                    Đã ký thành công
-                  </h3>
+                  <h3 className="text-lg font-semibold text-green-900 mb-2">Đã ký thành công</h3>
                   <p className="text-green-700 mb-4 text-sm">
                     Bạn đã ký tài liệu này vào {new Date(mySigner.signed_at).toLocaleString('vi-VN')}
                   </p>
-                  
                 </div>
               </div>
             )}
@@ -652,6 +749,3 @@ export default function InternalSigningPage() {
     </div>
   );
 }
-
-
-

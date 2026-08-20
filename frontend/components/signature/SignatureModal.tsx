@@ -15,6 +15,9 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { useI18n } from '@/components/providers/i18n-provider';
 import { SignatureAppearancePicker, type SignatureAppearanceConfig } from '@/components/signing/SignatureAppearancePicker';
 
+const TRANSPARENT_SIGNATURE_PLACEHOLDER =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
 interface SignatureModalProps {
   open: boolean;
   onClose: () => void;
@@ -142,6 +145,11 @@ export default function SignatureModal({
         : typedName.trim()
           ? generateTypedSignature(typedName.trim())
           : '';
+  const requiresSignatureImage = !appearance || (
+    appearance.useSignerImage
+    && appearance.appearanceType !== 'TEXT_ONLY'
+    && appearance.appearanceType !== 'INVISIBLE'
+  );
 
   const addVerificationMark = (source: string) => new Promise<string>((resolve, reject) => {
     const image = new window.Image();
@@ -180,7 +188,10 @@ export default function SignatureModal({
     let signatureType: 'drawn' | 'uploaded' | 'typed' = 'drawn';
     const selectedTab = activeTab === 'saved' && !user?.signature_image_url ? 'draw' : activeTab;
 
-    if (selectedTab === 'saved') {
+    if (!requiresSignatureImage) {
+      signatureData = TRANSPARENT_SIGNATURE_PLACEHOLDER;
+      signatureType = 'typed';
+    } else if (selectedTab === 'saved') {
       if (!savedSignature) return;
       signatureData = savedSignature;
       signatureType = user?.signature_type || 'uploaded';
@@ -209,7 +220,7 @@ export default function SignatureModal({
 
     setIsComposing(true);
     try {
-      const finalSignature = showVerificationMark ? await addVerificationMark(signatureData) : signatureData;
+      const finalSignature = requiresSignatureImage && showVerificationMark ? await addVerificationMark(signatureData) : signatureData;
       onConfirm(finalSignature, signatureType);
       onClose();
     } finally {
@@ -229,7 +240,19 @@ export default function SignatureModal({
             {t('signature.signer')}: <span className="font-semibold">{signerName}</span>
           </div>
 
-          <Tabs value={activeTab === 'saved' && !user?.signature_image_url ? 'draw' : activeTab} onValueChange={(v) => setActiveTab(v as 'saved' | 'draw' | 'upload' | 'type')}>
+          {appearance && onAppearanceChange ? (
+            <SignatureAppearancePicker
+              value={appearance}
+              onChange={onAppearanceChange}
+              signerName={signerName}
+              digital={appearanceDigital}
+              signatureImageSrc={selectedSignaturePreview || null}
+              disabled={isComposing}
+            />
+          ) : null}
+
+          {requiresSignatureImage ? (
+            <Tabs value={activeTab === 'saved' && !user?.signature_image_url ? 'draw' : activeTab} onValueChange={(v) => setActiveTab(v as 'saved' | 'draw' | 'upload' | 'type')}>
             <TabsList className={`grid h-12 w-full ${user?.signature_image_url ? 'grid-cols-4' : 'grid-cols-3'}`}>
               {user?.signature_image_url && <TabsTrigger value="saved">{t('signature.saved.use')}</TabsTrigger>}
               <TabsTrigger value="draw" className="flex items-center gap-2">
@@ -333,33 +356,31 @@ export default function SignatureModal({
                 )}
               </div>
             </TabsContent>
-          </Tabs>
+            </Tabs>
+          ) : (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+              Mẫu hiển thị này không sử dụng ảnh chữ ký. Bạn có thể lưu ngay mà không cần vẽ, tải ảnh hoặc gõ tên.
+            </div>
+          )}
 
-          {appearance && onAppearanceChange ? (
-            <SignatureAppearancePicker
-              value={appearance}
-              onChange={onAppearanceChange}
-              signerName={signerName}
-              digital={appearanceDigital}
-              signatureImageSrc={selectedSignaturePreview || null}
-              disabled={isComposing}
-            />
+          {requiresSignatureImage ? (
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-green-200 bg-green-50/70 p-4">
+              <div className="flex min-w-0 items-start gap-3"><BadgeCheck className="mt-0.5 h-6 w-6 shrink-0 text-green-600" /><div><p className="font-medium text-slate-900">{t('signature.verified.title')}</p><p className="text-sm text-slate-600">{t('signature.verified.description')}</p></div></div>
+              <Switch checked={showVerificationMark} onCheckedChange={setShowVerificationMark} aria-label={t('signature.verified.title')} />
+            </div>
           ) : null}
 
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-green-200 bg-green-50/70 p-4">
-            <div className="flex min-w-0 items-start gap-3"><BadgeCheck className="mt-0.5 h-6 w-6 shrink-0 text-green-600" /><div><p className="font-medium text-slate-900">{t('signature.verified.title')}</p><p className="text-sm text-slate-600">{t('signature.verified.description')}</p></div></div>
-            <Switch checked={showVerificationMark} onCheckedChange={setShowVerificationMark} aria-label={t('signature.verified.title')} />
-          </div>
-
           <div className="flex justify-between border-t pt-5">
-            <Button
-              variant="outline"
-              onClick={handleClear}
-              className="h-11 px-4"
-            >
-              <Trash2 className="w-4 h-4" />
-              {t('signature.clear')}
-            </Button>
+            {requiresSignatureImage ? (
+              <Button
+                variant="outline"
+                onClick={handleClear}
+                className="h-11 px-4"
+              >
+                <Trash2 className="w-4 h-4" />
+                {t('signature.clear')}
+              </Button>
+            ) : <span />}
 
             <div className="flex gap-2">
               <Button variant="outline" onClick={onClose} className="h-11 px-5">

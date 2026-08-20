@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../src/config/prisma";
+import { createBlockStep } from "../src/modules/workflows/workflowBlockPersistence";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 
@@ -22,12 +23,8 @@ async function createFixture() {
   });
   const workflowA = await prisma.workflows.create({ data: { tenant_id: tenantA.id, name: `${prefix}-a` } });
   const workflowB = await prisma.workflows.create({ data: { tenant_id: tenantB.id, name: `${prefix}-b` } });
-  const templateStepA = await prisma.workflow_steps.create({
-    data: { workflow_id: workflowA.id, step_order: 1, step_name: "Template A", step_type: "APPROVAL" },
-  });
-  const templateStepB = await prisma.workflow_steps.create({
-    data: { workflow_id: workflowB.id, step_order: 1, step_name: "Template B", step_type: "APPROVAL" },
-  });
+  const templateStepA = await createBlockStep(prisma, { tenantId: tenantA.id, workflowId: workflowA.id, blockOrder: 1, blockName: "Template A", stepOrder: 1, stepName: "Template A", stepType: "APPROVAL" });
+  const templateStepB = await createBlockStep(prisma, { tenantId: tenantB.id, workflowId: workflowB.id, blockOrder: 1, blockName: "Template B", stepOrder: 1, stepName: "Template B", stepType: "APPROVAL" });
   const instanceA = await prisma.workflow_instances.create({
     data: {
       tenant_id: tenantA.id,
@@ -48,24 +45,36 @@ async function createFixture() {
       runtime_status: "ACTIVE",
     },
   });
+  const instanceBlockA = await prisma.workflow_instance_blocks.create({ data: {
+    tenant_id: tenantA.id, workflow_instance_id: instanceA.id, source_workflow_block_id: templateStepA.workflow_block_id,
+    block_order: 1, name: "Snapshot block A", completion_mode: "ALL", eligible_count: 1,
+  } });
+  const instanceBlockB = await prisma.workflow_instance_blocks.create({ data: {
+    tenant_id: tenantB.id, workflow_instance_id: instanceB.id, source_workflow_block_id: templateStepB.workflow_block_id,
+    block_order: 1, name: "Snapshot block B", completion_mode: "ALL", eligible_count: 1,
+  } });
   const instanceStepA = await prisma.workflow_instance_steps.create({
     data: {
       tenant_id: tenantA.id,
       workflow_instance_id: instanceA.id,
+      workflow_instance_block_id: instanceBlockA.id,
       source_workflow_step_id: templateStepA.id,
       step_type: "APPROVAL",
       step_order: 1,
       name: "Snapshot A",
+      eligible_count: 1,
     },
   });
   const instanceStepB = await prisma.workflow_instance_steps.create({
     data: {
       tenant_id: tenantB.id,
       workflow_instance_id: instanceB.id,
+      workflow_instance_block_id: instanceBlockB.id,
       source_workflow_step_id: templateStepB.id,
       step_type: "APPROVAL",
       step_order: 1,
       name: "Snapshot B",
+      eligible_count: 1,
     },
   });
   const participantA = await prisma.workflow_instance_participants.create({
@@ -99,6 +108,8 @@ async function createFixture() {
     instanceB,
     instanceStepA,
     instanceStepB,
+    instanceBlockA,
+    instanceBlockB,
     participantA,
     participantB,
   };
@@ -109,8 +120,10 @@ async function cleanup(fixture: Awaited<ReturnType<typeof createFixture>>) {
   await prisma.workflow_tasks.deleteMany({ where: { tenant_id: { in: tenantIds } } });
   await prisma.workflow_instance_participants.deleteMany({ where: { tenant_id: { in: tenantIds } } });
   await prisma.workflow_instance_steps.deleteMany({ where: { tenant_id: { in: tenantIds } } });
+  await prisma.workflow_instance_blocks.deleteMany({ where: { tenant_id: { in: tenantIds } } });
   await prisma.workflow_instances.deleteMany({ where: { tenant_id: { in: tenantIds } } });
   await prisma.workflow_steps.deleteMany({ where: { workflow_id: { in: [fixture.workflowA.id, fixture.workflowB.id] } } });
+  await prisma.workflow_blocks.deleteMany({ where: { workflow_id: { in: [fixture.workflowA.id, fixture.workflowB.id] } } });
   await prisma.workflows.deleteMany({ where: { id: { in: [fixture.workflowA.id, fixture.workflowB.id] } } });
   await prisma.documents.deleteMany({ where: { tenant_id: { in: tenantIds } } });
   await prisma.users.deleteMany({ where: { tenant_id: { in: tenantIds } } });
@@ -127,9 +140,11 @@ test("Workflow Runtime V2 PostgreSQL schema invariants", { skip: !enabled }, asy
         data: {
           tenant_id: fixture.tenantB.id,
           workflow_instance_id: fixture.instanceA.id,
+          workflow_instance_block_id: fixture.instanceBlockB.id,
           step_type: "APPROVAL",
           step_order: 2,
           name: "Cross tenant step",
+          eligible_count: 1,
         },
       }),
     );
@@ -163,9 +178,11 @@ test("Workflow Runtime V2 PostgreSQL schema invariants", { skip: !enabled }, asy
         data: {
           tenant_id: fixture.tenantA.id,
           workflow_instance_id: fixture.instanceA.id,
+          workflow_instance_block_id: fixture.instanceBlockA.id,
           step_type: "APPROVAL",
           step_order: 1,
           name: "Duplicate order",
+          eligible_count: 1,
         },
       }),
     );

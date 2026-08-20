@@ -73,7 +73,7 @@ async function ensureRoleUser(tenantId, roleName, email, displayRole) {
   return user;
 }
 
-async function ensureTenantViewerWithDocumentRead(tenantName, email) {
+async function ensureTenantAdmin(tenantName, email) {
   const tenant = await prisma.tenants.create({
     data: {
       name: tenantName,
@@ -83,35 +83,25 @@ async function ensureTenantViewerWithDocumentRead(tenantName, email) {
     },
   });
 
-  let viewerRole = await prisma.roles.findFirst({
-    where: { tenant_id: tenant.id, name: "Viewer" },
+  let adminRole = await prisma.roles.findFirst({
+    where: { tenant_id: tenant.id, name: "Admin" },
   });
-  if (!viewerRole) {
-    viewerRole = await prisma.roles.create({
+  if (!adminRole) {
+    adminRole = await prisma.roles.create({
       data: {
         tenant_id: tenant.id,
-        name: "Viewer",
-        description: "Read-only",
+        name: "Admin",
+        description: "Cross-tenant isolation test administrator",
         is_system: true,
       },
     });
   }
 
-  const docReadPermission = await prisma.permissions.findUnique({
-    where: { resource_action: { resource: "documents", action: "read" } },
+  const permissions = await prisma.permissions.findMany({ select: { id: true } });
+  await prisma.role_permissions.createMany({
+    data: permissions.map((permission) => ({ role_id: adminRole.id, permission_id: permission.id })),
+    skipDuplicates: true,
   });
-  if (docReadPermission) {
-    await prisma.role_permissions.upsert({
-      where: {
-        role_id_permission_id: {
-          role_id: viewerRole.id,
-          permission_id: docReadPermission.id,
-        },
-      },
-      update: {},
-      create: { role_id: viewerRole.id, permission_id: docReadPermission.id },
-    });
-  }
 
   const hash = bcrypt.hashSync(PASSWORD, 10);
   const user = await prisma.users.upsert({
@@ -119,16 +109,16 @@ async function ensureTenantViewerWithDocumentRead(tenantName, email) {
     update: {
       tenant_id: tenant.id,
       password_hash: hash,
-      role: "viewer",
+      role: "admin",
       status: "active",
     },
     create: {
       tenant_id: tenant.id,
       email,
       password_hash: hash,
-      role: "viewer",
+      role: "admin",
       status: "active",
-      full_name: "Cross Tenant Viewer",
+      full_name: "Cross Tenant Admin",
     },
   });
 
@@ -136,7 +126,7 @@ async function ensureTenantViewerWithDocumentRead(tenantName, email) {
   await prisma.user_roles.create({
     data: {
       user_id: user.id,
-      role_id: viewerRole.id,
+      role_id: adminRole.id,
     },
   });
 
@@ -146,7 +136,7 @@ async function ensureTenantViewerWithDocumentRead(tenantName, email) {
 async function run() {
   try {
     console.log("== Authorization Matrix Regression ==");
-    const tenant = await prisma.tenants.findFirst();
+    const tenant = await prisma.tenants.findFirst({ where: { domain: "acme.local" } });
     if (!tenant) {
       throw new Error("Tenant not found");
     }
@@ -200,7 +190,23 @@ async function run() {
     );
     const crossTenantDocumentId = crossTenantDoc.data?.data?.document?.id;
 
-    const { user: crossTenantUser } = await ensureTenantViewerWithDocumentRead(
+    const foreignVersion = await prisma.document_versions.create({
+      data: { document_id: crossTenantDocumentId, version_no: 999999, file_path: `matrix/${crossTenantDocumentId}/v999999.txt` },
+    });
+    const foreignAttachment = await prisma.document_attachments.create({
+      data: { document_id: crossTenantDocumentId, file_name: "foreign-attachment.txt", file_path: `matrix/${crossTenantDocumentId}/attachment.txt`, file_type: "text/plain" },
+    });
+    const foreignSignRequest = await prisma.sign_requests.create({
+      data: { tenant_id: tenant.id, document_id: crossTenantDocumentId, title: "Cross-tenant matrix request", status: "draft" },
+    });
+    const foreignSigner = await prisma.signers.create({
+      data: { sign_request_id: foreignSignRequest.id, email: "foreign-signer@example.test", name: "Foreign Signer", status: "pending", signing_order: 1 },
+    });
+    const foreignWorkflow = await prisma.workflows.create({
+      data: { tenant_id: tenant.id, name: `Cross-tenant matrix workflow ${Date.now()}`, description: "original" },
+    });
+
+    const { user: crossTenantUser } = await ensureTenantAdmin(
       `Matrix Tenant ${Date.now()}`,
       `viewer.cross.${Date.now()}@acme.local`
     );
@@ -374,7 +380,7 @@ async function run() {
         expectOk: false,
       },
       {
-        name: "Cross-tenant viewer cannot read foreign external organization",
+        name: "Cross-tenant admin cannot read foreign external organization",
         fn: () =>
           axios.get(`${API_BASE}/external-orgs/${externalOrgId}`, {
             headers: { Authorization: `Bearer ${crossTenantToken}` },
@@ -382,11 +388,61 @@ async function run() {
         expectOk: false,
       },
       {
-        name: "Cross-tenant viewer cannot read foreign document",
+        name: "Cross-tenant admin cannot read foreign document",
         fn: () =>
           axios.get(`${API_BASE}/documents/${crossTenantDocumentId}`, {
             headers: { Authorization: `Bearer ${crossTenantToken}` },
           }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot view foreign document bytes",
+        fn: () => axios.get(`${API_BASE}/documents/${crossTenantDocumentId}/view`, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot download foreign document bytes",
+        fn: () => axios.get(`${API_BASE}/documents/${crossTenantDocumentId}/download`, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot list foreign document versions",
+        fn: () => axios.get(`${API_BASE}/documents/${crossTenantDocumentId}/versions`, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot download a foreign attachment",
+        fn: () => axios.get(`${API_BASE}/documents/${crossTenantDocumentId}/attachments/${foreignAttachment.id}/download`, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot mutate foreign document tags",
+        fn: () => axios.post(`${API_BASE}/documents/${crossTenantDocumentId}/tags`, { tags: ["tampered"] }, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot read foreign workflow",
+        fn: () => axios.get(`${API_BASE}/workflows/${foreignWorkflow.id}`, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot mutate foreign workflow",
+        fn: () => axios.put(`${API_BASE}/workflows/${foreignWorkflow.id}`, { description: "tampered" }, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot read foreign sign request",
+        fn: () => axios.get(`${API_BASE}/sign-requests/${foreignSignRequest.id}`, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot read foreign sign-request editor",
+        fn: () => axios.get(`${API_BASE}/sign-requests/${foreignSignRequest.id}/editor`, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
+        expectOk: false,
+      },
+      {
+        name: "Cross-tenant admin cannot mutate a foreign signer",
+        fn: () => axios.put(`${API_BASE}/sign-requests/${foreignSignRequest.id}/signers/${foreignSigner.id}`, { name: "Tampered" }, { headers: { Authorization: `Bearer ${crossTenantToken}` } }),
         expectOk: false,
       },
     ];
@@ -405,6 +461,17 @@ async function run() {
       }
       console.log(`PASS: ${testCase.name}`);
     }
+
+    const [unchangedWorkflow, unchangedRequest, unchangedSigner, tamperedTagCount] = await Promise.all([
+      prisma.workflows.findUniqueOrThrow({ where: { id: foreignWorkflow.id }, select: { description: true } }),
+      prisma.sign_requests.findUniqueOrThrow({ where: { id: foreignSignRequest.id }, select: { status: true } }),
+      prisma.signers.findUniqueOrThrow({ where: { id: foreignSigner.id }, select: { name: true } }),
+      prisma.document_tags.count({ where: { document_id: crossTenantDocumentId, tag: "tampered" } }),
+    ]);
+    if (unchangedWorkflow.description !== "original" || unchangedRequest.status !== "draft" || unchangedSigner.name !== "Foreign Signer" || tamperedTagCount !== 0) {
+      throw new Error("Cross-tenant tampering caused a database side effect");
+    }
+    if (!foreignVersion.id) throw new Error("Cross-tenant version fixture was not created");
 
     console.log("Authorization matrix regression: PASSED");
   } catch (error) {

@@ -27,6 +27,7 @@ interface Task {
   created_at: string;
   due_date?: string;
   next_action?: string;
+  skip_reason?: string | null;
 }
 
 export default function MyTasksPage() {
@@ -63,6 +64,8 @@ export default function MyTasksPage() {
       return response;
     },
     staleTime: 0,
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
   });
 
   // Fetch document types for filter
@@ -100,6 +103,9 @@ export default function MyTasksPage() {
   };
 
   const getStatusBadge = (task: Task) => {
+    if (task.status === 'skipped') {
+      return <Badge className="bg-slate-200 text-slate-700 hover:bg-slate-200 text-xs whitespace-nowrap">Bỏ qua</Badge>;
+    }
     if (task.task_type === 'approval') {
       switch (task.status) {
         case 'pending': return <Badge className="bg-orange-500 text-xs whitespace-nowrap">Chờ duyệt</Badge>;
@@ -173,11 +179,13 @@ export default function MyTasksPage() {
     }
   };
 
-  const getNextAction = (task: Task) => task.next_action === 'SIGN_NOW'
-    ? 'Bạn cần ký tài liệu này.'
-    : task.next_action === 'REVIEW_APPROVAL'
-      ? 'Bạn cần xem và phê duyệt tài liệu này.'
-      : 'Xem trạng thái xử lý.';
+  const getNextAction = (task: Task) => task.status === 'skipped'
+    ? 'Không còn cần xử lý vì quy trình đã đạt điều kiện hoàn tất.'
+    : task.next_action === 'SIGN_NOW'
+      ? 'Bạn cần ký tài liệu này.'
+      : task.next_action === 'REVIEW_APPROVAL'
+        ? 'Bạn cần xem và phê duyệt tài liệu này.'
+        : 'Xem trạng thái xử lý.';
 
   return (
     <div className="p-3 md:p-6 space-y-4 md:space-y-6">

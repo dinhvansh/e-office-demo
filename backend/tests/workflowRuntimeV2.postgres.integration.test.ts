@@ -3,6 +3,7 @@ import test from "node:test";
 import { prisma } from "../src/config/prisma";
 import { workflowRuntimeService } from "../src/modules/workflows/workflowRuntime.service";
 import { workflowTaskHandlers } from "../src/modules/workflows/workflowTaskHandlers";
+import { createBlockStep } from "../src/modules/workflows/workflowBlockPersistence";
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 
@@ -16,11 +17,8 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
   const signRequest = await prisma.sign_requests.create({ data: { tenant_id: tenant.id, document_id: document.id, status: "draft" } });
   await prisma.documents.update({ where: { id: document.id }, data: { sign_request_id: signRequest.id } });
   const workflow = await prisma.workflows.create({ data: { tenant_id: tenant.id, name: prefix, approval_mode: "sequential", is_active: true, created_by: owner.id } });
-  const steps = await prisma.workflow_steps.createMany({ data: [
-    { workflow_id: workflow.id, step_order: 1, step_name: "Approve", step_type: "APPROVAL", due_in_days: 2 },
-    { workflow_id: workflow.id, step_order: 2, step_name: "Sign", step_type: "INTERNAL_ELECTRONIC_SIGN", due_in_days: 2 },
-  ] });
-  assert.equal(steps.count, 2);
+  await createBlockStep(prisma, { tenantId: tenant.id, workflowId: workflow.id, blockOrder: 1, blockName: "Approve", stepOrder: 1, stepName: "Approve", stepType: "APPROVAL", dueInDays: 2 });
+  await createBlockStep(prisma, { tenantId: tenant.id, workflowId: workflow.id, blockOrder: 2, blockName: "Sign", stepOrder: 2, stepName: "Sign", stepType: "INTERNAL_ELECTRONIC_SIGN", dueInDays: 2 });
   const createdSteps = await prisma.workflow_steps.findMany({ where: { workflow_id: workflow.id }, orderBy: { step_order: "asc" } });
   await prisma.workflow_step_assignments.createMany({ data: [
     { tenant_id: tenant.id, workflow_step_id: createdSteps[0].id, assignment_type: "USER", user_id: approver.id, role_label: "Approver" },
@@ -50,12 +48,29 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
     await workflowRuntimeService.completeTask(next.id, tenant.id, "sign-1");
     const completed = await prisma.workflow_instances.findUniqueOrThrow({ where: { id: instance.id } });
     assert.equal(completed.runtime_status, "COMPLETED");
-    const events = await prisma.outbox_events.findMany({ where: { aggregate_id: String(instance.id) }, select: { event_type: true, deduplication_key: true } });
-    assert.deepEqual(events.map((event) => event.event_type).sort(), ["workflow.started", "workflow.task.completed", "workflow.task.completed", "workflow.task.completed"].sort());
+    const events = await prisma.outbox_events.findMany({
+      where: {
+        tenant_id: tenant.id,
+        aggregate_id: String(instance.id),
+        event_type: { in: ["workflow.started", "workflow.task.completed", "WORKFLOW_POLICY_CLEANUP_REQUESTED"] },
+      },
+      select: { event_type: true, deduplication_key: true },
+    });
+    assert.deepEqual(events.map((event) => event.event_type).sort(), [
+      "workflow.started",
+      "workflow.task.completed",
+      "workflow.task.completed",
+      "workflow.task.completed",
+      "WORKFLOW_POLICY_CLEANUP_REQUESTED",
+      "WORKFLOW_POLICY_CLEANUP_REQUESTED",
+      "WORKFLOW_POLICY_CLEANUP_REQUESTED",
+      "WORKFLOW_POLICY_CLEANUP_REQUESTED",
+    ].sort());
   } finally {
     await prisma.outbox_events.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.usb_token_signing_sessions.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.signers.deleteMany({ where: { sign_request: { tenant_id: tenant.id } } });
+    await prisma.documents.updateMany({ where: { id: document.id, tenant_id: tenant.id }, data: { sign_request_id: null } });
     await prisma.sign_requests.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.document_approvals.deleteMany({ where: { document_id: document.id } });
     await prisma.workflow_tasks.deleteMany({ where: { tenant_id: tenant.id } });
@@ -64,6 +79,7 @@ test("V2 runtime submits sequential snapshots and completes idempotently", { ski
     await prisma.workflow_instances.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.workflow_steps.deleteMany({ where: { workflow_id: workflow.id } });
     await prisma.workflows.delete({ where: { id: workflow.id } });
+    await prisma.audit_logs.deleteMany({ where: { document_id: document.id } });
     await prisma.documents.delete({ where: { id: document.id } });
     await prisma.users.deleteMany({ where: { tenant_id: tenant.id } });
     await prisma.tenants.delete({ where: { id: tenant.id } });

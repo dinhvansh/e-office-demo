@@ -77,7 +77,12 @@ export class VersionsService {
     return version;
   }
 
-  async getNextVersionNumber(documentId: number): Promise<number> {
+  async getNextVersionNumber(documentId: number, tenantId: number): Promise<number> {
+    const document = await prisma.documents.findFirst({
+      where: { id: documentId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!document) throw ApiError.notFound("Document not found", "DOCUMENT_NOT_FOUND");
     const latest = await prisma.document_versions.findFirst({
       where: { document_id: documentId },
       orderBy: { version_no: "desc" },

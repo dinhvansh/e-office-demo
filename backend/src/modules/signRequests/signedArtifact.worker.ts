@@ -10,6 +10,7 @@ import { documentFileService } from "../documents/documentFile.service";
 import { completionCertificateService } from "../documents/completionCertificate.service";
 
 type ArtifactEvent = {
+  tenant_id: number | null;
   payload: unknown;
 };
 
@@ -27,8 +28,8 @@ function readArtifactTarget(payload: unknown): { signRequestId?: number; documen
   }
 }
 
-async function processDocumentOnlyArtifact(documentId: number): Promise<void> {
-  const document = await prisma.documents.findUnique({ where: { id: documentId } });
+async function processDocumentOnlyArtifact(documentId: number, tenantId: number): Promise<void> {
+  const document = await prisma.documents.findFirst({ where: { id: documentId, tenant_id: tenantId } });
   if (!document) throw new Error("Document not found for final artifact event");
   if (document.status === "completed" && document.signed_file_path && document.hash) return;
   try {
@@ -40,14 +41,16 @@ async function processDocumentOnlyArtifact(documentId: number): Promise<void> {
     await storageService.put({ key: storageKey, body: finalBytes, contentType: "application/pdf" });
     const hash = crypto.createHash("sha256").update(finalBytes).digest("hex");
     await prisma.$transaction(async (tx) => {
-      await workflowStateService.transitionDocument(tx, { documentId, status: "completed", signedFilePath: storageKey, hash, artifactMetadata: { storage_key: storageKey, sha256: hash, size_bytes: finalBytes.byteLength, content_type: "application/pdf", watermark_applied: Boolean(watermarked), certificate_applied: certificate.applied, generated_at: new Date().toISOString() } });
+      const current = await tx.documents.findFirst({ where: { id: documentId, tenant_id: tenantId }, select: { id: true } });
+      if (!current) throw new Error("Document tenant changed during final artifact generation");
+      await workflowStateService.transitionDocument(tx, { tenantId, documentId, status: "completed", signedFilePath: storageKey, hash, artifactMetadata: { storage_key: storageKey, sha256: hash, size_bytes: finalBytes.byteLength, content_type: "application/pdf", watermark_applied: Boolean(watermarked), certificate_applied: certificate.applied, generated_at: new Date().toISOString() } });
       await tx.audit_logs.create({ data: { document_id: documentId, event: "artifact.generation_succeeded" } });
     });
   } catch (error) {
     await prisma.$transaction(async (tx) => {
-      const current = await tx.documents.findUnique({ where: { id: documentId }, select: { status: true } });
+      const current = await tx.documents.findFirst({ where: { id: documentId, tenant_id: tenantId }, select: { status: true } });
       if (current?.status === "generating_artifact") {
-        await workflowStateService.transitionDocument(tx, { documentId, status: "artifact_failed" });
+        await workflowStateService.transitionDocument(tx, { tenantId, documentId, status: "artifact_failed" });
         await tx.audit_logs.create({ data: { document_id: documentId, event: "artifact.generation_failed" } });
       }
     });
@@ -55,14 +58,15 @@ async function processDocumentOnlyArtifact(documentId: number): Promise<void> {
   }
 }
 
-async function markArtifactFailed(signRequestId: number): Promise<void> {
+async function markArtifactFailed(signRequestId: number, tenantId: number): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    const signRequest = await tx.sign_requests.findUnique({
-      where: { id: signRequestId },
+    const signRequest = await tx.sign_requests.findFirst({
+      where: { id: signRequestId, tenant_id: tenantId, document: { tenant_id: tenantId } },
       select: { document_id: true, status: true },
     });
     if (!signRequest || signRequest.status !== "generating_artifact") return;
     await workflowStateService.transitionSigningPair(tx, {
+      tenantId,
       documentId: signRequest.document_id,
       signRequestId,
       documentStatus: "artifact_failed",
@@ -76,11 +80,13 @@ async function markArtifactFailed(signRequestId: number): Promise<void> {
 
 /** Processes one signed-artifact event. PDF and storage I/O deliberately happen outside a DB transaction. */
 export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<void> {
+  if (event.tenant_id === null) throw new Error("SIGNED_ARTIFACT_REQUESTED requires a tenant");
+  const tenantId = event.tenant_id;
   const target = readArtifactTarget(event.payload);
-  if (!target.signRequestId) return processDocumentOnlyArtifact(target.documentId!);
+  if (!target.signRequestId) return processDocumentOnlyArtifact(target.documentId!, tenantId);
   const signRequestId = target.signRequestId;
-  const signRequest = await prisma.sign_requests.findUnique({
-    where: { id: signRequestId },
+  const signRequest = await prisma.sign_requests.findFirst({
+    where: { id: signRequestId, tenant_id: tenantId, document: { tenant_id: tenantId } },
     include: { document: { select: { id: true, tenant_id: true, status: true, signed_file_path: true, hash: true } } },
   });
   if (!signRequest) throw new Error("Sign request not found for signed artifact event");
@@ -90,7 +96,7 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
   // still has an approval or signing task pending.
   if (target.workflowInstanceId) {
     const activeRuntime = await prisma.workflow_instances.findFirst({
-      where: { id: target.workflowInstanceId, document_id: signRequest.document_id, runtime_status: "ACTIVE" },
+      where: { id: target.workflowInstanceId, tenant_id: tenantId, document_id: signRequest.document_id, runtime_status: "ACTIVE" },
       select: { id: true },
     });
     if (activeRuntime) return;
@@ -102,6 +108,7 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
   try {
     if (signRequest.status === "artifact_failed") {
       await prisma.$transaction((tx) => workflowStateService.transitionSigningPair(tx, {
+        tenantId,
         documentId: signRequest.document_id,
         signRequestId,
         documentStatus: "generating_artifact",
@@ -128,10 +135,10 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
     const hash = crypto.createHash("sha256").update(artifactBytes).digest("hex");
 
     await prisma.$transaction(async (tx) => {
-      const current = await tx.sign_requests.findUnique({
-        where: { id: signRequestId },
+      const current = await tx.sign_requests.findFirst({
+        where: { id: signRequestId, tenant_id: tenantId, document: { tenant_id: tenantId } },
         include: {
-          document: { select: { status: true, signed_file_path: true, hash: true, title: true, document_number: true } },
+          document: { select: { id: true, tenant_id: true, status: true, signed_file_path: true, hash: true, title: true, document_number: true } },
           signers: {
             select: { id: true, name: true, email: true, signing_token: true, is_internal: true, status: true },
           },
@@ -149,9 +156,11 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
         generated_at: new Date().toISOString(),
       };
       if (target.force && current.status === "completed") {
-        await tx.documents.update({ where: { id: current.document_id }, data: { signed_file_path: signedFilePath, hash, artifact_metadata: artifactMetadata } });
+        const updated = await tx.documents.updateMany({ where: { id: current.document_id, tenant_id: tenantId }, data: { signed_file_path: signedFilePath, hash, artifact_metadata: artifactMetadata } });
+        if (updated.count !== 1) throw new Error("Document tenant changed during signed artifact generation");
       } else {
         await workflowStateService.transitionSigningPair(tx, {
+          tenantId,
           documentId: current.document_id,
           signRequestId,
           documentStatus: "completed",
@@ -188,7 +197,7 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
       }
     });
   } catch (error) {
-    await markArtifactFailed(signRequestId);
+    await markArtifactFailed(signRequestId, tenantId);
     throw error;
   }
 }

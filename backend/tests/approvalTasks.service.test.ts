@@ -60,7 +60,7 @@ const visibleApprovalWhere = {
       workflow_instance: { status: "in_progress" },
       document: { status: "pending_approval" },
     },
-    { action: { in: ["approved", "rejected", "request_info", "info_requested"] } },
+    { action: { in: ["approved", "rejected", "request_info", "info_requested", "skipped"] } },
   ],
 };
 
@@ -136,6 +136,38 @@ test("combined tasks hide stale pending signers but keep completed signer histor
   assert.deepEqual(result.tasks.map((task) => task.task_id), [72]);
   assert.equal(result.statistics.signing_pending, 0);
   assert.equal(result.statistics.completed, 1);
+});
+
+test("combined tasks retain policy-skipped approvals and signers as non-actionable history", async () => {
+  (prisma.users as unknown as { findFirst: unknown }).findFirst = async () => ({ email: "approver@example.test" });
+  (prisma.document_approvals as unknown as { findMany: unknown }).findMany = async () => [{
+    ...approval,
+    id: 53,
+    action: "pending",
+    workflow_task: { status: "SKIPPED", skip_reason: "BLOCK_POLICY_SATISFIED" },
+  }];
+  (prisma.sign_requests as unknown as { findMany: unknown }).findMany = async () => [{
+    id: 61,
+    document_id: 101,
+    status: "in_progress",
+    created_at: new Date("2026-07-14T00:00:00Z"),
+    document: approval.document,
+    signers: [{
+      id: 73,
+      status: "cancelled",
+      signing_order: 1,
+      workflow_task: { status: "SKIPPED", skip_reason: "STEP_POLICY_SATISFIED" },
+    }],
+  }];
+
+  const result = await approvalsService.getMyCombinedTasks(7, 2);
+
+  assert.equal(result.tasks.length, 2);
+  assert.ok(result.tasks.every((task) => task.status === "skipped"));
+  assert.ok(result.tasks.every((task) => task.next_action === "VIEW_STATUS"));
+  assert.equal(result.statistics.approval_pending, 0);
+  assert.equal(result.statistics.signing_pending, 0);
+  assert.equal(result.statistics.completed, 0);
 });
 
 test("an unassigned user cannot approve a task even when RBAC allows approval updates", async () => {

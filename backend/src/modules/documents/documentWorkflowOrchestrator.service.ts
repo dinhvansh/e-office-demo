@@ -8,6 +8,7 @@ import type { CreateDocumentInput } from "./documents.service";
 import { workflowStateService } from "../workflows/workflowState.service";
 import { normalizeSignerEmail, signerIdentityKey } from "../signRequests/signerIdentity.policy";
 import { requireWorkflowStepType } from "../workflows/workflowStepType";
+import { createBlockStep } from "../workflows/workflowBlockPersistence";
 
 type CustomizedStepInput = {
   step_name?: string;
@@ -242,6 +243,7 @@ class DocumentWorkflowOrchestratorService {
     if (!signRequest.document_id) throw ApiError.badRequest("Document is required", "DOCUMENT_REQUIRED");
     await prisma.$transaction(async (tx) => {
       await workflowStateService.transitionSigningPair(tx, {
+        tenantId: signRequest.tenant_id,
         documentId: signRequest.document_id!,
         signRequestId: signRequest.id,
         documentStatus: "generating_artifact",
@@ -462,15 +464,16 @@ class DocumentWorkflowOrchestratorService {
     });
 
     for (let i = 0; i < steps.length; i += 1) {
-      const createdStep = await db.workflow_steps.create({
-        data: {
-          workflow_id: workflow.id,
-          step_order: i + 1,
-          step_name: `Buoc ${i + 1}`,
-          step_type: "APPROVAL",
-          due_in_days: steps[i].due_in_days,
-          is_required: true,
-        },
+      const createdStep = await createBlockStep(db, {
+        tenantId,
+        workflowId: workflow.id,
+        blockOrder: i + 1,
+        blockName: `Buoc ${i + 1}`,
+        stepOrder: i + 1,
+        stepName: `Buoc ${i + 1}`,
+        stepType: WorkflowStepType.APPROVAL,
+        dueInDays: steps[i].due_in_days,
+        isRequired: true,
       });
       await db.workflow_step_assignments.createMany({ data: steps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
@@ -542,15 +545,17 @@ class DocumentWorkflowOrchestratorService {
 
     for (let i = 0; i < normalizedSteps.length; i += 1) {
       const stepType = requireWorkflowStepType(normalizedSteps[i]);
-      const createdStep = await db.workflow_steps.create({
-        data: {
-          workflow_id: workflow.id,
-          step_order: i + 1,
-          step_name: normalizedSteps[i].step_name || `Buoc ${i + 1}`,
-          step_type: stepType,
-          due_in_days: normalizedSteps[i].due_in_days,
-          is_required: true,
-        },
+      const stepName = normalizedSteps[i].step_name || `Buoc ${i + 1}`;
+      const createdStep = await createBlockStep(db, {
+        tenantId,
+        workflowId: workflow.id,
+        blockOrder: i + 1,
+        blockName: stepName,
+        stepOrder: i + 1,
+        stepName,
+        stepType,
+        dueInDays: normalizedSteps[i].due_in_days,
+        isRequired: true,
       });
       await db.workflow_step_assignments.createMany({ data: normalizedSteps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
@@ -606,18 +611,36 @@ class DocumentWorkflowOrchestratorService {
       },
     });
 
+    const clonedBlocks = new Map<number, number>();
     for (const step of template.steps) {
-      const createdStep = await db.workflow_steps.create({
-        data: {
+      let blockId = clonedBlocks.get(step.workflow_block_id);
+      if (!blockId) {
+        const sourceBlock = await db.workflow_blocks.findFirstOrThrow({ where: { id: step.workflow_block_id, tenant_id: tenantId } });
+        const block = await db.workflow_blocks.create({ data: {
+          tenant_id: tenantId,
           workflow_id: workflow.id,
-          step_order: step.step_order,
-          step_name: step.step_name,
-          step_type: step.step_type,
-          due_in_days: step.due_in_days,
-          is_required: step.is_required,
-          conditions: step.conditions as Prisma.InputJsonValue,
-        },
-      });
+          block_order: sourceBlock.block_order,
+          name: sourceBlock.name,
+          completion_mode: sourceBlock.completion_mode,
+          minimum_required: sourceBlock.minimum_required,
+        } });
+        blockId = block.id;
+        clonedBlocks.set(step.workflow_block_id, blockId);
+      }
+      const createdStep = await db.workflow_steps.create({ data: {
+        tenant_id: tenantId,
+        workflow_id: workflow.id,
+        workflow_block_id: blockId,
+        step_order: step.step_order,
+        order_in_block: step.order_in_block,
+        step_name: step.step_name,
+        step_type: step.step_type,
+        completion_mode: step.completion_mode,
+        minimum_required: step.minimum_required,
+        due_in_days: step.due_in_days,
+        is_required: step.is_required,
+        conditions: step.conditions as Prisma.InputJsonValue,
+      } });
       if (step.assignments.length === 0) throw ApiError.badRequest("Workflow step has no V2 assignment", "WORKFLOW_ASSIGNMENT_REQUIRED");
       await db.workflow_step_assignments.createMany({
         data: step.assignments.map((assignment) => ({

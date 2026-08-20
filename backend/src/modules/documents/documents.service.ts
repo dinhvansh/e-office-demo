@@ -27,6 +27,7 @@ import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 import { notificationsService } from "../notifications/notifications.service";
 import { NotificationType } from "../notifications/notifications.types";
 import { requireWorkflowStepType } from "../workflows/workflowStepType";
+import { createBlockStep } from "../workflows/workflowBlockPersistence";
 
 export interface CreateDocumentInput {
   fileName: string;
@@ -1159,6 +1160,10 @@ class DocumentsService {
       });
       const signRequestIds = signRequests.map((request) => request.id);
       if (signRequestIds.length > 0) {
+        await tx.documents.update({
+          where: { id: document.id },
+          data: { sign_request_id: null },
+        });
         await tx.sign_request_field_values.deleteMany({
           where: { field: { sign_request_id: { in: signRequestIds } } },
         });
@@ -1220,15 +1225,16 @@ class DocumentsService {
 
     // Create workflow steps
     for (let i = 0; i < steps.length; i++) {
-      const createdStep = await prisma.workflow_steps.create({
-        data: {
-          workflow_id: workflow.id,
-          step_order: i + 1,
-          step_name: `Bước ${i + 1}`,
-          step_type: "APPROVAL",
-          due_in_days: steps[i].due_in_days,
-          is_required: true,
-        },
+      const createdStep = await createBlockStep(prisma, {
+        tenantId,
+        workflowId: workflow.id,
+        blockOrder: i + 1,
+        blockName: `Bước ${i + 1}`,
+        stepOrder: i + 1,
+        stepName: `Bước ${i + 1}`,
+        stepType: WorkflowStepType.APPROVAL,
+        dueInDays: steps[i].due_in_days,
+        isRequired: true,
       });
       await prisma.workflow_step_assignments.createMany({ data: steps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
@@ -1288,15 +1294,18 @@ class DocumentsService {
     // Create custom steps
     for (let i = 0; i < customSteps.length; i++) {
       const stepType = requireWorkflowStepType(customSteps[i]);
-      const createdStep = await prisma.workflow_steps.create({
-        data: {
-          workflow_id: workflow.id,
-          step_order: customSteps[i].order || (i + 1), // ✅ Use custom order if provided
-          step_name: customSteps[i].step_name || `Bước ${i + 1}`,
-          step_type: stepType,
-          due_in_days: customSteps[i].due_in_days,
-          is_required: true,
-        },
+      const stepOrder = customSteps[i].order || (i + 1);
+      const stepName = customSteps[i].step_name || `Bước ${i + 1}`;
+      const createdStep = await createBlockStep(prisma, {
+        tenantId,
+        workflowId: workflow.id,
+        blockOrder: stepOrder,
+        blockName: stepName,
+        stepOrder,
+        stepName,
+        stepType,
+        dueInDays: customSteps[i].due_in_days,
+        isRequired: true,
       });
       await prisma.workflow_step_assignments.createMany({ data: customSteps[i].assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, ...assignment, role_label: assignment.role_label || createdStep.step_name })) });
     }
@@ -1352,18 +1361,36 @@ class DocumentsService {
       }
     });
 
+    const clonedBlocks = new Map<number, number>();
     for (const step of template.steps) {
-      const createdStep = await prisma.workflow_steps.create({
-        data: {
+      let blockId = clonedBlocks.get(step.workflow_block_id);
+      if (!blockId) {
+        const sourceBlock = await prisma.workflow_blocks.findFirstOrThrow({ where: { id: step.workflow_block_id, tenant_id: tenantId } });
+        const block = await prisma.workflow_blocks.create({ data: {
+          tenant_id: tenantId,
           workflow_id: workflow.id,
-          step_order: step.step_order,
-          step_name: step.step_name,
-          step_type: step.step_type,
-          due_in_days: step.due_in_days,
-          is_required: step.is_required,
-          conditions: step.conditions as Prisma.InputJsonValue,
-        }
-      });
+          block_order: sourceBlock.block_order,
+          name: sourceBlock.name,
+          completion_mode: sourceBlock.completion_mode,
+          minimum_required: sourceBlock.minimum_required,
+        } });
+        blockId = block.id;
+        clonedBlocks.set(step.workflow_block_id, blockId);
+      }
+      const createdStep = await prisma.workflow_steps.create({ data: {
+        tenant_id: tenantId,
+        workflow_id: workflow.id,
+        workflow_block_id: blockId,
+        step_order: step.step_order,
+        order_in_block: step.order_in_block,
+        step_name: step.step_name,
+        step_type: step.step_type,
+        completion_mode: step.completion_mode,
+        minimum_required: step.minimum_required,
+        due_in_days: step.due_in_days,
+        is_required: step.is_required,
+        conditions: step.conditions as Prisma.InputJsonValue,
+      } });
       if (step.assignments.length) await prisma.workflow_step_assignments.createMany({ data: step.assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: createdStep.id, assignment_type: assignment.assignment_type, user_id: assignment.user_id, department_id: assignment.department_id, position_id: assignment.position_id, role_label: assignment.role_label, quantity: assignment.quantity })) });
     }
 

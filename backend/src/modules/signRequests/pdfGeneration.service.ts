@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, PDFPage, PDFFont } from 'pdf-lib';
-import type { documents, Prisma, sign_request_fields, sign_requests, signers, users } from '@prisma/client';
+import type { documents, Prisma, sign_request_fields, sign_requests, users } from '@prisma/client';
 import fontkit from 'fontkit';
 import { prisma } from '../../config/prisma';
 import * as fs from 'fs';
@@ -8,21 +8,24 @@ import { storageService } from '../../core/storage/storage.service';
 import { readStoredFile } from '../../core/storage/fileStorage';
 import { normalizeStoredFieldBox, pctToPdfBox } from './coordinate.helper';
 import { parseSignatureAppearance, resolveActualAppearanceType } from './signatureAppearance';
+import { isCheckedFieldValue } from './checkboxValue';
+
+type PdfSigner = Prisma.signersGetPayload<{ include: { user: { include: { position: true } } } }>;
 
 type PdfFieldValue =
-  | Prisma.sign_request_field_valuesGetPayload<{ include: { field: true; signer: true } }>
-  | { field: sign_request_fields; signer: signers; value: string };
+  | Prisma.sign_request_field_valuesGetPayload<{ include: { field: true; signer: { include: { user: { include: { position: true } } } } } }>
+  | { field: sign_request_fields; signer: PdfSigner; value: string };
 
 type PdfSignRequest = sign_requests & {
   document: documents & { owner: users | null };
-  signers: signers[];
+  signers: PdfSigner[];
 };
 
 type StoredDocument = Pick<documents, 'id' | 'file_path'>;
 
 
 export class PdfGenerationService {
-  private readonly fieldPaddingPt = 2;
+  private readonly fieldPaddingPt = 1;
   private readonly unicodeFontPath = process.env.PDF_UNICODE_FONT_PATH || '/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf';
   private readonly unicodeBoldFontPath = process.env.PDF_UNICODE_BOLD_FONT_PATH || '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf';
 
@@ -56,6 +59,7 @@ export class PdfGenerationService {
           }
         },
         signers: {
+          include: { user: { include: { position: true } } },
           orderBy: { signing_order: 'asc' }
         }
       }
@@ -87,7 +91,7 @@ export class PdfGenerationService {
       },
       include: {
         field: true,
-        signer: true
+        signer: { include: { user: { include: { position: true } } } }
       }
     });
 
@@ -211,6 +215,7 @@ export class PdfGenerationService {
           }
         },
         signers: {
+          include: { user: { include: { position: true } } },
           orderBy: { signing_order: 'asc' }
         }
       }
@@ -242,7 +247,7 @@ export class PdfGenerationService {
       },
       include: {
         field: true,
-        signer: true
+        signer: { include: { user: { include: { position: true } } } }
       }
     });
 
@@ -328,22 +333,20 @@ export class PdfGenerationService {
 
     if (field.type === 'signature' && typeof fieldValue.value === 'string' && fieldValue.value) {
       const config = parseSignatureAppearance(field.appearance_config);
-      let actualType = resolveActualAppearanceType(config.appearanceType, true);
+      let actualType = resolveActualAppearanceType(config.appearanceType, config.useSignerImage);
       if (actualType === 'INVISIBLE') return;
       try {
-        // Extract base64 data
-        const base64Data = fieldValue.value.replace(/^data:image\/\w+;base64,/, '');
-        const imageBytes = Buffer.from(base64Data, 'base64');
-
-        // Embed image
         let image;
-        if (fieldValue.value.includes('image/png')) {
-          image = await pdfDoc.embedPng(imageBytes);
-        } else {
-          image = await pdfDoc.embedJpg(imageBytes);
+        if (actualType !== 'TEXT_ONLY') {
+          const base64Data = fieldValue.value.replace(/^data:image\/\w+;base64,/, '');
+          const imageBytes = Buffer.from(base64Data, 'base64');
+          image = fieldValue.value.includes('image/png')
+            ? await pdfDoc.embedPng(imageBytes)
+            : await pdfDoc.embedJpg(imageBytes);
         }
 
-        if (actualType !== 'TEXT_ONLY') {
+        if (actualType !== 'TEXT_ONLY' && config.useSignerImage) {
+          if (!image) throw new Error('Signature image is unavailable');
           const stackVertically = actualType === 'IMAGE_AND_TEXT'
             && (config.layout === 'TOP_IMAGE_BOTTOM_TEXT'
               || (config.layout === 'AUTO' && fieldHeight > fieldWidth));
@@ -368,9 +371,12 @@ export class PdfGenerationService {
           });
         }
         if (actualType !== 'IMAGE_ONLY') {
+          const signerPosition = fieldValue.signer.user?.position?.name
+            || (fieldValue.signer.role && fieldValue.signer.role !== 'signer' ? fieldValue.signer.role : '');
           const lines = [
             config.customLabel || 'ĐÃ XÁC NHẬN ĐIỆN TỬ',
             config.showSignerName ? (fieldValue.signer.name || fieldValue.signer.email) : '',
+            config.showPosition && signerPosition ? `Chức vụ: ${signerPosition}` : '',
             config.showSigningTime ? `Thời gian: ${(fieldValue.signer.signed_at || new Date()).toLocaleString('vi-VN')}` : '',
           ].filter(Boolean);
           const stackVertically = actualType === 'IMAGE_AND_TEXT'
@@ -416,6 +422,36 @@ export class PdfGenerationService {
           color: rgb(0, 0.45, 0.25),
         });
       }
+    } else if (field.type === 'checkbox') {
+      // Checkbox values are stored in a few legacy forms. Never print the raw
+      // value (for example "1") into the completed document.
+      if (!isCheckedFieldValue(fieldValue.value)) return;
+
+      const boxSize = Math.max(4, Math.min(fieldWidth, fieldHeight) * 0.8);
+      const boxX = x + (fieldWidth - boxSize) / 2;
+      const boxY = y + (fieldHeight - boxSize) / 2;
+      const checkColor = rgb(0, 0.45, 0.25);
+      const checkSize = boxSize * 0.72;
+      const checkmark = '✓';
+      const checkWidth = font.widthOfTextAtSize(checkmark, checkSize);
+
+      page.drawRectangle({
+        x: boxX,
+        y: boxY,
+        width: boxSize,
+        height: boxSize,
+        borderColor: checkColor,
+        borderWidth: Math.max(0.8, boxSize * 0.06),
+        color: rgb(0.94, 0.99, 0.96),
+      });
+      page.drawText(checkmark, {
+        x: boxX + (boxSize - checkWidth) / 2,
+        y: boxY + (boxSize - checkSize) / 2 + checkSize * 0.08,
+        size: checkSize,
+        font,
+        color: checkColor,
+      });
+      console.log(`[PDF Generation] Drew checked checkbox on page ${field.page}`);
     } else if (field.type === 'text' || field.type === 'date') {
       // Noto Sans is embedded above, so preserve Unicode text verbatim.
       const text = String(fieldValue.value || '');

@@ -26,9 +26,23 @@ const updateWorkflowSchema = z.object({
   approval_mode: z.literal('sequential').optional(),
 });
 
+const completionModeSchema = z.enum(['ALL', 'ANY', 'MINIMUM_N']);
+
+const createBlockSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  completion_mode: completionModeSchema.optional(),
+  minimum_required: z.coerce.number().int().positive().nullable().optional(),
+});
+
+const updateBlockSchema = createBlockSchema.partial();
+
 const createStepSchema = z.object({
   step_name: z.string().min(1),
   step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']),
+  workflow_block_id: z.coerce.number().int().positive().optional(),
+  order_in_block: z.coerce.number().int().positive().optional(),
+  completion_mode: completionModeSchema.optional(),
+  minimum_required: z.coerce.number().int().positive().nullable().optional(),
   assignments: z.array(z.object({
     assignment_type: z.enum(workflowAssignmentTypes),
     user_id: z.coerce.number().int().positive().nullable().optional(),
@@ -45,6 +59,10 @@ const createStepSchema = z.object({
 const updateStepSchema = z.object({
   step_name: z.string().min(1).optional(),
   step_type: z.enum(['APPROVAL', 'INTERNAL_ELECTRONIC_SIGN', 'USB_TOKEN_SIGN', 'EXTERNAL_SIGN']).optional(),
+  workflow_block_id: z.coerce.number().int().positive().optional(),
+  order_in_block: z.coerce.number().int().positive().optional(),
+  completion_mode: completionModeSchema.optional(),
+  minimum_required: z.coerce.number().int().positive().nullable().optional(),
   assignments: z.array(z.object({
     assignment_type: z.enum(workflowAssignmentTypes),
     user_id: z.coerce.number().int().positive().nullable().optional(),
@@ -65,6 +83,24 @@ const reorderStepsSchema = z.object({
       step_order: z.number().int().positive(),
     })
   ),
+});
+
+const reorderBlocksSchema = z.object({
+  blocks: z.array(z.object({
+    id: z.number().int().positive(),
+    block_order: z.number().int().positive(),
+  })).min(1),
+});
+
+const reorderBlockStepsSchema = z.object({
+  steps: z.array(z.object({
+    id: z.number().int().positive(),
+    order_in_block: z.number().int().positive(),
+  })).min(1),
+});
+
+const applyLayoutModeSchema = z.object({
+  mode: z.enum(['SEQUENTIAL', 'PARALLEL']),
 });
 
 const idSchema = z.coerce.number().int().positive();
@@ -116,6 +152,60 @@ export class WorkflowsController {
     res.json(ok({ deleted: true }));
   };
 
+  createBlock = async (req: Request, res: Response): Promise<void> => {
+    const workflowId = idSchema.parse(req.params.id);
+    const body = createBlockSchema.parse(req.body) as { name: string; completion_mode?: 'ALL' | 'ANY' | 'MINIMUM_N'; minimum_required?: number | null };
+    const block = await workflowsService.createWorkflowBlock(workflowId, body, req.auth!.tenantId);
+    res.status(201).json(ok({ block }));
+  };
+
+  applyLayoutMode = async (req: Request, res: Response): Promise<void> => {
+    const workflowId = idSchema.parse(req.params.id);
+    const { mode } = applyLayoutModeSchema.parse(req.body);
+    const workflow = await workflowsService.applyWorkflowLayoutMode(
+      workflowId,
+      mode,
+      req.auth!.tenantId,
+    );
+    res.json(ok({ workflow }));
+  };
+
+  updateBlock = async (req: Request, res: Response): Promise<void> => {
+    const blockId = idSchema.parse(req.params.blockId);
+    const block = await workflowsService.updateWorkflowBlock(blockId, updateBlockSchema.parse(req.body), req.auth!.tenantId);
+    res.json(ok({ block }));
+  };
+
+  deleteBlock = async (req: Request, res: Response): Promise<void> => {
+    const blockId = idSchema.parse(req.params.blockId);
+    await workflowsService.deleteWorkflowBlock(blockId, req.auth!.tenantId);
+    res.json(ok({ deleted: true }));
+  };
+
+  reorderBlocks = async (req: Request, res: Response): Promise<void> => {
+    const workflowId = idSchema.parse(req.params.id);
+    const body = reorderBlocksSchema.parse(req.body);
+    const blocks = await workflowsService.reorderWorkflowBlocks(
+      workflowId,
+      body.blocks as { id: number; block_order: number }[],
+      req.auth!.tenantId,
+    );
+    res.json(ok({ blocks }));
+  };
+
+  reorderBlockSteps = async (req: Request, res: Response): Promise<void> => {
+    const workflowId = idSchema.parse(req.params.id);
+    const blockId = idSchema.parse(req.params.blockId);
+    const body = reorderBlockStepsSchema.parse(req.body);
+    const steps = await workflowsService.reorderWorkflowBlockSteps(
+      workflowId,
+      blockId,
+      body.steps as { id: number; order_in_block: number }[],
+      req.auth!.tenantId,
+    );
+    res.json(ok({ steps }));
+  };
+
   // Workflow Steps
   getSteps = async (req: Request, res: Response): Promise<void> => {
     const workflowId = idSchema.parse(req.params.id);
@@ -128,6 +218,10 @@ export class WorkflowsController {
     const body = createStepSchema.parse(req.body) as unknown as {
       step_name: string;
       step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
+      workflow_block_id?: number;
+      order_in_block?: number;
+      completion_mode?: 'ALL' | 'ANY' | 'MINIMUM_N';
+      minimum_required?: number | null;
       assignments?: Array<{ assignment_type: 'USER' | 'MANAGER' | 'DEPARTMENT' | 'POSITION' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>;
       due_in_days?: number;
       is_required?: boolean;

@@ -533,7 +533,7 @@ export class DocumentsController {
     const { versionsService } = await import("./versions.service");
     const documentId = idSchema.parse(req.params.id);
     
-    const nextVersion = await versionsService.getNextVersionNumber(documentId);
+    const nextVersion = await versionsService.getNextVersionNumber(documentId, req.auth!.tenantId);
     
     const version = await versionsService.createVersion(
       documentId,

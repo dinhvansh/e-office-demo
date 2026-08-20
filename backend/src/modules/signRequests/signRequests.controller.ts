@@ -156,6 +156,7 @@ export class SignRequestsController {
           email: signer.email,
           name: signer.name,
           role: signer.role,
+          position: signer.user?.position?.name ?? null,
           signing_order: signer.signing_order,
           is_internal: signer.is_internal,
           status: signer.status,

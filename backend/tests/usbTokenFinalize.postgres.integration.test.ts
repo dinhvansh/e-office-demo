@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
 import { PDFDocument } from "pdf-lib";
+import { WorkflowBlockStatus, WorkflowCompletionMode, WorkflowInstanceStatus, WorkflowInstanceStepStatus, WorkflowStepType, WorkflowTaskStatus } from "@prisma/client";
 import { prisma } from "../src/config/prisma";
 import { ApiError } from "../src/core/errors/api-error";
 import { storageService } from "../src/core/storage/storage.service";
@@ -13,10 +14,14 @@ import { DEFAULT_SIGNATURE_APPEARANCE } from "../src/modules/signRequests/signat
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 const hash = (bytes: Buffer) => crypto.createHash("sha256").update(bytes).digest("hex");
 
-function report(level: "PAdES_BASELINE_B" | "PAdES_BASELINE_LT", result: Buffer): PadesValidationReport {
+function report(
+  level: "PAdES_BASELINE_B" | "PAdES_BASELINE_LT",
+  result: Buffer,
+  counts: { signatureCount: number; sourceSignatureCount: number } = { signatureCount: 1, sourceSignatureCount: 0 },
+): PadesValidationReport {
   const lt = level === "PAdES_BASELINE_LT";
   return {
-    schemaVersion: "1", ok: true, signatureCount: 1, sourceSignatureCount: 0,
+    schemaVersion: "1", ok: true, signatureCount: counts.signatureCount, sourceSignatureCount: counts.sourceSignatureCount,
     fingerprint: "A".repeat(40), fingerprintSha256: "B".repeat(64), subject: "CN=PR2 Test Signer",
     issuer: "CN=PR2 Test Root", serial: "01", signingTime: "2026-07-28T00:00:00.000Z",
     page: 1, x: 10, y: 10, width: 100, height: 40, resultSha256: hash(result),
@@ -25,10 +30,12 @@ function report(level: "PAdES_BASELINE_B" | "PAdES_BASELINE_LT", result: Buffer)
     revocationStatus: lt ? "GOOD" : "NOT_CHECKED", revocationSource: lt ? "CRL" : "NONE",
     timestampStatus: lt ? "VALID" : "NOT_PRESENT", warnings: [], warningsTruncated: false,
     errors: [], errorsTruncated: false, diagnostics: [], diagnosticsTruncated: false,
-    signatures: [{ id: "sig-1", actualPadesLevel: level, cryptographicValidity: true, adesIndication: "PASSED",
+    signatures: Array.from({ length: counts.signatureCount }, (_, index) => ({
+      id: `sig-${index + 1}`, actualPadesLevel: level, cryptographicValidity: true, adesIndication: "PASSED",
       adesSubIndication: "", trustChainValidity: lt ? "VALID" : "NOT_CHECKED",
       revocationStatus: lt ? "GOOD" : "NOT_CHECKED", revocationSource: lt ? "CRL" : "NONE",
-      timestampStatus: lt ? "VALID" : "NOT_PRESENT" }],
+      timestampStatus: lt ? "VALID" : "NOT_PRESENT",
+    })),
     validationStatus: "cryptographically_valid",
   };
 }
@@ -215,6 +222,166 @@ test("USB Token finalization PostgreSQL concurrency and idempotency", { skip: !e
       const session = await prisma.usb_token_signing_sessions.findUniqueOrThrow({ where: { id: f.session.id } });
       assert.equal(JSON.parse(session.validation_summary || "{}").ltEnrichmentStatus, "NOT_CONFIGURED");
     } finally { await cleanup(f); requiredLt(); }
+  });
+  await suite.test("source revision number mismatch fails closed before importing a version", async () => {
+    const f = await fixture("stale-source-version");
+    await prisma.usb_token_signing_sessions.update({ where: { id: f.session.id }, data: { source_version_no: 7 } });
+    try {
+      await assert.rejects(
+        () => usbTokenSigningFinalizeService.finalize({ signRequestId: f.request.id, tenantId: f.tenant.id, userId: f.user.id }),
+        (error: unknown) => (error as { code?: string }).code === "SOURCE_REVISION_CHANGED",
+      );
+      assert.equal(await prisma.document_versions.count({ where: { document_id: f.document.id } }), 0);
+      assert.equal((await prisma.usb_token_signing_sessions.findUniqueOrThrow({ where: { id: f.session.id } })).status, "validation_failed");
+    } finally { await cleanup(f); }
+  });
+  await suite.test("two parallel USB tasks append immutable PDF revisions through one signing lane", async () => {
+    const prefix = `usb-chain-it-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const sourcePdf = await PDFDocument.create(); sourcePdf.addPage([595, 842]);
+    const source = Buffer.from(await sourcePdf.save());
+    const sourceKey = `${prefix}/source.pdf`;
+    const rawAKey = `${prefix}/raw-a.pdf`;
+    const rawBKey = `${prefix}/raw-b.pdf`;
+    const rawA = Buffer.concat([source, Buffer.from("\n% USB-SIGNATURE-A\n")]);
+    const rawB = Buffer.concat([rawA, Buffer.from("\n% USB-SIGNATURE-B\n")]);
+    const tenant = await prisma.tenants.create({ data: { name: prefix, domain: `${prefix}.test`, status: "active" } });
+    const userA = await prisma.users.create({ data: { tenant_id: tenant.id, email: `${prefix}-a@example.test`, password_hash: "test-only", full_name: "USB Signer A", status: "active" } });
+    const userB = await prisma.users.create({ data: { tenant_id: tenant.id, email: `${prefix}-b@example.test`, password_hash: "test-only", full_name: "USB Signer B", status: "active" } });
+    await storageService.put({ key: sourceKey, body: source, contentType: "application/pdf" });
+    const document = await prisma.documents.create({ data: { tenant_id: tenant.id, owner_id: userA.id, file_path: sourceKey, original_file_name: "source.pdf", title: prefix, status: "pending_signature" } });
+    const signRequest = await prisma.sign_requests.create({ data: { tenant_id: tenant.id, document_id: document.id, title: prefix, workflow_type: "sequential", status: "in_progress" } });
+    await prisma.documents.update({ where: { id: document.id }, data: { sign_request_id: signRequest.id } });
+    const workflow = await prisma.workflows.create({ data: { tenant_id: tenant.id, name: prefix, is_template: false, is_active: true } });
+    const instance = await prisma.workflow_instances.create({ data: {
+      tenant_id: tenant.id, document_id: document.id, workflow_id: workflow.id, status: "in_progress",
+      runtime_status: WorkflowInstanceStatus.ACTIVE, created_by: userA.id,
+    } });
+    const block = await prisma.workflow_instance_blocks.create({ data: {
+      tenant_id: tenant.id, workflow_instance_id: instance.id, block_order: 1, name: "Hai USB song song",
+      completion_mode: WorkflowCompletionMode.ALL, eligible_count: 2, status: WorkflowBlockStatus.ACTIVE, activated_at: new Date(),
+    } });
+    const branches: Array<{ user: typeof userA; signerId: number; taskId: number }> = [];
+    for (const [index, user] of [userA, userB].entries()) {
+      const order = index + 1;
+      const step = await prisma.workflow_instance_steps.create({ data: {
+        tenant_id: tenant.id, workflow_instance_id: instance.id, workflow_instance_block_id: block.id,
+        step_type: WorkflowStepType.USB_TOKEN_SIGN, step_order: order, order_in_block: order,
+        name: `USB ${order}`, status: WorkflowInstanceStepStatus.ACTIVE,
+        completion_mode: WorkflowCompletionMode.ALL, eligible_count: 1, activated_at: new Date(),
+      } });
+      const participant = await prisma.workflow_instance_participants.create({ data: {
+        tenant_id: tenant.id, workflow_instance_id: instance.id, workflow_instance_step_id: step.id,
+        participant_type: "INTERNAL_USER", user_id: user.id, role_label: `USB ${order}`,
+      } });
+      const task = await prisma.workflow_tasks.create({ data: {
+        tenant_id: tenant.id, workflow_instance_id: instance.id, workflow_instance_step_id: step.id,
+        workflow_instance_participant_id: participant.id, status: WorkflowTaskStatus.ACTIVE,
+        activated_at: new Date(), sign_request_id: signRequest.id,
+      } });
+      const signer = await prisma.signers.create({ data: {
+        sign_request_id: signRequest.id, workflow_task_id: task.id, user_id: user.id, email: user.email,
+        name: user.full_name, signing_order: order, is_internal: true, status: "pending", signing_method: "usb_token",
+      } });
+      await prisma.sign_request_fields.create({ data: {
+        sign_request_id: signRequest.id, document_id: document.id, assigned_signer_id: signer.id,
+        type: "signature", page: 1, x: 0.1, y: 0.1 + index * 0.15, width: 0.3, height: 0.1,
+      } });
+      branches.push({ user, signerId: signer.id, taskId: task.id });
+    }
+
+    const previousMode = process.env.PADES_LT_ENRICHMENT_MODE;
+    process.env.PADES_LT_ENRICHMENT_MODE = "DISABLED";
+    padesValidationService.validate = async ({ sourceBytes, resultBytes }) => {
+      const actualSource = Buffer.from(sourceBytes);
+      const actualResult = Buffer.from(resultBytes);
+      if (hash(actualSource) === hash(source) && hash(actualResult) === hash(rawA)) {
+        return report("PAdES_BASELINE_B", rawA, { signatureCount: 1, sourceSignatureCount: 0 });
+      }
+      if (hash(actualSource) === hash(rawA) && hash(actualResult) === hash(rawB)) {
+        return report("PAdES_BASELINE_B", rawB, { signatureCount: 2, sourceSignatureCount: 1 });
+      }
+      throw ApiError.badRequest("Unexpected revision chain", "PADES_CHAIN_INVALID");
+    };
+
+    try {
+      const sessionA = await usbTokenSigningSessionService.create({ signRequestId: signRequest.id, tenantId: tenant.id, userId: userA.id, appearance: DEFAULT_SIGNATURE_APPEARANCE });
+      assert.equal(sessionA.session.source_version_no, 0);
+      assert.equal(sessionA.session.source_sha256, hash(source));
+      await assert.rejects(
+        () => usbTokenSigningSessionService.create({ signRequestId: signRequest.id, tenantId: tenant.id, userId: userB.id, appearance: DEFAULT_SIGNATURE_APPEARANCE }),
+        (error: unknown) => (error as { code?: string }).code === "USB_SIGNING_LANE_BUSY",
+      );
+      await storageService.put({ key: rawAKey, body: rawA, contentType: "application/pdf" });
+      await prisma.usb_token_signing_sessions.update({ where: { id: sessionA.session.id }, data: {
+        status: "result_received", result_storage_key: rawAKey, result_sha256: hash(rawA), result_size_bytes: rawA.byteLength,
+        result_received_at: new Date(), certificate_fingerprint: "A".repeat(40), certificate_serial: "01",
+      } });
+      await usbTokenSigningFinalizeService.finalize({ signRequestId: signRequest.id, tenantId: tenant.id, userId: userA.id });
+
+      const firstVersion = await prisma.document_versions.findFirstOrThrow({ where: { document_id: document.id, version_no: 1 } });
+      assert.equal(firstVersion.source_sha256, hash(source));
+      assert.equal(firstVersion.sha256, hash(rawA));
+      assert.equal((await prisma.workflow_tasks.findUniqueOrThrow({ where: { id: branches[0].taskId } })).status, WorkflowTaskStatus.COMPLETED);
+      assert.equal((await prisma.workflow_instances.findUniqueOrThrow({ where: { id: instance.id } })).runtime_status, WorkflowInstanceStatus.ACTIVE);
+
+      const sessionB = await usbTokenSigningSessionService.create({ signRequestId: signRequest.id, tenantId: tenant.id, userId: userB.id, appearance: DEFAULT_SIGNATURE_APPEARANCE });
+      assert.equal(sessionB.session.source_version_no, 1);
+      assert.equal(sessionB.session.source_sha256, firstVersion.sha256);
+      assert.equal(sessionB.session.source_storage_key, firstVersion.file_path);
+      await storageService.put({ key: rawBKey, body: rawB, contentType: "application/pdf" });
+      await prisma.usb_token_signing_sessions.update({ where: { id: sessionB.session.id }, data: {
+        status: "result_received", result_storage_key: rawBKey, result_sha256: hash(rawB), result_size_bytes: rawB.byteLength,
+        result_received_at: new Date(), certificate_fingerprint: "B".repeat(40), certificate_serial: "02",
+      } });
+      await usbTokenSigningFinalizeService.finalize({ signRequestId: signRequest.id, tenantId: tenant.id, userId: userB.id });
+
+      const versions = await prisma.document_versions.findMany({ where: { document_id: document.id }, orderBy: { version_no: "asc" } });
+      assert.equal(versions.length, 2);
+      assert.deepEqual(versions.map((version) => version.version_no), [1, 2]);
+      assert.equal(versions[1].source_sha256, versions[0].sha256);
+      assert.equal(versions[1].sha256, hash(rawB));
+      const finalDocument = await prisma.documents.findUniqueOrThrow({ where: { id: document.id } });
+      assert.equal(finalDocument.signed_file_path, versions[1].file_path);
+      assert.equal(finalDocument.hash, versions[1].sha256);
+      assert.equal((await prisma.workflow_instances.findUniqueOrThrow({ where: { id: instance.id } })).runtime_status, WorkflowInstanceStatus.COMPLETED);
+      assert.equal((await prisma.workflow_tasks.count({ where: { workflow_instance_id: instance.id, status: WorkflowTaskStatus.COMPLETED } })), 2);
+      assert.equal((await prisma.signers.count({ where: { sign_request_id: signRequest.id, status: "signed" } })), 2);
+      const importedSessionB = await prisma.usb_token_signing_sessions.findUniqueOrThrow({ where: { id: sessionB.session.id } });
+      const validationB = JSON.parse(importedSessionB.validation_summary || "{}") as { report?: { signature_count?: number; source_signature_count?: number } };
+      assert.equal(validationB.report?.signature_count, 2);
+      assert.equal(validationB.report?.source_signature_count, 1);
+      const finalBytes = Buffer.from(await storageService.get(versions[1].file_path).then(async (stream) => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        return Buffer.concat(chunks);
+      }));
+      assert.equal(hash(finalBytes), hash(rawB));
+      assert.match(finalBytes.toString("latin1"), /USB-SIGNATURE-A/);
+      assert.match(finalBytes.toString("latin1"), /USB-SIGNATURE-B/);
+    } finally {
+      padesValidationService.validate = originalValidate;
+      if (previousMode === undefined) delete process.env.PADES_LT_ENRICHMENT_MODE; else process.env.PADES_LT_ENRICHMENT_MODE = previousMode;
+      const versionFiles = await prisma.document_versions.findMany({ where: { document_id: document.id }, select: { file_path: true } });
+      await prisma.usb_token_signing_sessions.deleteMany({ where: { tenant_id: tenant.id } });
+      await prisma.document_versions.deleteMany({ where: { document_id: document.id } });
+      await prisma.audit_logs.deleteMany({ where: { document_id: document.id } });
+      await prisma.outbox_events.deleteMany({ where: { tenant_id: tenant.id } });
+      await prisma.sign_request_fields.deleteMany({ where: { sign_request_id: signRequest.id } });
+      await prisma.signers.deleteMany({ where: { sign_request_id: signRequest.id } });
+      await prisma.workflow_tasks.deleteMany({ where: { workflow_instance_id: instance.id } });
+      await prisma.workflow_instance_participants.deleteMany({ where: { workflow_instance_id: instance.id } });
+      await prisma.workflow_instance_steps.deleteMany({ where: { workflow_instance_id: instance.id } });
+      await prisma.workflow_instance_blocks.deleteMany({ where: { workflow_instance_id: instance.id } });
+      await prisma.workflow_instances.delete({ where: { id: instance.id } });
+      await prisma.workflows.delete({ where: { id: workflow.id } });
+      await prisma.documents.update({ where: { id: document.id }, data: { sign_request_id: null } });
+      await prisma.sign_requests.delete({ where: { id: signRequest.id } });
+      await prisma.documents.delete({ where: { id: document.id } });
+      await prisma.users.deleteMany({ where: { id: { in: [userA.id, userB.id] } } });
+      await prisma.tenants.delete({ where: { id: tenant.id } });
+      for (const key of [sourceKey, rawAKey, rawBKey, ...versionFiles.map((item) => item.file_path)]) await storageService.delete(key).catch(() => undefined);
+    }
+    requiredLt();
   });
   padesValidationService.validate = originalValidate; padesValidationService.augmentToLt = originalAugment; padesValidationService.validateFinal = originalValidateFinal;
   if (originalMode === undefined) delete process.env.PADES_LT_ENRICHMENT_MODE; else process.env.PADES_LT_ENRICHMENT_MODE = originalMode;

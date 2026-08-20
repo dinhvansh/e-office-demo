@@ -36,6 +36,7 @@ class SignRequestLifecycleService {
 
     await prisma.$transaction(async (tx) => {
       await workflowStateService.transitionSigningPair(tx, {
+        tenantId,
         documentId: signRequest.document_id,
         signRequestId,
         documentStatus: "generating_artifact",

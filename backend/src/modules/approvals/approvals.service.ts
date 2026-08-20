@@ -21,7 +21,7 @@ type CombinedTask = {
   [key: string]: unknown;
 };
 
-const historicalApprovalActions = ['approved', 'rejected', 'request_info', 'info_requested'] as const;
+const historicalApprovalActions = ['approved', 'rejected', 'request_info', 'info_requested', 'skipped'] as const;
 const visibleSignerStatuses = ['pending', 'otp_sent', 'signed', 'completed', 'rejected'] as const;
 const closedSignRequestStatuses = new Set(['cancelled', 'archived', 'completed', 'rejected']);
 
@@ -44,7 +44,12 @@ function normalizeApprovalStatusFilter(status: string): string {
   return status === 'info_requested' ? 'request_info' : status;
 }
 
-function isVisibleSignerTask(signerStatus: string | null, signRequestStatus: string | null): boolean {
+function isVisibleSignerTask(
+  signerStatus: string | null,
+  signRequestStatus: string | null,
+  workflowTaskStatus?: string | null,
+): boolean {
+  if (workflowTaskStatus === 'SKIPPED') return true;
   if (!signerStatus) return false;
   if (['signed', 'completed', 'rejected'].includes(signerStatus)) return true;
   return ['pending', 'otp_sent'].includes(signerStatus)
@@ -641,12 +646,14 @@ class ApprovalsService {
               document_type: { select: { id: true, name: true, code: true } }
             }
           },
-          workflow_step: { select: { step_name: true, step_order: true } }
+          workflow_step: { select: { step_name: true, step_order: true } },
+          workflow_task: { select: { status: true, skip_reason: true } },
         }
       });
 
       // Map to unified task format
       approvals.forEach(approval => {
+        const skippedByPolicy = approval.workflow_task?.status === 'SKIPPED' || approval.action === 'skipped';
         allTasks.push({
           task_type: 'approval',
           task_id: approval.id,
@@ -655,11 +662,12 @@ class ApprovalsService {
           document_title: approval.document.title,
           document_type: approval.document.document_type,
           owner: approval.document.owner,
-          status: approval.action, // pending, approved, rejected, info_requested
+          status: skippedByPolicy ? 'skipped' : approval.action,
+          skip_reason: skippedByPolicy ? approval.workflow_task?.skip_reason : null,
           workflow_step: approval.workflow_step?.step_name,
           created_at: approval.created_at,
           due_date: approval.due_date,
-          next_action: approval.action === 'pending' ? 'REVIEW_APPROVAL' : 'VIEW_STATUS',
+          next_action: !skippedByPolicy && approval.action === 'pending' ? 'REVIEW_APPROVAL' : 'VIEW_STATUS',
         });
       });
     }
@@ -679,12 +687,22 @@ class ApprovalsService {
           signers: {
             where: {
               is_internal: true,
-              OR: [
-                { user_id: userId },
-                ...(currentUser?.email ? [{ email: currentUser.email }] : []),
+              AND: [
+                {
+                  OR: [
+                    { user_id: userId },
+                    ...(currentUser?.email ? [{ email: currentUser.email }] : []),
+                  ],
+                },
+                {
+                  OR: [
+                    { status: { in: [...visibleSignerStatuses] } },
+                    { workflow_task: { status: 'SKIPPED' } },
+                  ],
+                },
               ],
-              status: { in: [...visibleSignerStatuses] }
-            }
+            },
+            include: { workflow_task: { select: { status: true, skip_reason: true } } },
           },
           document: {
             include: {
@@ -699,8 +717,9 @@ class ApprovalsService {
       signRequests.forEach((signRequest) => {
         if (signRequest.signers.length > 0) {
           signRequest.signers
-            .filter((signer) => isVisibleSignerTask(signer.status, signRequest.status))
+            .filter((signer) => isVisibleSignerTask(signer.status, signRequest.status, signer.workflow_task?.status))
             .forEach((signer) => {
+              const skippedByPolicy = signer.workflow_task?.status === 'SKIPPED';
               allTasks.push({
                 task_type: 'signing',
                 task_id: signer.id,
@@ -710,11 +729,12 @@ class ApprovalsService {
                 document_title: signRequest.document.title,
                 document_type: signRequest.document.document_type,
                 owner: signRequest.document.owner,
-                status: signer.status, // pending, otp_sent, signed, completed, rejected
+                status: skippedByPolicy ? 'skipped' : signer.status,
+                skip_reason: skippedByPolicy ? signer.workflow_task?.skip_reason : null,
                 signing_order: signer.signing_order,
                 created_at: signRequest.created_at,
                 due_date: null, // Signers don't have due dates
-                next_action: ['pending', 'otp_sent'].includes(signer.status || '') ? 'SIGN_NOW' : 'VIEW_STATUS',
+                next_action: !skippedByPolicy && ['pending', 'otp_sent'].includes(signer.status || '') ? 'SIGN_NOW' : 'VIEW_STATUS',
               });
             });
         }

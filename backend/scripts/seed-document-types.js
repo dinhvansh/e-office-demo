@@ -4,8 +4,8 @@ const prisma = new PrismaClient();
 async function seedDocumentTypes() {
   console.log('🌱 Seeding Document Types...');
 
-  // Get first tenant
-  const tenant = await prisma.tenants.findFirst();
+  // Demo master data must never depend on tenant row ordering.
+  const tenant = await prisma.tenants.findFirst({ where: { domain: 'acme.local' } });
   if (!tenant) {
     console.log('❌ No tenant found. Run seed.js first.');
     return;

@@ -16,6 +16,7 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
     { id: 701, step_order: 1, step_name: 'Bước phê duyệt', step_type: 'APPROVAL', assignments: [{ assignment_type: 'USER', user_id: 1 }], due_in_days: 2, is_required: true },
     { id: 702, step_order: 2, step_name: 'Bước ký nội bộ', step_type: 'INTERNAL_ELECTRONIC_SIGN', assignments: [{ assignment_type: 'USER', user_id: 1 }], due_in_days: 2, is_required: true },
   ];
+  const block = { id: 900, block_order: 1, name: 'Xử lý song song', completion_mode: 'ALL', minimum_required: null };
 
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
@@ -23,12 +24,14 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
     if (url.pathname.endsWith('/roles/my-permissions')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) });
     }
-    if (url.pathname.endsWith('/workflows/77/steps/reorder') && method === 'POST') {
-      const payload = route.request().postDataJSON() as { steps: Array<{ id: number; step_order: number }> };
+    if (url.pathname.endsWith('/workflows/77/blocks/900/steps/reorder') && method === 'POST') {
+      const payload = route.request().postDataJSON() as { steps: Array<{ id: number; order_in_block: number }> };
       reorderedIds = payload.steps.map((step) => step.id);
       steps = payload.steps.map((item) => ({
         ...steps.find((step) => step.id === item.id)!,
-        step_order: item.step_order,
+        step_order: item.order_in_block,
+        order_in_block: item.order_in_block,
+        workflow_block_id: block.id,
       }));
       return route.fulfill({ contentType: 'application/json', body: '{}' });
     }
@@ -37,7 +40,7 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ step: { ...steps[0], assignments: savedStep?.assignments } }) });
     }
     if (url.pathname.endsWith('/workflows/77') && method === 'GET') {
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 77, name: 'Quy trình kéo thả', description: '', is_active: false, steps } }) });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 77, name: 'Quy trình kéo thả', description: '', is_active: false, steps, blocks: [{ ...block, steps }] } }) });
     }
     if (url.pathname.endsWith('/users')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify([
@@ -60,11 +63,11 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
 
   await page.goto('/workflows/77/configure');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
-  await page.locator('[data-step-index="0"]').dragTo(page.locator('[data-step-index="1"]'));
+  await page.locator('[data-block-id="900"][data-branch-index="0"]').dragTo(page.locator('[data-block-id="900"][data-branch-index="1"]'));
 
   await expect.poll(() => reorderedIds).toEqual([702, 701]);
-  await expect(page.locator('[data-step-index="0"]')).toContainText('Bước ký nội bộ');
-  await expect(page.locator('[data-step-index="1"]')).toContainText('Bước phê duyệt');
+  await expect(page.locator('[data-block-id="900"][data-branch-index="0"]')).toContainText('Bước ký nội bộ');
+  await expect(page.locator('[data-block-id="900"][data-branch-index="1"]')).toContainText('Bước phê duyệt');
 
   await page.getByRole('button', { name: 'Áp dụng & kích hoạt' }).click();
   await expect(page.getByRole('heading', { name: 'Xác nhận kích hoạt workflow' })).toBeVisible();
@@ -72,7 +75,7 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
   await expect(page.getByText('admin@example.test')).toHaveCount(2);
   await page.getByRole('button', { name: 'Thiết kế luồng' }).click();
 
-  await page.locator('[data-step-index="0"]').click();
+  await page.locator('[data-block-id="900"][data-branch-index="0"]').click();
   const userPicker = page.getByRole('combobox', { name: 'Chọn người dùng' });
   await userPicker.click();
   await page.getByPlaceholder('Tìm theo tên hoặc email...').fill('finance@example.test');

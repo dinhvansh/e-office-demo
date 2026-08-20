@@ -2,6 +2,8 @@ import { prisma } from '../../config/prisma';
 import type { Prisma } from '@prisma/client';
 import type { WorkflowApprovalMode } from './workflowApprovalMode';
 import type { WorkflowStepType } from '@prisma/client';
+import { WorkflowCompletionMode } from '@prisma/client';
+import { createBlockStep } from './workflowBlockPersistence';
 
 export class WorkflowsRepository {
   // Workflows
@@ -13,8 +15,9 @@ export class WorkflowsRepository {
         document_type: true,
         steps: {
           orderBy: { step_order: 'asc' },
-          include: { assignments: true },
+          include: { assignments: true, block: true },
         },
+        blocks: { orderBy: { block_order: 'asc' }, include: { steps: { orderBy: { order_in_block: 'asc' }, include: { assignments: true } } } },
         _count: {
           select: {
             instances: true,
@@ -32,8 +35,9 @@ export class WorkflowsRepository {
         document_type: true,
         steps: {
           orderBy: { step_order: 'asc' },
-          include: { assignments: true },
+          include: { assignments: true, block: true },
         },
+        blocks: { orderBy: { block_order: 'asc' }, include: { steps: { orderBy: { order_in_block: 'asc' }, include: { assignments: true } } } },
       },
     });
   }
@@ -48,8 +52,9 @@ export class WorkflowsRepository {
       include: {
         steps: {
           orderBy: { step_order: 'asc' },
-          include: { assignments: true },
+          include: { assignments: true, block: true },
         },
+        blocks: { orderBy: { block_order: 'asc' }, include: { steps: { orderBy: { order_in_block: 'asc' }, include: { assignments: true } } } },
       },
     });
   }
@@ -113,6 +118,8 @@ export class WorkflowsRepository {
 
   async createStep(data: {
     workflow_id: number;
+    tenant_id: number;
+    block_order: number;
     step_order: number;
     step_name: string;
     step_type: WorkflowStepType;
@@ -120,11 +127,20 @@ export class WorkflowsRepository {
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;
   }) {
-    return prisma.workflow_steps.create({
-      data: {
-        ...data,
-      },
-    });
+    return prisma.$transaction((tx) => createBlockStep(tx, {
+      tenantId: data.tenant_id,
+      workflowId: data.workflow_id,
+      blockOrder: data.block_order,
+      blockName: data.step_name,
+      blockCompletionMode: WorkflowCompletionMode.ALL,
+      stepOrder: data.step_order,
+      stepName: data.step_name,
+      stepType: data.step_type,
+      description: undefined,
+      dueInDays: data.due_in_days,
+      isRequired: data.is_required,
+      conditions: data.conditions,
+    }));
   }
 
   async updateStep(stepId: number, data: {
@@ -134,6 +150,11 @@ export class WorkflowsRepository {
     due_in_days?: number;
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;
+    description?: string;
+    completion_mode?: WorkflowCompletionMode;
+    minimum_required?: number | null;
+    workflow_block_id?: number;
+    order_in_block?: number;
   }) {
     return prisma.workflow_steps.update({
       where: { id: stepId },

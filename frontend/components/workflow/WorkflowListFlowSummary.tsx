@@ -17,6 +17,7 @@ type WorkflowListFlowSummaryProps = {
   workflowId: number;
   workflowName: string;
   steps: FlowStep[];
+  blocks?: Array<{ id: number; steps: Array<{ id: number }> }>;
   documentTypeName?: string | null;
   onViewFlow: () => void;
 };
@@ -27,12 +28,19 @@ export function WorkflowListFlowSummary({
   workflowId,
   workflowName,
   steps,
+  blocks,
   documentTypeName,
   onViewFlow,
 }: WorkflowListFlowSummaryProps) {
   const { t } = useI18n();
   const visibleSteps = steps.slice(0, MAX_VISIBLE_STEPS);
   const remainingSteps = Math.max(0, steps.length - visibleSteps.length);
+  const blockStepCounts = blocks?.length ? blocks.map((block) => block.steps.length) : steps.map(() => 1);
+  const flowType = blockStepCounts.length === 1 && (blockStepCounts[0] || 0) > 1
+    ? 'Song song'
+    : blockStepCounts.some((count) => count > 1)
+      ? 'Kết hợp'
+      : 'Tuần tự';
 
   return (
     <div className="min-w-0 space-y-2" data-testid={`workflow-flow-${workflowId}`}>
@@ -42,7 +50,7 @@ export function WorkflowListFlowSummary({
           className="border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/50 dark:text-blue-200"
         >
           <ListTree className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          Tuần tự
+          {flowType}
         </Badge>
         <span className="text-xs text-muted-foreground">
           {t("workflow.flow.stepCount", { count: steps.length })}

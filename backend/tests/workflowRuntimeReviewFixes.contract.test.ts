@@ -10,7 +10,7 @@ test("Runtime V2 dispatches a committed signing-step activation through the outb
   const runtime = read("src/modules/workflows/workflowRuntime.service.ts");
   const worker = read("src/workers/outbox.worker.ts");
   assert.match(runtime, /event_type: "SIGNING_STEP_ACTIVATED"/);
-  assert.match(runtime, /deduplication_key: `signing-step-activated:\$\{next\.id\}`/);
+  assert.match(runtime, /deduplication_key: `signing-step-activated:\$\{step\.id\}`/);
   assert.match(worker, /dispatchRuntimeActivatedSigners/);
 });
 
@@ -18,7 +18,7 @@ test("Runtime completion, rather than a runtime-bound signer, owns final artifac
   const runtime = read("src/modules/workflows/workflowRuntime.service.ts");
   const external = read("src/modules/public/publicSigningCommand.service.ts");
   const internal = read("src/modules/signRequests/internalSigningCommand.service.ts");
-  assert.match(runtime, /deduplication_key: `signed-artifact:runtime:\$\{task\.workflow_instance_id\}`/);
+  assert.match(runtime, /deduplication_key: `signed-artifact:runtime:\$\{instanceId\}`/);
   assert.match(external, /allSigned && !runtimeBound/);
   assert.match(internal, /allSignedInTransaction && !runtimeBound/);
 });

@@ -12,6 +12,8 @@ backups/
 
 # Dependencies
 node_modules/
+__pycache__/
+*.pyc
 */node_modules/
 
 # Build outputs

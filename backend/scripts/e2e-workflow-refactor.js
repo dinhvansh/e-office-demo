@@ -96,12 +96,25 @@ async function ensureApprovalWorkflowAndDocType(tenantId, adminUserId) {
       created_by: adminUserId,
     },
   });
+  const approvalBlock = await prisma.workflow_blocks.create({
+    data: {
+      tenant_id: tenantId,
+      workflow_id: workflow.id,
+      block_order: 1,
+      name: "Admin approval",
+      completion_mode: "ALL",
+    },
+  });
   const step = await prisma.workflow_steps.create({
     data: {
+      tenant_id: tenantId,
       workflow_id: workflow.id,
+      workflow_block_id: approvalBlock.id,
       step_order: 1,
+      order_in_block: 1,
       step_name: "Admin approval",
       step_type: "APPROVAL",
+      completion_mode: "ALL",
       due_in_days: 3,
       is_required: true,
     },
@@ -114,12 +127,25 @@ async function ensureApprovalWorkflowAndDocType(tenantId, adminUserId) {
       user_id: adminUserId,
     },
   });
+  const signingBlock = await prisma.workflow_blocks.create({
+    data: {
+      tenant_id: tenantId,
+      workflow_id: workflow.id,
+      block_order: 2,
+      name: "Admin internal signature",
+      completion_mode: "ALL",
+    },
+  });
   const signingStep = await prisma.workflow_steps.create({
     data: {
+      tenant_id: tenantId,
       workflow_id: workflow.id,
+      workflow_block_id: signingBlock.id,
       step_order: 2,
+      order_in_block: 1,
       step_name: "Admin internal signature",
       step_type: "INTERNAL_ELECTRONIC_SIGN",
+      completion_mode: "ALL",
       due_in_days: 3,
       is_required: true,
     },

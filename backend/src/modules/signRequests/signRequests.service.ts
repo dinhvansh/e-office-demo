@@ -31,6 +31,7 @@ import bcrypt from "bcrypt";
 import { findStaleManualDuplicateIds } from "./signerIdentity.policy";
 import { workflowRuntimeService } from "../workflows/workflowRuntime.service";
 import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
+import { createBlockStep } from "../workflows/workflowBlockPersistence";
 
 export interface SignerInput {
   email: string;
@@ -1139,6 +1140,7 @@ class SignRequestsService {
       const artifactHash = crypto.createHash("sha256").update(artifactBytes).digest("hex");
       
       await prisma.$transaction((tx) => workflowStateService.transitionSigningPair(tx, {
+        tenantId: signRequest.tenant_id,
         documentId: signRequest.document_id,
         signRequestId,
         documentStatus: "in_progress",
@@ -1238,6 +1240,7 @@ class SignRequestsService {
 
     if (signer.workflow_task_id) {
       await prisma.$transaction(async (tx) => {
+        await workflowRuntimeService.requireActiveTaskWithLock(tx, signer.workflow_task_id!, tenantId);
         const changed = await tx.signers.updateMany({
           where: { id: signer.id, sign_request_id: signRequestId, status: "pending" },
           data: {
@@ -1504,21 +1507,22 @@ class SignRequestsService {
         });
         targetWorkflowId = replacement.id;
       } else {
-        await tx.workflow_steps.deleteMany({
+        await tx.workflow_blocks.deleteMany({
           where: { workflow_id: workflow.id },
         });
       }
 
       for (const step of normalizedSteps) {
-        const createdStep = await tx.workflow_steps.create({
-          data: {
-            workflow_id: targetWorkflowId,
-            step_order: step.order,
-            step_name: step.step_name,
-            step_type: step.step_type,
-            due_in_days: step.due_in_days,
-            is_required: true,
-          },
+        const createdStep = await createBlockStep(tx, {
+          tenantId,
+          workflowId: targetWorkflowId,
+          blockOrder: step.order,
+          blockName: step.step_name,
+          stepOrder: step.order,
+          stepName: step.step_name,
+          stepType: step.step_type,
+          dueInDays: step.due_in_days,
+          isRequired: true,
         });
         await tx.workflow_step_assignments.createMany({
           data: step.assignments.map((assignment) => ({

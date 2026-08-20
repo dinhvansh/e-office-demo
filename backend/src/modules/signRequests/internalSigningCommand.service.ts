@@ -27,6 +27,10 @@ class InternalSigningCommandService {
   async persistSignature(input: PersistInternalSignatureInput) {
     const { signRequestId, tenantId, userId, signer, signRequest, completionConfig, signatureData, finalSignatureData, signatureType, ipAddress, userAgent, appearance } = input;
     await prisma.$transaction(async (tx) => {
+      const runtimeBound = Boolean(signer.workflow_task_id);
+      if (signer.workflow_task_id) {
+        await workflowRuntimeService.requireActiveTaskWithLock(tx, signer.workflow_task_id, tenantId, "INTERNAL_ELECTRONIC_SIGN");
+      }
       if (signerSigningMethod(input.signer.signing_method) !== "electronic") {
         throw ApiError.conflict("This workflow task requires USB Token signing", "SIGNING_METHOD_MISMATCH");
       }
@@ -46,7 +50,7 @@ class InternalSigningCommandService {
       });
 
       let transactionSigners = await tx.signers.findMany({ where: { sign_request_id: signRequestId } });
-      if (signer.signing_order) {
+      if (!runtimeBound && signer.signing_order) {
         const currentOrder = transactionSigners.filter((item) => item.signing_order === signer.signing_order);
         const completedCount = currentOrder.filter((item) => signingProgressService.isSignerStatusComplete(item.status)).length;
         const stepComplete = completionConfig?.completionMode === "any_one" ? completedCount >= 1 : completionConfig?.completionMode === "min_n" ? completedCount >= completionConfig.minRequired : currentOrder.every((item) => signingProgressService.isSignerStatusComplete(item.status));
@@ -63,15 +67,11 @@ class InternalSigningCommandService {
         }
       }
       const allSignedInTransaction = (await tx.signers.findMany({ where: { sign_request_id: signRequestId } })).every((item) => signingProgressService.isSignerStatusComplete(item.status));
-      const runtimeBound = Boolean(signer.workflow_task_id);
-      await workflowStateService.transitionSigningPair(tx, { documentId: signRequest.document_id, signRequestId, documentStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress", signRequestStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress" });
+      await workflowStateService.transitionSigningPair(tx, { tenantId, documentId: signRequest.document_id, signRequestId, documentStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress", signRequestStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress" });
       await tx.audit_logs.create({ data: { document_id: signRequest.document_id, event: "sign.internal_signed", user_id: userId, ip: ipAddress, ua: userAgent } });
       await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNATURE_SUBMITTED", payload: { sign_request_id: signRequestId, signer_id: signer.id, is_internal: true }, deduplication_key: `signature-submitted:${signRequestId}:${signer.id}` } });
       if (allSignedInTransaction && !runtimeBound) await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNED_ARTIFACT_REQUESTED", payload: { sign_request_id: signRequestId, document_id: signRequest.document_id }, deduplication_key: `signed-artifact:${signRequestId}` } });
-      const task = signer.workflow_task_id
-        ? await tx.workflow_tasks.findFirst({ where: { id: signer.workflow_task_id, tenant_id: tenantId, status: "ACTIVE", workflow_instance_step: { step_type: "INTERNAL_ELECTRONIC_SIGN" } }, select: { id: true } })
-        : null;
-      if (task) await workflowRuntimeService.completeTaskInTransaction(tx, task.id, tenantId, `signer:${signer.id}`);
+      if (signer.workflow_task_id) await workflowRuntimeService.completeTaskInTransaction(tx, signer.workflow_task_id, tenantId, `signer:${signer.id}`);
     });
   }
 }

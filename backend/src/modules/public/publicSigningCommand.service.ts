@@ -40,6 +40,7 @@ export class PublicSigningCommandService {
     }
     if (!signer.workflow_task_id) throw ApiError.conflict("External signer is not bound to a workflow task", "SIGNER_TASK_NOT_BOUND");
     return prisma.$transaction(async (tx) => {
+      await workflowRuntimeService.requireActiveTaskWithLock(tx, signer.workflow_task_id!, signer.sign_request.tenant_id, "EXTERNAL_SIGN");
       const changed = await tx.signers.updateMany({
         where: { id: signer.id, status: { notIn: ["signed", "completed", "rejected", "cancelled"] } },
         data: {
@@ -120,6 +121,10 @@ export class PublicSigningCommandService {
     }
 
     const signingCommand = await prisma.$transaction(async (tx) => {
+      const runtimeBound = Boolean(signer.workflow_task_id);
+      if (signer.workflow_task_id) {
+        await workflowRuntimeService.requireActiveTaskWithLock(tx, signer.workflow_task_id, signer.sign_request.tenant_id, "EXTERNAL_SIGN");
+      }
       const methodDecision = canUseElectronicSigningForRequest(await tx.signers.findMany({ where: { sign_request_id: signer.sign_request_id } }));
       if ("code" in methodDecision) throw ApiError.conflict(methodDecision.message, methodDecision.code);
       if (input.fieldValues.length > 0) {
@@ -180,8 +185,8 @@ export class PublicSigningCommandService {
         orderBy: { signing_order: "asc" },
       });
       const allSigned = currentSigners.every((item) => item.status === "completed" || item.status === "signed");
-      const runtimeBound = Boolean(signer.workflow_task_id);
       await workflowStateService.transitionSigningPair(tx, {
+        tenantId: signer.sign_request.tenant_id,
         documentId: signer.sign_request.document_id,
         signRequestId: signer.sign_request_id,
         documentStatus: allSigned && !runtimeBound ? "generating_artifact" : "in_progress",
@@ -200,7 +205,7 @@ export class PublicSigningCommandService {
           skipDuplicates: true,
         });
       }
-      if (!allSigned && signer.sign_request.workflow_type === "sequential") {
+      if (!runtimeBound && !allSigned && signer.sign_request.workflow_type === "sequential") {
         const nextOrder = findNextWaitingSigningOrder(currentSigners);
         if (nextOrder !== null) {
           const activated = await tx.signers.updateMany({
@@ -222,16 +227,10 @@ export class PublicSigningCommandService {
           }
         }
       }
-      const task = signer.workflow_task_id
-        ? await tx.workflow_tasks.findFirst({
-            where: { id: signer.workflow_task_id, tenant_id: signer.sign_request.tenant_id, status: "ACTIVE", workflow_instance_step: { step_type: "EXTERNAL_SIGN" } },
-            select: { id: true },
-          })
-        : null;
-      if (task) {
+      if (signer.workflow_task_id) {
         await workflowRuntimeService.completeTaskInTransaction(
           tx,
-          task.id,
+          signer.workflow_task_id,
           signer.sign_request.tenant_id,
           `external-signer:${signer.id}`,
         );

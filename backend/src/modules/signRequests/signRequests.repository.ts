@@ -29,6 +29,13 @@ export class SignRequestsRepository {
       where: { id, tenant_id: tenantId },
       include: { 
         signers: {
+          include: {
+            user: {
+              select: {
+                position: { select: { name: true } },
+              },
+            },
+          },
           orderBy: { signing_order: 'asc' }
         }, 
         document: true,

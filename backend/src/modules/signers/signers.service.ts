@@ -218,6 +218,7 @@ class SignersService {
     if (total > 0 && completed === total) {
       await prisma.$transaction(async (tx) => {
         await workflowStateService.transitionSigningPair(tx, {
+          tenantId: signRequest.tenant_id,
           documentId: signRequest.document_id,
           signRequestId,
           documentStatus: "generating_artifact",

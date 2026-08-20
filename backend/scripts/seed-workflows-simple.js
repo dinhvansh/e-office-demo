@@ -5,8 +5,8 @@ async function seedWorkflows() {
   try {
     console.log('🔄 Seeding workflows...\n');
 
-    // Get tenant
-    const tenant = await prisma.tenants.findFirst();
+    // Demo workflows must never attach to an arbitrary SaaS tenant.
+    const tenant = await prisma.tenants.findFirst({ where: { domain: 'acme.local' } });
     if (!tenant) {
       console.log('❌ No tenant found! Run main seed first.');
       return;
@@ -24,11 +24,33 @@ async function seedWorkflows() {
       throw new Error('Demo approvers are missing. Run seed-demo-internal-users.js before seeding workflows.');
     }
 
-    const approverStep = (workflowId, stepOrder, stepName, userId) => ({
+    const sequentialBlockIds = new Map();
+    const rebuildSequentialBlocks = async (workflowId, count) => {
+      await prisma.workflow_blocks.deleteMany({
+        where: { workflow_id: workflowId, tenant_id: tenant.id },
+      });
+      for (let stepOrder = 1; stepOrder <= count; stepOrder += 1) {
+        const block = await prisma.workflow_blocks.create({
+          data: {
+            tenant_id: tenant.id,
+            workflow_id: workflowId,
+            block_order: stepOrder,
+            name: `Step ${stepOrder}`,
+            completion_mode: 'ALL',
+          },
+        });
+        sequentialBlockIds.set(`${workflowId}:${stepOrder}`, block.id);
+      }
+    };
+    const approverStep = (workflowId, stepOrder, stepName) => ({
+      tenant_id: tenant.id,
       workflow_id: workflowId,
+      workflow_block_id: sequentialBlockIds.get(`${workflowId}:${stepOrder}`),
       step_order: stepOrder,
+      order_in_block: 1,
       step_name: stepName,
       step_type: 'APPROVAL',
+      completion_mode: 'ALL',
     });
 
     console.log('\n📋 Creating workflows...');
@@ -52,6 +74,7 @@ async function seedWorkflows() {
     console.log('✅ Created:', workflow1.name);
 
     // Add step for workflow 1
+    await rebuildSequentialBlocks(workflow1.id, 1);
     await prisma.workflow_steps.deleteMany({
       where: { workflow_id: workflow1.id }
     });
@@ -79,6 +102,7 @@ async function seedWorkflows() {
     console.log('✅ Created:', workflow2.name);
 
     // Add steps for workflow 2
+    await rebuildSequentialBlocks(workflow2.id, 2);
     await prisma.workflow_steps.deleteMany({
       where: { workflow_id: workflow2.id }
     });
@@ -109,6 +133,7 @@ async function seedWorkflows() {
     console.log('✅ Created:', workflow3.name);
 
     // Add steps for workflow 3
+    await rebuildSequentialBlocks(workflow3.id, 3);
     await prisma.workflow_steps.deleteMany({
       where: { workflow_id: workflow3.id }
     });
