@@ -1,4 +1,4 @@
-import { Prisma, WorkflowAssignmentType, WorkflowBlockStatus, WorkflowCompletionMode, WorkflowInstanceStepStatus, WorkflowInstanceStatus, WorkflowParticipantType, WorkflowStepType, WorkflowTaskStatus } from "@prisma/client";
+import { Prisma, WorkflowAssignmentType, WorkflowBlockStatus, WorkflowInstanceStepStatus, WorkflowInstanceStatus, WorkflowParticipantType, WorkflowStepType, WorkflowTaskStatus } from "@prisma/client";
 import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { requireWorkflowStepType } from "./workflowStepType";
@@ -304,6 +304,7 @@ class WorkflowRuntimeService {
     });
 
     const activeSigningStepIds: number[] = [];
+    const activeStepActivations: Array<{ stepId: number; stepType: WorkflowStepType }> = [];
     const activatedAt = new Date();
     for (let blockIndex = 0; blockIndex < workflow.blocks.length; blockIndex += 1) {
       const sourceBlock = workflow.blocks[blockIndex];
@@ -341,7 +342,10 @@ class WorkflowRuntimeService {
           due_in_days: plan.step.due_in_days,
           activated_at: activeBlock ? activatedAt : null,
         } });
-        if (activeBlock && plan.type !== WorkflowStepType.APPROVAL) activeSigningStepIds.push(instanceStep.id);
+        if (activeBlock) {
+          activeStepActivations.push({ stepId: instanceStep.id, stepType: plan.type });
+          if (plan.type !== WorkflowStepType.APPROVAL) activeSigningStepIds.push(instanceStep.id);
+        }
         for (const participantPlan of plan.participants) {
         const external = participantPlan.external;
         const participant = await tx.workflow_instance_participants.create({
@@ -444,6 +448,37 @@ class WorkflowRuntimeService {
         payload: { workflowInstanceId: instance.id, documentId: input.documentId },
         deduplication_key: `workflow-started:${instance.id}`,
       },
+    });
+    if (document.sign_request_id && stepPlans.some((plan) => plan.type !== WorkflowStepType.APPROVAL)) {
+      await tx.outbox_events.createMany({ data: [{
+        tenant_id: input.tenantId,
+        aggregate_type: "sign_request",
+        aggregate_id: String(document.sign_request_id),
+        event_type: "SIGN_STARTED",
+        payload: { sign_request_id: document.sign_request_id, document_id: input.documentId, workflow_instance_id: instance.id },
+        deduplication_key: `sign-started:runtime:${instance.id}`,
+      }], skipDuplicates: true });
+    }
+    await tx.outbox_events.createMany({
+      data: activeStepActivations.flatMap(({ stepId, stepType }) => [
+        {
+          tenant_id: input.tenantId,
+          aggregate_type: "workflow_instance_step",
+          aggregate_id: String(stepId),
+          event_type: "WORKFLOW_STEP_ACTIVATED",
+          payload: { workflow_instance_id: instance.id, workflow_instance_step_id: stepId, document_id: input.documentId, step_type: stepType },
+          deduplication_key: `workflow-step-activated:${stepId}`,
+        },
+        ...(stepType === WorkflowStepType.APPROVAL ? [{
+          tenant_id: input.tenantId,
+          aggregate_type: "workflow_instance_step",
+          aggregate_id: String(stepId),
+          event_type: "APPROVAL_STARTED",
+          payload: { workflow_instance_id: instance.id, workflow_instance_step_id: stepId, document_id: input.documentId },
+          deduplication_key: `approval-started:${stepId}`,
+        }] : []),
+      ]),
+      skipDuplicates: true,
     });
     if (document.sign_request_id && activeSigningStepIds.length) {
       await tx.outbox_events.createMany({ data: activeSigningStepIds.map((stepId) => ({
@@ -564,6 +599,27 @@ class WorkflowRuntimeService {
       where: { workflow_instance_id: instanceId, workflow_task: { tenant_id: tenantId, workflow_instance_step_id: { in: stepIds } }, action: "waiting" },
       data: { action: "pending" },
     });
+    await tx.outbox_events.createMany({
+      data: steps.flatMap((step) => [
+        {
+          tenant_id: tenantId,
+          aggregate_type: "workflow_instance_step",
+          aggregate_id: String(step.id),
+          event_type: "WORKFLOW_STEP_ACTIVATED",
+          payload: { workflow_instance_id: instanceId, workflow_instance_step_id: step.id, document_id: documentId, step_type: step.step_type },
+          deduplication_key: `workflow-step-activated:${step.id}`,
+        },
+        ...(step.step_type === WorkflowStepType.APPROVAL ? [{
+          tenant_id: tenantId,
+          aggregate_type: "workflow_instance_step",
+          aggregate_id: String(step.id),
+          event_type: "APPROVAL_STARTED",
+          payload: { workflow_instance_id: instanceId, workflow_instance_step_id: step.id, document_id: documentId },
+          deduplication_key: `approval-started:${step.id}`,
+        }] : []),
+      ]),
+      skipDuplicates: true,
+    });
     const document = await tx.documents.findFirstOrThrow({ where: { id: documentId, tenant_id: tenantId }, select: { sign_request_id: true } });
     const signingSteps = steps.filter((step) => step.step_type !== WorkflowStepType.APPROVAL);
     if (document.sign_request_id && signingSteps.length) {
@@ -607,6 +663,14 @@ class WorkflowRuntimeService {
       event: "workflow.instance.completed",
       metadata: { workflow_instance_id: instanceId },
     } });
+    await tx.outbox_events.createMany({ data: [{
+      tenant_id: tenantId,
+      aggregate_type: "workflow_instance",
+      aggregate_id: String(instanceId),
+      event_type: "WORKFLOW_COMPLETED",
+      payload: { workflow_instance_id: instanceId, document_id: documentId },
+      deduplication_key: `workflow-completed:${instanceId}`,
+    }], skipDuplicates: true });
     const document = await tx.documents.findFirstOrThrow({
       where: { id: documentId, tenant_id: tenantId },
       select: { sign_request_id: true, signed_file_path: true, hash: true, artifact_metadata: true },
@@ -659,6 +723,14 @@ class WorkflowRuntimeService {
       const changed = await tx.document_approvals.updateMany({ where: { id: input.approvalId, action: "pending" }, data: { action: "approved", comment: input.comment, signature_data: input.signatureData, signature_type: input.signatureType, acted_at: new Date() } });
       if (changed.count !== 1) throw ApiError.conflict("Approval was already processed", "CONCURRENT_MODIFICATION");
       const task = await this.completeTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, `approval:${approval.id}`);
+      await tx.outbox_events.createMany({ data: [{
+        tenant_id: input.tenantId,
+        aggregate_type: "document_approval",
+        aggregate_id: String(approval.id),
+        event_type: "APPROVAL_COMPLETED",
+        payload: { approval_id: approval.id, workflow_task_id: approval.workflow_task_id, document_id: approval.document_id, approver_user_id: input.userId },
+        deduplication_key: `approval-completed:${approval.id}`,
+      }], skipDuplicates: true });
       await tx.audit_logs.create({ data: {
         document_id: approval.document_id,
         event: "workflow.approval.approved",
@@ -686,6 +758,14 @@ class WorkflowRuntimeService {
       const changed = await tx.document_approvals.updateMany({ where: { id: input.approvalId, action: "pending" }, data: { action: "rejected", comment: input.comment, acted_at: new Date() } });
       if (changed.count !== 1) throw ApiError.conflict("Approval was already processed", "CONCURRENT_MODIFICATION");
       const task = await this.rejectTaskInTransaction(tx, approval.workflow_task_id, input.tenantId, input.comment);
+      await tx.outbox_events.createMany({ data: [{
+        tenant_id: input.tenantId,
+        aggregate_type: "document_approval",
+        aggregate_id: String(approval.id),
+        event_type: "APPROVAL_REJECTED",
+        payload: { approval_id: approval.id, workflow_task_id: approval.workflow_task_id, document_id: approval.document_id, approver_user_id: input.userId, reason: input.comment },
+        deduplication_key: `approval-rejected:${approval.id}`,
+      }], skipDuplicates: true });
       await tx.audit_logs.create({ data: {
         document_id: approval.document_id,
         event: "workflow.approval.rejected",

@@ -114,6 +114,16 @@ class ArchiveService {
           deduplication_key: `document-storage-delete:${tenantId}:${id}:${document.created_at.toISOString()}`,
         },
       });
+      await tx.outbox_events.create({
+        data: {
+          tenant_id: tenantId,
+          aggregate_type: "document",
+          aggregate_id: String(id),
+          event_type: "DOCUMENT_DELETED",
+          payload: { document_id: id, deleted_by: userId, deletion_type: "permanent_delete" },
+          deduplication_key: `document-deleted:${tenantId}:${id}:${document.created_at.toISOString()}`,
+        },
+      });
       await tx.documents.delete({ where: { id } });
 
       return {

@@ -556,6 +556,23 @@ class SignRequestsService {
           deduplicationKey: `runtime-sign-request:${signer.id}`,
         });
       }
+      if (signers.length > 0) await tx.outbox_events.createMany({
+        data: signers.map((signer) => ({
+          tenant_id: tenantId,
+          aggregate_type: "signer",
+          aggregate_id: String(signer.id),
+          event_type: "SIGNER_ACTIVATED",
+          payload: {
+            sign_request_id: signRequestId,
+            signer_id: signer.id,
+            workflow_task_id: signer.workflow_task_id,
+            signing_order: signer.signing_order,
+            is_internal: signer.is_internal,
+          },
+          deduplication_key: `signer-activated:${signRequestId}:${signer.id}`,
+        })),
+        skipDuplicates: true,
+      });
     });
   }
 
@@ -1258,6 +1275,14 @@ class SignRequestsService {
         if (changed.count !== 1) throw ApiError.conflict("Signer was already processed", "CONCURRENT_MODIFICATION");
         await tx.sign_request_comments.create({ data: { tenant_id: tenantId, sign_request_id: signRequestId, user_id: userId, body: `Từ chối ký: ${reason}` } });
         await workflowRuntimeService.rejectTaskInTransaction(tx, signer.workflow_task_id!, tenantId, reason);
+        await tx.outbox_events.createMany({ data: [{
+          tenant_id: tenantId,
+          aggregate_type: "signer",
+          aggregate_id: String(signer.id),
+          event_type: "SIGN_DECLINED",
+          payload: { sign_request_id: signRequestId, document_id: signRequest.document_id, signer_id: signer.id, actor_type: "internal_signer", reason },
+          deduplication_key: `sign-declined:${signer.id}`,
+        }], skipDuplicates: true });
       });
       await auditService.record({ tenantId, documentId: signRequest.document_id, event: "sign.rejected", userId, ip: ipAddress, ua: userAgent });
       return { success: true, message: "Đã từ chối ký tài liệu", status: "rejected" };
@@ -1302,6 +1327,17 @@ class SignRequestsService {
         sign_request_id: signRequestId,
         user_id: userId,
         body: `Từ chối ký: ${reason}`,
+      },
+    });
+
+    await prisma.outbox_events.create({
+      data: {
+        tenant_id: tenantId,
+        aggregate_type: "signer",
+        aggregate_id: String(signer.id),
+        event_type: "SIGN_DECLINED",
+        payload: { sign_request_id: signRequestId, document_id: signRequest.document_id, signer_id: signer.id, actor_type: "internal_signer", reason },
+        deduplication_key: `sign-declined:${signer.id}`,
       },
     });
 

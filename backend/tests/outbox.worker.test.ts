@@ -6,6 +6,7 @@ import { DeliveryError } from "../src/modules/outbox/deliveryError";
 import { outboxDeliveryService } from "../src/modules/outbox/outboxDelivery.service";
 import { prisma } from "../src/config/prisma";
 import { storageService } from "../src/core/storage/storage.service";
+import { webhookService } from "../src/modules/webhooks/webhooks.service";
 
 test("outbox retry delay grows exponentially and is bounded", () => {
   const now = Date.now();
@@ -62,6 +63,67 @@ test("invalid document storage deletion events are permanent failures", async ()
     dispatchOutboxEvent({ tenant_id: 1, event_type: "DOCUMENT_STORAGE_DELETE_REQUESTED", payload: { document_id: 1 } }),
     (error: unknown) => error instanceof DeliveryError && error.retryable === false,
   );
+});
+
+test("DOCUMENT_CREATED dispatches the document.created webhook with stable event context", async () => {
+  const service = webhookService as unknown as {
+    emit(tenantId: number, event: string, payload: unknown, context: { sourceEventId: string; emittedAt: Date }): Promise<void>;
+  };
+  const originalEmit = service.emit;
+  let received: unknown;
+  service.emit = async (tenantId, event, payload, context) => {
+    received = { tenantId, event, payload, context };
+  };
+  const emittedAt = new Date("2026-08-20T10:06:52.000Z");
+  try {
+    await dispatchOutboxEvent({
+      id: "document-created-event-42",
+      tenant_id: 7,
+      event_type: "DOCUMENT_CREATED",
+      payload: { document_id: 42, title: "Quyết định" },
+      created_at: emittedAt,
+    });
+    assert.deepEqual(received, {
+      tenantId: 7,
+      event: "document.created",
+      payload: { document_id: 42, title: "Quyết định" },
+      context: { sourceEventId: "document-created-event-42", emittedAt },
+    });
+  } finally {
+    service.emit = originalEmit;
+  }
+});
+
+test("every public webhook event has an outbox dispatch mapping", async () => {
+  const mappings = [
+    ["DOCUMENT_CREATED", "document.created"],
+    ["DOCUMENT_DELETED", "document.deleted"],
+    ["DOCUMENT_REJECTED", "document.rejected"],
+    ["SIGN_STARTED", "sign.started"],
+    ["SIGNATURE_SUBMITTED", "sign.signature_submitted"],
+    ["SIGN_COMPLETED", "sign.completed"],
+    ["SIGNER_ACTIVATED", "signer.activated"],
+    ["SIGN_DECLINED", "sign.declined"],
+    ["APPROVAL_STARTED", "approval.started"],
+    ["APPROVAL_COMPLETED", "approval.completed"],
+    ["APPROVAL_REJECTED", "approval.rejected"],
+    ["WORKFLOW_STEP_ACTIVATED", "workflow.step_activated"],
+    ["WORKFLOW_COMPLETED", "workflow.completed"],
+  ] as const;
+  const service = webhookService as unknown as {
+    emit(tenantId: number, event: string, payload: unknown, context: { sourceEventId: string; emittedAt: Date }): Promise<void>;
+  };
+  const originalEmit = service.emit;
+  const received: string[] = [];
+  service.emit = async (_tenantId, event) => { received.push(event); };
+  try {
+    for (const [eventType] of mappings) {
+      await dispatchOutboxEvent({ id: `event-${eventType}`, tenant_id: 7, event_type: eventType, payload: {} });
+    }
+    assert.deepEqual(received, mappings.map(([, webhookEvent]) => webhookEvent));
+  } finally {
+    service.emit = originalEmit;
+  }
 });
 
 test("workflow event rejects a task from another tenant before notification", async () => {

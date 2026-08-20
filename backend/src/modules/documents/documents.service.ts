@@ -1074,6 +1074,28 @@ class DocumentsService {
         });
       }
     }
+
+    await prisma.outbox_events.create({
+      data: {
+        tenant_id: tenantId,
+        aggregate_type: "document",
+        aggregate_id: String(document.id),
+        event_type: "DOCUMENT_CREATED",
+        payload: {
+          document_id: document.id,
+          title: document.title,
+          document_number: document.document_number,
+          status: document.status,
+          owner_id: document.owner_id,
+          document_type_id: document.document_type_id,
+          source_kind: document.source_kind,
+          revision_no: document.revision_no,
+          original_file_name: document.original_file_name,
+          created_at: document.created_at.toISOString(),
+        },
+        deduplication_key: `document-created:${document.id}`,
+      },
+    });
     } catch (error) {
       // Document, ACL, workflow package, CC and attachment persistence span
       // services with their own transactions. Compensate as one creation unit
@@ -1174,6 +1196,17 @@ class DocumentsService {
 
       await tx.document_approvals.deleteMany({ where: { document_id: document.id } });
       await tx.workflow_instances.deleteMany({ where: { document_id: document.id } });
+
+      await tx.outbox_events.create({
+        data: {
+          tenant_id: tenantId,
+          aggregate_type: "document",
+          aggregate_id: String(document.id),
+          event_type: "DOCUMENT_DELETED",
+          payload: { document_id: document.id, deleted_by: userId ?? null, deletion_type: "hard_delete" },
+          deduplication_key: `document-deleted:${tenantId}:${document.id}:${document.created_at.toISOString()}`,
+        },
+      });
 
       await documentsRepository.delete(document.id, tx);
     });

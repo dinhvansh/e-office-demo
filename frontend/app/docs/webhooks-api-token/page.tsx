@@ -8,8 +8,9 @@ export const metadata: Metadata = {
 };
 
 const events = [
+  "*",
+  "webhook.test",
   "document.created",
-  "document.updated",
   "document.deleted",
   "approval.started",
   "approval.completed",
@@ -17,6 +18,11 @@ const events = [
   "sign.started",
   "sign.completed",
   "sign.declined",
+  "sign.signature_submitted",
+  "signer.activated",
+  "document.rejected",
+  "workflow.step_activated",
+  "workflow.completed",
 ];
 
 const apiTokenSample = `Authorization: Bearer <API_TOKEN>`;
@@ -29,9 +35,10 @@ const curlCreateWebhook = `curl -X POST "http://localhost:4000/api/v1/webhooks" 
   -H "Authorization: Bearer <API_TOKEN>" \\
   -H "Content-Type: application/json" \\
   -d '{
+    "name": "Power Automate - Ký hoàn tất",
     "url": "https://example.com/hooks/eoffice",
     "events": ["sign.completed"],
-    "secret": "your-webhook-secret",
+    "secret": "your-webhook-secret-at-least-16-chars",
     "active": true
   }'`;
 
@@ -54,7 +61,10 @@ const createTokenResponse = `{
 }`;
 
 const webhookPayload = `{
+  "id": "outbox-event-id:webhook-id",
   "event": "sign.completed",
+  "version": "1",
+  "tenant_id": 1,
   "payload": {
     "documentId": 123,
     "signRequestId": 45
@@ -64,13 +74,18 @@ const webhookPayload = `{
 
 const verifyNode = `const crypto = require("crypto");
 
-function verifyWebhookSignature(rawBody, secret, signatureFromHeader) {
+function verifyWebhookSignature(rawBody, timestamp, secret, signatureFromHeader) {
+  if (!/^v1=[a-f0-9]{64}$/i.test(signatureFromHeader)) return false;
   const expected = crypto
     .createHmac("sha256", secret)
-    .update(rawBody)
+    .update(timestamp + "." + rawBody)
     .digest("hex");
 
-  return expected === signatureFromHeader;
+  const actual = signatureFromHeader.replace(/^v1=/, "");
+  const expectedBuffer = Buffer.from(expected, "hex");
+  const actualBuffer = Buffer.from(actual, "hex");
+  return expectedBuffer.length === actualBuffer.length
+    && crypto.timingSafeEqual(expectedBuffer, actualBuffer);
 }`;
 
 function CodeBlock({ children }: { children: string }) {
@@ -204,13 +219,18 @@ export default function WebhooksApiTokenDocsPage() {
               <Section id="webhook" title="2. Cấu hình webhook">
                 <p>Vào `Cấu hình` -&gt; `Webhooks`, sau đó tạo webhook với các trường sau:</p>
                 <ul className="list-disc space-y-2 pl-6">
+                  <li>`Tên webhook`: tên nội bộ dễ nhận biết, từ 2 đến 100 ký tự</li>
                   <li>`Endpoint URL`: địa chỉ nhận `POST` từ E-Office</li>
-                  <li>`Secret`: chuỗi bí mật để ký `X-Esign-Signature`</li>
+                  <li>`Secret`: chuỗi bí mật tối thiểu 16 ký tự để ký `X-EOffice-Signature`</li>
                   <li>`Sự kiện`: danh sách sự kiện muốn nhận</li>
                   <li>`Trạng thái`: bật hoặc tắt webhook</li>
                 </ul>
                 <p className="font-semibold text-slate-900">Headers gửi kèm</p>
                 <CodeBlock>{`Content-Type: application/json
+X-EOffice-Delivery: <delivery_id>
+X-EOffice-Event: sign.completed
+X-EOffice-Timestamp: <unix_seconds>
+X-EOffice-Signature: v1=<hmac_sha256_hex>
 X-Esign-Event: sign.completed
 X-Esign-Signature: <hmac_sha256_hex>`}</CodeBlock>
                 <p className="font-semibold text-slate-900">Payload mẫu</p>
@@ -229,14 +249,16 @@ X-Esign-Signature: <hmac_sha256_hex>`}</CodeBlock>
             <div className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm">
               <Section id="signature" title="3. Xác thực chữ ký webhook">
                 <p>
-                  Nếu webhook có `secret`, E-Office tạo chữ ký bằng `HMAC SHA-256` từ `raw request body` và gửi qua header
-                  `X-Esign-Signature`.
+                  Nếu webhook có `secret`, E-Office tạo chữ ký bằng `HMAC SHA-256` từ chuỗi
+                  `X-EOffice-Timestamp + dấu chấm + raw request body` và gửi qua `X-EOffice-Signature`.
+                  Header `X-Esign-*` cũ vẫn được gửi trong giai đoạn tương thích.
                 </p>
                 <CodeBlock>{verifyNode}</CodeBlock>
                 <ul className="list-disc space-y-2 pl-6">
                   <li>Luôn verify chữ ký trước khi xử lý nghiệp vụ</li>
                   <li>Dùng `raw body`, không dùng JSON stringify lại</li>
                   <li>Trả HTTP `2xx` khi endpoint nhận thành công</li>
+                  <li>Dedupe theo `X-EOffice-Delivery` vì delivery là at-least-once</li>
                 </ul>
               </Section>
             </div>

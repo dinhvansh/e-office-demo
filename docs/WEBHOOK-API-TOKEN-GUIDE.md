@@ -43,6 +43,7 @@ Quyền truy cập:
 
 Khi tạo webhook, nhập các thông tin sau:
 
+- `Tên webhook`: tên nội bộ dễ nhận biết, từ 2 đến 100 ký tự
 - `Endpoint URL`: địa chỉ mà E-Office sẽ gửi `POST` đến
 - `Secret`: chuỗi bí mật dùng để tạo chữ ký xác thực webhook, có thể bỏ trống nhưng nên dùng
 - `Sự kiện`: danh sách sự kiện muốn nhận
@@ -62,21 +63,29 @@ Headers:
 
 ```http
 Content-Type: application/json
+X-EOffice-Delivery: <delivery_id>
+X-EOffice-Event: sign.completed
+X-EOffice-Timestamp: <unix_seconds>
+X-EOffice-Signature: v1=<hmac_sha256_hex>
 X-Esign-Event: sign.completed
 X-Esign-Signature: <hmac_sha256_hex>
 ```
 
 Ghi chú:
 
-- `X-Esign-Event` cho biết loại sự kiện
-- `X-Esign-Signature` chỉ có khi webhook có `secret`
-- chữ ký được tạo bằng HMAC SHA-256 từ `raw body`
+- `X-EOffice-Delivery` là khóa idempotency ổn định qua các lần retry
+- `X-EOffice-Timestamp` là thời điểm của từng lần gửi
+- `X-EOffice-Signature` chỉ có khi webhook có `secret`; ký chuỗi `<timestamp>.<raw body>`
+- `X-Esign-*` được giữ trong giai đoạn tương thích và ký trực tiếp `raw body`
 
 ### 3.3. Payload mẫu
 
 ```json
 {
+  "id": "outbox-event-id:webhook-id",
   "event": "sign.completed",
+  "version": "1",
+  "tenant_id": 1,
   "payload": {
     "documentId": 123,
     "signRequestId": 45
@@ -88,22 +97,30 @@ Ghi chú:
 Ý nghĩa:
 
 - `event`: tên sự kiện
+- `id`: delivery ID dùng để chống xử lý trùng
+- `version`: phiên bản envelope webhook
 - `payload`: dữ liệu nghiệp vụ của sự kiện
 - `emitted_at`: thời điểm E-Office phát sự kiện theo UTC ISO 8601
 
 ### 3.4. Các sự kiện hiện hỗ trợ
 
-Danh sách sự kiện đang dùng trên giao diện:
+Danh sách sự kiện có thể đăng ký (API `GET /api/v1/webhooks/events` là nguồn sự thật):
 
+- `*` (nhận tất cả sự kiện)
+- `webhook.test`
 - `document.created`
-- `document.updated`
 - `document.deleted`
+- `document.rejected`
 - `approval.started`
 - `approval.completed`
 - `approval.rejected`
 - `sign.started`
+- `sign.signature_submitted`
 - `sign.completed`
 - `sign.declined`
+- `signer.activated`
+- `workflow.step_activated`
+- `workflow.completed`
 
 Lưu ý:
 
@@ -115,13 +132,13 @@ Lưu ý:
 Nếu có cấu hình `secret`, E-Office tạo chữ ký như sau:
 
 ```text
-signature = HMAC_SHA256(secret, raw_request_body)
+signature = HMAC_SHA256(secret, unix_timestamp + "." + raw_request_body)
 ```
 
 Giá trị này được gửi trong header:
 
 ```http
-X-Esign-Signature: <hex>
+X-EOffice-Signature: v1=<hex>
 ```
 
 ### 4.1. Ví dụ xác thực bằng Node.js
@@ -129,13 +146,18 @@ X-Esign-Signature: <hex>
 ```js
 const crypto = require("crypto");
 
-function verifyWebhookSignature(rawBody, secret, signatureFromHeader) {
+function verifyWebhookSignature(rawBody, timestamp, secret, signatureFromHeader) {
+  if (!/^v1=[a-f0-9]{64}$/i.test(signatureFromHeader)) return false;
   const expected = crypto
     .createHmac("sha256", secret)
-    .update(rawBody)
+    .update(`${timestamp}.${rawBody}`)
     .digest("hex");
 
-  return expected === signatureFromHeader;
+  const actual = signatureFromHeader.replace(/^v1=/, "");
+  const expectedBuffer = Buffer.from(expected, "hex");
+  const actualBuffer = Buffer.from(actual, "hex");
+  return expectedBuffer.length === actualBuffer.length
+    && crypto.timingSafeEqual(expectedBuffer, actualBuffer);
 }
 ```
 
@@ -144,7 +166,9 @@ function verifyWebhookSignature(rawBody, secret, signatureFromHeader) {
 - lưu `raw body` trước khi parse JSON
 - xác thực chữ ký trước khi xử lý nghiệp vụ
 - trả về HTTP `2xx` khi đã nhận thành công
-- log lại `event`, `emitted_at`, `status`, `requestId` nếu hệ thống ngoài có
+- lưu và dedupe theo `X-EOffice-Delivery`
+- từ chối timestamp quá cũ theo chính sách của hệ thống nhận
+- log lại `event`, `emitted_at`, `status`, `deliveryId`
 
 ## 5. Tạo API token
 
@@ -216,9 +240,10 @@ curl -X POST "http://localhost:4000/api/v1/webhooks" \
   -H "Authorization: Bearer <API_TOKEN>" \
   -H "Content-Type: application/json" \
   -d '{
+    "name": "Power Automate - Ký hoàn tất",
     "url": "https://example.com/hooks/eoffice",
     "events": ["sign.completed"],
-    "secret": "your-webhook-secret",
+    "secret": "your-webhook-secret-at-least-16-chars",
     "active": true
   }'
 ```
@@ -230,9 +255,10 @@ curl -X POST "http://localhost:4000/api/v1/webhooks" \
   "success": true,
   "data": {
     "id": 12,
+    "name": "Power Automate - Ký hoàn tất",
     "url": "https://example.com/hooks/eoffice",
     "events": ["sign.completed"],
-    "secret": "your-webhook-secret",
+    "has_secret": true,
     "active": true,
     "tenant_id": 1,
     "created_at": "2026-05-21T10:00:00.000Z",
@@ -363,9 +389,10 @@ Body:
 
 ```json
 {
+  "name": "Power Automate - Ký hoàn tất",
   "url": "https://example.com/hooks/eoffice",
   "events": ["sign.completed", "approval.completed"],
-  "secret": "your-webhook-secret",
+    "secret": "your-webhook-secret-at-least-16-chars",
   "active": true
 }
 ```
@@ -530,7 +557,7 @@ Cách xử lý:
 Ví dụ luồng đơn giản:
 
 1. E-Office gửi `POST` tới `/hooks/eoffice`
-2. Hệ thống ngoài verify `X-Esign-Signature`
+2. Hệ thống ngoài verify `X-EOffice-Signature` và dedupe theo `X-EOffice-Delivery`
 3. Parse `event`
 4. Nếu `event = sign.completed` thì cập nhật trạng thái hồ sơ nội bộ
 

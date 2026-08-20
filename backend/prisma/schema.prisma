@@ -92,6 +92,7 @@ model tenants {
   external_organizations         external_organizations[]
   workflows                      workflows[]
   webhooks                       webhooks[]
+  webhook_logs                   webhook_logs[]
   notifications                  notifications[]
   settings                       tenant_settings[]
   usb_token_signing_sessions     usb_token_signing_sessions[]
@@ -922,35 +923,52 @@ model document_attachments {
 }
 
 model webhooks {
-  id         Int      @id @default(autoincrement())
-  tenant_id  Int
-  url        String
-  events     String[] // Array of event names
-  secret     String?
-  active     Boolean  @default(true)
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
+  id                   Int       @id @default(autoincrement())
+  tenant_id            Int
+  name                 String
+  url                  String
+  events               String[] // Array of event names
+  secret               String?
+  active               Boolean   @default(true)
+  consecutive_failures Int       @default(0)
+  last_success_at      DateTime?
+  last_failure_at      DateTime?
+  last_error           String?
+  deleted_at           DateTime?
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
 
   tenant tenants        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   logs   webhook_logs[]
 
-  @@index([tenant_id])
+  @@index([tenant_id, deleted_at])
+  @@index([tenant_id, active])
 }
 
 model webhook_logs {
   id          Int      @id @default(autoincrement())
+  tenant_id   Int
   webhook_id  Int
+  delivery_id String
+  attempt_no  Int      @default(1)
   event       String
   payload     Json
+  request_url String
+  outcome     String
   status_code Int?
+  duration_ms Int?
   response    String?
+  error_code  String?
   error       String?
   sent_at     DateTime @default(now())
 
+  tenant  tenants  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
   webhook webhooks @relation(fields: [webhook_id], references: [id], onDelete: Cascade)
 
-  @@index([webhook_id])
-  @@index([sent_at])
+  @@unique([webhook_id, delivery_id, attempt_no])
+  @@index([tenant_id, sent_at])
+  @@index([webhook_id, sent_at])
+  @@index([delivery_id])
 }
 
 model password_reset_tokens {

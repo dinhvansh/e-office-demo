@@ -75,6 +75,20 @@ export class PublicSigningCommandService {
         data: { tenant_id: signer.sign_request.tenant_id, sign_request_id: signer.sign_request_id, body: `Người ký bên ngoài từ chối: ${input.reason}` },
       });
       await workflowRuntimeService.rejectTaskInTransaction(tx, signer.workflow_task_id!, signer.sign_request.tenant_id, input.reason);
+      await tx.outbox_events.createMany({ data: [{
+        tenant_id: signer.sign_request.tenant_id,
+        aggregate_type: "signer",
+        aggregate_id: String(signer.id),
+        event_type: "SIGN_DECLINED",
+        payload: {
+          sign_request_id: signer.sign_request_id,
+          document_id: signer.sign_request.document_id,
+          signer_id: signer.id,
+          actor_type: "external_signer",
+          reason: input.reason,
+        },
+        deduplication_key: `sign-declined:${signer.id}`,
+      }], skipDuplicates: true });
       return { rejected: true };
     });
   }

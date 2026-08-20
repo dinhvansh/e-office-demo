@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Edit, History, KeyRound, Plus, Search, Trash2, Webhook } from "lucide-react";
+import { Braces, Copy, Edit, History, KeyRound, Plus, RefreshCw, Search, Send, Trash2, Webhook } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -16,8 +16,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardHeaderPortal } from "@/components/ui/dashboard-header-portal";
 
 const AVAILABLE_EVENTS = [
+  { value: "*", label: "Tất cả sự kiện" },
+  { value: "webhook.test", label: "Kiểm tra webhook" },
   { value: "document.created", label: "Tài liệu được tạo" },
-  { value: "document.updated", label: "Tài liệu được cập nhật" },
   { value: "document.deleted", label: "Tài liệu bị xóa" },
   { value: "approval.started", label: "Phê duyệt bắt đầu" },
   { value: "approval.completed", label: "Phê duyệt hoàn thành" },
@@ -25,15 +26,55 @@ const AVAILABLE_EVENTS = [
   { value: "sign.started", label: "Ký điện tử bắt đầu" },
   { value: "sign.completed", label: "Ký điện tử hoàn thành" },
   { value: "sign.declined", label: "Ký điện tử bị từ chối" },
+  { value: "sign.signature_submitted", label: "Một người đã ký" },
+  { value: "signer.activated", label: "Người ký được kích hoạt" },
+  { value: "document.rejected", label: "Tài liệu bị từ chối" },
+  { value: "workflow.step_activated", label: "Bước workflow được kích hoạt" },
+  { value: "workflow.completed", label: "Workflow hoàn tất" },
 ];
 
 type WebhookItem = {
-  id: string;
+  id: number;
+  name: string;
   url: string;
   events: string[];
-  secret?: string;
+  has_secret: boolean;
   active: boolean;
+  consecutive_failures: number;
+  last_success_at: string | null;
+  last_failure_at: string | null;
+  last_error: string | null;
   created_at: string;
+};
+
+type WebhookLogItem = {
+  id: number;
+  webhook_id: number;
+  delivery_id: string;
+  attempt_no: number;
+  event: string;
+  payload: unknown;
+  outcome: "SUCCEEDED" | "PERMANENT_FAILURE" | "RETRYABLE_FAILURE" | "SKIPPED";
+  status_code: number | null;
+  duration_ms: number | null;
+  response: string | null;
+  error_code: string | null;
+  error: string | null;
+  sent_at: string;
+};
+
+const WEBHOOK_OUTCOME_LABELS: Record<WebhookLogItem["outcome"], string> = {
+  SUCCEEDED: "Thành công",
+  PERMANENT_FAILURE: "Lỗi vĩnh viễn",
+  RETRYABLE_FAILURE: "Sẽ thử lại",
+  SKIPPED: "Bỏ qua",
+};
+
+const WEBHOOK_OUTCOME_STYLES: Record<WebhookLogItem["outcome"], string> = {
+  SUCCEEDED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  PERMANENT_FAILURE: "border-red-200 bg-red-50 text-red-700",
+  RETRYABLE_FAILURE: "border-amber-200 bg-amber-50 text-amber-700",
+  SKIPPED: "border-slate-200 bg-slate-50 text-slate-600",
 };
 
 type ApiTokenItem = {
@@ -49,6 +90,93 @@ type ApiTokenItem = {
 type CreateApiTokenResponse = {
   token: string;
   metadata: ApiTokenItem;
+};
+
+type WebhookQueryParam = {
+  id: string;
+  key: string;
+  value: string;
+  enabled: boolean;
+};
+
+const newQueryParam = (key = "", value = ""): WebhookQueryParam => ({
+  id: crypto.randomUUID(),
+  key,
+  value,
+  enabled: true,
+});
+
+const unwrapPastedUrl = (value: string) => {
+  const trimmed = value.trim();
+  const markdownLink = trimmed.match(/^\[[^\]]*\]\(\s*<?(https?:\/\/.*?)>?\s*\)$/i);
+  return markdownLink?.[1] ?? trimmed;
+};
+
+const splitWebhookUrl = (value: string) => {
+  const parsed = new URL(unwrapPastedUrl(value));
+  const queryParams = Array.from(parsed.searchParams.entries()).map(([key, paramValue]) => newQueryParam(key, paramValue));
+  parsed.search = "";
+  parsed.hash = "";
+  return { baseUrl: parsed.toString(), queryParams };
+};
+
+const buildWebhookUrl = (baseUrl: string, queryParams: WebhookQueryParam[]) => {
+  const parsed = new URL(baseUrl);
+  parsed.search = "";
+  parsed.hash = "";
+  queryParams.filter((param) => param.enabled && param.key.trim()).forEach((param) => {
+    parsed.searchParams.append(param.key.trim(), param.value);
+  });
+  return parsed.toString();
+};
+
+const isSensitiveQueryKey = (key: string) => /(^|[-_.])(sig|signature|token|secret|key|code|password|auth|sas)($|[-_.])/i.test(key);
+
+const maskWebhookUrl = (value: string) => {
+  try {
+    const parsed = new URL(value);
+    const entries = Array.from(parsed.searchParams.entries());
+    parsed.search = "";
+    entries.forEach(([key, paramValue]) => parsed.searchParams.append(key, isSensitiveQueryKey(key) ? "••••••" : paramValue));
+    return parsed.toString().replace(/%E2%80%A2/gi, "•");
+  } catch {
+    return value;
+  }
+};
+
+const webhookHost = (value: string) => {
+  try {
+    return new URL(value).hostname;
+  } catch {
+    return value;
+  }
+};
+
+const webhookEventLabel = (value: string) => AVAILABLE_EVENTS.find((event) => event.value === value)?.label ?? value;
+
+const webhookErrorLabel = (log: WebhookLogItem) => {
+  if (!log.error_code && !log.error) return "—";
+  if (log.error_code === "ERR_INVALID_IP_ADDRESS") return "Lỗi kết nối IP cũ (đã khắc phục)";
+  if (log.error_code === "WEBHOOK_URL_NETWORK_BLOCKED") return "Địa chỉ mạng không được phép";
+  if (log.error_code === "RESPONSE_TOO_LARGE") return "Phản hồi vượt quá giới hạn";
+  if (log.error_code === "NETWORK_ERROR") return "Không thể kết nối tới endpoint";
+  if (log.error_code?.startsWith("HTTP_")) {
+    const status = log.error_code.slice(5);
+    return status.startsWith("4") ? `Endpoint từ chối yêu cầu (HTTP ${status})` : `Endpoint trả lỗi HTTP ${status}`;
+  }
+  return log.error ?? log.error_code ?? "—";
+};
+
+const formatRawValue = (value: unknown, emptyLabel: string) => {
+  if (value === null || value === undefined || value === "") return emptyLabel;
+  if (typeof value === "string") {
+    try {
+      return JSON.stringify(JSON.parse(value), null, 2);
+    } catch {
+      return value;
+    }
+  }
+  return JSON.stringify(value, null, 2);
 };
 
 const formatDate = (value?: string | null) => {
@@ -79,9 +207,15 @@ export default function WebhooksPage() {
   const [apiTokenName, setApiTokenName] = useState("");
 
   const [url, setUrl] = useState("");
+  const [webhookName, setWebhookName] = useState("");
+  const [queryParams, setQueryParams] = useState<WebhookQueryParam[]>([]);
   const [selectedEvents, setSelectedEvents] = useState<string[]>([]);
   const [secret, setSecret] = useState("");
   const [active, setActive] = useState(true);
+  const [removeSecret, setRemoveSecret] = useState(false);
+  const [selectedLogWebhookId, setSelectedLogWebhookId] = useState<number | null>(null);
+  const [selectedWebhookLog, setSelectedWebhookLog] = useState<WebhookLogItem | null>(null);
+  const [activeTab, setActiveTab] = useState("webhooks");
 
   const { data: webhooks = [] } = useQuery<WebhookItem[]>({
     queryKey: ["webhooks"],
@@ -93,8 +227,20 @@ export default function WebhooksPage() {
     queryFn: () => fetchJson("/webhooks/api-tokens"),
   });
 
+  const { data: webhookEvents = AVAILABLE_EVENTS.map((event) => event.value) } = useQuery<string[]>({
+    queryKey: ["webhooks", "events"],
+    queryFn: () => fetchJson("/webhooks/events"),
+  });
+
+  const { data: webhookLogs = [], isFetching: isLoadingLogs, refetch: refetchWebhookLogs } = useQuery<WebhookLogItem[]>({
+    queryKey: ["webhooks", selectedLogWebhookId, "logs"],
+    queryFn: () => fetchJson(`/webhooks/${selectedLogWebhookId}/logs?limit=100`),
+    enabled: selectedLogWebhookId !== null,
+    refetchInterval: selectedLogWebhookId !== null ? 5000 : false,
+  });
+
   const createWebhookMutation = useMutation({
-    mutationFn: async (data: { url: string; events: string[]; secret?: string; active: boolean }) => {
+    mutationFn: async (data: { name: string; url: string; events: string[]; secret?: string | null; active: boolean }) => {
       const endpoint = editingWebhook ? `/webhooks/${editingWebhook.id}` : "/webhooks";
       const method = editingWebhook ? "PUT" : "POST";
 
@@ -114,13 +260,25 @@ export default function WebhooksPage() {
     },
   });
 
+  const testWebhookMutation = useMutation({
+    mutationFn: async (id: number) => fetchJson<{ queued: boolean; delivery_id: string }>(`/webhooks/${id}/test`, { method: "POST" }),
+    onSuccess: (_response, id) => {
+      setSelectedLogWebhookId(id);
+      setActiveTab("logs");
+      queryClient.invalidateQueries({ queryKey: ["webhooks", id, "logs"] });
+      toast.success("Đã xếp hàng gửi thử. Nhật ký sẽ tự cập nhật.");
+    },
+    onError: (error: Error) => toast.error(error.message || "Không thể gửi thử webhook."),
+  });
+
   const deleteWebhookMutation = useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async (id: number) => {
       await fetchJson(`/webhooks/${id}`, {
         method: "DELETE",
       });
     },
-    onSuccess: () => {
+    onSuccess: (_response, id) => {
+      if (selectedLogWebhookId === id) setSelectedLogWebhookId(null);
       queryClient.invalidateQueries({ queryKey: ["webhooks"] });
       toast.success("Đã xóa webhook.");
     },
@@ -162,8 +320,11 @@ export default function WebhooksPage() {
 
   const resetForm = () => {
     setUrl("");
+    setWebhookName("");
+    setQueryParams([]);
     setSelectedEvents([]);
     setSecret("");
+    setRemoveSecret(false);
     setActive(true);
     setEditingWebhook(null);
   };
@@ -171,9 +332,18 @@ export default function WebhooksPage() {
   const handleOpenDialog = (webhook?: WebhookItem) => {
     if (webhook) {
       setEditingWebhook(webhook);
-      setUrl(webhook.url);
+      setWebhookName(webhook.name);
+      try {
+        const parsed = splitWebhookUrl(webhook.url);
+        setUrl(parsed.baseUrl);
+        setQueryParams(parsed.queryParams);
+      } catch {
+        setUrl(webhook.url);
+        setQueryParams([]);
+      }
       setSelectedEvents(webhook.events);
-      setSecret(webhook.secret || "");
+      setSecret("");
+      setRemoveSecret(false);
       setActive(webhook.active);
     } else {
       resetForm();
@@ -182,13 +352,20 @@ export default function WebhooksPage() {
   };
 
   const handleSubmitWebhook = () => {
+    if (webhookName.trim().length < 2) {
+      toast.error("Vui lòng nhập tên webhook có ít nhất 2 ký tự.");
+      return;
+    }
+
     if (!url) {
       toast.error("Vui lòng nhập URL.");
       return;
     }
 
+    let requestUrl: string;
     try {
-      const parsedUrl = new URL(url);
+      requestUrl = buildWebhookUrl(url, queryParams);
+      const parsedUrl = new URL(requestUrl);
       if (!["http:", "https:"].includes(parsedUrl.protocol)) {
         toast.error("URL phải bắt đầu bằng http:// hoặc https://.");
         return;
@@ -204,17 +381,38 @@ export default function WebhooksPage() {
     }
 
     createWebhookMutation.mutate({
-      url,
+      name: webhookName.trim(),
+      url: requestUrl,
       events: selectedEvents,
-      secret: secret || undefined,
+      secret: removeSecret ? null : (secret || undefined),
       active,
     });
   };
 
   const toggleEvent = (eventValue: string) => {
-    setSelectedEvents((prev) =>
-      prev.includes(eventValue) ? prev.filter((item) => item !== eventValue) : [...prev, eventValue]
-    );
+    setSelectedEvents((prev) => {
+      if (eventValue === "*") return prev.includes("*") ? [] : ["*"];
+      const withoutWildcard = prev.filter((item) => item !== "*");
+      return withoutWildcard.includes(eventValue)
+        ? withoutWildcard.filter((item) => item !== eventValue)
+        : [...withoutWildcard, eventValue];
+    });
+  };
+
+  const applyPastedUrl = (value: string) => {
+    try {
+      const parsed = splitWebhookUrl(value);
+      setUrl(parsed.baseUrl);
+      setQueryParams(parsed.queryParams);
+      if (parsed.queryParams.length > 0) toast.success(`Đã tách ${parsed.queryParams.length} query parameter từ URL.`);
+    } catch {
+      setUrl(unwrapPastedUrl(value));
+      setQueryParams([]);
+    }
+  };
+
+  const updateQueryParam = (id: string, patch: Partial<WebhookQueryParam>) => {
+    setQueryParams((current) => current.map((param) => param.id === id ? { ...param, ...patch } : param));
   };
 
   const handleCopy = async (value: string, successMessage = "Đã sao chép.") => {
@@ -228,9 +426,11 @@ export default function WebhooksPage() {
 
   const filteredWebhooks = webhooks.filter(
     (webhook) =>
+      webhook.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       webhook.url.toLowerCase().includes(searchQuery.toLowerCase()) ||
       webhook.events.some((event) => event.toLowerCase().includes(searchQuery.toLowerCase()))
   );
+  const selectedLogWebhook = webhooks.find((webhook) => webhook.id === selectedLogWebhookId);
 
   return (
     <div className="space-y-6">
@@ -258,25 +458,101 @@ export default function WebhooksPage() {
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
+                <label className="text-sm font-medium">Tên webhook</label>
+                <Input
+                  value={webhookName}
+                  onChange={(event) => setWebhookName(event.target.value)}
+                  placeholder="Ví dụ: Power Automate - Thông báo ký hoàn tất"
+                  maxLength={100}
+                />
+                <p className="text-xs text-muted-foreground">Tên chỉ dùng để quản lý nội bộ, không được gửi tới endpoint.</p>
+              </div>
+
+              <div className="space-y-2">
                 <label className="text-sm font-medium">Endpoint URL</label>
                 <Input
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
+                  onPaste={(event) => {
+                    event.preventDefault();
+                    applyPastedUrl(event.clipboardData.getData("text"));
+                  }}
+                  onBlur={() => {
+                    if (url.includes("?") || /^\s*\[/.test(url)) applyPastedUrl(url);
+                  }}
                   placeholder="https://api.example.com/webhook"
                 />
+                <p className="text-xs text-muted-foreground">
+                  Có thể dán URL đầy đủ hoặc dạng Markdown. Query parameter sẽ được tự tách như Postman.
+                </p>
               </div>
+
+              {queryParams.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="text-sm font-medium">Query Params</label>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setQueryParams((current) => [...current, newQueryParam()])}>
+                      <Plus className="mr-1 h-3.5 w-3.5" /> Thêm tham số
+                    </Button>
+                  </div>
+                  <div className="overflow-hidden rounded-lg border">
+                    <div className="grid grid-cols-[36px_minmax(120px,0.8fr)_minmax(180px,1.2fr)_40px] gap-2 bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
+                      <span />
+                      <span>Key</span>
+                      <span>Value</span>
+                      <span />
+                    </div>
+                    <div className="divide-y">
+                      {queryParams.map((param) => (
+                        <div key={param.id} className="grid grid-cols-[36px_minmax(120px,0.8fr)_minmax(180px,1.2fr)_40px] items-center gap-2 px-3 py-2">
+                          <input
+                            type="checkbox"
+                            checked={param.enabled}
+                            onChange={(event) => updateQueryParam(param.id, { enabled: event.target.checked })}
+                            aria-label={`Bật tham số ${param.key || "mới"}`}
+                          />
+                          <Input value={param.key} onChange={(event) => updateQueryParam(param.id, { key: event.target.value })} placeholder="key" disabled={!param.enabled} />
+                          <Input
+                            type={isSensitiveQueryKey(param.key) ? "password" : "text"}
+                            value={param.value}
+                            onChange={(event) => updateQueryParam(param.id, { value: event.target.value })}
+                            placeholder="value"
+                            disabled={!param.enabled}
+                            autoComplete="off"
+                          />
+                          <Button type="button" variant="ghost" size="icon" onClick={() => setQueryParams((current) => current.filter((item) => item.id !== param.id))} aria-label={`Xóa tham số ${param.key || "mới"}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Các giá trị nhạy cảm như `sig`, `token`, `code` được che nhưng vẫn gửi đầy đủ.</p>
+                </div>
+              ) : (
+                <Button type="button" variant="outline" size="sm" onClick={() => setQueryParams([newQueryParam()])}>
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Thêm query parameter
+                </Button>
+              )}
 
               <div className="space-y-2">
                 <label className="text-sm font-medium">Secret</label>
                 <Input
                   type="password"
                   value={secret}
-                  onChange={(event) => setSecret(event.target.value)}
-                  placeholder="Nhập secret để ký header X-Esign-Signature"
+                  onChange={(event) => { setSecret(event.target.value); setRemoveSecret(false); }}
+                  disabled={removeSecret}
+                  placeholder={editingWebhook?.has_secret ? "Để trống để giữ secret hiện tại" : "Tối thiểu 16 ký tự"}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Nếu có secret, hệ thống sẽ gửi thêm header `X-Esign-Signature`.
+                  Secret hiện tại không bao giờ được trả lại từ API. Nhập giá trị mới để xoay secret.
                 </p>
+                {editingWebhook?.has_secret ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={removeSecret} onChange={(event) => { setRemoveSecret(event.target.checked); setSecret(""); }} />
+                    Gỡ secret hiện tại
+                  </label>
+                ) : null}
               </div>
 
               <div className="flex items-center justify-between rounded-lg border p-4">
@@ -290,17 +566,21 @@ export default function WebhooksPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium">Sự kiện đăng ký</label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-lg border p-4">
-                  {AVAILABLE_EVENTS.map((event) => (
-                    <label key={event.value} className="flex items-center gap-2 cursor-pointer">
+                  {webhookEvents.map((eventValue) => {
+                    const event = AVAILABLE_EVENTS.find((candidate) => candidate.value === eventValue);
+                    return (
+                    <label key={eventValue} className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={selectedEvents.includes(event.value)}
-                        onChange={() => toggleEvent(event.value)}
+                        checked={selectedEvents.includes("*") || selectedEvents.includes(eventValue)}
+                        onChange={() => toggleEvent(eventValue)}
+                        disabled={eventValue !== "*" && selectedEvents.includes("*")}
                         className="rounded border-gray-300"
                       />
-                      <span className="text-sm">{event.label}</span>
+                      <span className="text-sm">{event?.label || eventValue}</span>
                     </label>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -317,7 +597,7 @@ export default function WebhooksPage() {
         </Dialog>
       </div>
 
-      <Tabs defaultValue="webhooks" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList>
           <TabsTrigger value="webhooks">Webhooks</TabsTrigger>
           <TabsTrigger value="api-token">API Token</TabsTrigger>
@@ -330,28 +610,28 @@ export default function WebhooksPage() {
             <Input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Tìm theo URL hoặc sự kiện..."
+              placeholder="Tìm theo tên, URL hoặc sự kiện..."
               className="pl-10"
             />
           </div>
 
           <div className="rounded-lg border overflow-hidden">
-            <table className="w-full">
+            <table className="w-full table-fixed">
               <thead className="bg-muted/50">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <th className="w-[115px] px-4 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     Trạng thái
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <th className="w-[190px] px-4 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    Tên webhook
+                  </th>
+                  <th className="px-4 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     Endpoint URL
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <th className="w-[150px] px-4 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     Sự kiện
                   </th>
-                  <th className="px-6 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    Ngày tạo
-                  </th>
-                  <th className="px-6 py-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <th className="w-[255px] px-4 py-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     Hành động
                   </th>
                 </tr>
@@ -368,23 +648,48 @@ export default function WebhooksPage() {
                 ) : (
                   filteredWebhooks.map((webhook) => (
                     <tr key={webhook.id} className="hover:bg-muted/50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <Badge variant={webhook.active ? "default" : "secondary"}>
+                      <td className="px-4 py-4 align-top">
+                        <Badge variant={webhook.active && webhook.consecutive_failures === 0 ? "default" : "secondary"}>
                           <span className={`w-2 h-2 mr-2 rounded-full ${webhook.active ? "bg-green-500" : "bg-gray-500"}`} />
                           {webhook.active ? "Active" : "Inactive"}
                         </Badge>
+                        {webhook.consecutive_failures > 0 ? (
+                          <p className="mt-1 text-xs text-red-600" title={webhook.last_error || undefined}>
+                            {webhook.consecutive_failures} lần lỗi liên tiếp
+                          </p>
+                        ) : null}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-mono">{webhook.url}</td>
-                      <td className="px-6 py-4 text-sm">
+                      <td className="px-4 py-4 align-top">
+                        <p className="truncate text-sm font-medium" title={webhook.name}>{webhook.name}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{formatDate(webhook.created_at)}</p>
+                      </td>
+                      <td className="px-4 py-4 align-top text-sm font-mono" title={maskWebhookUrl(webhook.url)}>
+                        <p className="truncate">{maskWebhookUrl(webhook.url)}</p>
+                      </td>
+                      <td className="px-4 py-4 align-top text-sm">
                         {webhook.events.length > 2
                           ? `${webhook.events.slice(0, 2).join(", ")}...`
                           : webhook.events.join(", ")}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
-                        {formatDate(webhook.created_at)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <td className="px-4 py-4 align-top text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => testWebhookMutation.mutate(webhook.id)}
+                            disabled={!webhook.active || testWebhookMutation.isPending}
+                            title="Gửi thử"
+                          >
+                            <Send className="mr-1.5 h-4 w-4" /> Gửi thử
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => { setSelectedLogWebhookId(webhook.id); setActiveTab("logs"); }}
+                            title="Xem nhật ký"
+                          >
+                            <History className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -553,21 +858,184 @@ export default function WebhooksPage() {
         </TabsContent>
 
         <TabsContent value="logs" className="space-y-4">
-          <div className="rounded-lg border p-12 text-center">
-            <History className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-            <p className="text-muted-foreground">Nhật ký gửi webhook</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Hiện backend đã lưu log gửi. Phần hiển thị chi tiết trên giao diện sẽ nối tiếp ở bước sau.
-            </p>
+          <div className="rounded-xl border bg-card p-4 shadow-sm">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,460px)] lg:items-end">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold">Nhật ký gửi webhook</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Theo dõi kết quả từng lần gửi. Dữ liệu tự cập nhật mỗi 5 giây.
+                </p>
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor="webhook-log-filter" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Webhook</label>
+                <div className="flex min-w-0 gap-2">
+                  <select
+                    id="webhook-log-filter"
+                    value={selectedLogWebhookId ?? ""}
+                    onChange={(event) => setSelectedLogWebhookId(event.target.value ? Number(event.target.value) : null)}
+                    className="h-10 min-w-0 flex-1 truncate rounded-md border bg-background px-3 text-sm"
+                  >
+                    <option value="">Chọn webhook để xem nhật ký</option>
+                    {webhooks.map((webhook) => <option key={webhook.id} value={webhook.id}>{webhook.name} — {webhookHost(webhook.url)}</option>)}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => void refetchWebhookLogs()}
+                    disabled={selectedLogWebhookId === null || isLoadingLogs}
+                    title="Làm mới nhật ký"
+                    aria-label="Làm mới nhật ký"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${isLoadingLogs ? "animate-spin" : ""}`} />
+                  </Button>
+                </div>
+              </div>
+            </div>
+            {selectedLogWebhook ? (
+              <div className="mt-4 flex min-w-0 flex-col gap-1 rounded-lg bg-muted/40 px-3 py-2 sm:flex-row sm:items-center sm:gap-3">
+                <span className="shrink-0 text-sm font-medium">{selectedLogWebhook.name}</span>
+                <span className="hidden text-muted-foreground sm:inline">•</span>
+                <span className="truncate font-mono text-xs text-muted-foreground" title={maskWebhookUrl(selectedLogWebhook.url)}>
+                  {webhookHost(selectedLogWebhook.url)}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground sm:ml-auto">{webhookLogs.length} bản ghi gần nhất</span>
+              </div>
+            ) : null}
+          </div>
+          <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
+            <table className="w-full min-w-[1050px] table-fixed">
+              <colgroup>
+                <col className="w-[145px]" />
+                <col className="w-[190px]" />
+                <col className="w-[145px]" />
+                <col className="w-[75px]" />
+                <col className="w-[105px]" />
+                <col className="w-[255px]" />
+                <col />
+              </colgroup>
+              <thead className="bg-muted/50">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Thời gian</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Sự kiện</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Kết quả</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">HTTP</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Thời lượng</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Delivery / lần thử</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {selectedLogWebhookId === null || webhookLogs.length === 0 ? (
+                  <tr><td colSpan={7} className="px-4 py-14 text-center text-muted-foreground">
+                    <History className="mx-auto mb-3 h-9 w-9 opacity-40" />
+                    <p className="font-medium text-foreground">{isLoadingLogs ? "Đang tải nhật ký..." : selectedLogWebhookId !== null ? "Chưa có lần gửi nào" : "Chưa chọn webhook"}</p>
+                    <p className="mt-1 text-sm">{selectedLogWebhookId !== null ? "Bấm Gửi thử để kiểm tra kết nối." : "Chọn một webhook ở phía trên để xem lịch sử gửi."}</p>
+                  </td></tr>
+                ) : webhookLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-muted/30">
+                    <td className="whitespace-nowrap px-4 py-3 text-sm">{formatDate(log.sent_at)}</td>
+                    <td className="px-4 py-3 text-sm"><span className="block truncate" title={log.event}>{webhookEventLabel(log.event)}</span></td>
+                    <td className="px-4 py-3"><Badge variant="outline" className={WEBHOOK_OUTCOME_STYLES[log.outcome]}>{WEBHOOK_OUTCOME_LABELS[log.outcome]}</Badge></td>
+                    <td className="px-4 py-3 text-sm font-medium">{log.status_code ?? "—"}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-sm">{log.duration_ms === null ? "—" : `${log.duration_ms} ms`}</td>
+                    <td className="px-4 py-3 text-xs font-mono">
+                      <span className="block truncate" title={`${log.delivery_id} / lần ${log.attempt_no}`}>{log.delivery_id} / #{log.attempt_no}</span>
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={`block min-w-0 flex-1 truncate ${log.outcome === "SUCCEEDED" ? "text-muted-foreground" : "text-red-600"}`} title={[log.error_code, log.error].filter(Boolean).join(": ") || undefined}>
+                          {webhookErrorLabel(log)}
+                        </span>
+                        <Button type="button" variant="ghost" size="sm" className="h-8 shrink-0 px-2" onClick={() => setSelectedWebhookLog(log)}>
+                          <Braces className="mr-1 h-3.5 w-3.5" /> Xem JSON
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={selectedWebhookLog !== null} onOpenChange={(open) => !open && setSelectedWebhookLog(null)}>
+        <DialogContent className="max-h-[88vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Chi tiết lần gửi webhook</DialogTitle>
+          </DialogHeader>
+          {selectedWebhookLog ? (
+            <div className="space-y-4 py-2">
+              <div className="grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <p className="text-xs text-muted-foreground">Thời gian</p>
+                  <p className="mt-1 text-sm font-medium">{formatDate(selectedWebhookLog.sent_at)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Sự kiện</p>
+                  <p className="mt-1 text-sm font-medium">{webhookEventLabel(selectedWebhookLog.event)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">HTTP / thời lượng</p>
+                  <p className="mt-1 text-sm font-medium">{selectedWebhookLog.status_code ?? "—"} / {selectedWebhookLog.duration_ms === null ? "—" : `${selectedWebhookLog.duration_ms} ms`}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Lần thử</p>
+                  <p className="mt-1 text-sm font-medium">#{selectedWebhookLog.attempt_no}</p>
+                </div>
+              </div>
+
+              <Tabs defaultValue="response" className="space-y-3">
+                <TabsList>
+                  <TabsTrigger value="response">Dữ liệu phản hồi</TabsTrigger>
+                  <TabsTrigger value="payload">Payload nghiệp vụ</TabsTrigger>
+                </TabsList>
+                <TabsContent value="response" className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium">Nội dung endpoint trả về</p>
+                      <p className="text-xs text-muted-foreground">JSON được định dạng tự động; nội dung lưu tối đa 4 KB.</p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy(formatRawValue(selectedWebhookLog.response, ""), "Đã sao chép dữ liệu phản hồi.")} disabled={!selectedWebhookLog.response}>
+                      <Copy className="mr-1.5 h-3.5 w-3.5" /> Sao chép
+                    </Button>
+                  </div>
+                  <pre className="max-h-[380px] min-h-[180px] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100">{formatRawValue(selectedWebhookLog.response, "(Endpoint không trả dữ liệu)")}</pre>
+                  {selectedWebhookLog.error_code || selectedWebhookLog.error ? (
+                    <p className="rounded-md border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {[selectedWebhookLog.error_code, selectedWebhookLog.error].filter(Boolean).join(": ")}
+                    </p>
+                  ) : null}
+                </TabsContent>
+                <TabsContent value="payload" className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium">Payload nghiệp vụ đã gửi</p>
+                      <p className="text-xs text-muted-foreground">Đây là dữ liệu nằm trong trường `payload` của webhook envelope.</p>
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy(formatRawValue(selectedWebhookLog.payload, "{}"), "Đã sao chép payload.")}>
+                      <Copy className="mr-1.5 h-3.5 w-3.5" /> Sao chép
+                    </Button>
+                  </div>
+                  <pre className="max-h-[380px] min-h-[180px] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-slate-950 p-4 font-mono text-xs leading-5 text-slate-100">{formatRawValue(selectedWebhookLog.payload, "{}")}</pre>
+                </TabsContent>
+              </Tabs>
+
+              <div className="rounded-lg border px-3 py-2">
+                <p className="text-xs text-muted-foreground">Delivery ID</p>
+                <p className="mt-1 break-all font-mono text-xs">{selectedWebhookLog.delivery_id}</p>
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={!!deletingWebhook}
         onOpenChange={(open) => !open && setDeletingWebhook(null)}
         title="Xóa webhook"
-        description={`Bạn có chắc chắn muốn xóa webhook "${deletingWebhook?.url}"?`}
+        description={`Bạn có chắc chắn muốn xóa webhook "${deletingWebhook?.name ?? ""}"?`}
         onConfirm={() => {
           if (deletingWebhook) {
             deleteWebhookMutation.mutate(deletingWebhook.id);

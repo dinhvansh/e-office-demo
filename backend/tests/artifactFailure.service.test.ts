@@ -62,7 +62,10 @@ function installArtifactTransactionHarness(initialStatus: string, transitions: s
       updateMany: async ({ data }: { data: { status: string } }) => { status = data.status; transitions.push(`request:${status}`); return { count: 1 }; },
     },
     audit_logs: { create: async ({ data }: { data: { event: string } }) => { transitions.push(data.event); } },
-    outbox_events: { create: async ({ data }: { data: Record<string, unknown> }) => { emailOutboxes.push(data); } },
+    outbox_events: {
+      create: async ({ data }: { data: Record<string, unknown> }) => { emailOutboxes.push(data); },
+      createMany: async ({ data }: { data: Array<Record<string, unknown>> }) => { emailOutboxes.push(...data); return { count: data.length }; },
+    },
   };
   (prisma as unknown as { $transaction: unknown }).$transaction = async (operation: unknown) =>
     (operation as (client: typeof tx) => unknown)(tx);
@@ -121,9 +124,11 @@ test("worker success persists one readable, hashed artifact and duplicate proces
     certificate_applied: true,
     generated_at: artifactWrites[0].artifact_metadata && (artifactWrites[0].artifact_metadata as Record<string, unknown>).generated_at,
   });
-  assert.equal(emailOutboxes.length, 1);
-  assert.equal(emailOutboxes[0].deduplication_key, "signed-artifact-ready:20:external-signer:7");
-  assert.deepEqual(emailOutboxes[0].payload, {
+  assert.equal(emailOutboxes.length, 2);
+  assert.equal(emailOutboxes[0].event_type, "SIGN_COMPLETED");
+  assert.equal(emailOutboxes[0].deduplication_key, "sign-completed:20");
+  assert.equal(emailOutboxes[1].deduplication_key, "signed-artifact-ready:20:external-signer:7");
+  assert.deepEqual(emailOutboxes[1].payload, {
     template: "sign_completed",
     data: {
       tenantId: 1,

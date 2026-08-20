@@ -36,7 +36,20 @@ async function notifyActiveWorkflowApprovers(tenantId: number, workflowInstanceI
   })));
 }
 
-export async function dispatchOutboxEvent(event: { tenant_id: number | null; event_type: string; payload: unknown }): Promise<void> {
+type DispatchableOutboxEvent = {
+  id?: string;
+  tenant_id: number | null;
+  event_type: string;
+  payload: unknown;
+  created_at?: Date;
+};
+
+const webhookContext = (event: DispatchableOutboxEvent) => {
+  if (!event.id) throw new DeliveryError("Webhook outbox event requires an id", false);
+  return { sourceEventId: event.id, emittedAt: event.created_at ?? new Date() };
+};
+
+export async function dispatchOutboxEvent(event: DispatchableOutboxEvent): Promise<void> {
   if (event.event_type === "DOCUMENT_STORAGE_DELETE_REQUESTED") {
     if (event.tenant_id === null) throw new Error("DOCUMENT_STORAGE_DELETE_REQUESTED requires a tenant");
     const payload = event.payload as { document_id?: number; storage_keys?: unknown };
@@ -147,45 +160,95 @@ export async function dispatchOutboxEvent(event: { tenant_id: number | null; eve
     return;
   }
 
-  if (event.event_type === "SIGN_REQUEST_CREATED") {
-    if (event.tenant_id === null) throw new Error("SIGN_REQUEST_CREATED requires a tenant");
-    await webhookService.emit(event.tenant_id, "sign.started", event.payload);
+  if (event.event_type === "WEBHOOK_TEST_REQUESTED") {
+    if (event.tenant_id === null) throw new DeliveryError("Webhook test requires a tenant", false);
+    const payload = event.payload as { webhook_id?: number; delivery_id?: string; requested_by?: number };
+    if (!payload.webhook_id || !payload.delivery_id) throw new DeliveryError("Invalid webhook test event", false);
+    await webhookService.emitToWebhook(
+      event.tenant_id,
+      payload.webhook_id,
+      "webhook.test",
+      { requested_by: payload.requested_by ?? null },
+      { sourceEventId: payload.delivery_id, emittedAt: event.created_at ?? new Date() },
+    );
+    return;
+  }
+
+  if (event.event_type === "SIGN_STARTED" || event.event_type === "SIGN_REQUEST_CREATED") {
+    if (event.tenant_id === null) throw new Error(`${event.event_type} requires a tenant`);
+    await webhookService.emit(event.tenant_id, "sign.started", event.payload, webhookContext(event));
+    return;
+  }
+
+  if (event.event_type === "DOCUMENT_CREATED") {
+    if (event.tenant_id === null) throw new Error("DOCUMENT_CREATED requires a tenant");
+    await webhookService.emit(event.tenant_id, "document.created", event.payload, webhookContext(event));
+    return;
+  }
+
+  if (event.event_type === "DOCUMENT_DELETED") {
+    if (event.tenant_id === null) throw new Error("DOCUMENT_DELETED requires a tenant");
+    await webhookService.emit(event.tenant_id, "document.deleted", event.payload, webhookContext(event));
     return;
   }
 
   if (event.event_type === "DOCUMENT_REJECTED") {
     if (event.tenant_id === null) throw new Error("DOCUMENT_REJECTED requires a tenant");
-    await webhookService.emit(event.tenant_id, "document.rejected", event.payload);
+    await webhookService.emit(event.tenant_id, "document.rejected", event.payload, webhookContext(event));
     return;
   }
 
   if (event.event_type === "SIGNATURE_SUBMITTED") {
     if (event.tenant_id === null) throw new Error("SIGNATURE_SUBMITTED requires a tenant");
-    await webhookService.emit(event.tenant_id, "sign.signature_submitted", event.payload);
+    await webhookService.emit(event.tenant_id, "sign.signature_submitted", event.payload, webhookContext(event));
     return;
   }
 
   if (event.event_type === "SIGN_COMPLETED") {
     if (event.tenant_id === null) throw new Error("SIGN_COMPLETED requires a tenant");
-    await webhookService.emit(event.tenant_id, "sign.completed", event.payload);
+    await webhookService.emit(event.tenant_id, "sign.completed", event.payload, webhookContext(event));
     return;
   }
 
   if (event.event_type === "SIGNER_ACTIVATED") {
     if (event.tenant_id === null) throw new Error("SIGNER_ACTIVATED requires a tenant");
-    await webhookService.emit(event.tenant_id, "signer.activated", event.payload);
+    await webhookService.emit(event.tenant_id, "signer.activated", event.payload, webhookContext(event));
     return;
   }
 
-  if (event.event_type === "APPROVAL_STEP_ACTIVATED") {
-    if (event.tenant_id === null) throw new Error("APPROVAL_STEP_ACTIVATED requires a tenant");
-    await webhookService.emit(event.tenant_id, "workflow.step_activated", event.payload);
+  if (event.event_type === "SIGN_DECLINED") {
+    if (event.tenant_id === null) throw new Error("SIGN_DECLINED requires a tenant");
+    await webhookService.emit(event.tenant_id, "sign.declined", event.payload, webhookContext(event));
     return;
   }
 
-  if (event.event_type === "APPROVAL_WORKFLOW_COMPLETED") {
-    if (event.tenant_id === null) throw new Error("APPROVAL_WORKFLOW_COMPLETED requires a tenant");
-    await webhookService.emit(event.tenant_id, "workflow.completed", event.payload);
+  if (event.event_type === "APPROVAL_STARTED") {
+    if (event.tenant_id === null) throw new Error("APPROVAL_STARTED requires a tenant");
+    await webhookService.emit(event.tenant_id, "approval.started", event.payload, webhookContext(event));
+    return;
+  }
+
+  if (event.event_type === "APPROVAL_COMPLETED") {
+    if (event.tenant_id === null) throw new Error("APPROVAL_COMPLETED requires a tenant");
+    await webhookService.emit(event.tenant_id, "approval.completed", event.payload, webhookContext(event));
+    return;
+  }
+
+  if (event.event_type === "APPROVAL_REJECTED") {
+    if (event.tenant_id === null) throw new Error("APPROVAL_REJECTED requires a tenant");
+    await webhookService.emit(event.tenant_id, "approval.rejected", event.payload, webhookContext(event));
+    return;
+  }
+
+  if (event.event_type === "WORKFLOW_STEP_ACTIVATED" || event.event_type === "APPROVAL_STEP_ACTIVATED") {
+    if (event.tenant_id === null) throw new Error(`${event.event_type} requires a tenant`);
+    await webhookService.emit(event.tenant_id, "workflow.step_activated", event.payload, webhookContext(event));
+    return;
+  }
+
+  if (event.event_type === "WORKFLOW_COMPLETED" || event.event_type === "APPROVAL_WORKFLOW_COMPLETED") {
+    if (event.tenant_id === null) throw new Error(`${event.event_type} requires a tenant`);
+    await webhookService.emit(event.tenant_id, "workflow.completed", event.payload, webhookContext(event));
     return;
   }
 

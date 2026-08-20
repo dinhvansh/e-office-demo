@@ -24,6 +24,7 @@ const originals = {
   tenantSettingFindFirst: prisma.tenant_settings.findFirst,
   transaction: prisma.$transaction,
   generateNumberForDocument: numberingService.generateNumberForDocument,
+  outboxCreate: prisma.outbox_events.create,
 };
 
 function replace(target: object, key: string, value: unknown) {
@@ -44,6 +45,7 @@ afterEach(() => {
   replace(prisma.tenant_settings, "findFirst", originals.tenantSettingFindFirst);
   replace(prisma, "$transaction", originals.transaction);
   replace(numberingService, "generateNumberForDocument", originals.generateNumberForDocument);
+  replace(prisma.outbox_events, "create", originals.outboxCreate);
 });
 
 function installDocumentCreation(documentId = 30) {
@@ -53,6 +55,13 @@ function installDocumentCreation(documentId = 30) {
     id: documentId,
     title: "Synthetic document",
     original_file_name: "source.pdf",
+    document_number: null,
+    status: "active",
+    owner_id: 2,
+    document_type_id: null,
+    source_kind: "native",
+    revision_no: 1,
+    created_at: new Date("2026-08-20T10:06:52.000Z"),
   }));
   replace(prisma.document_types, "findFirst", async () => ({
     id: 7,
@@ -113,6 +122,16 @@ test("CC persistence failure after workflow preparation compensates the document
     documentTypeId: 7,
     forceSignRequest: true,
     ccEmails: ["cc@example.test"],
+  });
+});
+
+test("document-created outbox failure compensates the document record", async () => {
+  installDocumentCreation();
+  replace(prisma.outbox_events, "create", async () => { throw new Error("outbox failure"); });
+
+  await expectCompensatedFailure({
+    fileName: "source.pdf",
+    storagePath: "storage/source.pdf",
   });
 });
 

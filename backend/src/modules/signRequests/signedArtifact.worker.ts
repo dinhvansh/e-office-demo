@@ -173,6 +173,16 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
       await tx.audit_logs.create({
         data: { document_id: current.document_id, event: "artifact.generation_succeeded" },
       });
+      if (current.signers.length > 0) {
+        await tx.outbox_events.createMany({ data: [{
+          tenant_id: tenantId,
+          aggregate_type: "sign_request",
+          aggregate_id: String(signRequestId),
+          event_type: "SIGN_COMPLETED",
+          payload: { sign_request_id: signRequestId, document_id: current.document_id, signed_file_path: signedFilePath, sha256: hash },
+          deduplication_key: `sign-completed:${signRequestId}`,
+        }], skipDuplicates: true });
+      }
 
       const frontendUrl = (process.env.APP_BASE_URL || process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
       for (const signer of current.signers) {
