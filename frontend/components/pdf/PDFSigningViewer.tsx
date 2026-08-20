@@ -280,6 +280,7 @@ export default function PDFSigningViewer({
           errorTitle="Không thể tải PDF"
           backgroundClassName="bg-gray-200"
           toolbarClassName="border-b bg-gray-100"
+          compactMobileToolbar
           renderOverlay={({ pageNumber, pageWidth, pageHeight }) => {
             const pageFields = myFields.filter((field) => field.pageIndex === pageNumber - 1);
 

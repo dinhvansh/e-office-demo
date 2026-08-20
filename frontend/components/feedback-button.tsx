@@ -26,7 +26,7 @@ type PastedImage = {
   dataUrl: string;
 };
 
-export function FeedbackButton() {
+export function FeedbackButton({ elevatedOnMobile = false }: { elevatedOnMobile?: boolean }) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"feedback" | "bug">("feedback");
@@ -121,7 +121,7 @@ export function FeedbackButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 md:bottom-6 md:right-6"
+        className={`fixed right-4 z-40 inline-flex items-center gap-2 rounded-full bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 md:bottom-6 md:right-6 ${elevatedOnMobile ? "bottom-[13.5rem]" : "bottom-20"}`}
         aria-label="Gửi phản hồi hoặc báo lỗi"
       >
         <MessageSquareText className="h-5 w-5" />

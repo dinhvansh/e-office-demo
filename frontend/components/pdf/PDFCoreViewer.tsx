@@ -41,6 +41,7 @@ interface PDFCoreViewerProps {
   fitPadding?: number;
   backgroundClassName?: string;
   toolbarClassName?: string;
+  compactMobileToolbar?: boolean;
   enableDragPan?: boolean;
   canvasCursor?: string;
   onCanvasClick?: (context: CanvasClickContext) => void;
@@ -61,6 +62,7 @@ export default function PDFCoreViewer({
   fitPadding = 16,
   backgroundClassName = 'bg-gray-100',
   toolbarClassName = 'border-b bg-gray-50',
+  compactMobileToolbar = false,
   enableDragPan = false,
   canvasCursor = 'default',
   onCanvasClick,
@@ -436,9 +438,9 @@ export default function PDFCoreViewer({
 
   return (
     <div ref={viewerRef} className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-white shadow-sm">
-      <div className={`shrink-0 flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 ${toolbarClassName}`}>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước">
+      <div className={`shrink-0 flex items-center justify-between ${compactMobileToolbar ? 'flex-nowrap gap-1.5 p-2 sm:flex-wrap sm:gap-3 sm:p-4' : 'flex-wrap gap-3 p-3 sm:p-4'} ${toolbarClassName}`}>
+        <div className={`flex items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
+          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước" className={compactMobileToolbar ? 'hidden sm:inline-flex' : undefined}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <label className="flex items-center gap-1 text-sm text-slate-600">
@@ -457,20 +459,20 @@ export default function PDFCoreViewer({
                 event.currentTarget.blur();
               }}
               aria-label="Đi tới trang"
-              className="h-8 w-14 rounded-md border border-slate-300 bg-white px-2 text-center text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+              className={`h-8 rounded-md border border-slate-300 bg-white px-2 text-center text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 ${compactMobileToolbar ? 'w-10 sm:w-14' : 'w-14'}`}
             />
             <span>/ {totalPages || 1}</span>
           </label>
-          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Trang sau">
+          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Trang sau" className={compactMobileToolbar ? 'hidden sm:inline-flex' : undefined}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className={`flex items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
           <Button variant="outline" size="sm" onClick={handleZoomOut}>
             <ZoomOut className="h-4 w-4" />
           </Button>
-          <span className="min-w-[56px] text-center text-sm">{Math.round(scale * 100)}%</span>
+          <span className={`${compactMobileToolbar ? 'min-w-10 sm:min-w-[56px]' : 'min-w-[56px]'} text-center text-sm`}>{Math.round(scale * 100)}%</span>
           <Button variant="outline" size="sm" onClick={handleZoomIn}>
             <ZoomIn className="h-4 w-4" />
           </Button>

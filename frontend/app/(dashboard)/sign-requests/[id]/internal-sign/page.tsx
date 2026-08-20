@@ -5,6 +5,12 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -18,11 +24,18 @@ import {
   CalendarDays,
   Check,
   CheckSquare2,
+  ChevronRight,
   FileText,
+  Lightbulb,
+  ListChecks,
+  MessagesSquare,
+  MoreHorizontal,
+  Paperclip,
   PenLine,
   PenTool,
   TextCursorInput,
   UserRound,
+  X,
   XCircle,
 } from 'lucide-react';
 import InternalSigningSidebar from '@/components/signing/InternalSigningSidebar';
@@ -124,6 +137,7 @@ export default function InternalSigningPage() {
   });
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [finalConfirmOpen, setFinalConfirmOpen] = useState(false);
+  const [mobileConfirmOpen, setMobileConfirmOpen] = useState(false);
   const [selectedSignatureType, setSelectedSignatureType] = useState<'drawn' | 'uploaded' | 'typed'>('drawn');
   const appearanceInitialized = useRef(false);
   const dataRef = useRef<SigningData | null>(null);
@@ -406,20 +420,57 @@ export default function InternalSigningPage() {
     </div>
   );
 
+  const mobileHeader = (
+    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 md:hidden">
+      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" onClick={() => router.back()} aria-label="Quay lại">
+        <ArrowLeft className="h-5 w-5" />
+      </Button>
+      <h1 className="min-w-0 flex-1 truncate text-center text-sm font-bold uppercase tracking-wide text-slate-900">
+        {documentTitle}
+      </h1>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label="Thêm thao tác">
+            <MoreHorizontal className="h-5 w-5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          {!alreadySigned && (
+            <DropdownMenuItem onSelect={() => setMobileConfirmOpen(true)}>
+              <ListChecks className="mr-2 h-4 w-4" />
+              Xem tiến độ và xác nhận
+            </DropdownMenuItem>
+          )}
+          <DocumentDownloadMenu
+            documentId={data.sign_request.document.id}
+            documentNumber={data.sign_request.document.document_number}
+            originalFileName={data.sign_request.document.original_file_name}
+            status={data.sign_request.document.status}
+            signedFilePath={data.sign_request.document.signed_file_path}
+            itemsOnly
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <PageHeader
-        icon={FileText}
-        title={documentTitle}
-        description={data.sign_request.document.document_number || `Yêu cầu #${signRequestId}`}
-        actions={headerActions}
-      />
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-gray-50 md:block md:h-auto md:min-h-screen md:overflow-visible">
+      {mobileHeader}
+      <div className="hidden md:block">
+        <PageHeader
+          icon={FileText}
+          title={documentTitle}
+          description={data.sign_request.document.document_number || `Yêu cầu #${signRequestId}`}
+          actions={headerActions}
+        />
+      </div>
 
       {/* Main Content */}
-      <div className="max-w-[1800px] mx-auto px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
+      <div className="mx-auto min-h-0 w-full max-w-[1800px] flex-1 md:px-4 md:py-4 lg:px-8 xl:px-6 xl:py-6">
+        <div className="grid h-full min-h-0 grid-cols-1 xl:grid-cols-12 xl:gap-6">
           {/* Left: Sidebar */}
-          <div className="order-2 xl:order-1 xl:col-span-3">
+          <div className="order-2 hidden xl:order-1 xl:col-span-3 xl:block">
             <InternalSigningSidebar
               signers={data.sign_request.signers}
               activities={[]}
@@ -433,9 +484,9 @@ export default function InternalSigningPage() {
           </div>
 
           {/* Center: PDF Viewer with Signature Fields */}
-          <div className="order-1 xl:order-2 xl:col-span-6">
-            <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-                <div className="h-[calc(100vh-130px)] min-h-[620px] xl:h-[calc(100vh-120px)]">
+          <div className="order-1 h-full min-h-0 xl:order-2 xl:col-span-6">
+            <div className="h-full min-h-0 overflow-hidden bg-white md:rounded-xl md:border md:shadow-sm">
+                <div className="h-full min-h-0 md:h-[calc(100vh-130px)] md:min-h-[620px] xl:h-[calc(100vh-120px)]">
                   {pdfUrl && myFields.length > 0 ? (
                     <PDFSigningViewer
                       pdfUrl={pdfUrl}
@@ -487,7 +538,7 @@ export default function InternalSigningPage() {
           </div>
 
           {/* Right: Signature Panel or Download */}
-          <div className="order-3 xl:order-3 xl:col-span-3">
+          <div className="order-3 hidden xl:order-3 xl:col-span-3 xl:block">
             {!alreadySigned ? (
               <div className="bg-white rounded-lg shadow-sm border">
                 <div className="p-4 border-b">
@@ -682,53 +733,6 @@ export default function InternalSigningPage() {
                           Hủy
                         </Button>
                       </div>
-                      <SignatureModal
-                        open={appearanceOpen}
-                        onClose={() => setAppearanceOpen(false)}
-                        onConfirm={(signature, signatureType) => {
-                          handleSelectSignatureAndAppearance(signature, signatureType);
-                        }}
-                        signerName={mySigner.name || mySigner.email || user?.full_name || user?.email || 'Người ký'}
-                        title={user?.signature_image_url ? 'Xác nhận chữ ký và cách hiển thị' : 'Tạo chữ ký và chọn cách hiển thị'}
-                        appearance={appearance}
-                        onAppearanceChange={setAppearance}
-                        appearanceDigital={false}
-                        confirmLabel="Lưu chữ ký"
-                      />
-                      <Dialog open={finalConfirmOpen} onOpenChange={setFinalConfirmOpen}>
-                        <DialogContent className="max-w-lg">
-                          <DialogHeader>
-                            <DialogTitle>Xác nhận hoàn tất ký</DialogTitle>
-                            <DialogDescription>
-                              Bạn đã hoàn thành đủ {completedFieldCount}/{myFields.length} trường. Sau khi xác nhận,
-                              nội dung và chữ ký sẽ được gửi vào quy trình và không thể chỉnh sửa tại màn hình này.
-                            </DialogDescription>
-                          </DialogHeader>
-                          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
-                              <Check className="h-5 w-5" aria-hidden="true" />
-                            </span>
-                            <span>Tất cả trường đã sẵn sàng. Bạn vẫn có thể đóng hộp thoại để quay lại chỉnh sửa.</span>
-                          </div>
-                          <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setFinalConfirmOpen(false)}>
-                              Quay lại chỉnh sửa
-                            </Button>
-                            <Button
-                              type="button"
-                              className="bg-green-600 hover:bg-green-700"
-                              disabled={submitting}
-                              onClick={() => {
-                                setFinalConfirmOpen(false);
-                                void handleSubmit(fieldSignatures, selectedSignatureType);
-                              }}
-                            >
-                              <Check className="mr-2 h-4 w-4" />
-                              {submitting ? 'Đang hoàn tất...' : 'Xác nhận ký'}
-                            </Button>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
                     </>
                   )}
                 </div>
@@ -747,6 +751,238 @@ export default function InternalSigningPage() {
           </div>
         </div>
       </div>
+
+      <SignatureModal
+        open={appearanceOpen}
+        onClose={() => setAppearanceOpen(false)}
+        onConfirm={(signature, signatureType) => {
+          handleSelectSignatureAndAppearance(signature, signatureType);
+        }}
+        signerName={mySigner.name || mySigner.email || user?.full_name || user?.email || 'Người ký'}
+        title={user?.signature_image_url ? 'Xác nhận chữ ký và cách hiển thị' : 'Tạo chữ ký và chọn cách hiển thị'}
+        appearance={appearance}
+        onAppearanceChange={setAppearance}
+        appearanceDigital={false}
+        confirmLabel="Lưu chữ ký"
+      />
+
+      <Dialog open={finalConfirmOpen} onOpenChange={setFinalConfirmOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Xác nhận hoàn tất ký</DialogTitle>
+            <DialogDescription>
+              Bạn đã hoàn thành đủ {completedFieldCount}/{myFields.length} trường. Sau khi xác nhận,
+              nội dung và chữ ký sẽ được gửi vào quy trình và không thể chỉnh sửa tại màn hình này.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <Check className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span>Tất cả trường đã sẵn sàng. Bạn vẫn có thể đóng hộp thoại để quay lại chỉnh sửa.</span>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setFinalConfirmOpen(false)}>
+              Quay lại chỉnh sửa
+            </Button>
+            <Button
+              type="button"
+              className="bg-green-600 hover:bg-green-700"
+              disabled={submitting}
+              onClick={() => {
+                setFinalConfirmOpen(false);
+                void handleSubmit(fieldSignatures, selectedSignatureType);
+              }}
+            >
+              <Check className="mr-2 h-4 w-4" />
+              {submitting ? 'Đang hoàn tất...' : 'Xác nhận ký'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {!alreadySigned && (
+        <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border-t border-slate-200 bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-16px_45px_rgba(15,23,42,0.16)] backdrop-blur-xl md:hidden">
+          <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-slate-300" aria-hidden="true" />
+          <div className="mb-3 flex items-center gap-3">
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${allFieldsComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>
+              {allFieldsComplete ? <Check className="h-5 w-5" /> : <PenTool className="h-5 w-5" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-slate-900">
+                {signingMethod === 'usb' ? 'Sẵn sàng ký bằng USB Token' : `${allFieldsComplete ? 'Đã chọn đủ' : 'Đã chọn'} ${completedFieldCount} / ${myFields.length} vị trí ký`}
+              </span>
+              <span className="block truncate text-xs text-slate-500">
+                {signingMethod === 'usb' ? 'Mở bảng xác nhận để tiếp tục' : allFieldsComplete ? 'Tất cả vị trí bắt buộc đã được chọn' : 'Chạm vào vị trí được đánh dấu trên tài liệu'}
+              </span>
+            </span>
+            <Button type="button" variant="ghost" size="icon" onClick={() => setMobileConfirmOpen(true)} aria-label="Xem danh sách vị trí ký">
+              <ListChecks className="h-5 w-5" />
+            </Button>
+          </div>
+          <Button
+            type="button"
+            className="h-12 w-full text-sm font-semibold shadow-lg shadow-blue-600/20"
+            disabled={signingMethod === 'electronic' && !allFieldsComplete}
+            onClick={() => setMobileConfirmOpen(true)}
+          >
+            Tiếp tục xác nhận ký
+          </Button>
+          <p className="mt-3 flex items-start gap-2 rounded-xl bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-800">
+            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
+            Kéo, phóng to hoặc thu nhỏ để xem nội dung và chọn đúng vị trí ký.
+          </p>
+        </div>
+      )}
+
+      {mobileConfirmOpen && !alreadySigned && (
+        <div className="fixed inset-0 z-[90] md:hidden">
+          <button
+            type="button"
+            aria-label="Đóng xác nhận ký"
+            className="absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
+            onClick={() => setMobileConfirmOpen(false)}
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-sign-confirm-title"
+            className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl"
+          >
+            <div className="shrink-0 px-4 pb-3 pt-2">
+              <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-slate-300" aria-hidden="true" />
+              <div className="flex items-center justify-between">
+                <h2 id="mobile-sign-confirm-title" className="text-lg font-bold text-slate-900">Xác nhận ký</h2>
+                <Button type="button" variant="ghost" size="icon" onClick={() => setMobileConfirmOpen(false)} aria-label="Đóng">
+                  <X className="h-5 w-5" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
+              {signingMethod === 'electronic' ? (
+                <>
+                  <div className={`flex items-center gap-3 rounded-xl border p-4 ${allFieldsComplete ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${allFieldsComplete ? 'bg-emerald-600' : 'bg-amber-500'}`}>
+                      {allFieldsComplete ? <Check className="h-5 w-5" /> : <PenTool className="h-5 w-5" />}
+                    </span>
+                    <span>
+                      <span className="block text-sm font-semibold">{allFieldsComplete ? 'Đã chọn đủ' : 'Đã chọn'} {completedFieldCount} / {myFields.length} vị trí ký</span>
+                      <span className="block text-xs">{allFieldsComplete ? 'Tất cả vị trí bắt buộc đã được chọn' : 'Quay lại tài liệu để hoàn thành vị trí còn thiếu'}</span>
+                    </span>
+                  </div>
+
+                  <div>
+                    <h3 className="mb-2 text-sm font-semibold text-slate-900">Vị trí ký</h3>
+                    <div className="space-y-2">
+                      {myFields.map((field, index) => {
+                        const isCompleted = hasFieldValue(field.id);
+                        return (
+                          <button
+                            type="button"
+                            key={field.id}
+                            onClick={() => {
+                              setMobileConfirmOpen(false);
+                              window.setTimeout(() => openFieldEditor(field, index), 180);
+                            }}
+                            className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm"
+                          >
+                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isCompleted ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                              {isCompleted ? <Check className="h-5 w-5" /> : <SigningFieldIcon field={field} />}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-slate-900">{getResolvedFieldLabel(field)}</span>
+                              <span className="block text-xs text-slate-500">Trang {field.pageIndex + 1} · {isCompleted ? 'Đã chọn' : 'Chưa hoàn thành'}</span>
+                            </span>
+                            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <details className="rounded-xl border border-slate-200 bg-white">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 p-4 text-sm font-semibold text-slate-800">
+                      <Paperclip className="h-5 w-5 text-slate-500" />
+                      <span className="flex-1">Tài liệu bổ sung <span className="font-normal text-slate-500">(không bắt buộc)</span></span>
+                      <ChevronRight className="h-5 w-5 text-slate-400" />
+                    </summary>
+                    <div className="border-t p-3">
+                      <DossierAttachments documentId={data.sign_request.document.id} />
+                    </div>
+                  </details>
+
+                  <details className="rounded-xl border border-slate-200 bg-white">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 p-4 text-sm font-semibold text-slate-800">
+                      <MessagesSquare className="h-5 w-5 text-blue-600" />
+                      <span className="flex-1">Thảo luận và bình luận</span>
+                      <ChevronRight className="h-5 w-5 text-slate-400" />
+                    </summary>
+                    <div className="border-t p-3">
+                      <SignRequestDiscussion signRequestId={signRequestId} documentId={data.sign_request.document.id} />
+                    </div>
+                  </details>
+
+                  {showRejectForm && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3">
+                      <label className="mb-2 block text-sm font-semibold text-red-900">Lý do từ chối</label>
+                      <textarea
+                        value={rejectReason}
+                        onChange={(event) => setRejectReason(event.target.value)}
+                        placeholder="Nhập lý do từ chối ký tài liệu này..."
+                        className="min-h-24 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm outline-none focus:border-red-400"
+                        disabled={rejecting || submitting}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : usbField ? (
+                <UsbTokenSigningPanel
+                  signRequestId={signRequestId}
+                  field={usbField}
+                  signerName={mySigner.name}
+                  onComplete={() => {
+                    setMobileConfirmOpen(false);
+                    void fetchSigningData(true);
+                  }}
+                />
+              ) : (
+                <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Chưa có field chữ ký USB Token được gán cho bạn.</p>
+              )}
+            </div>
+
+            {signingMethod === 'electronic' && (
+              <div className="shrink-0 space-y-2 border-t bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+                <Button
+                  type="button"
+                  disabled={!allFieldsComplete || submitting || rejecting}
+                  className="h-12 w-full bg-green-600 font-semibold hover:bg-green-700"
+                  onClick={() => void handleSubmit(fieldSignatures, selectedSignatureType)}
+                >
+                  <Check className="mr-2 h-5 w-5" />
+                  {submitting ? 'Đang hoàn tất...' : 'Xác nhận và hoàn tất'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={submitting || rejecting}
+                  className="h-11 w-full border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => {
+                    if (showRejectForm) void handleReject();
+                    else setShowRejectForm(true);
+                  }}
+                >
+                  <XCircle className="mr-2 h-5 w-5" />
+                  {rejecting ? 'Đang từ chối...' : showRejectForm ? 'Xác nhận từ chối ký' : 'Từ chối ký'}
+                </Button>
+                <Button type="button" variant="ghost" className="h-10 w-full" onClick={() => setMobileConfirmOpen(false)}>
+                  Hủy
+                </Button>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

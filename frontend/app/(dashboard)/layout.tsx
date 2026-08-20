@@ -68,6 +68,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isWorkflowStudio = /^\/workflows\/\d+\/configure$/.test(pathname);
   const isSignRequestEditor = /^\/sign-requests\/\d+\/editor$/.test(pathname);
+  const isInternalSigningWorkspace = /^\/sign-requests\/\d+\/internal-sign$/.test(pathname);
 
   if (isWorkflowStudio || isSignRequestEditor) {
     return (
@@ -218,7 +219,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </aside>
         <div className="flex flex-col h-screen min-w-0 overflow-hidden">
           {/* Header */}
-          <header className="sticky top-0 z-40 bg-white border-b border-slate-200 px-3 py-2.5 md:px-4 2xl:px-6 2xl:py-3 flex items-center justify-between shadow-sm">
+          <header className={cn("sticky top-0 z-40 bg-white border-b border-slate-200 px-3 py-2.5 md:px-4 2xl:px-6 2xl:py-3 flex items-center justify-between shadow-sm", isInternalSigningWorkspace && "max-md:hidden")}>
             {/* Mobile Hamburger Menu */}
             <button
               onClick={() => setIsMobileMenuOpen(true)}
@@ -280,15 +281,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </header>
           {/* Main content */}
-          <main className="flex-1 p-3 md:p-4 2xl:p-6 space-y-3 md:space-y-4 2xl:space-y-6 overflow-y-auto overflow-x-hidden pb-20 md:pb-6 min-w-0">
+          <main className={cn(
+            "flex-1 min-w-0 overflow-y-auto overflow-x-hidden md:p-4 md:pb-6 2xl:p-6",
+            isInternalSigningWorkspace
+              ? "p-0 pb-0 space-y-0 md:space-y-4 2xl:space-y-6"
+              : "p-3 pb-20 space-y-3 md:space-y-4 2xl:space-y-6",
+          )}>
             {children}
           </main>
         </div>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <MobileBottomNav groups={filteredSidebar} />
-      <FeedbackButton />
+      {!isInternalSigningWorkspace && <MobileBottomNav groups={filteredSidebar} />}
+      <FeedbackButton elevatedOnMobile={isInternalSigningWorkspace} />
     </div>
   );
 }
