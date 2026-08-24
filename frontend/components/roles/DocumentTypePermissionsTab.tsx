@@ -12,6 +12,12 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  documentStatusGroups,
+  formatDocumentStatusGroups,
+  isDocumentStatusGroupSelected,
+  toggleDocumentStatusGroup,
+} from '@/lib/document-status-groups';
 import { DocumentType, DocumentTypePolicy } from '@/lib/types';
 
 type SubjectType = 'specific_user' | 'specific_department' | 'legacy_position_in_department';
@@ -55,23 +61,6 @@ const permissionOptions: Array<{ value: PermissionKey; label: string }> = [
   { value: 'COMMENT', label: 'Bình luận' },
   { value: 'SHARE', label: 'Chia sẻ' },
   { value: 'DELETE', label: 'Xóa' },
-];
-
-const statusOptions = [
-  'DRAFT',
-  'PENDING_APPROVAL',
-  'APPROVED',
-  'PENDING_SIGNATURE',
-  'IN_PROGRESS',
-  'GENERATING_ARTIFACT',
-  'ARTIFACT_FAILED',
-  'COMPLETED',
-  'REJECTED',
-  'CANCELLED',
-  'ARCHIVED',
-  // Kept for policies created before the current lifecycle names.
-  'SUBMITTED',
-  'SIGNED',
 ];
 
 const editableSubjectTypes = new Set([
@@ -502,24 +491,28 @@ export function DocumentTypePermissionsTab({ fetchJson }: { fetchJson: FetchJson
                   </div>
 
                   <div className="space-y-3">
-                    <Label>Giới hạn trạng thái</Label>
-                    <div className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-3">
-                      {statusOptions.map((status) => (
-                        <label key={status} className="flex items-center gap-2 text-sm">
+                    <div>
+                      <Label>Giới hạn trạng thái</Label>
+                      <p className="mt-1 text-xs text-slate-500">Không chọn trạng thái nào để áp dụng quyền ở mọi giai đoạn.</p>
+                    </div>
+                    <div className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-2">
+                      {documentStatusGroups.map((group) => (
+                        <label key={group.value} className="flex items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
                           <input
                             type="checkbox"
-                            checked={form.status_limit.includes(status)}
+                            checked={isDocumentStatusGroupSelected(form.status_limit, group)}
                             onChange={(event) =>
                               setForm((current) => ({
                                 ...current,
-                                status_limit: event.target.checked
-                                  ? [...current.status_limit, status]
-                                  : current.status_limit.filter((item) => item !== status),
+                                status_limit: toggleDocumentStatusGroup(current.status_limit, group, event.target.checked),
                               }))
                             }
-                            className="h-4 w-4"
+                            className="mt-0.5 h-4 w-4 shrink-0"
                           />
-                          <span>{status}</span>
+                          <span>
+                            <span className="block font-medium text-slate-800">{group.label}</span>
+                            <span className="block text-xs text-slate-500">{group.description}</span>
+                          </span>
                         </label>
                       ))}
                     </div>
@@ -570,7 +563,7 @@ export function DocumentTypePermissionsTab({ fetchJson }: { fetchJson: FetchJson
                             ))}
                           </div>
                           <div className="text-xs text-muted-foreground">
-                            {entry.status_limit.length ? `Áp dụng ở trạng thái: ${entry.status_limit.join(', ')}` : 'Áp dụng ở mọi trạng thái'}
+                            {entry.status_limit.length ? `Áp dụng ở trạng thái: ${formatDocumentStatusGroups(entry.status_limit)}` : 'Áp dụng ở mọi trạng thái'}
                           </div>
                         </div>
                         <div className="flex items-center gap-1">

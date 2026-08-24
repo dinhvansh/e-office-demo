@@ -29,19 +29,19 @@ export function NotificationDropdown({
 }: NotificationDropdownProps) {
   if (loading) {
     return (
-      <div className="w-96 p-4">
+      <div className="w-full p-4 sm:w-96">
         <AsyncListSkeleton rows={3} label="Đang tải thông báo..." />
       </div>
     );
   }
 
   if (error && onRetry) {
-    return <div className="w-96"><AsyncErrorState message={error} onRetry={onRetry} /></div>;
+    return <div className="w-full sm:w-96"><AsyncErrorState message={error} onRetry={onRetry} /></div>;
   }
 
   if (!notifications || notifications.length === 0) {
     return (
-      <div className="w-96 p-4">
+      <div className="w-full p-4 sm:w-96">
         <div className="flex flex-col items-center justify-center py-8 text-center">
           <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-3">
             <svg
@@ -68,16 +68,16 @@ export function NotificationDropdown({
   const unreadCount = notifications?.filter(n => !n.is_read).length || 0;
 
   return (
-    <div className="w-96 max-h-[500px] flex flex-col">
+    <div className="flex max-h-[calc(100dvh-4.5rem)] w-full flex-col sm:max-h-[500px] sm:w-96">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b">
-        <h3 className="font-semibold text-gray-900">Thông báo</h3>
+      <div className="flex items-center justify-between gap-2 border-b p-3 sm:p-4">
+        <h3 className="shrink-0 font-semibold text-gray-900">Thông báo</h3>
         {unreadCount > 0 && (
           <Button
             variant="ghost"
             size="sm"
             onClick={onMarkAllAsRead}
-            className="text-xs text-blue-600 hover:text-blue-700"
+            className="h-auto min-w-0 whitespace-normal px-2 py-1 text-right text-xs text-blue-600 hover:text-blue-700"
           >
             Đánh dấu đã đọc
           </Button>

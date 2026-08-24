@@ -125,6 +125,21 @@ export function NotificationBell() {
     };
   }, [isOpen]);
 
+  // Let keyboard users dismiss the notification panel without moving focus.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isOpen]);
+
   // Auto-refresh unread count every 30 seconds
   useEffect(() => {
     void Promise.resolve().then(fetchUnreadCount);
@@ -140,6 +155,8 @@ export function NotificationBell() {
         onClick={handleToggle}
         className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
         aria-label="Mở thông báo"
+        aria-expanded={isOpen}
+        aria-controls="notification-dropdown"
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
@@ -152,8 +169,9 @@ export function NotificationBell() {
       {/* Dropdown */}
       {isOpen && (
         <div
+          id="notification-dropdown"
           ref={dropdownRef}
-          className="absolute right-0 mt-2 bg-white rounded-lg shadow-lg border border-gray-200 z-50"
+          className="fixed inset-x-3 top-[3.75rem] z-50 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2"
         >
           <NotificationDropdown
             notifications={notifications}

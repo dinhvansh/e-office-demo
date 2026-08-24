@@ -12,6 +12,12 @@ import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-h
 import { SelectWithIcon } from '@/components/ui/select-with-icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
+import {
+  documentStatusGroups,
+  formatDocumentStatusGroups,
+  isDocumentStatusGroupSelected,
+  toggleDocumentStatusGroup,
+} from '@/lib/document-status-groups';
 import { DocumentType, DocumentTypePolicy } from '@/lib/types';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -112,8 +118,6 @@ const aclScopeOptions: Array<{ value: AclScope; label: string }> = [
   { value: 'ASSIGNED_ONLY', label: 'Chỉ đối tượng được gán' },
   { value: 'ALL', label: 'Toàn bộ' },
 ];
-
-const statusLimitOptions = ['DRAFT', 'REJECTED', 'SUBMITTED', 'APPROVED', 'SIGNED'];
 
 export default function DocumentTypesPage() {
   const { fetchJson } = useAuth();
@@ -1031,24 +1035,28 @@ export default function DocumentTypesPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-sm font-medium text-slate-700">Giới hạn trạng thái</label>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700">Giới hạn trạng thái</label>
+                    <p className="mt-1 text-xs text-slate-500">Không chọn trạng thái nào để áp dụng quyền ở mọi giai đoạn.</p>
+                  </div>
                   <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3">
-                    {statusLimitOptions.map((status) => (
-                      <label key={status} className="flex items-center gap-2 text-sm">
+                    {documentStatusGroups.map((group) => (
+                      <label key={group.value} className="flex items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50">
                         <input
                           type="checkbox"
-                          checked={aclTemplateForm.status_limit.includes(status)}
+                          checked={isDocumentStatusGroupSelected(aclTemplateForm.status_limit, group)}
                           onChange={(event) =>
                             setAclTemplateForm((current) => ({
                               ...current,
-                              status_limit: event.target.checked
-                                ? [...current.status_limit, status]
-                                : current.status_limit.filter((item) => item !== status),
+                              status_limit: toggleDocumentStatusGroup(current.status_limit, group, event.target.checked),
                             }))
                           }
-                          className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600"
                         />
-                        <span>{status}</span>
+                        <span>
+                          <span className="block font-medium text-slate-800">{group.label}</span>
+                          <span className="block text-xs text-slate-500">{group.description}</span>
+                        </span>
                       </label>
                     ))}
                   </div>
@@ -1155,7 +1163,7 @@ export default function DocumentTypesPage() {
                             </span>
                           ))}
                         </div>
-                        <div>{template.status_limit.length ? template.status_limit.join(', ') : 'Không giới hạn'}</div>
+                        <div>{formatDocumentStatusGroups(template.status_limit)}</div>
                         <div className="flex items-center gap-1">
                           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditAclTemplate(template)}>
                             <Edit className="h-4 w-4" />

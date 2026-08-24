@@ -110,7 +110,7 @@ export function NotificationItem({ notification, onMarkAsRead, onDelete }: Notif
       <button
         onClick={handleDelete}
         aria-label="Xóa thông báo"
-        className="flex-shrink-0 p-1 text-gray-400 hover:text-gray-600 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+        className="flex-shrink-0 rounded p-1 text-gray-400 transition-opacity hover:text-gray-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
       >
         <X className="w-4 h-4" />
       </button>
