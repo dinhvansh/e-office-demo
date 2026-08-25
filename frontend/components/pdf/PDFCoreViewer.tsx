@@ -43,6 +43,7 @@ interface PDFCoreViewerProps {
   toolbarClassName?: string;
   compactMobileToolbar?: boolean;
   enableDragPan?: boolean;
+  enableTouchGestures?: boolean;
   canvasCursor?: string;
   onCanvasClick?: (context: CanvasClickContext) => void;
   renderOverlay?: (context: OverlayContext) => ReactNode;
@@ -64,6 +65,7 @@ export default function PDFCoreViewer({
   toolbarClassName = 'border-b bg-gray-50',
   compactMobileToolbar = false,
   enableDragPan = false,
+  enableTouchGestures = false,
   canvasCursor = 'default',
   onCanvasClick,
   renderOverlay,
@@ -83,16 +85,29 @@ export default function PDFCoreViewer({
     scrollLeft: number;
     scrollTop: number;
   } | null>(null);
+  const touchPointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchStateRef = useRef<{
+    distance: number;
+    startScale: number;
+    contentX: number;
+    contentY: number;
+  } | null>(null);
+  const suppressCanvasClickRef = useRef(false);
   const [pdfDoc, setPdfDoc] = useState<any>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
   const [totalPages, setTotalPages] = useState(0);
   const [scale, setScale] = useState(1);
+  const scaleRef = useRef(1);
   const [isAutoFitEnabled, setIsAutoFitEnabled] = useState(true);
   const [autoFitTick, setAutoFitTick] = useState(0);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const [displaySize, setDisplaySize] = useState({ width: 0, height: 0 });
   const [viewerError, setViewerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
 
   const goToPage = useCallback((page: number) => {
     const nextPage = Math.min(Math.max(totalPages, 1), Math.max(1, page));
@@ -380,6 +395,109 @@ export default function PDFCoreViewer({
   }, [loading, maxScale, minScale, pdfUrl]);
 
   useEffect(() => {
+    if (!enableTouchGestures || !containerRef.current) return;
+
+    const container = containerRef.current;
+    const pointers = touchPointersRef.current;
+    const distanceBetweenPointers = () => {
+      const [first, second] = Array.from(pointers.values());
+      if (!first || !second) return 0;
+      return Math.hypot(second.x - first.x, second.y - first.y);
+    };
+    const midpoint = () => {
+      const [first, second] = Array.from(pointers.values());
+      if (!first || !second) return { x: 0, y: 0 };
+      const rect = container.getBoundingClientRect();
+      return {
+        x: (first.x + second.x) / 2 - rect.left,
+        y: (first.y + second.y) / 2 - rect.top,
+      };
+    };
+    const disableAutoFit = () => {
+      fitRequestVersionRef.current += 1;
+      if (fitFrameRef.current !== null) {
+        cancelAnimationFrame(fitFrameRef.current);
+        fitFrameRef.current = null;
+      }
+      setIsAutoFitEnabled(false);
+    };
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size !== 2) return;
+
+      event.preventDefault();
+      disableAutoFit();
+      suppressCanvasClickRef.current = true;
+      container.dataset.pinching = 'true';
+      const center = midpoint();
+      const startScale = scaleRef.current;
+      pinchStateRef.current = {
+        distance: Math.max(distanceBetweenPointers(), 1),
+        startScale,
+        contentX: (container.scrollLeft + center.x) / Math.max(startScale, 0.01),
+        contentY: (container.scrollTop + center.y) / Math.max(startScale, 0.01),
+      };
+    };
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch' || !pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const pinch = pinchStateRef.current;
+      if (pointers.size < 2 || !pinch) return;
+
+      event.preventDefault();
+      const center = midpoint();
+      const nextScale = Math.max(
+        minScale,
+        Math.min(
+          maxScale,
+          pinch.startScale * (distanceBetweenPointers() / pinch.distance),
+        ),
+      );
+      scaleRef.current = nextScale;
+      setScale(nextScale);
+      requestAnimationFrame(() => {
+        container.scrollLeft = pinch.contentX * nextScale - center.x;
+        container.scrollTop = pinch.contentY * nextScale - center.y;
+      });
+    };
+
+    const handlePointerEnd = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return;
+      pointers.delete(event.pointerId);
+      if (pointers.size >= 2) return;
+      pinchStateRef.current = null;
+      delete container.dataset.pinching;
+      window.setTimeout(() => {
+        suppressCanvasClickRef.current = false;
+      }, 250);
+    };
+
+    container.addEventListener('pointerdown', handlePointerDown, {
+      passive: false,
+      capture: true,
+    });
+    container.addEventListener('pointermove', handlePointerMove, {
+      passive: false,
+      capture: true,
+    });
+    container.addEventListener('pointerup', handlePointerEnd, true);
+    container.addEventListener('pointercancel', handlePointerEnd, true);
+
+    return () => {
+      container.removeEventListener('pointerdown', handlePointerDown, true);
+      container.removeEventListener('pointermove', handlePointerMove, true);
+      container.removeEventListener('pointerup', handlePointerEnd, true);
+      container.removeEventListener('pointercancel', handlePointerEnd, true);
+      pointers.clear();
+      pinchStateRef.current = null;
+      delete container.dataset.pinching;
+    };
+  }, [enableTouchGestures, loading, maxScale, minScale, pdfUrl]);
+
+  useEffect(() => {
     if (!enableDragPan || !containerRef.current) return;
 
     const container = containerRef.current;
@@ -438,8 +556,8 @@ export default function PDFCoreViewer({
 
   return (
     <div ref={viewerRef} className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-white shadow-sm">
-      <div className={`shrink-0 flex items-center justify-between ${compactMobileToolbar ? 'flex-nowrap gap-1.5 p-2 sm:flex-wrap sm:gap-3 sm:p-4' : 'flex-wrap gap-3 p-3 sm:p-4'} ${toolbarClassName}`}>
-        <div className={`flex items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
+      <div className={`shrink-0 flex items-center justify-between ${compactMobileToolbar ? 'flex-nowrap gap-1 overflow-x-auto p-2 sm:gap-3 sm:p-4' : 'flex-wrap gap-3 p-3 sm:p-4'} ${toolbarClassName}`}>
+        <div className={`flex min-w-0 items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
           <Button variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước" className={compactMobileToolbar ? 'hidden sm:inline-flex' : undefined}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -468,21 +586,32 @@ export default function PDFCoreViewer({
           </Button>
         </div>
 
-        <div className={`flex items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
-          <Button variant="outline" size="sm" onClick={handleZoomOut}>
+        <div className={`flex shrink-0 items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
+          <Button variant="outline" size="sm" onClick={handleZoomOut} aria-label="Thu nhỏ PDF" className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
             <ZoomOut className="h-4 w-4" />
           </Button>
           <span className={`${compactMobileToolbar ? 'min-w-10 sm:min-w-[56px]' : 'min-w-[56px]'} text-center text-sm`}>{Math.round(scale * 100)}%</span>
-          <Button variant="outline" size="sm" onClick={handleZoomIn}>
+          <Button variant="outline" size="sm" onClick={handleZoomIn} aria-label="Phóng to PDF" className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
             <ZoomIn className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={handleFit} title={fitMode === 'page' ? 'Vừa một trang' : 'Vừa chiều ngang'}>
+          <Button variant="outline" size="sm" onClick={handleFit} aria-label={fitMode === 'page' ? 'Vừa một trang' : 'Vừa chiều ngang'} title={fitMode === 'page' ? 'Vừa một trang' : 'Vừa chiều ngang'} className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
             <Maximize2 className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      <div ref={containerRef} className={`min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain p-2 sm:p-4 ${backgroundClassName}`}>
+      {compactMobileToolbar && enableTouchGestures ? (
+        <p className="shrink-0 border-b bg-blue-50 px-3 py-1.5 text-center text-[11px] text-blue-700 sm:hidden">
+          Chụm hai ngón để thu phóng · kéo trang để di chuyển
+        </p>
+      ) : null}
+
+      <div
+        ref={containerRef}
+        data-pdf-scroll-container="true"
+        className={`min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain p-2 sm:p-4 ${backgroundClassName}`}
+        style={{ touchAction: enableTouchGestures ? 'pan-x pan-y' : undefined }}
+      >
         <div className="mx-auto w-fit bg-white shadow-lg">
           <div className="relative" style={{ width: overlaySize.width ? `${overlaySize.width}px` : 'fit-content' }}>
             <canvas
@@ -504,6 +633,10 @@ export default function PDFCoreViewer({
                 containerRef.current.style.userSelect = 'none';
               }}
               onClick={(event) => {
+                if (suppressCanvasClickRef.current) {
+                  event.preventDefault();
+                  return;
+                }
                 onCanvasClick?.({
                   event,
                   ...overlayContext,
@@ -516,6 +649,10 @@ export default function PDFCoreViewer({
                 className="absolute left-0 top-0"
                 style={{ width: `${overlaySize.width}px`, height: `${overlaySize.height}px` }}
                 onClick={(event) => {
+                  if (suppressCanvasClickRef.current) {
+                    event.preventDefault();
+                    return;
+                  }
                   if (event.target !== event.currentTarget || !onCanvasClick || !canvasRef.current) {
                     return;
                   }

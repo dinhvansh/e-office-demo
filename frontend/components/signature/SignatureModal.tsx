@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import SignatureCanvas, { SignatureCanvasRef } from './SignatureCanvas';
+import { normalizeSignatureImageDataUrl } from '@/lib/signature-image';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BadgeCheck, Check, Pencil, Upload, Type, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -52,6 +53,7 @@ export default function SignatureModal({
   const [strokeSize, setStrokeSize] = useState<'thin' | 'medium' | 'bold'>('medium');
   const [showVerificationMark, setShowVerificationMark] = useState(false);
   const [isComposing, setIsComposing] = useState(false);
+  const [normalizedAppearancePreview, setNormalizedAppearancePreview] = useState('');
   const canvasRef = useRef<SignatureCanvasRef>(null);
 
   const strokeWidths = {
@@ -145,6 +147,15 @@ export default function SignatureModal({
         : typedName.trim()
           ? generateTypedSignature(typedName.trim())
           : '';
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => selectedSignaturePreview
+      ? normalizeSignatureImageDataUrl(selectedSignaturePreview)
+      : '').then((normalized) => {
+      if (active) setNormalizedAppearancePreview(normalized);
+    });
+    return () => { active = false; };
+  }, [selectedSignaturePreview]);
   const requiresSignatureImage = !appearance || (
     appearance.useSignerImage
     && appearance.appearanceType !== 'TEXT_ONLY'
@@ -220,7 +231,12 @@ export default function SignatureModal({
 
     setIsComposing(true);
     try {
-      const finalSignature = requiresSignatureImage && showVerificationMark ? await addVerificationMark(signatureData) : signatureData;
+      const normalizedSignature = requiresSignatureImage
+        ? await normalizeSignatureImageDataUrl(signatureData)
+        : signatureData;
+      const finalSignature = requiresSignatureImage && showVerificationMark
+        ? await addVerificationMark(normalizedSignature)
+        : normalizedSignature;
       onConfirm(finalSignature, signatureType);
       onClose();
     } finally {
@@ -246,7 +262,7 @@ export default function SignatureModal({
               onChange={onAppearanceChange}
               signerName={signerName}
               digital={appearanceDigital}
-              signatureImageSrc={selectedSignaturePreview || null}
+              signatureImageSrc={normalizedAppearancePreview || selectedSignaturePreview || null}
               disabled={isComposing}
             />
           ) : null}

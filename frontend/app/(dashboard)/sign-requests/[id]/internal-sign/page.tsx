@@ -28,6 +28,7 @@ import {
   FileText,
   Lightbulb,
   ListChecks,
+  LoaderCircle,
   MessagesSquare,
   MoreHorizontal,
   Paperclip,
@@ -121,6 +122,7 @@ export default function InternalSigningPage() {
   const [data, setData] = useState<SigningData | null>(null);
   const [signatureData, setSignatureData] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [signingTransition, setSigningTransition] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
@@ -128,6 +130,7 @@ export default function InternalSigningPage() {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [myFields, setMyFields] = useState<SignatureField[]>([]);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [awaitingSignedArtifact, setAwaitingSignedArtifact] = useState(false);
   const [guidedMode, setGuidedMode] = useState(true); // Enable guided mode
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
   const [completedFields, setCompletedFields] = useState<number[]>([]);
@@ -181,13 +184,25 @@ export default function InternalSigningPage() {
         // Load PDF - use signed version if available
         if (result.sign_request.document.file_path) {
           const signedFilePath = result.sign_request.document.signed_file_path || '';
-          const pdfSourceKey = `${result.sign_request.document.id}:${signedFilePath || result.sign_request.document.file_path}`;
-          if (pdfSourceKeyRef.current !== pdfSourceKey) {
+          const signerCompleted = currentSigner.status === 'signed' || currentSigner.status === 'completed';
+          const hasSignedFile = signedFilePath.length > 0;
+
+          if (signerCompleted && !hasSignedFile) {
+            // Once this signer has committed, the unsigned source must never
+            // be displayed or offered for download while the artifact worker
+            // is still producing the signed revision.
+            setAwaitingSignedArtifact(true);
+            setPdfLoading(false);
+            if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
+            pdfUrlRef.current = null;
+            pdfSourceKeyRef.current = null;
+            setPdfUrl(null);
+          } else {
+            setAwaitingSignedArtifact(false);
+            const pdfSourceKey = `${result.sign_request.document.id}:${signedFilePath || result.sign_request.document.file_path}`;
+            if (pdfSourceKeyRef.current === pdfSourceKey) return;
             setPdfLoading(true);
             try {
-              // Check if signed file exists
-              const hasSignedFile = signedFilePath.length > 0;
-
               const endpoint = hasSignedFile
                 ? `/documents/${result.sign_request.document.id}/view-signed`
                 : `/documents/${result.sign_request.document.id}/view`;
@@ -233,17 +248,23 @@ export default function InternalSigningPage() {
     void Promise.resolve().then(() => fetchSigningData());
 
     const interval = setInterval(() => {
-      if (data?.sign_request?.status === 'in_progress') {
+      if (!submitting && !signingTransition && (data?.sign_request?.status === 'in_progress' || awaitingSignedArtifact)) {
         fetchSigningData(true);
       }
-    }, 10000);
+    }, awaitingSignedArtifact ? 2000 : 10000);
 
     return () => clearInterval(interval);
-  }, [data?.sign_request?.status, fetchSigningData]);
+  }, [awaitingSignedArtifact, data?.sign_request?.status, fetchSigningData, signingTransition, submitting]);
 
   useEffect(() => () => {
     if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
   }, []);
+
+  useEffect(() => {
+    const signerStatus = mySigner?.status;
+    if (signerStatus !== 'signed' && signerStatus !== 'completed') return;
+    router.replace(`/sign-requests/${signRequestId}`);
+  }, [mySigner?.status, router, signRequestId]);
 
   const handleSubmit = async (
     signatures = fieldSignatures,
@@ -256,6 +277,7 @@ export default function InternalSigningPage() {
     }
 
     setSubmitting(true);
+    setSigningTransition(true);
 
     try {
       // Send field_signatures object (new format)
@@ -270,17 +292,11 @@ export default function InternalSigningPage() {
 
       toast.success((result as any).message || 'Ký thành công!');
 
-      // Turn off guided mode
-      setGuidedMode(false);
-
-      // Refetch data to update PDF with signatures
-      await fetchSigningData(true);
-
-      // Redirect to my-tasks page
-      setTimeout(() => {
-        router.push('/my-tasks');
-      }, 1500);
+      // Do not refetch here. Artifact generation is asynchronous and an
+      // immediate read can still point at the unsigned source PDF.
+      router.replace('/my-tasks');
     } catch (error: any) {
+      setSigningTransition(false);
       toast.error(error.message || 'Không thể ký tài liệu');
     } finally {
       setSubmitting(false);
@@ -328,6 +344,26 @@ export default function InternalSigningPage() {
 
   if (!data || !mySigner) {
     return null;
+  }
+
+  const completedSignerRoute = mySigner.status === 'signed' || mySigner.status === 'completed';
+  if (signingTransition || completedSignerRoute) {
+    return (
+      <div
+        className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-6 backdrop-blur-sm"
+        role="status"
+        aria-live="polite"
+        aria-label="Đang hoàn tất chữ ký"
+      >
+        <div className="w-full max-w-sm rounded-2xl border border-white/40 bg-white p-6 text-center shadow-2xl">
+          <div className="mx-auto mb-4 h-11 w-11 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-600" />
+          <h2 className="text-lg font-bold text-slate-900">Đang hoàn tất chữ ký</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Hệ thống đang ghi nhận kết quả và chuyển sang bản đã ký.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   // Check if already signed
@@ -405,14 +441,21 @@ export default function InternalSigningPage() {
         <ArrowLeft className="mr-2 h-4 w-4" />
         Quay lại
       </Button>
-      <DocumentDownloadMenu
-        documentId={data.sign_request.document.id}
-        documentNumber={data.sign_request.document.document_number}
-        originalFileName={data.sign_request.document.original_file_name}
-        status={data.sign_request.document.status}
-        signedFilePath={data.sign_request.document.signed_file_path}
-        className="h-9 w-full md:w-auto"
-      />
+      {alreadySigned && awaitingSignedArtifact ? (
+        <Button variant="outline" size="sm" disabled className="h-9 w-full md:w-auto">
+          <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+          Đang tạo PDF
+        </Button>
+      ) : (
+        <DocumentDownloadMenu
+          documentId={data.sign_request.document.id}
+          documentNumber={data.sign_request.document.document_number}
+          originalFileName={data.sign_request.document.original_file_name}
+          status={data.sign_request.document.status}
+          signedFilePath={data.sign_request.document.signed_file_path}
+          className="h-9 w-full md:w-auto"
+        />
+      )}
       <span className={`col-span-2 flex h-9 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium md:col-span-1 ${alreadySigned ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>
         {alreadySigned ? <Check className="h-4 w-4" /> : <PenTool className="h-4 w-4" />}
         {alreadySigned ? 'Đã ký' : 'Chờ ký'}
@@ -441,14 +484,21 @@ export default function InternalSigningPage() {
               Xem tiến độ và xác nhận
             </DropdownMenuItem>
           )}
-          <DocumentDownloadMenu
-            documentId={data.sign_request.document.id}
-            documentNumber={data.sign_request.document.document_number}
-            originalFileName={data.sign_request.document.original_file_name}
-            status={data.sign_request.document.status}
-            signedFilePath={data.sign_request.document.signed_file_path}
-            itemsOnly
-          />
+          {alreadySigned && awaitingSignedArtifact ? (
+            <DropdownMenuItem disabled>
+              <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+              Đang tạo bản PDF đã ký
+            </DropdownMenuItem>
+          ) : (
+            <DocumentDownloadMenu
+              documentId={data.sign_request.document.id}
+              documentNumber={data.sign_request.document.document_number}
+              originalFileName={data.sign_request.document.original_file_name}
+              status={data.sign_request.document.status}
+              signedFilePath={data.sign_request.document.signed_file_path}
+              itemsOnly
+            />
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
@@ -487,7 +537,17 @@ export default function InternalSigningPage() {
           <div className="order-1 h-full min-h-0 xl:order-2 xl:col-span-6">
             <div className="h-full min-h-0 overflow-hidden bg-white md:rounded-xl md:border md:shadow-sm">
                 <div className="h-full min-h-0 md:h-[calc(100vh-130px)] md:min-h-[620px] xl:h-[calc(100vh-120px)]">
-                  {pdfUrl && myFields.length > 0 ? (
+                  {alreadySigned && awaitingSignedArtifact ? (
+                    <div className="flex h-full items-center justify-center bg-slate-100 p-6">
+                      <div className="max-w-sm rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-sm">
+                        <LoaderCircle className="mx-auto mb-4 h-11 w-11 animate-spin text-emerald-600" />
+                        <h2 className="text-lg font-bold text-slate-900">Đang tạo bản PDF đã ký</h2>
+                        <p className="mt-2 text-sm leading-6 text-slate-600">
+                          Chữ ký đã được ghi nhận. Bản tài liệu đã ký sẽ tự động xuất hiện khi hoàn tất.
+                        </p>
+                      </div>
+                    </div>
+                  ) : pdfUrl && myFields.length > 0 ? (
                     <PDFSigningViewer
                       pdfUrl={pdfUrl}
                       fields={alreadySigned ? [] : myFields}
@@ -559,7 +619,8 @@ export default function InternalSigningPage() {
                       field={usbField}
                       signerName={mySigner.name}
                       onComplete={() => {
-                        void fetchSigningData(true);
+                        setSigningTransition(true);
+                        router.replace('/my-tasks');
                       }}
                     />
                   )}
@@ -745,6 +806,11 @@ export default function InternalSigningPage() {
                   <p className="text-green-700 mb-4 text-sm">
                     Bạn đã ký tài liệu này vào {new Date(mySigner.signed_at).toLocaleString('vi-VN')}
                   </p>
+                  {awaitingSignedArtifact && (
+                    <p className="rounded-lg bg-white/70 px-3 py-2 text-sm text-emerald-800">
+                      Bản PDF đã ký đang được tạo, vui lòng chờ trong giây lát.
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -943,7 +1009,8 @@ export default function InternalSigningPage() {
                   signerName={mySigner.name}
                   onComplete={() => {
                     setMobileConfirmOpen(false);
-                    void fetchSigningData(true);
+                    setSigningTransition(true);
+                    router.replace('/my-tasks');
                   }}
                 />
               ) : (

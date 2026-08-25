@@ -19,6 +19,7 @@ import {
   Mail,
   MoreHorizontal,
   RefreshCw,
+  LoaderCircle,
   Send,
   Signature,
   UserRound,
@@ -35,9 +36,15 @@ import { DashboardHeaderPortal as PageHeader } from "@/components/ui/dashboard-h
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { WorkflowStatusSummary } from "@/components/workflow/WorkflowStatusPanel";
 import { SignRequestDiscussion } from "@/components/sign-requests/sign-request-discussion";
-import SimplePDFViewer from "@/components/pdf/SimplePDFViewer";
+import SimplePDFViewer, {
+  type SimplePDFPreviewField,
+} from "@/components/pdf/SimplePDFViewer";
 import { DocumentDownloadMenu } from "@/components/documents/document-download-menu";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type {
   RuntimeExecutionView,
   SignRequestAvailableAction,
@@ -70,6 +77,7 @@ type SignRequestDetail = {
     signed_file_path?: string | null;
   };
   signers: Signer[];
+  fields?: SimplePDFPreviewField[];
   workflow_profile: WorkflowProfile;
   runtime_execution: RuntimeExecutionView | null;
   available_actions: SignRequestAvailableAction[];
@@ -108,6 +116,16 @@ export default function SignRequestDetailPage() {
       );
       return response.sign_request;
     },
+    refetchInterval: (currentQuery) => {
+      const current = currentQuery.state.data;
+      if (!current) return false;
+      const hasCompletedSigner = current.signers.some((signer) =>
+        signer.status === "signed" || signer.status === "completed",
+      );
+      return hasCompletedSigner && !current.document.signed_file_path
+        ? 2000
+        : false;
+    },
   });
   const request = query.data;
   const retry = useMutation({
@@ -133,18 +151,26 @@ export default function SignRequestDetailPage() {
   });
   const copyExternalLink = useMutation({
     mutationFn: (signerId: number) =>
-      fetchJson<{ signer_id: number; sign_url: string }>(`/sign-requests/${signRequestId}/signers/${signerId}/sign-link`, { method: "POST" }),
+      fetchJson<{ signer_id: number; sign_url: string }>(
+        `/sign-requests/${signRequestId}/signers/${signerId}/sign-link`,
+        { method: "POST" },
+      ),
     onSuccess: async (result) => {
       await navigator.clipboard.writeText(result.sign_url);
       toast.success("Đã sao chép link ký bên ngoài");
     },
-    onError: (error: Error) => toast.error(error.message || "Không thể lấy link ký"),
+    onError: (error: Error) =>
+      toast.error(error.message || "Không thể lấy link ký"),
   });
   const resendExternalInvite = useMutation({
     mutationFn: (signerId: number) =>
-      fetchJson(`/sign-requests/${signRequestId}/signers/${signerId}/resend-invite`, { method: "POST" }),
+      fetchJson(
+        `/sign-requests/${signRequestId}/signers/${signerId}/resend-invite`,
+        { method: "POST" },
+      ),
     onSuccess: () => toast.success("Đã xếp email mời ký vào hàng đợi gửi"),
-    onError: (error: Error) => toast.error(error.message || "Không thể gửi lại email mời ký"),
+    onError: (error: Error) =>
+      toast.error(error.message || "Không thể gửi lại email mời ký"),
   });
   const primaryActions = useMemo(
     () =>
@@ -203,13 +229,32 @@ export default function SignRequestDetailPage() {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(request.created_at));
+  const headerDescription = `${request.document.document_number || `#${request.document.id}`} · Tạo ${createdAt}`;
+  const isCompleted = request.status === "completed";
+  const completedSignerIds = new Set(
+    request.signers
+      .filter((signer) => signer.status === "signed" || signer.status === "completed")
+      .map((signer) => signer.id),
+  );
+  const hasCompletedSigner = completedSignerIds.size > 0;
+  const awaitingSignedArtifact =
+    hasCompletedSigner && !request.document.signed_file_path;
   const documentViewUrl = request.document.signed_file_path
     ? `/documents/${request.document.id}/view-signed`
     : `/documents/${request.document.id}/view`;
-  const headerDescription = `${request.document.document_number || `#${request.document.id}`} · Tạo ${createdAt}`;
-  const isCompleted = request.status === "completed";
-  const mainHeaderActions = primaryActions.filter((action) => action !== "REMIND");
-  const secondaryHeaderActions = primaryActions.filter((action) => action === "REMIND");
+  const visiblePreviewFields = isCompleted
+    ? []
+    : (request.fields || []).filter(
+        (field) =>
+          !field.assigned_signer_id ||
+          !completedSignerIds.has(field.assigned_signer_id),
+      );
+  const mainHeaderActions = primaryActions.filter(
+    (action) => action !== "REMIND",
+  );
+  const secondaryHeaderActions = primaryActions.filter(
+    (action) => action === "REMIND",
+  );
   const headerActions = (
     <div className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:flex md:w-auto md:flex-wrap md:justify-end">
       <Button
@@ -221,7 +266,10 @@ export default function SignRequestDetailPage() {
         <ArrowLeft className="mr-2 h-4 w-4" />
         Quay lại
       </Button>
-      <Badge variant="outline" className="h-9 min-w-0 justify-center truncate px-3">
+      <Badge
+        variant="outline"
+        className="h-9 min-w-0 justify-center truncate px-3"
+      >
         Yêu cầu #{request.id}
       </Badge>
       {secondaryHeaderActions.map((action) => (
@@ -240,7 +288,12 @@ export default function SignRequestDetailPage() {
       {isCompleted && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Thêm thao tác">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Thêm thao tác"
+            >
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
@@ -262,7 +315,7 @@ export default function SignRequestDetailPage() {
           size="sm"
           onClick={() => act(action)}
           disabled={retry.isPending || remind.isPending}
-          className="col-span-3 h-10 w-full shadow-sm md:col-span-1 md:h-9 md:w-auto"
+          className="hidden h-9 shadow-sm md:inline-flex md:w-auto"
         >
           {action === "EDIT_DRAFT" && <FilePenLine className="mr-2 h-4 w-4" />}
           {action === "PLACE_FIELDS" && <Signature className="mr-2 h-4 w-4" />}
@@ -271,14 +324,18 @@ export default function SignRequestDetailPage() {
           {(action === "INTERNAL_SIGN" || action === "USB_TOKEN_SIGN") && (
             <Signature className="mr-2 h-4 w-4" />
           )}
-          {action === "RETRY_ARTIFACT" && <RefreshCw className="mr-2 h-4 w-4" />}
+          {action === "RETRY_ARTIFACT" && (
+            <RefreshCw className="mr-2 h-4 w-4" />
+          )}
           {actionLabel(action)}
         </Button>
       ))}
     </div>
   );
   return (
-    <div className="space-y-3 pb-6">
+    <div
+      className={`space-y-3 ${mainHeaderActions.length ? "pb-32 md:pb-6" : "pb-6"}`}
+    >
       <PageHeader
         icon={FileText}
         title={title}
@@ -286,61 +343,114 @@ export default function SignRequestDetailPage() {
         actions={headerActions}
       />
 
-    <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="h-auto w-full justify-start gap-2 rounded-none border-b bg-transparent p-0">
+      <Tabs defaultValue="overview" className="min-w-0 space-y-4 sm:space-y-6">
+        <TabsList className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-b bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <TabsTrigger
-            className="rounded-none border-b-2 border-transparent px-5 py-4 data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
             value="overview"
           >
             Tổng quan
           </TabsTrigger>
           <TabsTrigger
-            className="rounded-none border-b-2 border-transparent px-5 py-4 data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
             value="workflow"
           >
             Quy trình
           </TabsTrigger>
           <TabsTrigger
-            className="rounded-none border-b-2 border-transparent px-5 py-4 data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
             value="versions"
           >
             Phiên bản
           </TabsTrigger>
           <TabsTrigger
-            className="rounded-none border-b-2 border-transparent px-5 py-4 data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
             value="discussion"
           >
             Thảo luận
           </TabsTrigger>
           <TabsTrigger
-            className="rounded-none border-b-2 border-transparent px-5 py-4 data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none"
+            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
             value="history"
           >
             Lịch sử
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="overview" className="grid gap-4 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-8">
-            <SimplePDFViewer
-              key={`${request.document.id}-${request.document.signed_file_path || "original"}`}
-              pdfUrl={documentViewUrl}
-            />
+        <TabsContent
+          value="overview"
+          className="grid min-w-0 gap-4 xl:grid-cols-12"
+        >
+          <div className="order-2 min-w-0 xl:order-none xl:col-span-8">
+            {awaitingSignedArtifact ? (
+              <div
+                className="flex h-[62dvh] min-h-[420px] max-h-[620px] items-center justify-center rounded-xl border border-slate-200 bg-white p-6 sm:h-[calc(100vh-180px)] sm:min-h-[640px] sm:max-h-[900px]"
+                role="status"
+                aria-live="polite"
+                aria-label="Đang tạo bản PDF đã ký"
+              >
+                <div className="max-w-sm text-center">
+                  <LoaderCircle className="mx-auto h-11 w-11 animate-spin text-blue-600" />
+                  <h2 className="mt-4 text-base font-semibold text-slate-900">
+                    Đang tạo bản PDF đã ký
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    Hệ thống đang đóng dấu chữ ký vào tài liệu. Trang sẽ tự cập nhật khi bản đã ký sẵn sàng.
+                  </p>
+                  {request.available_actions.includes("RETRY_ARTIFACT") ? (
+                    <Button
+                      className="mt-4"
+                      variant="outline"
+                      onClick={() => retry.mutate()}
+                      disabled={retry.isPending}
+                    >
+                      <RefreshCw className={`mr-2 h-4 w-4 ${retry.isPending ? "animate-spin" : ""}`} />
+                      Tạo lại bản đã ký
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <SimplePDFViewer
+                key={`${request.document.id}-${request.document.signed_file_path || "original"}`}
+                pdfUrl={documentViewUrl}
+                previewFields={visiblePreviewFields}
+                loadingLabel={
+                  request.document.signed_file_path
+                    ? "Đang tải bản PDF đã ký..."
+                    : "Đang tải PDF..."
+                }
+              />
+            )}
           </div>
-          <div className="space-y-5 xl:col-span-4">
-            <CurrentStepCard execution={request.runtime_execution} />
-            <ParticipantCard
-              execution={request.runtime_execution}
-              signers={request.signers}
-            />
-            <ExternalSignerAccessCard
-              signers={request.signers}
-              canManage={request.available_actions.includes("REMIND")}
-              copyPendingId={copyExternalLink.isPending ? copyExternalLink.variables : undefined}
-              resendPendingId={resendExternalInvite.isPending ? resendExternalInvite.variables : undefined}
-              onCopy={(signerId) => copyExternalLink.mutate(signerId)}
-              onResend={(signerId) => resendExternalInvite.mutate(signerId)}
-            />
-            <Card>
+          <div className="contents xl:col-span-4 xl:block xl:space-y-5">
+            <div className="order-1 xl:order-none">
+              <CurrentStepCard execution={request.runtime_execution} />
+            </div>
+            <div className="order-3 xl:order-none">
+              <ParticipantCard
+                execution={request.runtime_execution}
+                signers={request.signers}
+              />
+            </div>
+            <div className="order-4 xl:order-none">
+              <ExternalSignerAccessCard
+                signers={request.signers}
+                canManage={request.available_actions.includes("REMIND")}
+                copyPendingId={
+                  copyExternalLink.isPending
+                    ? copyExternalLink.variables
+                    : undefined
+                }
+                resendPendingId={
+                  resendExternalInvite.isPending
+                    ? resendExternalInvite.variables
+                    : undefined
+                }
+                onCopy={(signerId) => copyExternalLink.mutate(signerId)}
+                onResend={(signerId) => resendExternalInvite.mutate(signerId)}
+              />
+            </div>
+            <Card className="order-5 xl:order-none">
               <CardHeader>
                 <CardTitle className="text-base">Thông tin yêu cầu</CardTitle>
               </CardHeader>
@@ -452,6 +562,40 @@ export default function SignRequestDetailPage() {
           </Card>
         </TabsContent>
       </Tabs>
+      {mainHeaderActions.length ? (
+        <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">
+          {mainHeaderActions.map((action) => (
+            <Button
+              key={action}
+              onClick={() => act(action)}
+              disabled={retry.isPending || remind.isPending}
+              className={
+                mainHeaderActions.length === 1
+                  ? "h-11 min-w-0 flex-1 shadow-sm"
+                  : "h-11 min-w-36 shrink-0 shadow-sm"
+              }
+            >
+              {action === "EDIT_DRAFT" && (
+                <FilePenLine className="mr-2 h-4 w-4" />
+              )}
+              {action === "PLACE_FIELDS" && (
+                <Signature className="mr-2 h-4 w-4" />
+              )}
+              {action === "SEND" && <Send className="mr-2 h-4 w-4" />}
+              {action === "APPROVE" && (
+                <CheckCircle2 className="mr-2 h-4 w-4" />
+              )}
+              {(action === "INTERNAL_SIGN" || action === "USB_TOKEN_SIGN") && (
+                <Signature className="mr-2 h-4 w-4" />
+              )}
+              {action === "RETRY_ARTIFACT" && (
+                <RefreshCw className="mr-2 h-4 w-4" />
+              )}
+              <span className="truncate">{actionLabel(action)}</span>
+            </Button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -763,19 +907,74 @@ function ExternalSignerAccessCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base"><Mail className="h-5 w-5" />Link ký bên ngoài</CardTitle>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Mail className="h-5 w-5" />
+          Link ký bên ngoài
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         {externalSigners.map((signer) => {
-          const active = signer.status === "pending" || signer.status === "otp_sent";
-          const statusLabel = signer.status === "signed" || signer.status === "completed" ? "Đã ký" : active ? "Đang chờ ký" : "Chưa tới lượt";
-          return <div key={signer.id} className="rounded-lg border p-3">
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-sm font-semibold">{signer.name}</p><p className="truncate text-xs text-slate-500">{signer.email}</p></div><Badge variant="outline">{statusLabel}</Badge></div>
-            {active && canManage ? <div className="mt-3 grid grid-cols-2 gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => onCopy(signer.id)} disabled={copyPendingId === signer.id || resendPendingId === signer.id}><Copy className="mr-2 h-4 w-4" />{copyPendingId === signer.id ? "Đang lấy..." : "Copy link"}</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => onResend(signer.id)} disabled={copyPendingId === signer.id || resendPendingId === signer.id}><Mail className="mr-2 h-4 w-4" />{resendPendingId === signer.id ? "Đang gửi..." : "Gửi lại email"}</Button>
-            </div> : <p className="mt-2 text-xs text-slate-500">{active ? "Bạn không có quyền chia sẻ link ký." : "Link chỉ khả dụng khi workflow đã tới lượt người này."}</p>}
-          </div>;
+          const active =
+            signer.status === "pending" || signer.status === "otp_sent";
+          const statusLabel =
+            signer.status === "signed" || signer.status === "completed"
+              ? "Đã ký"
+              : active
+                ? "Đang chờ ký"
+                : "Chưa tới lượt";
+          return (
+            <div key={signer.id} className="rounded-lg border p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold">
+                    {signer.name}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">
+                    {signer.email}
+                  </p>
+                </div>
+                <Badge variant="outline">{statusLabel}</Badge>
+              </div>
+              {active && canManage ? (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onCopy(signer.id)}
+                    disabled={
+                      copyPendingId === signer.id ||
+                      resendPendingId === signer.id
+                    }
+                  >
+                    <Copy className="mr-2 h-4 w-4" />
+                    {copyPendingId === signer.id ? "Đang lấy..." : "Copy link"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onResend(signer.id)}
+                    disabled={
+                      copyPendingId === signer.id ||
+                      resendPendingId === signer.id
+                    }
+                  >
+                    <Mail className="mr-2 h-4 w-4" />
+                    {resendPendingId === signer.id
+                      ? "Đang gửi..."
+                      : "Gửi lại email"}
+                  </Button>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">
+                  {active
+                    ? "Bạn không có quyền chia sẻ link ký."
+                    : "Link chỉ khả dụng khi workflow đã tới lượt người này."}
+                </p>
+              )}
+            </div>
+          );
         })}
       </CardContent>
     </Card>

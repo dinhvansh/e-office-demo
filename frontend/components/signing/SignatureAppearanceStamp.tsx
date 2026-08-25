@@ -75,7 +75,7 @@ export function SignatureAppearanceStamp({
         </div>
       ) : null}
       {showText ? (
-        <div className={`${showImage ? (vertical ? 'h-1/2 w-full' : 'h-full min-w-0 flex-1') : 'h-full w-full'} overflow-hidden ${compact ? 'px-px text-[6px] leading-[1.05]' : 'text-xs leading-5'}`}>
+        <div className={`${showImage ? (vertical ? 'h-1/2 w-full' : 'h-full min-w-0 flex-1') : 'h-full w-full'} flex flex-col justify-center overflow-hidden ${compact ? 'px-px text-[6px] leading-[1.05]' : 'text-xs leading-5'}`}>
           <strong className={`flex items-start gap-0.5 text-emerald-700 ${compactLineClass}`}>
             {digital ? <Check className={compact ? 'h-2 w-2 shrink-0 stroke-[3]' : 'h-4 w-4 shrink-0 stroke-[3]'} /> : null}
             <span className={compactLineClass}>{config.customLabel || defaultLabel}</span>

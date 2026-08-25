@@ -84,9 +84,18 @@ export default function MyTasksPage() {
   const handleTaskClick = (task: Task) => {
     if (task.task_type === 'approval') {
       router.push(`/approvals/${task.task_id}`);
-    } else {
-      router.push(`/sign-requests/${task.sign_request_id}/internal-sign`);
+      return;
     }
+
+    // Completed signing work is history, so open the sign-request detail.
+    // Sending it back through internal-sign immediately redirects completed
+    // signers and makes the row/button appear unresponsive.
+    const isCompletedSigningTask = task.status === 'signed' || task.status === 'completed';
+    router.push(
+      isCompletedSigningTask
+        ? `/sign-requests/${task.sign_request_id}`
+        : `/sign-requests/${task.sign_request_id}/internal-sign`,
+    );
   };
 
   const stopRowNavigation = (event: MouseEvent<HTMLElement>) => {

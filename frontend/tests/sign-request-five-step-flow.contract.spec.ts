@@ -23,4 +23,8 @@ test("draft signing wizard exposes field placement as a first-class step", () =>
   expect(fieldEditor).toContain('handleReturnToWizard("notification")');
   expect(fieldEditor).toContain("Đặt vị trí ký");
   expect(fieldEditor).toContain("Kiểm tra và gửi");
+  expect(fieldEditor).toContain('className="order-1 xl:order-1 xl:col-span-3"');
+  expect(fieldEditor).toContain('className="order-3 xl:order-2 xl:col-span-6"');
+  expect(fieldEditor).toContain('className="contents xl:order-3');
+  expect(fieldEditor.match(/Tiếp tục kiểm tra/g)).toHaveLength(1);
 });

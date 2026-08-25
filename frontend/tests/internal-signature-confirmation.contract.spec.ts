@@ -22,6 +22,14 @@ test('internal signing stages the signature before the final workflow confirmati
   expect(page).toContain('<Dialog open={finalConfirmOpen}');
   expect(page).toContain('void handleSubmit(fieldSignatures, selectedSignatureType)');
   expect(page).toContain('Xác nhận và hoàn tất');
+  expect(page).toContain('setSigningTransition(true)');
+  expect(page).toContain("router.replace('/my-tasks')");
+  expect(page).toContain('Đang hoàn tất chữ ký');
+  expect(page).not.toContain('await fetchSigningData(true)');
+  expect(page).toContain('signerCompleted && !hasSignedFile');
+  expect(page).toContain('Đang tạo bản PDF đã ký');
+  expect(page).toContain('awaitingSignedArtifact ? 2000 : 10000');
+  expect(page).toContain("signerStatus !== 'signed' && signerStatus !== 'completed'");
   expect(page).toContain('onFieldClear={handleClearField}');
   expect(page).not.toContain('<Dialog open={appearanceOpen}');
   expect(modal).toContain('<SignatureAppearancePicker');

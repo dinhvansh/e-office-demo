@@ -1,11 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  calculateCenteredTextBaselines,
   DEFAULT_SIGNATURE_APPEARANCE,
   parseSignatureAppearance,
   resolveActualAppearanceType,
   signatureAppearanceSchema,
 } from '../src/modules/signRequests/signatureAppearance';
+
+test('image-and-text lines are centered vertically inside their region', () => {
+  const baselines = calculateCenteredTextBaselines({
+    regionY: 100,
+    regionHeight: 80,
+    padding: 2,
+    fontSize: 10,
+    lineCount: 3,
+  });
+
+  assert.deepEqual(baselines, [147, 135, 123]);
+  const blockTop = baselines[0] + 10;
+  const blockBottom = baselines[2];
+  assert.equal((blockTop + blockBottom) / 2, 140);
+  assert.equal(100 + 80 / 2, 140);
+});
 
 test('signature appearance uses safe image-and-text defaults', () => {
   assert.equal(DEFAULT_SIGNATURE_APPEARANCE.appearanceType, 'IMAGE_AND_TEXT');

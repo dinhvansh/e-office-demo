@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckSquare,
+  ChevronDown,
   ExternalLink,
   PenLine,
   Redo2,
@@ -148,6 +149,7 @@ export default function SignRequestEditorPage() {
   const [fieldHistory, setFieldHistory] = useState<Field[][]>([]);
   const [fieldFuture, setFieldFuture] = useState<Field[][]>([]);
   const [requestedPage, setRequestedPage] = useState<number | null>(null);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
 
   const { data: editorData, isLoading } = useQuery<EditorData>({
     queryKey: ["sign-request-editor", signRequestId],
@@ -321,6 +323,7 @@ export default function SignRequestEditorPage() {
     }
     setSelectedFieldType(option.type);
     setSelectedFieldPreset(option.preset || null);
+    setMobileToolsOpen(false);
     toast.info("Click vào PDF để đặt vị trí");
   };
 
@@ -469,47 +472,28 @@ export default function SignRequestEditorPage() {
             </div>
 
             {isEditable ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div className="flex gap-2 sm:col-span-2 sm:justify-end">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={undoFields}
-                    disabled={
-                      !fieldHistory.length || saveFieldsMutation.isPending
-                    }
-                    aria-label="Hoàn tác"
-                  >
-                    <Undo2 className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={redoFields}
-                    disabled={
-                      !fieldFuture.length || saveFieldsMutation.isPending
-                    }
-                    aria-label="Làm lại"
-                  >
-                    <Redo2 className="h-4 w-4" />
-                  </Button>
-                </div>
+              <div className="flex gap-2 lg:justify-end">
                 <Button
                   variant="outline"
-                  onClick={handleSave}
-                  disabled={saveFieldsMutation.isPending}
-                  className="w-full"
+                  size="icon"
+                  onClick={undoFields}
+                  disabled={
+                    !fieldHistory.length || saveFieldsMutation.isPending
+                  }
+                  aria-label="Hoàn tác"
                 >
-                  <Save className="mr-2 h-4 w-4" />
-                  Lưu nháp
+                  <Undo2 className="h-4 w-4" />
                 </Button>
                 <Button
-                  onClick={handleContinueReview}
-                  disabled={saveFieldsMutation.isPending}
-                  className="w-full bg-green-600 hover:bg-green-700"
+                  variant="outline"
+                  size="icon"
+                  onClick={redoFields}
+                  disabled={
+                    !fieldFuture.length || saveFieldsMutation.isPending
+                  }
+                  aria-label="Làm lại"
                 >
-                  <Send className="mr-2 h-4 w-4" />
-                  Tiếp tục kiểm tra
+                  <Redo2 className="h-4 w-4" />
                 </Button>
               </div>
             ) : (
@@ -579,7 +563,7 @@ export default function SignRequestEditorPage() {
 
       <div className="mx-auto max-w-[1800px] px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
-          <aside className="order-2 xl:order-1 xl:col-span-3">
+          <aside className="order-1 xl:order-1 xl:col-span-3">
             <div className="rounded-lg border bg-white p-4 shadow-sm">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="font-semibold">
@@ -702,11 +686,11 @@ export default function SignRequestEditorPage() {
             </div>
           </aside>
 
-          <main className="order-1 xl:order-2 xl:col-span-6">
+          <main className="order-3 xl:order-2 xl:col-span-6">
             {signRequest?.document?.id ? (
               <div className="rounded-lg border bg-white shadow-sm">
-                <div className="p-4">
-                  <div className="h-[calc(100vh-250px)] min-h-[520px] overflow-hidden rounded-lg border bg-white sm:min-h-[620px] xl:h-[760px]">
+                <div className="p-2 sm:p-4">
+                  <div className="h-[68dvh] min-h-[480px] max-h-[680px] overflow-hidden rounded-lg border bg-white sm:h-[calc(100vh-250px)] sm:min-h-[620px] sm:max-h-none xl:h-[760px]">
                     <PDFCanvasViewer
                       fileUrl={`${process.env.NEXT_PUBLIC_API_BASE_URL}/documents/${signRequest.document.id}/view`}
                       token={
@@ -900,45 +884,79 @@ export default function SignRequestEditorPage() {
             </div>
           </main>
 
-          <aside className="order-3 space-y-4 xl:order-3 xl:col-span-3">
-            <div className="rounded-lg border bg-white p-4 shadow-sm">
-              <h3 className="mb-3 font-semibold">Công cụ đặt vị trí</h3>
-              {isReadOnly ? (
-                <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-700">
-                  Tài liệu đã gửi, không thể thêm hoặc sửa vị trí.
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {!selectedSigner && (
-                    <p className="rounded bg-amber-50 p-2 text-xs text-amber-700">
-                      Chọn một người ký trước khi đặt vị trí.
-                    </p>
-                  )}
-                  {FIELD_OPTIONS.map((option) => {
-                    const Icon = option.icon;
-                    return (
-                      <Button
-                        key={option.key}
-                        variant={
-                          selectedFieldType === option.type &&
-                          selectedFieldPreset === (option.preset || null)
-                            ? "default"
-                            : "outline"
-                        }
-                        className="w-full justify-start"
-                        onClick={() => handlePickField(option)}
-                        disabled={!selectedSigner}
-                      >
-                        <Icon className="mr-2 h-4 w-4" />
-                        {option.label}
-                      </Button>
-                    );
-                  })}
-                </div>
-              )}
+          <aside className="contents xl:order-3 xl:col-span-3 xl:block xl:space-y-4">
+            <div className="order-2 overflow-hidden rounded-lg border bg-white shadow-sm xl:p-4">
+              <button
+                type="button"
+                aria-expanded={mobileToolsOpen}
+                aria-controls="mobile-field-tools"
+                onClick={() => setMobileToolsOpen((open) => !open)}
+                className="flex w-full items-center justify-between gap-3 p-4 text-left xl:hidden"
+              >
+                <span className="min-w-0">
+                  <span className="block font-semibold">Công cụ đặt vị trí</span>
+                  <span className="mt-0.5 block truncate text-xs text-slate-500">
+                    Đang chọn: {FIELD_OPTIONS.find(
+                      (option) =>
+                        option.type === selectedFieldType &&
+                        (option.preset || null) === selectedFieldPreset,
+                    )?.label || "Chữ ký"}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-5 w-5 shrink-0 text-slate-500 transition-transform ${mobileToolsOpen ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <div
+                id="mobile-field-tools"
+                className={`${mobileToolsOpen ? "block" : "hidden"} border-t p-4 xl:block xl:border-0 xl:p-0`}
+              >
+                <h3 className="mb-3 hidden font-semibold xl:block">
+                  Công cụ đặt vị trí
+                </h3>
+                <p className="mb-3 rounded-lg bg-blue-50 p-2 text-xs text-blue-700 xl:hidden">
+                  Chọn loại trường, chạm lên PDF để đặt; kéo trường để di chuyển
+                  và kéo chấm xanh để đổi kích thước.
+                </p>
+                {isReadOnly ? (
+                  <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-700">
+                    Tài liệu đã gửi, không thể thêm hoặc sửa vị trí.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 xl:block xl:space-y-2">
+                    {!selectedSigner && (
+                      <p className="col-span-2 rounded bg-amber-50 p-2 text-xs text-amber-700">
+                        Chọn một người ký trước khi đặt vị trí.
+                      </p>
+                    )}
+                    {FIELD_OPTIONS.map((option) => {
+                      const Icon = option.icon;
+                      return (
+                        <Button
+                          key={option.key}
+                          variant={
+                            selectedFieldType === option.type &&
+                            selectedFieldPreset === (option.preset || null)
+                              ? "default"
+                              : "outline"
+                          }
+                          className="h-auto min-h-11 w-full min-w-0 justify-start px-3"
+                          onClick={() => handlePickField(option)}
+                          disabled={!selectedSigner}
+                        >
+                          <Icon className="mr-1.5 h-4 w-4 shrink-0" />
+                          <span className="truncate">{option.label}</span>
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
             {signRequest ? (
-              <details className="rounded-lg border bg-white shadow-sm">
+              <details className="order-4 rounded-lg border bg-white shadow-sm">
                 <summary className="cursor-pointer list-none p-4 font-semibold">
                   Thảo luận
                 </summary>
@@ -949,6 +967,27 @@ export default function SignRequestEditorPage() {
             ) : null}
           </aside>
         </div>
+        {isEditable ? (
+          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-200 pt-4 sm:flex sm:justify-end sm:border-0 sm:pt-0 xl:mt-6">
+            <Button
+              variant="outline"
+              onClick={handleSave}
+              disabled={saveFieldsMutation.isPending}
+              className="min-w-0 w-full sm:w-auto"
+            >
+              <Save className="mr-2 h-4 w-4" />
+              Lưu nháp
+            </Button>
+            <Button
+              onClick={handleContinueReview}
+              disabled={saveFieldsMutation.isPending}
+              className="min-w-0 w-full bg-green-600 hover:bg-green-700 sm:w-auto"
+            >
+              <Send className="mr-2 h-4 w-4" />
+              Tiếp tục kiểm tra
+            </Button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

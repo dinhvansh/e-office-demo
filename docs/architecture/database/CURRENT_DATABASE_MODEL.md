@@ -1,6 +1,6 @@
 # Mô hình cơ sở dữ liệu hiện tại
 
-> Snapshot ngày 2026-08-20 từ `backend/prisma/schema.prisma`: **43 bảng**, **8 enum**, **44 migration**.
+> Snapshot ngày 2026-08-20 từ `backend/prisma/schema.prisma`: **43 bảng**, **8 enum**, **45 migration**.
 
 PostgreSQL `public` có thể hiển thị 44 bảng vật lý: 43 bảng nghiệp vụ dưới đây và bảng metadata `_prisma_migrations` do Prisma quản lý.
 
@@ -160,23 +160,23 @@ erDiagram
     string replaced_by_id
     datetime created_at
   }
-  positions }o--|| tenants : "tenant_id"
-  password_reset_tokens }o--|| users : "user_id"
-  roles }o--|| tenants : "tenant_id"
-  refresh_sessions }o--|| users : "user_id"
-  departments }o--|| tenants : "tenant_id"
-  departments }o--|| departments : "parent_id"
-  departments }o--|| users : "manager_id"
-  department_support_managers }o--|| departments : "department_id"
-  department_support_managers }o--|| users : "user_id"
   users }o--|| tenants : "tenant_id"
   users }o--|| departments : "department_id"
   users }o--|| users : "manager_id"
   users }o--|| positions : "position_id"
-  user_roles }o--|| users : "user_id"
-  user_roles }o--|| roles : "role_id"
+  refresh_sessions }o--|| users : "user_id"
+  department_support_managers }o--|| departments : "department_id"
+  department_support_managers }o--|| users : "user_id"
+  departments }o--|| tenants : "tenant_id"
+  departments }o--|| departments : "parent_id"
+  departments }o--|| users : "manager_id"
+  roles }o--|| tenants : "tenant_id"
   role_permissions }o--|| roles : "role_id"
   role_permissions }o--|| permissions : "permission_id"
+  password_reset_tokens }o--|| users : "user_id"
+  user_roles }o--|| users : "user_id"
+  user_roles }o--|| roles : "role_id"
+  positions }o--|| tenants : "tenant_id"
 ```
 
 ### `tenants`
@@ -207,6 +207,7 @@ erDiagram
 | `external_organizations` | `external_organizations[]` | Phía inverse / collection | — |
 | `workflows` | `workflows[]` | Phía inverse / collection | — |
 | `webhooks` | `webhooks[]` | Phía inverse / collection | — |
+| `webhook_logs` | `webhook_logs[]` | Phía inverse / collection | — |
 | `notifications` | `notifications[]` | Phía inverse / collection | — |
 | `settings` | `tenant_settings[]` | Phía inverse / collection | — |
 | `usb_token_signing_sessions` | `usb_token_signing_sessions[]` | Phía inverse / collection | — |
@@ -648,15 +649,15 @@ erDiagram
     string withdraw_reason
     datetime uploaded_at
   }
+  document_tags }o--|| documents : "document_id"
   document_versions }o--|| documents : "document_id"
+  document_attachments }o--|| documents : "document_id"
+  document_permissions }o--|| documents : "document_id"
+  numbering_rules }o--|| document_types : "document_type_id"
+  document_cc_emails }o--|| documents : "document_id"
   documents }o--|| document_types : "document_type_id,tenant_id"
   documents }o--|| documents : "root_document_id"
   documents }o--|| documents : "supersedes_document_id"
-  document_permissions }o--|| documents : "document_id"
-  document_cc_emails }o--|| documents : "document_id"
-  document_attachments }o--|| documents : "document_id"
-  document_tags }o--|| documents : "document_id"
-  numbering_rules }o--|| document_types : "document_type_id"
 ```
 
 ### `documents`
@@ -1120,28 +1121,28 @@ erDiagram
     int workflow_task_id FK,UK
     datetime created_at
   }
-  workflow_tasks }o--|| workflow_instances : "workflow_instance_id,tenant_id"
-  workflow_tasks }o--|| workflow_instance_steps : "workflow_instance_step_id,tenant_id"
-  workflow_tasks }o--|| workflow_instance_participants : "workflow_instance_participant_id,tenant_id"
-  workflow_instance_blocks }o--|| workflow_instances : "workflow_instance_id,tenant_id"
-  workflow_instance_blocks }o--|| workflow_blocks : "source_workflow_block_id"
-  workflow_blocks }o--|| workflows : "workflow_id,tenant_id"
   workflow_instance_participants }o--|| workflow_instances : "workflow_instance_id,tenant_id"
   workflow_instance_participants }o--|| workflow_instance_steps : "workflow_instance_step_id,tenant_id"
   workflow_instance_participants }o--|| workflow_step_assignments : "source_assignment_id,tenant_id"
-  workflow_instances }o--|| workflows : "workflow_id"
-  workflow_instances }o--|| workflow_steps : "current_step_id"
-  workflow_instances }o--|| workflows : "workflow_template_id"
-  workflow_instance_steps }o--|| workflow_instances : "workflow_instance_id,tenant_id"
-  workflow_instance_steps }o--|| workflow_instance_blocks : "workflow_instance_block_id,tenant_id"
-  workflow_instance_steps }o--|| workflow_steps : "source_workflow_step_id"
-  workflow_steps }o--|| workflows : "workflow_id,tenant_id"
-  workflow_steps }o--|| workflow_blocks : "workflow_block_id,tenant_id"
-  workflow_step_assignments }o--|| workflow_steps : "workflow_step_id,tenant_id"
+  workflow_tasks }o--|| workflow_instances : "workflow_instance_id,tenant_id"
+  workflow_tasks }o--|| workflow_instance_steps : "workflow_instance_step_id,tenant_id"
+  workflow_tasks }o--|| workflow_instance_participants : "workflow_instance_participant_id,tenant_id"
   document_approvals }o--|| workflows : "workflow_id"
   document_approvals }o--|| workflow_steps : "workflow_step_id"
   document_approvals }o--|| workflow_instances : "workflow_instance_id"
   document_approvals o|--|| workflow_tasks : "workflow_task_id"
+  workflow_instances }o--|| workflows : "workflow_id"
+  workflow_instances }o--|| workflow_steps : "current_step_id"
+  workflow_instances }o--|| workflows : "workflow_template_id"
+  workflow_instance_blocks }o--|| workflow_instances : "workflow_instance_id,tenant_id"
+  workflow_instance_blocks }o--|| workflow_blocks : "source_workflow_block_id"
+  workflow_steps }o--|| workflows : "workflow_id,tenant_id"
+  workflow_steps }o--|| workflow_blocks : "workflow_block_id,tenant_id"
+  workflow_step_assignments }o--|| workflow_steps : "workflow_step_id,tenant_id"
+  workflow_instance_steps }o--|| workflow_instances : "workflow_instance_id,tenant_id"
+  workflow_instance_steps }o--|| workflow_instance_blocks : "workflow_instance_block_id,tenant_id"
+  workflow_instance_steps }o--|| workflow_steps : "source_workflow_step_id"
+  workflow_blocks }o--|| workflows : "workflow_id,tenant_id"
 ```
 
 ### `workflows`
@@ -1652,15 +1653,15 @@ erDiagram
     string error_code
     string error_message
   }
-  sign_request_field_values }o--|| sign_request_fields : "field_id"
-  sign_request_field_values }o--|| signers : "signer_id"
+  signers }o--|| sign_requests : "sign_request_id"
+  sign_request_comments }o--|| sign_requests : "sign_request_id"
+  sign_request_fields }o--|| sign_requests : "sign_request_id"
+  sign_request_fields }o--|| signers : "assigned_signer_id"
   usb_token_signing_sessions }o--|| sign_requests : "sign_request_id"
   usb_token_signing_sessions }o--|| signers : "signer_id"
   usb_token_signing_sessions }o--|| sign_request_fields : "field_id"
-  sign_request_fields }o--|| sign_requests : "sign_request_id"
-  sign_request_fields }o--|| signers : "assigned_signer_id"
-  sign_request_comments }o--|| sign_requests : "sign_request_id"
-  signers }o--|| sign_requests : "sign_request_id"
+  sign_request_field_values }o--|| sign_request_fields : "field_id"
+  sign_request_field_values }o--|| signers : "signer_id"
 ```
 
 ### `sign_requests`
@@ -1926,16 +1927,28 @@ erDiagram
     string events
     string secret
     boolean active
+    int consecutive_failures
+    datetime last_success_at
+    datetime last_failure_at
+    string last_error
+    datetime deleted_at
     datetime created_at
     datetime updated_at
   }
   webhook_logs {
     int id PK
-    int webhook_id FK
+    int tenant_id FK
+    int webhook_id FK,UK
+    string delivery_id UK
+    int attempt_no UK
     string event
     json payload
+    string request_url
+    string outcome
     int status_code
+    int duration_ms
     string response
+    string error_code
     string error
     datetime sent_at
   }
@@ -2012,6 +2025,11 @@ erDiagram
 | `events` | `String[]` | Không | — | `—` |
 | `secret` | `String?` | Có | — | `—` |
 | `active` | `Boolean` | Không | — | `@default(true)` |
+| `consecutive_failures` | `Int` | Không | — | `@default(0)` |
+| `last_success_at` | `DateTime?` | Có | — | `—` |
+| `last_failure_at` | `DateTime?` | Có | — | `—` |
+| `last_error` | `String?` | Có | — | `—` |
+| `deleted_at` | `DateTime?` | Có | — | `—` |
 | `created_at` | `DateTime` | Không | — | `@default(now())` |
 | `updated_at` | `DateTime` | Không | — | `@updatedAt` |
 
@@ -2024,18 +2042,26 @@ erDiagram
 
 **Ràng buộc và index cấp bảng**
 
-- `@@index([tenant_id])`
+- `@@index([tenant_id, deleted_at])`
+- `@@index([tenant_id, active])`
 
 ### `webhook_logs`
 
 | Cột | Kiểu Prisma | Null | Khóa | Default / thuộc tính |
 | --- | --- | :---: | --- | --- |
 | `id` | `Int` | Không | PK | `@id @default(autoincrement())` |
-| `webhook_id` | `Int` | Không | FK | `—` |
+| `tenant_id` | `Int` | Không | FK | `—` |
+| `webhook_id` | `Int` | Không | FK, UK | `—` |
+| `delivery_id` | `String` | Không | UK | `—` |
+| `attempt_no` | `Int` | Không | UK | `@default(1)` |
 | `event` | `String` | Không | — | `—` |
 | `payload` | `Json` | Không | — | `—` |
+| `request_url` | `String` | Không | — | `—` |
+| `outcome` | `String` | Không | — | `—` |
 | `status_code` | `Int?` | Có | — | `—` |
+| `duration_ms` | `Int?` | Có | — | `—` |
 | `response` | `String?` | Có | — | `—` |
+| `error_code` | `String?` | Có | — | `—` |
 | `error` | `String?` | Có | — | `—` |
 | `sent_at` | `DateTime` | Không | — | `@default(now())` |
 
@@ -2043,12 +2069,15 @@ erDiagram
 
 | Field Prisma | Đích | FK cục bộ → cột đích | Xóa |
 | --- | --- | --- | --- |
+| `tenant` | `tenants` | `tenant_id` → `id` | `Cascade` |
 | `webhook` | `webhooks` | `webhook_id` → `id` | `Cascade` |
 
 **Ràng buộc và index cấp bảng**
 
-- `@@index([webhook_id])`
-- `@@index([sent_at])`
+- `@@unique([webhook_id, delivery_id, attempt_no])`
+- `@@index([tenant_id, sent_at])`
+- `@@index([webhook_id, sent_at])`
+- `@@index([delivery_id])`
 
 ### `notifications`
 

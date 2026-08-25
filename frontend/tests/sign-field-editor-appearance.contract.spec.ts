@@ -11,7 +11,7 @@ test("field editor renders compact type-specific previews and safe resize limits
   expect(viewer).toContain("function FieldPreview");
   expect(viewer).toContain("data-field-type={field.type}");
   expect(viewer).toContain("checkbox: { width: 34, height: 34 }");
-  expect(viewer).toContain("MIN_FIELD_SIZE_PX[field.type]");
+  expect(viewer).toContain("MIN_FIELD_SIZE_PX[sourceField.type]");
   expect(viewer).toContain('field.type === "checkbox"');
   expect(viewer).toContain("boxPx.height < 36");
   expect(viewer).toContain('className="sr-only">{label}</span>');

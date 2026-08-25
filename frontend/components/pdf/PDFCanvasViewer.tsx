@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   Check,
@@ -138,18 +138,26 @@ export function PDFCanvasViewer({
   requestedPage,
 }: PDFCanvasViewerProps) {
   const { blobUrl, loading, error } = usePDFUrl(fileUrl, token);
-  const [dragState, setDragState] = useState<{
+  const dragStateRef = useRef<{
     id: string;
+    pointerId: number;
     offsetX: number;
     offsetY: number;
+    pageElement: HTMLElement;
+    pageWidth: number;
+    pageHeight: number;
+    fieldWidth: number;
+    fieldHeight: number;
   } | null>(null);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
-  const [resizeState, setResizeState] = useState<{
+  const resizeStateRef = useRef<{
     id: string;
+    pointerId: number;
     startPointerX: number;
     startPointerY: number;
-    startWidthPct: number;
-    startHeightPct: number;
+    field: Field;
+    pageWidth: number;
+    pageHeight: number;
   } | null>(null);
 
   const colors = useMemo(
@@ -212,6 +220,8 @@ export function PDFCanvasViewer({
       errorTitle="Không thể tải PDF"
       backgroundClassName="bg-gray-100"
       toolbarClassName="border-b bg-gray-50"
+      compactMobileToolbar
+      enableTouchGestures
       canvasCursor={selectedSignerId ? "crosshair" : "default"}
       onCanvasClick={({ event, pageNumber, pageWidth, pageHeight }) => {
         if (!selectedSignerId) return;
@@ -268,24 +278,21 @@ export function PDFCanvasViewer({
                   key={field.id}
                   data-sign-field-id={field.id}
                   data-field-type={field.type}
-                  className={`pointer-events-auto group absolute rounded-md border-2 ${color.border} ${color.bg} ${color.hover} ${onFieldMove ? "cursor-move" : "cursor-default"} bg-opacity-40 shadow-sm transition-all duration-75 ${selectedFieldId === field.id ? "ring-2 ring-blue-500 ring-offset-1" : ""}`}
+                  className={`pointer-events-auto group absolute touch-none select-none rounded-md border-2 ${color.border} ${color.bg} ${color.hover} ${onFieldMove ? "cursor-move" : "cursor-default"} bg-opacity-40 shadow-sm transition-shadow ${selectedFieldId === field.id ? "ring-2 ring-blue-500 ring-offset-1" : ""}`}
                   style={{
                     left: `${boxPx.left}px`,
                     top: `${boxPx.top}px`,
                     width: `${boxPx.width}px`,
                     height: `${boxPx.height}px`,
                   }}
-                  onMouseDown={(event) => {
+                  onPointerDown={(event) => {
                     if (!onFieldMove) return;
-                    if (
-                      (event.target as HTMLElement).dataset.resizeHandle ===
-                      "true"
-                    ) {
-                      return;
-                    }
+                    if ((event.target as HTMLElement).closest("[data-resize-handle='true']")) return;
+                    if (event.pointerType === "mouse" && event.button !== 0) return;
 
                     event.preventDefault();
                     event.stopPropagation();
+                    event.currentTarget.setPointerCapture(event.pointerId);
                     setSelectedFieldId(field.id);
                     const fieldElement = event.currentTarget;
                     const pageElement = fieldElement.parentElement;
@@ -294,37 +301,60 @@ export function PDFCanvasViewer({
                     const fieldRect = fieldElement.getBoundingClientRect();
                     const offsetX = event.clientX - fieldRect.left;
                     const offsetY = event.clientY - fieldRect.top;
-                    setDragState({
+                    dragStateRef.current = {
                       id: field.id,
+                      pointerId: event.pointerId,
                       offsetX,
                       offsetY,
-                    });
-
-                    const moveHandler = (moveEvent: MouseEvent) => {
-                      moveEvent.preventDefault();
-                      const pageRect = pageElement.getBoundingClientRect();
-                      const nextBox = pxToPct(
-                        {
-                          left: moveEvent.clientX - pageRect.left - offsetX,
-                          top: moveEvent.clientY - pageRect.top - offsetY,
-                          width: boxPx.width,
-                          height: boxPx.height,
-                        },
-                        pageWidth,
-                        pageHeight,
-                      );
-
-                      onFieldMove?.(field.id, nextBox.xPct, nextBox.yPct);
+                      pageElement,
+                      pageWidth,
+                      pageHeight,
+                      fieldWidth: boxPx.width,
+                      fieldHeight: boxPx.height,
                     };
+                  }}
+                  onPointerMove={(event) => {
+                    const drag = dragStateRef.current;
+                    if (
+                      !drag ||
+                      drag.id !== field.id ||
+                      drag.pointerId !== event.pointerId
+                    )
+                      return;
+                    const scrollContainer = drag.pageElement.closest<HTMLElement>(
+                      "[data-pdf-scroll-container='true']",
+                    );
+                    if (scrollContainer?.dataset.pinching === "true") {
+                      dragStateRef.current = null;
+                      return;
+                    }
 
-                    const upHandler = () => {
-                      document.removeEventListener("mousemove", moveHandler);
-                      document.removeEventListener("mouseup", upHandler);
-                      setDragState(null);
-                    };
-
-                    document.addEventListener("mousemove", moveHandler);
-                    document.addEventListener("mouseup", upHandler);
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const pageRect = drag.pageElement.getBoundingClientRect();
+                    const nextBox = pxToPct(
+                      {
+                        left: event.clientX - pageRect.left - drag.offsetX,
+                        top: event.clientY - pageRect.top - drag.offsetY,
+                        width: drag.fieldWidth,
+                        height: drag.fieldHeight,
+                      },
+                      drag.pageWidth,
+                      drag.pageHeight,
+                    );
+                    onFieldMove?.(field.id, nextBox.xPct, nextBox.yPct);
+                  }}
+                  onPointerUp={(event) => {
+                    if (dragStateRef.current?.pointerId !== event.pointerId) return;
+                    dragStateRef.current = null;
+                    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                      event.currentTarget.releasePointerCapture(event.pointerId);
+                    }
+                  }}
+                  onPointerCancel={(event) => {
+                    if (dragStateRef.current?.pointerId === event.pointerId) {
+                      dragStateRef.current = null;
+                    }
                   }}
                 >
                   <div
@@ -338,8 +368,8 @@ export function PDFCanvasViewer({
                       type="button"
                       aria-label={`Xóa ${getResolvedFieldLabel(field)}`}
                       title="Xóa vị trí ký"
-                      className={`absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full border border-white bg-red-600 text-white shadow transition-opacity ${selectedFieldId === field.id ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus:opacity-100"}`}
-                      onMouseDown={(event) => {
+                      className={`absolute -right-3 -top-3 flex h-7 w-7 touch-manipulation items-center justify-center rounded-full border border-white bg-red-600 text-white shadow transition-opacity sm:-right-2 sm:-top-2 sm:h-5 sm:w-5 ${selectedFieldId === field.id ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus:opacity-100"}`}
+                      onPointerDown={(event) => {
                         event.preventDefault();
                         event.stopPropagation();
                       }}
@@ -355,78 +385,104 @@ export function PDFCanvasViewer({
                   ) : null}
 
                   {onFieldResize ? (
-                    <div
+                    <button
+                      type="button"
+                      aria-label={`Thay đổi kích thước ${getResolvedFieldLabel(field)}`}
                       data-resize-handle="true"
-                      className="absolute -bottom-1 -right-1 h-4 w-4 cursor-se-resize rounded-full border-2 border-white bg-blue-600 opacity-0 shadow-lg transition-all duration-200 group-hover:opacity-100 hover:scale-110 hover:bg-blue-700"
-                      onMouseDown={(event) => {
+                      className="absolute -bottom-3 -right-3 h-7 w-7 touch-none cursor-se-resize rounded-full border-2 border-white bg-blue-600 opacity-100 shadow-lg transition-transform hover:scale-110 hover:bg-blue-700 sm:-bottom-1 sm:-right-1 sm:h-4 sm:w-4 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+                      onPointerDown={(event) => {
+                        if (event.pointerType === "mouse" && event.button !== 0)
+                          return;
                         event.preventDefault();
                         event.stopPropagation();
-                        setResizeState({
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        setSelectedFieldId(field.id);
+                        resizeStateRef.current = {
                           id: field.id,
+                          pointerId: event.pointerId,
                           startPointerX: event.clientX,
                           startPointerY: event.clientY,
-                          startWidthPct: field.widthPct,
-                          startHeightPct: field.heightPct,
+                          field,
+                          pageWidth,
+                          pageHeight,
+                        };
+                      }}
+                      onPointerMove={(event) => {
+                        const resize = resizeStateRef.current;
+                        if (
+                          !resize ||
+                          resize.id !== field.id ||
+                          resize.pointerId !== event.pointerId
+                        )
+                          return;
+                        const scrollContainer = event.currentTarget.closest<HTMLElement>(
+                          "[data-pdf-scroll-container='true']",
+                        );
+                        if (scrollContainer?.dataset.pinching === "true") {
+                          resizeStateRef.current = null;
+                          return;
+                        }
+
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const sourceField = resize.field;
+                        const minSize = MIN_FIELD_SIZE_PX[sourceField.type];
+                        let widthPx = Math.max(
+                          minSize.width,
+                          sourceField.widthPct * resize.pageWidth +
+                            event.clientX -
+                            resize.startPointerX,
+                        );
+                        let heightPx = Math.max(
+                          minSize.height,
+                          sourceField.heightPct * resize.pageHeight +
+                            event.clientY -
+                            resize.startPointerY,
+                        );
+
+                        if (sourceField.type === "checkbox") {
+                          const squareSize = Math.min(
+                            Math.max(
+                              minSize.width,
+                              Math.max(widthPx, heightPx),
+                            ),
+                            (1 - sourceField.xPct) * resize.pageWidth,
+                            (1 - sourceField.yPct) * resize.pageHeight,
+                          );
+                          widthPx = squareSize;
+                          heightPx = squareSize;
+                        }
+
+                        const candidate = clampNormalizedBox({
+                          xPct: sourceField.xPct,
+                          yPct: sourceField.yPct,
+                          widthPct: Math.min(
+                            widthPx / resize.pageWidth,
+                            1 - sourceField.xPct,
+                          ),
+                          heightPct: Math.min(
+                            heightPx / resize.pageHeight,
+                            1 - sourceField.yPct,
+                          ),
                         });
-
-                        const moveHandler = (moveEvent: MouseEvent) => {
-                          const minSize = MIN_FIELD_SIZE_PX[field.type];
-                          let widthPx = Math.max(
-                            minSize.width,
-                            field.widthPct * pageWidth +
-                              moveEvent.clientX -
-                              event.clientX,
-                          );
-                          let heightPx = Math.max(
-                            minSize.height,
-                            field.heightPct * pageHeight +
-                              moveEvent.clientY -
-                              event.clientY,
-                          );
-
-                          if (field.type === "checkbox") {
-                            const squareSize = Math.min(
-                              Math.max(
-                                minSize.width,
-                                Math.max(widthPx, heightPx),
-                              ),
-                              (1 - field.xPct) * pageWidth,
-                              (1 - field.yPct) * pageHeight,
-                            );
-                            widthPx = squareSize;
-                            heightPx = squareSize;
-                          }
-
-                          const candidate = clampNormalizedBox({
-                            xPct: field.xPct,
-                            yPct: field.yPct,
-                            widthPct: Math.min(
-                              widthPx / pageWidth,
-                              1 - field.xPct,
-                            ),
-                            heightPct: Math.min(
-                              heightPx / pageHeight,
-                              1 - field.yPct,
-                            ),
-                          });
-                          onFieldResize?.(
-                            field.id,
-                            candidate.widthPct,
-                            candidate.heightPct,
-                          );
-                        };
-
-                        const upHandler = () => {
-                          document.removeEventListener(
-                            "mousemove",
-                            moveHandler,
-                          );
-                          document.removeEventListener("mouseup", upHandler);
-                          setResizeState(null);
-                        };
-
-                        document.addEventListener("mousemove", moveHandler);
-                        document.addEventListener("mouseup", upHandler);
+                        onFieldResize?.(
+                          field.id,
+                          candidate.widthPct,
+                          candidate.heightPct,
+                        );
+                      }}
+                      onPointerUp={(event) => {
+                        if (resizeStateRef.current?.pointerId !== event.pointerId)
+                          return;
+                        resizeStateRef.current = null;
+                        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                          event.currentTarget.releasePointerCapture(event.pointerId);
+                        }
+                      }}
+                      onPointerCancel={(event) => {
+                        if (resizeStateRef.current?.pointerId === event.pointerId) {
+                          resizeStateRef.current = null;
+                        }
                       }}
                     />
                   ) : null}

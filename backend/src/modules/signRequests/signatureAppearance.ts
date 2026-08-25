@@ -26,3 +26,25 @@ export function resolveActualAppearanceType(
   if (requested === 'INVISIBLE' || requested === 'TEXT_ONLY') return requested;
   return hasImage ? requested : 'TEXT_ONLY';
 }
+
+export function calculateCenteredTextBaselines(input: {
+  regionY: number;
+  regionHeight: number;
+  padding: number;
+  fontSize: number;
+  lineCount: number;
+  lineHeightFactor?: number;
+}): number[] {
+  if (input.lineCount <= 0) return [];
+  const lineHeight = input.fontSize * (input.lineHeightFactor ?? 1.2);
+  const blockHeight = input.fontSize + lineHeight * (input.lineCount - 1);
+  const availableHeight = Math.max(1, input.regionHeight - input.padding * 2);
+  const blockBottom = input.regionY
+    + input.padding
+    + Math.max(0, (availableHeight - blockHeight) / 2);
+  const firstBaseline = blockBottom + blockHeight - input.fontSize;
+  return Array.from(
+    { length: input.lineCount },
+    (_, index) => firstBaseline - index * lineHeight,
+  );
+}

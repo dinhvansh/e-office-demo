@@ -82,10 +82,24 @@ const signRequest = {
 };
 
 test('user stages and can edit a signature before opening final confirmation', async ({ page }) => {
+  let submittedBody: any;
+  let releaseSigningRequest: () => void = () => undefined;
+  const signingRequestGate = new Promise<void>((resolve) => {
+    releaseSigningRequest = resolve;
+  });
+
   await page.addInitScript((auth) => localStorage.setItem('esign.auth', JSON.stringify(auth)), session);
 
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/sign-requests/77/sign-internal')) {
+      submittedBody = route.request().postDataJSON();
+      await signingRequestGate;
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Ký thành công' }),
+      });
+    }
     if (url.pathname.endsWith('/sign-requests/77')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify(signRequest) });
     }
@@ -141,4 +155,51 @@ test('user stages and can edit a signature before opening final confirmation', a
   dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Xác nhận hoàn tất ký');
   await expect(dialog).toContainText('Bạn vẫn có thể đóng hộp thoại để quay lại chỉnh sửa');
+  await dialog.getByRole('button', { name: 'Xác nhận ký' }).click();
+  await expect(page.getByRole('status', { name: 'Đang hoàn tất chữ ký' })).toBeVisible();
+  await expect.poll(() => submittedBody?.field_signatures?.['11']).toBeTruthy();
+  const normalizedSignature = Buffer.from(
+    submittedBody.field_signatures['11'].split(',')[1],
+    'base64',
+  );
+  expect(normalizedSignature.readUInt32BE(16)).toBeLessThan(500);
+  expect(normalizedSignature.readUInt32BE(20)).toBeLessThan(200);
+  releaseSigningRequest();
+  await expect(page).toHaveURL(/\/my-tasks$/);
+});
+
+test('a completed signer is redirected without loading the unsigned source', async ({ page }) => {
+  let originalViewRequests = 0;
+  let signedViewRequests = 0;
+
+  await page.addInitScript((auth) => localStorage.setItem('esign.auth', JSON.stringify(auth)), session);
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/sign-requests/77')) {
+      const completed = JSON.parse(JSON.stringify(signRequest));
+      completed.sign_request.status = 'completed';
+      completed.sign_request.document.status = 'completed';
+      completed.sign_request.document.signed_file_path = null;
+      completed.sign_request.signers[0].status = 'signed';
+      completed.sign_request.signers[0].signed_at = '2026-08-25T15:33:45.000Z';
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(completed) });
+    }
+    if (url.pathname.endsWith('/documents/88/view-signed')) {
+      signedViewRequests += 1;
+      return route.fulfill({ contentType: 'application/pdf', body: Buffer.from(validPdf, 'base64') });
+    }
+    if (url.pathname.endsWith('/documents/88/view')) {
+      originalViewRequests += 1;
+      return route.fulfill({ contentType: 'application/pdf', body: Buffer.from(validPdf, 'base64') });
+    }
+    if (url.pathname.endsWith('/documents/88/attachments')) {
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ attachments: [], can_upload: false }) });
+    }
+    return route.fulfill({ contentType: 'application/json', body: '{}' });
+  });
+
+  await page.goto('/sign-requests/77/internal-sign');
+  await expect(page).toHaveURL(/\/sign-requests\/77$/);
+  expect(originalViewRequests).toBe(0);
+  expect(signedViewRequests).toBe(0);
 });

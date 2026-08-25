@@ -7,8 +7,13 @@ import * as path from 'path';
 import { storageService } from '../../core/storage/storage.service';
 import { readStoredFile } from '../../core/storage/fileStorage';
 import { normalizeStoredFieldBox, pctToPdfBox } from './coordinate.helper';
-import { parseSignatureAppearance, resolveActualAppearanceType } from './signatureAppearance';
+import {
+  calculateCenteredTextBaselines,
+  parseSignatureAppearance,
+  resolveActualAppearanceType,
+} from './signatureAppearance';
 import { isCheckedFieldValue } from './checkboxValue';
+import { normalizeSignatureImageBytes } from './signatureImage';
 
 type PdfSigner = Prisma.signersGetPayload<{ include: { user: { include: { position: true } } } }>;
 
@@ -340,9 +345,8 @@ export class PdfGenerationService {
         if (actualType !== 'TEXT_ONLY') {
           const base64Data = fieldValue.value.replace(/^data:image\/\w+;base64,/, '');
           const imageBytes = Buffer.from(base64Data, 'base64');
-          image = fieldValue.value.includes('image/png')
-            ? await pdfDoc.embedPng(imageBytes)
-            : await pdfDoc.embedJpg(imageBytes);
+          const normalizedImageBytes = await normalizeSignatureImageBytes(imageBytes);
+          image = await pdfDoc.embedPng(normalizedImageBytes);
         }
 
         if (actualType !== 'TEXT_ONLY' && config.useSignerImage) {
@@ -399,10 +403,17 @@ export class PdfGenerationService {
           // A signature stamp reads more naturally with one semantic item per
           // line. Fit the font to both axes instead of truncating or wrapping.
           const fontSize = Math.max(2.5, Math.min(9, heightBound, widthBound));
+          const baselines = calculateCenteredTextBaselines({
+            regionY: textY,
+            regionHeight: textHeight,
+            padding: this.fieldPaddingPt,
+            fontSize,
+            lineCount: lines.length,
+          });
           lines.forEach((display, lineIndex) => {
             page.drawText(display, {
               x: textX,
-              y: textY + textHeight - this.fieldPaddingPt - fontSize * (lineIndex + 1) * 1.2,
+              y: baselines[lineIndex],
               size: fontSize,
               font,
               color: lineIndex === 0 ? rgb(0, 0.45, 0.25) : rgb(0.1, 0.1, 0.1),

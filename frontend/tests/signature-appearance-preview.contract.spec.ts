@@ -15,6 +15,10 @@ test('internal electronic signing previews the selected structured appearance on
     path.join(process.cwd(), 'components/signing/SignatureAppearanceStamp.tsx'),
     'utf8',
   );
+  const modal = fs.readFileSync(
+    path.join(process.cwd(), 'components/signature/SignatureModal.tsx'),
+    'utf8',
+  );
 
   expect(page).toContain('signatureAppearance={appearance}');
   expect(page).toContain('signatureSignerName=');
@@ -26,6 +30,9 @@ test('internal electronic signing previews the selected structured appearance on
   expect(stamp).toContain("compact ? 'gap-0 p-0'");
   expect(stamp).toContain("compact ? 'whitespace-normal break-words' : 'truncate'");
   expect(stamp).toContain("compact ? 'h-full w-[42%] shrink-0'");
+  expect(stamp).toContain('flex flex-col justify-center overflow-hidden');
   expect(stamp).toContain("config.showPosition && (signerPosition || showPlaceholderValues)");
   expect(stamp).toContain("config.showSigningTime ?");
+  expect(modal).toContain('normalizeSignatureImageDataUrl(selectedSignaturePreview)');
+  expect(modal).toContain('normalizeSignatureImageDataUrl(signatureData)');
 });
