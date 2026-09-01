@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit, FileText, FileType, Plus, Settings, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import {
 import { DocumentType, DocumentTypePolicy } from '@/lib/types';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useDynamicFormCapabilities } from '@/components/dynamic-forms/use-dynamic-form-capabilities';
 
 type VisibilityScope =
   | 'private'
@@ -120,7 +122,9 @@ const aclScopeOptions: Array<{ value: AclScope; label: string }> = [
 ];
 
 export default function DocumentTypesPage() {
-  const { fetchJson } = useAuth();
+  const { fetchJson, hasPermission } = useAuth();
+  const { capabilities } = useDynamicFormCapabilities();
+  const router = useRouter();
   const confirmDestructive = useDestructiveConfirmation();
   const queryClient = useQueryClient();
 
@@ -554,11 +558,14 @@ export default function DocumentTypesPage() {
       });
       return documentType;
     },
-    onSuccess: () => {
-      toast.success(editingType ? 'Cập nhật loại văn bản thành công' : 'Tạo loại văn bản thành công');
+    onSuccess: (documentType) => {
+      toast.success('Tạo loại văn bản thành công');
       queryClient.invalidateQueries({ queryKey: ['document-types'] });
       setShowCreateModal(false);
       setEditingType(null);
+      if (capabilities.dynamic_forms && hasPermission('document_type_release:read')) {
+        router.push(`/document-types/${documentType.id}/configure`);
+      }
     },
     onError: (error: any) => {
       toast.error(`Lỗi: ${typeof error === 'string' ? error : error?.message || 'Có lỗi xảy ra'}`);
@@ -738,6 +745,18 @@ export default function DocumentTypesPage() {
                   <div className="text-sm font-medium text-slate-700">{type._count.documents} văn bản</div>
 
                   <div className="flex items-center justify-start gap-2 md:justify-end">
+                    {capabilities.dynamic_forms && hasPermission('document_type_release:read') && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9"
+                        onClick={() => router.push(`/document-types/${type.id}/configure`)}
+                        title="Cấu hình nghiệp vụ"
+                        aria-label={`Cấu hình nghiệp vụ ${type.name}`}
+                      >
+                        <Settings className="h-4 w-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
@@ -1332,7 +1351,9 @@ export default function DocumentTypesPage() {
                     : 'Cập nhật'
                   : createMutation.isPending
                     ? 'Đang tạo...'
-                    : 'Tạo mới'}
+                    : capabilities.dynamic_forms && hasPermission('document_type_release:read')
+                      ? 'Tạo & cấu hình nghiệp vụ'
+                      : 'Tạo mới'}
               </Button>
             </DialogFooter>
           </form>

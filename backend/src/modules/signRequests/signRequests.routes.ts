@@ -87,6 +87,8 @@ signRequestsRouter.post(
   requirePermission("sign_requests", "update"),
   asyncHandler(controller.retryArtifact)
 );
+signRequestsRouter.get("/:id/pre-submit-assignments", requirePermission("sign_requests", "read"), asyncHandler(controller.getPreSubmitAssignments));
+signRequestsRouter.put("/:id/pre-submit-assignments", requirePermission("sign_requests", "update"), asyncHandler(controller.preSubmitAssignments));
 signRequestsRouter.post(
   "/:id/signers/:signerId/sign-link",
   requirePermission("sign_requests", "update"),

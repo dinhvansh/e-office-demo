@@ -26,6 +26,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
+import { PreSubmitAssignments } from '@/components/dynamic-forms/pre-submit-assignments';
+import { DocumentIntegrationStatus } from '@/components/dynamic-forms/document-integration-status';
+import { DocumentFormContext } from '@/components/dynamic-forms/document-form-context';
 
 type SharePermissionRecord = {
   id: number;
@@ -147,7 +150,7 @@ function UserAvatar({ user }: { user: ShareUserOption }) {
 export default function DocumentFlowPage() {
   const params = useParams();
   const router = useRouter();
-  const { fetchJson, user } = useAuth();
+  const { fetchJson, user, hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const documentId = params.id as string;
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
@@ -527,6 +530,10 @@ export default function DocumentFlowPage() {
     <div className="space-y-3">
       <PageHeader icon={FileText} title={document.title || document.original_file_name || 'Tài liệu'} description={`${document.document_number || `#${document.id}`} · ${document.document_type || 'Chưa phân loại'}`} actions={flowHeaderActions} />
       {document.revision_comment ? <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2"><span className="text-sm font-medium text-blue-950">Ghi chú thay thế: </span><span className="text-sm text-blue-800">{document.revision_comment}</span></div></div> : null}
+
+      {canManageSignRequest && document.status === 'draft' && document.sign_request_id ? <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><PreSubmitAssignments signRequestId={document.sign_request_id} /></div> : null}
+      <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><DocumentFormContext documentId={Number(documentId)} /></div>
+      {hasPermission('integration_reference:read_all') ? <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><DocumentIntegrationStatus documentId={Number(documentId)} /></div> : null}
 
       {/* Main Content */}
       <div className="mx-auto w-full max-w-[1800px] px-4 pb-6 sm:px-6 lg:px-8">

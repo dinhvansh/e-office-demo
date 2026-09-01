@@ -9,6 +9,7 @@ import { usbTokenSigningFinalizeService } from "./usbTokenSigningFinalize.servic
 import { signatureAppearanceSchema } from "./signatureAppearance";
 import { WorkflowStepType } from "@prisma/client";
 import { getClientIp } from "../../core/http/clientIp";
+import { preSubmitAssignmentService } from "../dynamicForms/preSubmitAssignment.service";
 
 const signerSchema = z.object({
   email: z.string().email(),
@@ -84,6 +85,20 @@ export const draftConfigSchema = z.object({
 });
 
 export class SignRequestsController {
+  preSubmitAssignments = async (req: Request, res: Response) => {
+    const body = z.object({ assignments: z.array(z.object({ workflow_step_id: z.number().int().positive(), assignments: z.array(z.discriminatedUnion("assignment_type", [
+      z.object({ assignment_type: z.literal("USER"), user_id: z.number().int().positive() }),
+      z.object({ assignment_type: z.literal("DEPARTMENT"), department_id: z.number().int().positive() }),
+      z.object({ assignment_type: z.literal("POSITION"), position_id: z.number().int().positive() }),
+    ])).min(1).max(50) })).min(1).max(100) }).strict().parse(req.body);
+    const assignments = body.assignments as Array<{ workflow_step_id: number; assignments: Array<{ assignment_type: "USER"; user_id: number } | { assignment_type: "DEPARTMENT"; department_id: number } | { assignment_type: "POSITION"; position_id: number }> }>;
+    const data = await preSubmitAssignmentService.update({ tenantId: req.auth!.tenantId, signRequestId: idSchema.parse(req.params.id), actorId: req.auth!.userId, assignments });
+    res.json(ok(data));
+  };
+  getPreSubmitAssignments = async (req: Request, res: Response) => {
+    const data = await preSubmitAssignmentService.get(req.auth!.tenantId, idSchema.parse(req.params.id), req.auth!.userId);
+    res.json(ok(data));
+  };
   private isEditableStatus(status?: string | null) {
     return status === 'draft' || status === 'rejected' || status === 'cancelled';
   }

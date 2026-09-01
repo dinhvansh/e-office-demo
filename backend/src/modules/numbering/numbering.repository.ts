@@ -1,11 +1,11 @@
-import { prisma } from '../../config/prisma';
+import { prisma, type DbClient } from '../../config/prisma';
 import { ApiError } from '../../core/errors/api-error';
-import { Prisma } from '@prisma/client';
+import { Prisma, type numbering_rules } from '@prisma/client';
 
 
 export const numberingRepository = {
-  async findByDocumentType(tenantId: number, documentTypeId: number) {
-    return prisma.numbering_rules.findUnique({
+  async findByDocumentType(tenantId: number, documentTypeId: number, db: DbClient = prisma) {
+    return db.numbering_rules.findUnique({
       where: {
         tenant_id_document_type_id: {
           tenant_id: tenantId,
@@ -50,9 +50,8 @@ export const numberingRepository = {
     });
   },
 
-  async incrementNumber(id: number, tenantId: number, currentYear: number) {
-    return prisma.$transaction(async (tx) => {
-      const rule = await tx.numbering_rules.findFirst({
+  async incrementNumberWithClient(id: number, tenantId: number, currentYear: number, db: DbClient): Promise<{ number: number; rule: numbering_rules }> {
+      const rule = await db.numbering_rules.findFirst({
         where: { id, tenant_id: tenantId },
       });
 
@@ -70,7 +69,7 @@ export const numberingRepository = {
       }
 
       // Update rule
-      const updated = await tx.numbering_rules.updateMany({
+      const updated = await db.numbering_rules.updateMany({
         where: { id, tenant_id: tenantId },
         data: {
           last_number: newNumber,
@@ -82,7 +81,10 @@ export const numberingRepository = {
         throw ApiError.notFound('Numbering rule not found', 'NUMBERING_RULE_NOT_FOUND');
       }
       return { number: newNumber, rule };
-    });
+  },
+
+  async incrementNumber(id: number, tenantId: number, currentYear: number): Promise<{ number: number; rule: numbering_rules }> {
+    return prisma.$transaction((tx) => this.incrementNumberWithClient(id, tenantId, currentYear, tx));
   },
 
   async findAll(tenantId: number) {

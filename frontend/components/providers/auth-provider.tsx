@@ -45,7 +45,7 @@ type AuthContextValue = {
   logout: () => void;
   hasPermission: (permission: string | string[]) => boolean;
   fetchJson: <T>(path: string, init?: RequestInit) => Promise<T>;
-  fetchMedia: (path: string) => Promise<Blob>;
+  fetchMedia: (path: string, init?: RequestInit) => Promise<Blob>;
   syncUser: (profile: Partial<AuthUser>) => void;
 };
 
@@ -323,15 +323,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     [logout, refreshTokens, tokens?.accessToken],
   );
 
-  const fetchMedia = useCallback(async (path: string): Promise<Blob> => {
+  const fetchMedia = useCallback(async (path: string, init?: RequestInit): Promise<Blob> => {
     const apiBaseUrl = getApiBaseUrl();
     const url = /^https?:\/\//i.test(path) ? path : `${apiBaseUrl}${path}`;
     const apiOrigin = new URL(apiBaseUrl, window.location.origin).origin;
     const targetOrigin = new URL(url, window.location.origin).origin;
     const isTrustedApiOrigin = targetOrigin === apiOrigin;
     const res = await fetch(url, {
+      ...init,
       credentials: isTrustedApiOrigin ? 'include' : 'omit',
-      headers: isTrustedApiOrigin && tokens?.accessToken ? { Authorization: `Bearer ${tokens.accessToken}` } : {},
+      headers: { ...(init?.headers ?? {}), ...(isTrustedApiOrigin && tokens?.accessToken ? { Authorization: `Bearer ${tokens.accessToken}` } : {}) },
     });
     if (!res.ok) throw new Error(`Request failed with status ${res.status}`);
     return res.blob();

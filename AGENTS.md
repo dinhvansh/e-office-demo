@@ -21,7 +21,7 @@
 | Documents and artifacts | Document/version rows plus immutable storage object and verified hash metadata |
 | Signing | Task-bound sign request, signer/field/session rows; Runtime V2 decides overall completion |
 | External delivery | `outbox_events`; delivery status is worker state, not workflow truth |
-| UI behavior | Current frontend route/component source and Playwright coverage |
+| UI behavior | Current frontend route/component source, `docs/ux/e-office-ui-design-system.md`, and Playwright/browser evidence |
 
 ## Change rules
 
@@ -30,6 +30,7 @@
 - Tenant isolation: derive tenant from authenticated context; every business query/update must include `tenant_id` directly or through a demonstrably tenant-scoped relation. IDs alone are insufficient. Cross-tenant foreign-key paths must be impossible or validated before write.
 - Transactions/outbox: persist business state, audit and deduplicated outbox intent atomically. Do not perform email, webhook, DSS/TSA or other network calls inside a database transaction. Consumers must be retry-safe and idempotent.
 - Quality gates: run the narrow unit/contract tests first, PostgreSQL integration tests for persistence/runtime changes, frontend lint/typecheck and relevant Playwright specs for UI changes, Agent/DSS tests for their boundaries, and Docker/install gates for packaging or topology changes.
+- UI fidelity: every frontend change must read and follow `frontend/AGENTS.md` plus `docs/ux/e-office-ui-design-system.md`. Reuse the current shell/primitives and verified patterns; new visual language or dependencies require explicit user approval.
 - Runtime V2 uses ordered blocks: blocks run sequentially, steps in one block run in parallel, and block/participant completion policies support `ALL`, `ANY` and `MINIMUM_N`. Supported step types are approval, internal electronic sign, USB Token sign and external sign. Free-form graphs, conditional routing, delegation/escalation and runtime reassignment are deferred.
 - Before a large feature change, create an impact map covering API/UI, template and runtime state, tenant keys, transaction/outbox boundaries, storage/artifact effects, migrations/compatibility and required tests.
 

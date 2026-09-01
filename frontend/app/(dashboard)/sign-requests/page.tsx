@@ -30,6 +30,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { DashboardHeaderPortal as PageHeader } from "@/components/ui/dashboard-header-portal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -468,22 +469,22 @@ export default function SignRequestsPage() {
                 ))}
             </SelectContent>
           </Select>
-          <Input
-            type="date"
+          <DatePicker
             aria-label="Tạo từ ngày"
             value={createdFrom}
-            onChange={(event) => {
-              setCreatedFrom(event.target.value);
+            placeholder="Tạo từ ngày"
+            onChange={(value) => {
+              setCreatedFrom(value);
               setPage(1);
             }}
           />
-          <Input
-            type="date"
+          <DatePicker
             aria-label="Tạo đến ngày"
             min={createdFrom || undefined}
             value={createdTo}
-            onChange={(event) => {
-              setCreatedTo(event.target.value);
+            placeholder="Tạo đến ngày"
+            onChange={(value) => {
+              setCreatedTo(value);
               setPage(1);
             }}
           />

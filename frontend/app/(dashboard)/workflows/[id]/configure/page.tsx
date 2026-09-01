@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
+import { FormWorkflowPlanEditor } from "@/components/dynamic-forms/form-workflow-plan-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -355,6 +356,8 @@ function WorkflowUserCombobox({
 
 export default function ConfigureWorkflowPage() {
   const { id } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const releaseContextId = Number(searchParams.get("releaseId"));
   const workflowId = Number(id);
   const router = useRouter();
   const { fetchJson, fetchMedia, user } = useAuth();
@@ -419,6 +422,11 @@ export default function ConfigureWorkflowPage() {
   const { data: documentTypes = [] } = useQuery({
     queryKey: ["document-types"],
     queryFn: () => fetchJson<DocumentType[]>("/document-types"),
+  });
+  const { data: releaseContext = [] } = useQuery({
+    queryKey: ["document-type-releases", flow?.document_type_id, releaseContextId],
+    queryFn: () => fetchJson<Array<{ id: number; version_no: number; status: "DRAFT" | "PUBLISHED" | "RETIRED"; lock_version: number; base_workflow_id?: number | null; form_schema_version_id?: number | null; form_workflow_plan_version_id?: number | null }>>(`/document-types/${flow!.document_type_id}/releases`),
+    enabled: Number.isInteger(releaseContextId) && releaseContextId > 0 && Boolean(flow?.document_type_id),
   });
   const users = (
     Array.isArray(usersResponse) ? usersResponse : usersResponse?.users || []
@@ -1071,6 +1079,8 @@ export default function ConfigureWorkflowPage() {
           );
         })}
       </nav>
+
+      {Number.isInteger(releaseContextId) && releaseContextId > 0 && flow.document_type_id ? <details className="border-b bg-slate-50" open><summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">Form Workflow Plan · Release context #{releaseContextId}</summary><div className="mx-auto max-w-[1600px] p-5"><FormWorkflowPlanEditor documentTypeId={flow.document_type_id} releases={releaseContext.filter((release) => release.id === releaseContextId)} /></div></details> : null}
 
       {stage === 1 && (
         <div className="grid flex-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">

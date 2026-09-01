@@ -4,6 +4,7 @@ import { prisma } from "../../config/prisma";
 import { storageService } from "../../core/storage/storage.service";
 import { readStoredFile } from "../../core/storage/fileStorage";
 import { workflowStateService } from "../workflows/workflowState.service";
+import { integrationSyncService } from "../dynamicForms/integrationSync.service";
 import { outboxDeliveryService } from "../outbox/outboxDelivery.service";
 import { pdfGenerationService } from "./pdfGeneration.service";
 import { documentFileService } from "../documents/documentFile.service";
@@ -45,6 +46,7 @@ async function processDocumentOnlyArtifact(documentId: number, tenantId: number)
       if (!current) throw new Error("Document tenant changed during final artifact generation");
       await workflowStateService.transitionDocument(tx, { tenantId, documentId, status: "completed", signedFilePath: storageKey, hash, artifactMetadata: { storage_key: storageKey, sha256: hash, size_bytes: finalBytes.byteLength, content_type: "application/pdf", watermark_applied: Boolean(watermarked), certificate_applied: certificate.applied, generated_at: new Date().toISOString() } });
       await tx.audit_logs.create({ data: { document_id: documentId, event: "artifact.generation_succeeded" } });
+      await integrationSyncService.enqueueCompletedDocument({ tenantId, documentId, triggerEventId: `artifact:document:${documentId}`, db: tx });
     });
   } catch (error) {
     await prisma.$transaction(async (tx) => {
@@ -173,6 +175,7 @@ export async function processSignedArtifactEvent(event: ArtifactEvent): Promise<
       await tx.audit_logs.create({
         data: { document_id: current.document_id, event: "artifact.generation_succeeded" },
       });
+      await integrationSyncService.enqueueCompletedDocument({ tenantId, documentId: current.document_id, triggerEventId: `artifact:sign-request:${signRequestId}`, db: tx });
       if (current.signers.length > 0) {
         await tx.outbox_events.createMany({ data: [{
           tenant_id: tenantId,

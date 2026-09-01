@@ -31,6 +31,7 @@ type PrepareDraftPackageInput = {
   documentFileName: string;
   message?: string;
   workflowId?: number;
+  preparedWorkflowId?: number;
   signers?: CreateDocumentInput["signers"];
   customizedSteps?: CustomizedStepInput[];
   adhocSteps?: AdhocStepInput[];
@@ -40,8 +41,20 @@ type PrepareDraftPackageInput = {
 };
 
 class DocumentWorkflowOrchestratorService {
+  async refreshDraftWorkflowSignersWithClient(signRequestId: number, workflowId: number, tenantId: number, ownerId: number, db: DbClient) {
+    const signRequest = await db.sign_requests.findFirst({ where: { id: signRequestId, tenant_id: tenantId, status: "draft" }, select: { id: true } });
+    if (!signRequest) throw ApiError.conflict("Pre-submit assignments require a Draft sign request", "SIGN_REQUEST_NOT_DRAFT");
+    const workflow = await db.workflows.findFirst({ where: { id: workflowId, tenant_id: tenantId, is_active: true }, include: { steps: { orderBy: { step_order: "asc" }, include: { assignments: true } } } });
+    if (!workflow) throw ApiError.notFound("Resolved Workflow not found", "RESOLVED_WORKFLOW_INVALID");
+    await db.signers.deleteMany({ where: { sign_request_id: signRequestId, status: "draft" } });
+    await this.seedWorkflowSigners(signRequestId, workflow.steps, tenantId, ownerId, db);
+  }
+
   async prepareDraftPackage(input: PrepareDraftPackageInput) {
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction((tx) => this.prepareDraftPackageWithClient(input, tx));
+  }
+
+  async prepareDraftPackageWithClient(input: PrepareDraftPackageInput, tx: Prisma.TransactionClient) {
       const signRequest = await tx.sign_requests.create({
         data: {
           document_id: input.documentId,
@@ -83,7 +96,6 @@ class DocumentWorkflowOrchestratorService {
         }
       }
       return { signRequest, workflow };
-    });
   }
 
   async beginRuntimeFlow(signRequestId: number, tenantId: number, userId: number) {
@@ -154,6 +166,15 @@ class DocumentWorkflowOrchestratorService {
         "A Runtime V2 workflow with at least one step is required",
         "WORKFLOW_REQUIRED"
       );
+    }
+
+    for (const step of documentWorkflow.steps) {
+      const conditions = step.conditions && typeof step.conditions === "object" && !Array.isArray(step.conditions) ? step.conditions as Record<string, unknown> : null;
+      const policy = conditions?._form_assignment_policy as { minimum_assignees?: unknown; maximum_assignees?: unknown; allowed_assignment_types?: unknown } | undefined;
+      if (!policy) continue;
+      if (!conditions?._form_assignment_selected_at || !conditions?._form_assignment_selected_by) throw ApiError.badRequest("Pre-submit assignees must be explicitly confirmed", "PRE_SUBMIT_ASSIGNMENT_REQUIRED");
+      const minimum = Number(policy.minimum_assignees); const maximum = Number(policy.maximum_assignees); const allowed = Array.isArray(policy.allowed_assignment_types) ? policy.allowed_assignment_types.map(String) : [];
+      if (!Number.isInteger(minimum) || !Number.isInteger(maximum) || step.assignments.length < minimum || step.assignments.length > maximum || step.assignments.some((assignment) => !allowed.includes(assignment.assignment_type))) throw ApiError.badRequest("Pre-submit assignments no longer satisfy the pinned policy", "PRE_SUBMIT_ASSIGNMENT_INVALID");
     }
 
     const hasSigningStep = documentWorkflow.steps.some(
@@ -261,6 +282,14 @@ class DocumentWorkflowOrchestratorService {
   }
 
   private async resolveWorkflowSnapshot(input: PrepareDraftPackageInput, db: DbClient) {
+    if (input.preparedWorkflowId) {
+      const prepared = await db.workflows.findFirst({
+        where: { id: input.preparedWorkflowId, tenant_id: input.tenantId, created_for_doc: input.documentId, is_active: true },
+        include: { steps: { orderBy: { step_order: "asc" }, include: { assignments: true } } },
+      });
+      if (!prepared) throw ApiError.badRequest("Prepared resolved Workflow is invalid", "RESOLVED_WORKFLOW_INVALID");
+      return prepared;
+    }
     if (input.customizedSteps && input.customizedSteps.length > 0) {
       const sourceWorkflowId = input.workflowId || input.documentType?.default_workflow_id;
       if (!sourceWorkflowId) {

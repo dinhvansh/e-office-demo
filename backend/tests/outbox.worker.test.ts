@@ -7,6 +7,8 @@ import { outboxDeliveryService } from "../src/modules/outbox/outboxDelivery.serv
 import { prisma } from "../src/config/prisma";
 import { storageService } from "../src/core/storage/storage.service";
 import { webhookService } from "../src/modules/webhooks/webhooks.service";
+import { notificationsService } from "../src/modules/notifications/notifications.service";
+import { referenceDataService } from "../src/modules/dynamicForms/referenceData.service";
 
 test("outbox retry delay grows exponentially and is bounded", () => {
   const now = Date.now();
@@ -65,6 +67,17 @@ test("invalid document storage deletion events are permanent failures", async ()
   );
 });
 
+test("reference-data durable event dispatch preserves tenant and pinned payload", async () => {
+  const service = referenceDataService as unknown as { process(tenantId: number | null, payload: unknown): Promise<unknown> };
+  const original = service.process; let received: unknown;
+  service.process = async (tenantId, payload) => { received = { tenantId, payload }; return {}; };
+  const payload = { tenant_id: 7, integration_connection_id: 4, source_key: "ERP_VENDOR", sync_batch_id: "batch-12345678" };
+  try {
+    await dispatchOutboxEvent({ tenant_id: 7, event_type: "REFERENCE_DATA_SYNC_REQUESTED", payload });
+    assert.deepEqual(received, { tenantId: 7, payload });
+  } finally { service.process = original; }
+});
+
 test("DOCUMENT_CREATED dispatches the document.created webhook with stable event context", async () => {
   const service = webhookService as unknown as {
     emit(tenantId: number, event: string, payload: unknown, context: { sourceEventId: string; emittedAt: Date }): Promise<void>;
@@ -109,20 +122,31 @@ test("every public webhook event has an outbox dispatch mapping", async () => {
     ["APPROVAL_REJECTED", "approval.rejected"],
     ["WORKFLOW_STEP_ACTIVATED", "workflow.step_activated"],
     ["WORKFLOW_COMPLETED", "workflow.completed"],
+    ["FORM_WORKFLOW_PLAN_RESOLVED", "form_workflow_plan.resolved"],
+    ["FORM_INSTANCE_CREATED", "form.instance_created"],
+    ["DOCUMENT_GENERATED", "document.generated"],
+    ["DOCUMENT_GENERATION_FAILED", "document.generation_failed"],
+    ["ERP_SYNC_COMPLETED", "erp.sync_completed"],
+    ["ERP_SYNC_FAILED", "erp.sync_failed"],
+    ["ERP_REFERENCES_UPDATED", "erp.references_updated"],
   ] as const;
   const service = webhookService as unknown as {
     emit(tenantId: number, event: string, payload: unknown, context: { sourceEventId: string; emittedAt: Date }): Promise<void>;
   };
   const originalEmit = service.emit;
+  const notificationService = notificationsService as unknown as { createNotification(input: unknown): Promise<unknown> };
+  const originalNotification = notificationService.createNotification;
   const received: string[] = [];
   service.emit = async (_tenantId, event) => { received.push(event); };
+  notificationService.createNotification = async () => ({});
   try {
     for (const [eventType] of mappings) {
-      await dispatchOutboxEvent({ id: `event-${eventType}`, tenant_id: 7, event_type: eventType, payload: {} });
+      await dispatchOutboxEvent({ id: `event-${eventType}`, tenant_id: 7, event_type: eventType, payload: eventType === "DOCUMENT_GENERATION_FAILED" ? { owner_id: 9, form_instance_id: 12, error_code: "CONVERSION_FAILED" } : {} });
     }
     assert.deepEqual(received, mappings.map(([, webhookEvent]) => webhookEvent));
   } finally {
     service.emit = originalEmit;
+    notificationService.createNotification = originalNotification;
   }
 });
 

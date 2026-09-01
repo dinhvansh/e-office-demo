@@ -10,6 +10,7 @@ import { getResolvedFieldLabel, getResolvedFieldPlaceholder, type SignFieldType 
 import { toast } from 'sonner';
 import { SignatureAppearanceStamp } from '@/components/signing/SignatureAppearanceStamp';
 import type { SignatureAppearanceConfig } from '@/components/signing/SignatureAppearancePicker';
+import { DatePicker } from '@/components/ui/date-picker';
 
 interface SignatureField {
   id: number;
@@ -27,6 +28,17 @@ interface SignatureField {
 
 function isFullNameField(field: SignatureField) {
   return field.type === 'text' && getResolvedFieldLabel(field).trim().toLocaleLowerCase('vi') === 'họ và tên';
+}
+
+function displayDateToValue(value: string) {
+  const parts = value.split('/');
+  if (parts.length !== 3) return new Date().toISOString().split('T')[0];
+  return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+}
+
+function dateValueToDisplay(value: string) {
+  const [year, month, day] = value.split('-');
+  return year && month && day ? `${day}/${month}/${year}` : '';
 }
 
 function FieldTypeIcon({ field, className = 'h-4 w-4' }: { field: SignatureField; className?: string }) {
@@ -131,18 +143,12 @@ function FieldValueDialog({
         </div>
         <div className="p-6">
           {field.type === 'date' ? (
-            <input
-              type="date"
-              autoFocus
-              defaultValue={(() => {
-                const parts = value.split('/');
-                if (parts.length === 3) {
-                  return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-                }
-                return new Date().toISOString().split('T')[0];
-              })()}
-              className="mb-5 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base font-medium outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
-              onChange={(event) => onValueChange(new Date(event.target.value).toLocaleDateString('vi-VN'))}
+            <DatePicker
+              value={displayDateToValue(value)}
+              onChange={(nextValue) => onValueChange(dateValueToDisplay(nextValue))}
+              className="mb-5 h-12"
+              placeholder="Chọn ngày"
+              aria-label={getResolvedFieldLabel(field)}
             />
           ) : (
             <input

@@ -1,4 +1,21 @@
 import { numberingRepository } from './numbering.repository';
+import { prisma, type DbClient } from '../../config/prisma';
+
+async function generateNumberForDocumentWithClient(tenantId: number, documentTypeId: number, db: DbClient) {
+  const rule = await numberingRepository.findByDocumentType(tenantId, documentTypeId, db);
+  if (!rule) throw new Error('Numbering rule not found for this document type');
+  if (!rule.is_active) throw new Error('Numbering rule is not active');
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const { number } = await numberingRepository.incrementNumberWithClient(rule.id, tenantId, currentYear, db);
+  const tokens: Record<string, string> = {
+    AUTO: String(number).padStart(3, '0'), YEAR: String(currentYear), MONTH: String(now.getMonth() + 1).padStart(2, '0'),
+    DAY: String(now.getDate()).padStart(2, '0'), DEPT: '', TYPE: rule.document_type.code,
+  };
+  let documentNumber = rule.pattern;
+  Object.entries(tokens).forEach(([key, value]) => { documentNumber = documentNumber.split(`{${key}}`).join(value); });
+  return { documentNumber, ruleId: rule.id };
+}
 
 export const numberingService = {
   /**
@@ -9,46 +26,11 @@ export const numberingService = {
     tenantId: number,
     documentTypeId: number
   ): Promise<{ documentNumber: string; ruleId: number }> {
-    // Get numbering rule
-    const rule = await numberingRepository.findByDocumentType(tenantId, documentTypeId);
-    
-    if (!rule) {
-      throw new Error('Numbering rule not found for this document type');
-    }
+    return prisma.$transaction((tx) => generateNumberForDocumentWithClient(tenantId, documentTypeId, tx));
+  },
 
-    if (!rule.is_active) {
-      throw new Error('Numbering rule is not active');
-    }
-
-    // Get current date
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
-    const currentDay = String(now.getDate()).padStart(2, '0');
-
-    // Increment number (with transaction)
-    const { number } = await numberingRepository.incrementNumber(rule.id, tenantId, currentYear);
-
-    // Format number with leading zeros (3 digits)
-    const formattedNumber = String(number).padStart(3, '0');
-
-    // Build tokens map
-    const tokens: Record<string, string> = {
-      AUTO: formattedNumber,
-      YEAR: String(currentYear),
-      MONTH: currentMonth,
-      DAY: currentDay,
-      DEPT: '', // Empty for now, will be filled in Phase 2
-      TYPE: rule.document_type.code,
-    };
-
-    // Replace tokens in pattern
-    let documentNumber = rule.pattern;
-    Object.entries(tokens).forEach(([key, value]) => {
-      documentNumber = documentNumber.split(`{${key}}`).join(value);
-    });
-
-    return { documentNumber, ruleId: rule.id };
+  async generateNumberForDocumentWithClient(tenantId: number, documentTypeId: number, db: DbClient) {
+    return generateNumberForDocumentWithClient(tenantId, documentTypeId, db);
   },
 
   /**

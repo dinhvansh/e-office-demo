@@ -9,6 +9,11 @@
 - [Test strategy](test-strategy.md) — suites and change-to-gate matrix
 - [Migration policy](migration-policy.md) — safe schema/data evolution
 
+- [Dynamic Form + DOCX Phase 0 impact map](dynamic-form-phase-0-impact-map.md) - implementation gate, transaction seams, state/idempotency and rollout path
+- [Dynamic Form Phase 1A checkpoint](dynamic-form-phase-1a-checkpoint.md) - additive foundation, verification and next gate
+- [Dynamic Form Phases 2–4 backend checkpoint](dynamic-form-phases-2-4-checkpoint.md) - DOCX generation, atomic materialization, Form Workflow Plan and ERP foundation
+- [Dynamic Form current status and handoff](dynamic-form-current-status.md) - incomplete snapshot, delivered scope, remaining checkpoints and resume guide
+
 Generated, source-derived inventories:
 
 - [File tree](../generated/file-tree.md)

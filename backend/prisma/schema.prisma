@@ -72,6 +72,63 @@ enum WorkflowTaskStatus {
   SKIPPED
 }
 
+enum DocumentTypeReleaseStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum DocumentCreationMode {
+  UPLOAD_ONLY
+  FORM_ONLY
+  UPLOAD_OR_FORM
+}
+
+enum ConfigVersionStatus {
+  DRAFT
+  PUBLISHED
+  RETIRED
+}
+
+enum FormInstanceStatus {
+  DRAFT
+  GENERATION_PENDING
+  GENERATING
+  READY
+  GENERATION_FAILED
+  MATERIALIZED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum DocumentGenerationPurpose {
+  PREVIEW
+  OFFICIAL
+}
+
+enum DocumentGenerationStatus {
+  PENDING
+  PROCESSING
+  READY
+  RETRYABLE_FAILED
+  PERMANENT_FAILED
+  SUPERSEDED
+  CANCELLED
+}
+
+enum FormAttachmentScanStatus {
+  PENDING
+  CLEAN
+  REJECTED
+  ERROR
+}
+
+enum FormAttachmentCopyPolicy {
+  COPY
+  REFERENCE_IMMUTABLE
+  REQUIRE_REUPLOAD
+}
+
 model tenants {
   id                             Int                              @id @default(autoincrement())
   name                           String?
@@ -104,48 +161,64 @@ model tenants {
   workflow_instance_steps        workflow_instance_steps[]
   workflow_instance_participants workflow_instance_participants[]
   workflow_tasks                 workflow_tasks[]
+  document_type_configurations   document_type_configurations[]
+  document_type_releases         document_type_releases[]
+  form_definitions               form_definitions[]
+  form_definition_versions       form_definition_versions[]
+  document_templates             document_templates[]
+  document_template_versions     document_template_versions[]
+  form_instances                 form_instances[]
+  dynamic_form_audit_events      dynamic_form_audit_events[]
+  document_generation_runs       document_generation_runs[]
+  form_instance_attachments      form_instance_attachments[]
 }
 
 model users {
-  id                             Int                              @id @default(autoincrement())
-  tenant_id                      Int
-  email                          String                           @unique
-  password_hash                  String
-  full_name                      String?
-  phone                          String?
-  avatar_url                     String?
-  signature_image_path           String?
-  signature_type                 String?
-  signature_updated_at           DateTime?
-  seal_image_path                String?
-  seal_updated_at                DateTime?
-  department_id                  Int?
-  manager_id                     Int? // Quản lý trực tiếp
-  position_id                    Int? // Chức danh
-  role                           String?                          @default("user")
-  status                         String?                          @default("active")
-  created_at                     DateTime                         @default(now())
-  tenant                         tenants                          @relation(fields: [tenant_id], references: [id])
-  department                     departments?                     @relation("user_department", fields: [department_id], references: [id])
-  manager                        users?                           @relation("user_manager", fields: [manager_id], references: [id], onDelete: SetNull)
-  subordinates                   users[]                          @relation("user_manager")
-  position                       positions?                       @relation("user_position", fields: [position_id], references: [id])
-  documents                      documents[]                      @relation("documents_owner")
-  audit_logs                     audit_logs[]
-  user_roles                     user_roles[]
-  managed_departments            departments[]                    @relation("department_manager")
-  supported_departments          department_support_managers[]
-  workflow_step_assignments      workflow_step_assignments[]      @relation("workflow_step_assignment_user")
-  workflow_instance_participants workflow_instance_participants[] @relation("workflow_instance_participant_user")
-  workflow_instances_created     workflow_instances[]             @relation("workflow_instance_creator")
-  approvals                      document_approvals[]
-  signers                        signers[]                        @relation("signer_user") // ✅ Relation to signers
-  password_reset_tokens          password_reset_tokens[]
-  refresh_sessions               refresh_sessions[]
-  notifications                  notifications[]
-  sign_request_comments          sign_request_comments[]
-  uploaded_attachments           document_attachments[]           @relation("attachment_uploader")
-  initiated_usb_token_sessions   usb_token_signing_sessions[]     @relation("usb_token_session_initiator")
+  id                                   Int                              @id @default(autoincrement())
+  tenant_id                            Int
+  email                                String                           @unique
+  password_hash                        String
+  full_name                            String?
+  phone                                String?
+  avatar_url                           String?
+  signature_image_path                 String?
+  signature_type                       String?
+  signature_updated_at                 DateTime?
+  seal_image_path                      String?
+  seal_updated_at                      DateTime?
+  department_id                        Int?
+  manager_id                           Int? // Quản lý trực tiếp
+  position_id                          Int? // Chức danh
+  role                                 String?                          @default("user")
+  status                               String?                          @default("active")
+  created_at                           DateTime                         @default(now())
+  tenant                               tenants                          @relation(fields: [tenant_id], references: [id])
+  department                           departments?                     @relation("user_department", fields: [department_id], references: [id])
+  manager                              users?                           @relation("user_manager", fields: [manager_id], references: [id], onDelete: SetNull)
+  subordinates                         users[]                          @relation("user_manager")
+  position                             positions?                       @relation("user_position", fields: [position_id], references: [id])
+  documents                            documents[]                      @relation("documents_owner")
+  audit_logs                           audit_logs[]
+  user_roles                           user_roles[]
+  managed_departments                  departments[]                    @relation("department_manager")
+  supported_departments                department_support_managers[]
+  workflow_step_assignments            workflow_step_assignments[]      @relation("workflow_step_assignment_user")
+  workflow_instance_participants       workflow_instance_participants[] @relation("workflow_instance_participant_user")
+  workflow_instances_created           workflow_instances[]             @relation("workflow_instance_creator")
+  approvals                            document_approvals[]
+  signers                              signers[]                        @relation("signer_user") // ✅ Relation to signers
+  password_reset_tokens                password_reset_tokens[]
+  refresh_sessions                     refresh_sessions[]
+  notifications                        notifications[]
+  sign_request_comments                sign_request_comments[]
+  uploaded_attachments                 document_attachments[]           @relation("attachment_uploader")
+  initiated_usb_token_sessions         usb_token_signing_sessions[]     @relation("usb_token_session_initiator")
+  owned_form_instances                 form_instances[]                 @relation("form_instance_owner")
+  published_document_type_releases     document_type_releases[]         @relation("document_type_release_publisher")
+  published_form_definition_versions   form_definition_versions[]       @relation("form_definition_version_publisher")
+  published_document_template_versions document_template_versions[]     @relation("document_template_version_publisher")
+  dynamic_form_audit_events            dynamic_form_audit_events[]      @relation("dynamic_form_audit_actor")
+  form_instance_attachments            form_instance_attachments[]      @relation("form_instance_attachment_creator")
 
   @@unique([id, tenant_id], map: "users_id_tenant_key")
 }
@@ -207,6 +280,7 @@ model documents {
   supersedes_document        documents?                   @relation("document_supersedes", fields: [supersedes_document_id], references: [id])
   superseded_by              documents[]                  @relation("document_supersedes")
   usb_token_signing_sessions usb_token_signing_sessions[]
+  form_instance              form_instances?
 
   @@unique([id, tenant_id], map: "documents_id_tenant_key")
   @@unique([sign_request_id, tenant_id], map: "documents_sign_request_id_tenant_key")
@@ -434,11 +508,16 @@ model document_types {
   is_active               Boolean  @default(true)
   created_at              DateTime @default(now())
 
-  tenant           tenants           @relation(fields: [tenant_id], references: [id])
-  documents        documents[]
-  numbering_rules  numbering_rules[]
-  workflows        workflows[]
-  default_workflow workflows?        @relation("default_workflow", fields: [default_workflow_id], references: [id])
+  tenant            tenants                       @relation(fields: [tenant_id], references: [id])
+  documents         documents[]
+  numbering_rules   numbering_rules[]
+  workflows         workflows[]
+  default_workflow  workflows?                    @relation("default_workflow", fields: [default_workflow_id], references: [id])
+  configuration     document_type_configurations?
+  releases          document_type_releases[]
+  form_definition   form_definitions?
+  document_template document_templates?
+  form_instances    form_instances[]
 
   @@unique([tenant_id, code])
   @@unique([id, tenant_id], map: "document_types_id_tenant_key")
@@ -459,6 +538,7 @@ model numbering_rules {
   document_type document_types @relation(fields: [document_type_id], references: [id])
 
   @@unique([tenant_id, document_type_id])
+  @@unique([document_type_id, tenant_id])
 }
 
 model external_organizations {
@@ -552,17 +632,481 @@ model workflows {
   created_by        Int?
   created_at        DateTime @default(now())
 
-  tenant             tenants              @relation(fields: [tenant_id], references: [id])
-  document_type      document_types?      @relation(fields: [document_type_id], references: [id])
-  steps              workflow_steps[]
-  blocks             workflow_blocks[]
-  instances          workflow_instances[]
-  template_instances workflow_instances[] @relation("workflow_instance_template")
-  approvals          document_approvals[]
-  as_default         document_types[]     @relation("default_workflow")
+  tenant                 tenants                  @relation(fields: [tenant_id], references: [id])
+  document_type          document_types?          @relation(fields: [document_type_id], references: [id])
+  steps                  workflow_steps[]
+  blocks                 workflow_blocks[]
+  instances              workflow_instances[]
+  template_instances     workflow_instances[]     @relation("workflow_instance_template")
+  approvals              document_approvals[]
+  as_default             document_types[]         @relation("default_workflow")
+  document_type_releases document_type_releases[] @relation("document_type_release_base_workflow")
 
   @@unique([tenant_id, name])
   @@unique([id, tenant_id], map: "workflows_id_tenant_key")
+}
+
+model document_type_configurations {
+  id                 Int      @id @default(autoincrement())
+  tenant_id          Int
+  document_type_id   Int
+  current_release_id Int?
+  lock_version       Int      @default(1)
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  tenant          tenants                 @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  document_type   document_types          @relation(fields: [document_type_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  current_release document_type_releases? @relation("document_type_current_release", fields: [current_release_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+
+  @@unique([tenant_id, document_type_id])
+  @@unique([document_type_id, tenant_id])
+  @@unique([id, tenant_id], map: "document_type_configurations_id_tenant_key")
+  @@index([tenant_id, current_release_id])
+}
+
+model document_type_releases {
+  id                             Int                       @id @default(autoincrement())
+  tenant_id                      Int
+  document_type_id               Int
+  version_no                     Int
+  status                         DocumentTypeReleaseStatus @default(DRAFT)
+  creation_mode                  DocumentCreationMode      @default(UPLOAD_ONLY)
+  base_workflow_id               Int?
+  form_schema_version_id         Int?
+  template_version_id            Int?
+  form_workflow_plan_version_id  Int?
+  integration_mapping_version_id Int?
+  dependency_manifest_json       Json                      @default("{}")
+  compiler_version               String?
+  release_hash                   String?
+  lock_version                   Int                       @default(1)
+  published_by                   Int?
+  published_at                   DateTime?
+  created_at                     DateTime                  @default(now())
+  updated_at                     DateTime                  @updatedAt
+
+  tenant              tenants                        @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  document_type       document_types                 @relation(fields: [document_type_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  base_workflow       workflows?                     @relation("document_type_release_base_workflow", fields: [base_workflow_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  form_schema_version form_definition_versions?      @relation(fields: [form_schema_version_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  template_version    document_template_versions?    @relation(fields: [template_version_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  publisher           users?                         @relation("document_type_release_publisher", fields: [published_by, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  current_for         document_type_configurations[] @relation("document_type_current_release")
+  form_instances      form_instances[]
+
+  @@unique([tenant_id, document_type_id, version_no])
+  @@unique([id, tenant_id], map: "document_type_releases_id_tenant_key")
+  @@index([tenant_id, document_type_id, status])
+  @@index([tenant_id, form_schema_version_id])
+  @@index([tenant_id, template_version_id])
+}
+
+model form_definitions {
+  id               Int      @id @default(autoincrement())
+  tenant_id        Int
+  document_type_id Int
+  code             String
+  name             String
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  tenant        tenants                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  document_type document_types             @relation(fields: [document_type_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  versions      form_definition_versions[]
+
+  @@unique([tenant_id, document_type_id])
+  @@unique([document_type_id, tenant_id])
+  @@unique([tenant_id, code])
+  @@unique([id, tenant_id], map: "form_definitions_id_tenant_key")
+}
+
+model form_definition_versions {
+  id                       Int                 @id @default(autoincrement())
+  tenant_id                Int
+  form_definition_id       Int
+  version_no               Int
+  status                   ConfigVersionStatus @default(DRAFT)
+  definition_json          Json
+  compiled_schema_json     Json?
+  definition_hash          String
+  dependency_manifest_json Json                @default("{}")
+  lock_version             Int                 @default(1)
+  published_by             Int?
+  published_at             DateTime?
+  created_at               DateTime            @default(now())
+  updated_at               DateTime            @updatedAt
+
+  tenant          tenants                  @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  form_definition form_definitions         @relation(fields: [form_definition_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  publisher       users?                   @relation("form_definition_version_publisher", fields: [published_by, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  releases        document_type_releases[]
+  form_instances  form_instances[]
+
+  @@unique([tenant_id, form_definition_id, version_no])
+  @@unique([id, tenant_id], map: "form_definition_versions_id_tenant_key")
+  @@index([tenant_id, form_definition_id, status])
+}
+
+model document_templates {
+  id               Int      @id @default(autoincrement())
+  tenant_id        Int
+  document_type_id Int
+  code             String
+  name             String
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  tenant        tenants                      @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  document_type document_types               @relation(fields: [document_type_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  versions      document_template_versions[]
+
+  @@unique([tenant_id, document_type_id])
+  @@unique([document_type_id, tenant_id])
+  @@unique([tenant_id, code])
+  @@unique([id, tenant_id], map: "document_templates_id_tenant_key")
+}
+
+model document_template_versions {
+  id                        Int                 @id @default(autoincrement())
+  tenant_id                 Int
+  template_id               Int
+  version_no                Int
+  status                    ConfigVersionStatus @default(DRAFT)
+  source_storage_key        String
+  source_sha256             String
+  source_size               Int
+  placeholder_manifest_json Json                @default("{}")
+  binding_config_json       Json                @default("{}")
+  generation_config_json    Json                @default("{}")
+  lock_version              Int                 @default(1)
+  published_by              Int?
+  published_at              DateTime?
+  created_at                DateTime            @default(now())
+  updated_at                DateTime            @updatedAt
+
+  tenant          tenants                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  template        document_templates         @relation(fields: [template_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  publisher       users?                     @relation("document_template_version_publisher", fields: [published_by, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  releases        document_type_releases[]
+  form_instances  form_instances[]
+  generation_runs document_generation_runs[]
+
+  @@unique([tenant_id, template_id, version_no])
+  @@unique([id, tenant_id], map: "document_template_versions_id_tenant_key")
+  @@index([tenant_id, template_id, status])
+}
+
+model form_instances {
+  id                            Int                @id @default(autoincrement())
+  tenant_id                     Int
+  document_type_id              Int
+  document_type_release_id      Int
+  form_schema_version_id        Int
+  template_version_id           Int?
+  form_workflow_plan_version_id Int?
+  owner_id                      Int
+  root_instance_id              Int?
+  supersedes_instance_id        Int?
+  revision_no                   Int                @default(1)
+  user_input_json               Json               @default("{}")
+  computed_json                 Json               @default("{}")
+  references_json               Json               @default("{}")
+  system_context_json           Json               @default("{}")
+  canonical_data_json           Json               @default("{}")
+  data_hash                     String
+  lock_version                  Int                @default(1)
+  status                        FormInstanceStatus @default(DRAFT)
+  document_id                   Int?               @unique
+  locked_at                     DateTime?
+  created_at                    DateTime           @default(now())
+  updated_at                    DateTime           @updatedAt
+  materialized_at               DateTime?
+  cancelled_at                  DateTime?
+
+  tenant              tenants                     @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  document_type       document_types              @relation(fields: [document_type_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  release             document_type_releases      @relation(fields: [document_type_release_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  form_schema_version form_definition_versions    @relation(fields: [form_schema_version_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  template_version    document_template_versions? @relation(fields: [template_version_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  owner               users                       @relation("form_instance_owner", fields: [owner_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  document            documents?                  @relation(fields: [document_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  root_instance       form_instances?             @relation("form_instance_root", fields: [root_instance_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  revisions           form_instances[]            @relation("form_instance_root")
+  supersedes_instance form_instances?             @relation("form_instance_supersedes", fields: [supersedes_instance_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  superseded_by       form_instances[]            @relation("form_instance_supersedes")
+  generation_runs     document_generation_runs[]
+  attachments         form_instance_attachments[]
+
+  @@unique([id, tenant_id], map: "form_instances_id_tenant_key")
+  @@unique([document_id, tenant_id])
+  @@unique([tenant_id, root_instance_id, revision_no])
+  @@index([tenant_id, owner_id, status, updated_at])
+  @@index([tenant_id, document_type_id, status])
+}
+
+model document_generation_runs {
+  id                           Int                       @id @default(autoincrement())
+  tenant_id                    Int
+  form_instance_id             Int
+  template_version_id          Int
+  purpose                      DocumentGenerationPurpose
+  input_canonical_hash         String
+  template_hash                String
+  converter_profile_hash       String
+  generation_key               String
+  status                       DocumentGenerationStatus  @default(PENDING)
+  attempt_count                Int                       @default(0)
+  lease_owner                  String?
+  lease_expires_at             DateTime?
+  source_docx_key              String?
+  output_pdf_key               String?
+  output_pdf_sha256            String?
+  output_size                  Int?
+  output_mime_type             String?
+  output_page_count            Int?
+  watermark_applied            Boolean                   @default(false)
+  expires_at                   DateTime?
+  last_error_code              String?
+  last_error_message_sanitized String?
+  created_at                   DateTime                  @default(now())
+  started_at                   DateTime?
+  completed_at                 DateTime?
+
+  tenant           tenants                    @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  form_instance    form_instances             @relation(fields: [form_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  template_version document_template_versions @relation(fields: [template_version_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+
+  @@unique([tenant_id, generation_key])
+  @@unique([id, tenant_id], map: "document_generation_runs_id_tenant_key")
+  @@index([tenant_id, status, lease_expires_at])
+  @@index([tenant_id, form_instance_id, purpose, created_at])
+}
+
+model form_instance_attachments {
+  id                               Int                      @id @default(autoincrement())
+  tenant_id                        Int
+  form_instance_id                 Int
+  field_key                        String?
+  storage_key                      String
+  file_name                        String
+  mime_type                        String
+  size_bytes                       Int
+  sha256                           String
+  scan_status                      FormAttachmentScanStatus @default(PENDING)
+  copy_policy                      FormAttachmentCopyPolicy @default(COPY)
+  copied_to_document_attachment_id Int?
+  created_by                       Int
+  created_at                       DateTime                 @default(now())
+  withdrawn_at                     DateTime?
+
+  tenant                        tenants               @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  form_instance                 form_instances        @relation(fields: [form_instance_id, tenant_id], references: [id, tenant_id], onDelete: Cascade)
+  creator                       users                 @relation("form_instance_attachment_creator", fields: [created_by, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+  copied_to_document_attachment document_attachments? @relation(fields: [copied_to_document_attachment_id], references: [id], onDelete: Restrict)
+
+  @@unique([id, tenant_id], map: "form_instance_attachments_id_tenant_key")
+  @@index([tenant_id, form_instance_id, scan_status])
+  @@index([tenant_id, sha256])
+}
+
+model form_workflow_plan_versions {
+  id                       Int                 @id @default(autoincrement())
+  tenant_id                Int
+  document_type_id         Int
+  base_workflow_id         Int
+  form_schema_version_id   Int
+  version_no               Int
+  status                   ConfigVersionStatus @default(DRAFT)
+  definition_json          Json
+  compiled_plan_json       Json?
+  dependency_manifest_json Json                @default("{}")
+  plan_hash                String?
+  compiler_version         String?
+  assignment_policy_json   Json                @default("{}")
+  lock_version             Int                 @default(1)
+  published_by             Int?
+  published_at             DateTime?
+  created_at               DateTime            @default(now())
+  updated_at               DateTime            @updatedAt
+
+  @@unique([tenant_id, document_type_id, base_workflow_id, version_no], map: "form_workflow_plan_version_key")
+  @@unique([id, tenant_id], map: "form_workflow_plan_versions_id_tenant_key")
+  @@index([tenant_id, document_type_id, status])
+}
+
+model form_workflow_plan_resolutions {
+  id                   Int      @id @default(autoincrement())
+  tenant_id            Int
+  form_instance_id     Int
+  plan_version_id      Int
+  base_workflow_id     Int
+  resolved_workflow_id Int
+  canonical_data_hash  String
+  plan_hash            String
+  resolved_plan_hash   String
+  result_summary_json  Json
+  evidence_json        Json
+  engine_version       String
+  idempotency_key      String
+  resolved_at          DateTime @default(now())
+  created_at           DateTime @default(now())
+
+  @@unique([tenant_id, idempotency_key])
+  @@unique([tenant_id, form_instance_id])
+  @@unique([id, tenant_id], map: "form_workflow_plan_resolutions_id_tenant_key")
+  @@index([tenant_id, resolved_workflow_id])
+}
+
+model integration_connections {
+  id                   Int      @id @default(autoincrement())
+  tenant_id            Int
+  name                 String
+  connector_type       String
+  status               String   @default("DISABLED")
+  base_url             String?
+  credential_reference String
+  config_json          Json     @default("{}")
+  created_by           Int
+  created_at           DateTime @default(now())
+  updated_at           DateTime @updatedAt
+
+  @@unique([tenant_id, name])
+  @@unique([id, tenant_id], map: "integration_connections_id_tenant_key")
+  @@index([tenant_id, connector_type, status])
+}
+
+model integration_mapping_versions {
+  id                                Int                 @id @default(autoincrement())
+  tenant_id                         Int
+  document_type_id                  Int
+  integration_connection_id         Int
+  version_no                        Int
+  status                            ConfigVersionStatus @default(DRAFT)
+  trigger                           String              @default("ON_COMPLETED")
+  request_mapping_json              Json
+  response_mapping_json             Json
+  required_response_references_json Json                @default("[]")
+  mapping_hash                      String?
+  connector_contract_version        String
+  lock_version                      Int                 @default(1)
+  published_by                      Int?
+  published_at                      DateTime?
+  created_at                        DateTime            @default(now())
+  updated_at                        DateTime            @updatedAt
+
+  @@unique([tenant_id, document_type_id, integration_connection_id, version_no], map: "integration_mapping_version_key")
+  @@unique([id, tenant_id], map: "integration_mapping_versions_id_tenant_key")
+  @@index([tenant_id, document_type_id, status])
+}
+
+model integration_sync_records {
+  id                        Int       @id @default(autoincrement())
+  tenant_id                 Int
+  document_id               Int
+  integration_connection_id Int
+  mapping_version_id        Int
+  trigger_event_id          String
+  idempotency_key           String
+  status                    String    @default("PENDING")
+  external_document_id      String?
+  external_document_number  String?
+  attempt_count             Int       @default(0)
+  next_attempt_at           DateTime?
+  last_error_code           String?
+  last_error_sanitized      String?
+  created_at                DateTime  @default(now())
+  updated_at                DateTime  @updatedAt
+  completed_at              DateTime?
+
+  @@unique([tenant_id, idempotency_key])
+  @@unique([id, tenant_id], map: "integration_sync_records_id_tenant_key")
+  @@index([tenant_id, status, next_attempt_at])
+  @@index([tenant_id, document_id])
+}
+
+model integration_sync_steps {
+  id                   Int       @id @default(autoincrement())
+  tenant_id            Int
+  sync_record_id       Int
+  step_type            String
+  step_order           Int
+  status               String    @default("PENDING")
+  request_hash         String?
+  response_hash        String?
+  attempt_count        Int       @default(0)
+  last_error_code      String?
+  last_error_sanitized String?
+  started_at           DateTime?
+  completed_at         DateTime?
+  created_at           DateTime  @default(now())
+
+  @@unique([tenant_id, sync_record_id, step_type])
+  @@unique([id, tenant_id], map: "integration_sync_steps_id_tenant_key")
+  @@index([tenant_id, status, created_at])
+}
+
+model integration_external_references {
+  id                 Int      @id @default(autoincrement())
+  tenant_id          Int
+  document_id        Int
+  sync_record_id     Int
+  sync_step_id       Int
+  mapping_version_id Int
+  reference_key      String
+  reference_value    String
+  source_path        String
+  classification     String   @default("OPERATOR_ONLY")
+  is_primary         Boolean  @default(false)
+  value_hash         String
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  @@unique([tenant_id, document_id, reference_key])
+  @@unique([id, tenant_id], map: "integration_external_references_id_tenant_key")
+  @@index([tenant_id, sync_record_id, reference_key])
+}
+
+model integration_reference_data {
+  id                        Int       @id @default(autoincrement())
+  tenant_id                 Int
+  integration_connection_id Int
+  source_key                String
+  external_key              String
+  display_label             String
+  attributes_json           Json      @default("{}")
+  value_hash                String
+  active                    Boolean   @default(true)
+  sync_batch_id             String
+  source_updated_at         DateTime?
+  synced_at                 DateTime  @default(now())
+  deactivated_at            DateTime?
+  created_at                DateTime  @default(now())
+  updated_at                DateTime  @updatedAt
+
+  @@unique([tenant_id, integration_connection_id, source_key, external_key], map: "integration_reference_data_source_key")
+  @@unique([id, tenant_id], map: "integration_reference_data_id_tenant_key")
+  @@index([tenant_id, integration_connection_id, source_key, active, display_label], map: "integration_reference_data_lookup_idx")
+  @@index([tenant_id, source_key, synced_at], map: "integration_reference_data_freshness_idx")
+}
+
+model dynamic_form_audit_events {
+  id             String   @id @default(cuid())
+  tenant_id      Int
+  aggregate_type String
+  aggregate_id   String
+  event          String
+  actor_id       Int?
+  metadata_json  Json     @default("{}")
+  before_hash    String?
+  after_hash     String?
+  created_at     DateTime @default(now())
+
+  tenant tenants @relation(fields: [tenant_id], references: [id], onDelete: Cascade)
+  actor  users?  @relation("dynamic_form_audit_actor", fields: [actor_id, tenant_id], references: [id, tenant_id], onDelete: Restrict)
+
+  @@index([tenant_id, aggregate_type, aggregate_id, created_at])
+  @@index([tenant_id, event, created_at])
 }
 
 model workflow_blocks {
@@ -913,9 +1457,10 @@ model document_attachments {
   withdraw_reason String?
   uploaded_at     DateTime  @default(now())
 
-  document documents              @relation(fields: [document_id], references: [id], onDelete: Cascade)
-  uploader users?                 @relation("attachment_uploader", fields: [uploaded_by], references: [id], onDelete: SetNull)
-  comment  sign_request_comments? @relation("comment_attachments", fields: [comment_id], references: [id], onDelete: Cascade)
+  document                  documents                   @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  uploader                  users?                      @relation("attachment_uploader", fields: [uploaded_by], references: [id], onDelete: SetNull)
+  comment                   sign_request_comments?      @relation("comment_attachments", fields: [comment_id], references: [id], onDelete: Cascade)
+  form_instance_attachments form_instance_attachments[]
 
   @@index([document_id])
   @@index([comment_id])

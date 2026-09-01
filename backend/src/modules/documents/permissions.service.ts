@@ -1,4 +1,4 @@
-import { prisma } from "../../config/prisma";
+import { prisma, type DbClient } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 
 
@@ -38,9 +38,10 @@ export class PermissionsService {
   private async validatePermissionSubject(
     tenantId: number,
     permission: PermissionInput,
+    db: DbClient = prisma,
   ): Promise<{ normalizedScopeDepartmentId: number }> {
     if (permission.subject_type === "user") {
-      const user = await prisma.users.findFirst({
+      const user = await db.users.findFirst({
         where: { id: permission.subject_id, tenant_id: tenantId },
         select: { id: true },
       });
@@ -51,7 +52,7 @@ export class PermissionsService {
     }
 
     if (permission.subject_type === "department") {
-      const department = await prisma.departments.findFirst({
+      const department = await db.departments.findFirst({
         where: { id: permission.subject_id, tenant_id: tenantId },
         select: { id: true },
       });
@@ -67,11 +68,11 @@ export class PermissionsService {
       }
 
       const [position, department] = await Promise.all([
-        prisma.positions.findFirst({
+        db.positions.findFirst({
           where: { id: permission.subject_id, tenant_id: tenantId },
           select: { id: true },
         }),
-        prisma.departments.findFirst({
+        db.departments.findFirst({
           where: { id: permission.scope_department_id, tenant_id: tenantId },
           select: { id: true },
         }),
@@ -88,7 +89,7 @@ export class PermissionsService {
     }
 
     if (permission.subject_type === "role") {
-      const role = await prisma.roles.findFirst({
+      const role = await db.roles.findFirst({
         where: { id: permission.subject_id, tenant_id: tenantId },
         select: { id: true },
       });
@@ -105,10 +106,11 @@ export class PermissionsService {
     documentId: number,
     permission: PermissionInput,
     grantedBy: number,
-    tenantId: number
+    tenantId: number,
+    db: DbClient = prisma,
   ) {
     // Verify document belongs to tenant
-    const doc = await prisma.documents.findFirst({
+    const doc = await db.documents.findFirst({
       where: { id: documentId, tenant_id: tenantId },
     });
     if (!doc) {
@@ -128,10 +130,10 @@ export class PermissionsService {
         "DOCUMENT_NOT_COMPLETED_FOR_SHARE"
       );
     }
-    const { normalizedScopeDepartmentId } = await this.validatePermissionSubject(tenantId, permission);
+    const { normalizedScopeDepartmentId } = await this.validatePermissionSubject(tenantId, permission, db);
 
     const visibilityPermission = permissionSource === "visibility";
-    return prisma.document_permissions.upsert({
+    return db.document_permissions.upsert({
       where: {
         document_permissions_lookup_key: {
           document_id: documentId,

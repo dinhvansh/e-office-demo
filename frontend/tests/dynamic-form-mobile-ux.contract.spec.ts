@@ -1,0 +1,71 @@
+import fs from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+const read = (relativePath: string) =>
+  fs.readFileSync(path.join(process.cwd(), relativePath), "utf8");
+
+test("Dynamic Form mobile UX uses sections as steps and compact line-item cards", () => {
+  const renderer = read("components/dynamic-forms/dynamic-form-renderer.tsx");
+  expect(renderer).toContain("Bước {activeSection + 1}/{sections.length}");
+  expect(renderer).toContain("requiredProgress.completed");
+  expect(renderer).toContain("md:hidden");
+  expect(renderer).toContain("expandedRows");
+  expect(renderer).toContain("arrayParentForField");
+  expect(renderer).toContain("md:table-row-group");
+  expect(renderer).toContain("event.key !== 'F2'");
+  expect(renderer).toContain("tableTotalField.label.toUpperCase()");
+  expect(renderer).toContain("field.validation?.max_length");
+  expect(renderer).toContain("whitespace-normal break-words");
+  expect(renderer).toContain("type === 'DATE') return 'md:w-40");
+  expect(renderer).toContain("Chưa nhập thông tin");
+  expect(renderer).toContain('inputMode="decimal"');
+  expect(renderer).toContain("new Intl.NumberFormat('vi-VN'");
+});
+
+test("Admin configures array column titles and text limits through schema fields", () => {
+  const studio = read("app/(dashboard)/document-types/[id]/configure/page.tsx");
+  expect(studio).toContain("Thành phần");
+  expect(studio).toContain("Thiết kế");
+  expect(studio).toContain("Cấu hình");
+  expect(studio).toContain("DesignerFieldPreview");
+  expect(studio).toContain("Thông tin kiểm tra kỹ thuật");
+  expect(studio).toContain("Định dạng dữ liệu");
+  expect(studio).toContain("Tùy chỉnh kỹ thuật");
+  expect(studio).toContain("Thêm nội dung vào phần này");
+  expect(studio).toContain("Sao chép ${field.label}");
+  expect(studio).toContain("Hoàn tác");
+  expect(studio).toContain("Đang lưu thay đổi");
+  expect(studio).toContain("Xem như người dùng");
+  expect(studio).toContain("Thay đổi được áp dụng ngay và tự động lưu");
+  expect(studio).toContain("function ArrayColumnsEditor");
+  expect(studio).toContain("Thiết kế bảng · ${fieldDialog.value.label");
+  expect(studio).toContain('fieldDialog.value.type !== "ARRAY"');
+  expect(studio).toContain("Áp dụng vào form");
+  expect(studio).toContain("Tên hiển thị");
+  expect(studio).toContain("Nâng cao · Mã kỹ thuật");
+  expect(studio).toContain("Các cột trong bảng");
+  expect(studio).toContain("Thêm cột");
+  expect(studio).toContain("Nâng cao · Stable key");
+  expect(studio).toContain("Tối đa ký tự");
+  expect(studio).not.toContain("arrayChildrenText");
+  expect(studio).toContain("Số ký tự tối đa");
+});
+
+test("mobile attachments expose camera and file actions without claiming OCR", () => {
+  const attachments = read("components/dynamic-forms/form-attachments.tsx");
+  expect(attachments).toContain('capture="environment"');
+  expect(attachments).toContain("Chụp ảnh");
+  expect(attachments).toContain("Tải file");
+  expect(attachments).not.toMatch(/OCR|VietQR|auto-crop/i);
+});
+
+test("draft has a mobile sticky action bar and blocks stale PDF generation", () => {
+  const draft = read(
+    "app/(dashboard)/requests/drafts/[formInstanceId]/page.tsx",
+  );
+  expect(draft).toContain("fixed inset-x-3 bottom-20");
+  expect(draft).toContain("Có thay đổi chưa lưu");
+  expect(draft).toContain("generate.isPending || isDirty");
+  expect(draft).toContain("Lưu trước");
+});

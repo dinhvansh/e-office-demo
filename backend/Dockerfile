@@ -31,7 +31,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 RUN apt-get update \
-  && apt-get install --yes --no-install-recommends openssl fonts-noto-core openjdk-17-jre-headless \
+  && apt-get install --yes --no-install-recommends openssl fonts-noto-core openjdk-17-jre-headless libreoffice-writer \
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /app/node_modules ./node_modules

@@ -21,6 +21,9 @@ import notificationsRouter from "../modules/notifications/notifications.routes";
 import settingsRouter from "../modules/settings/settings.routes";
 import { provisioningRouter } from "../modules/provisioning/provisioning.routes";
 import { archiveRouter } from "../modules/archive/archive.routes";
+import { documentTemplateVersionsRouter, documentTemplatesRouter, documentTypeConfigurationRouter, documentTypeReleasesRouter, formDefinitionsRouter, formDefinitionVersionsRouter, formInstancesRouter, formWorkflowPlanVersionsRouter } from "../modules/dynamicForms/dynamicFormsAdmin.routes";
+import { documentIntegrationRouter, integrationConnectionsRouter, integrationMappingsRouter, integrationOperationsRouter } from "../modules/dynamicForms/integrationAdmin.routes";
+import { dynamicFormCapabilitiesRouter } from "../modules/dynamicForms/dynamicFormCapabilities.routes";
 
 export const v1Router = Router();
 
@@ -30,12 +33,25 @@ v1Router.use("/users", usersRouter);
 v1Router.use("/departments", departmentsRouter);
 v1Router.use("/positions", positionsRouter);
 v1Router.use("/roles", rolesRouter);
+v1Router.use("/document-types", documentTypeConfigurationRouter);
 v1Router.use("/document-types", documentTypesRouter);
+v1Router.use("/form-definitions", formDefinitionsRouter);
+v1Router.use("/form-definition-versions", formDefinitionVersionsRouter);
+v1Router.use("/document-templates", documentTemplatesRouter);
+v1Router.use("/document-template-versions", documentTemplateVersionsRouter);
+v1Router.use("/document-type-releases", documentTypeReleasesRouter);
+v1Router.use("/form-workflow-plan-versions", formWorkflowPlanVersionsRouter);
+v1Router.use("/integration-connections", integrationConnectionsRouter);
+v1Router.use("/integration-mapping-versions", integrationMappingsRouter);
+v1Router.use("/integration-sync-records", integrationOperationsRouter);
+v1Router.use("/form-instances", formInstancesRouter);
+v1Router.use("/dynamic-form-capabilities", dynamicFormCapabilitiesRouter);
 v1Router.use("/numbering-rules", numberingRouter);
 v1Router.use("/external-orgs", externalOrgsRouter);
 v1Router.use("/workflows", workflowsRouter);
 v1Router.use("/approvals", approvalsRouter);
 v1Router.use("/documents", documentsRouter);
+v1Router.use("/documents", documentIntegrationRouter);
 // Document flow must be registered AFTER /documents to avoid route conflicts
 v1Router.use("/documents", documentFlowRouter);
 v1Router.use("/sign-requests", signRequestsRouter);

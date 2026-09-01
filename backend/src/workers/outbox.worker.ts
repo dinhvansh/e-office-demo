@@ -8,6 +8,11 @@ import { notificationsService } from "../modules/notifications/notifications.ser
 import { NotificationType } from "../modules/notifications/notifications.types";
 import { signRequestsService } from "../modules/signRequests/signRequests.service";
 import { storageService } from "../core/storage/storage.service";
+import { env } from "../config/env";
+import { documentGenerationWorker } from "../modules/dynamicForms/documentGeneration.worker";
+import { integrationSyncService } from "../modules/dynamicForms/integrationSync.service";
+import { documentGenerationCleanupService } from "../modules/dynamicForms/documentGenerationCleanup.service";
+import { referenceDataService } from "../modules/dynamicForms/referenceData.service";
 
 const MAX_ATTEMPTS = 5;
 const STALE_LOCK_MS = 5 * 60 * 1000;
@@ -50,6 +55,50 @@ const webhookContext = (event: DispatchableOutboxEvent) => {
 };
 
 export async function dispatchOutboxEvent(event: DispatchableOutboxEvent): Promise<void> {
+  if (event.event_type === "DOCUMENT_GENERATION_REQUESTED") {
+    await documentGenerationWorker.process(event.tenant_id, event.payload as Parameters<typeof documentGenerationWorker.process>[1]);
+    return;
+  }
+  if (event.event_type === "DOCUMENT_GENERATION_CLEANUP_REQUESTED") {
+    await documentGenerationCleanupService.process(event.tenant_id, event.payload);
+    return;
+  }
+  if (event.event_type === "REFERENCE_DATA_SYNC_REQUESTED") {
+    await referenceDataService.process(event.tenant_id, event.payload as Parameters<typeof referenceDataService.process>[1]);
+    return;
+  }
+  const dynamicWebhookEvents: Record<string, "form.instance_created" | "document.generated" | "document.generation_failed" | "erp.sync_completed" | "erp.sync_failed" | "erp.references_updated"> = {
+    FORM_INSTANCE_CREATED: "form.instance_created",
+    DOCUMENT_GENERATED: "document.generated",
+    DOCUMENT_GENERATION_FAILED: "document.generation_failed",
+    ERP_SYNC_COMPLETED: "erp.sync_completed",
+    ERP_SYNC_FAILED: "erp.sync_failed",
+    ERP_RECONCILIATION_REQUIRED: "erp.sync_failed",
+    ERP_REFERENCES_UPDATED: "erp.references_updated",
+  };
+  const dynamicWebhookEvent = dynamicWebhookEvents[event.event_type];
+  if (dynamicWebhookEvent) {
+    if (event.tenant_id === null) throw new DeliveryError(`${event.event_type} requires a tenant`, false);
+    await webhookService.emit(event.tenant_id, dynamicWebhookEvent, event.payload, webhookContext(event));
+    if (event.event_type === "DOCUMENT_GENERATION_FAILED") {
+      const payload = event.payload as { owner_id?: number; form_instance_id?: number; error_code?: string };
+      if (!payload.owner_id || !payload.form_instance_id) throw new DeliveryError("Generation failure notification payload is invalid", false);
+      await notificationsService.createNotification({ tenantId: event.tenant_id, userId: payload.owner_id, type: NotificationType.FORM_GENERATION_FAILED, title: "Tạo tài liệu thất bại", message: `Không thể tạo tài liệu (${payload.error_code ?? "GENERATION_FAILED"}). Bạn có thể kiểm tra và thử lại.`, link: `/requests/drafts/${payload.form_instance_id}` });
+    }
+    return;
+  }
+  if (event.event_type === "FORM_REVISION_CREATED") {
+    if (event.tenant_id === null) throw new DeliveryError("Form revision notification requires a tenant", false);
+    const payload = event.payload as { owner_id?: number; form_instance_id?: number; revision_no?: number };
+    if (!payload.owner_id || !payload.form_instance_id) throw new DeliveryError("Form revision notification payload is invalid", false);
+    await notificationsService.createNotification({ tenantId: event.tenant_id, userId: payload.owner_id, type: NotificationType.FORM_REVISION_AVAILABLE, title: "Đã tạo bản chỉnh sửa mới", message: `Form revision ${payload.revision_no ?? "mới"} đã sẵn sàng để cập nhật.`, link: `/requests/drafts/${payload.form_instance_id}` });
+    return;
+  }
+  if (event.event_type === "FORM_WORKFLOW_PLAN_RESOLVED") {
+    if (event.tenant_id === null) throw new DeliveryError("Form Workflow Plan resolution requires a tenant", false);
+    await webhookService.emit(event.tenant_id, "form_workflow_plan.resolved", event.payload, webhookContext(event));
+    return;
+  }
   if (event.event_type === "DOCUMENT_STORAGE_DELETE_REQUESTED") {
     if (event.tenant_id === null) throw new Error("DOCUMENT_STORAGE_DELETE_REQUESTED requires a tenant");
     const payload = event.payload as { document_id?: number; storage_keys?: unknown };
@@ -160,6 +209,14 @@ export async function dispatchOutboxEvent(event: DispatchableOutboxEvent): Promi
     return;
   }
 
+  if (event.event_type === "ERP_DOCUMENT_SYNC_REQUESTED" || event.event_type === "ERP_RECONCILIATION_REQUESTED") {
+    if (event.tenant_id === null) throw new DeliveryError(`${event.event_type} requires a tenant`, false);
+    const payload = event.payload as { sync_record_id?: number };
+    if (!payload.sync_record_id) throw new DeliveryError(`${event.event_type} requires a sync record`, false);
+    await integrationSyncService.process(event.tenant_id, payload.sync_record_id, event.event_type === "ERP_RECONCILIATION_REQUESTED");
+    return;
+  }
+
   if (event.event_type === "WEBHOOK_TEST_REQUESTED") {
     if (event.tenant_id === null) throw new DeliveryError("Webhook test requires a tenant", false);
     const payload = event.payload as { webhook_id?: number; delivery_id?: string; requested_by?: number };
@@ -265,8 +322,12 @@ export async function processOutboxBatch(limit = 20): Promise<number> {
 
   let processed = 0;
   for (let index = 0; index < limit; index += 1) {
+    const pausedEventTypes = [
+      ...(env.DYNAMIC_FORMS_ENABLED === "true" && env.DOCX_TEMPLATE_ENABLED === "true" ? [] : ["DOCUMENT_GENERATION_REQUESTED", "DOCUMENT_GENERATION_CLEANUP_REQUESTED"]),
+      ...(env.ERP_INTEGRATION_ENABLED === "true" ? [] : ["ERP_DOCUMENT_SYNC_REQUESTED", "ERP_ATTACHMENT_UPLOAD_REQUESTED", "ERP_RECONCILIATION_REQUESTED", "REFERENCE_DATA_SYNC_REQUESTED"]),
+    ];
     const event = await prisma.outbox_events.findFirst({
-      where: { status: "pending", available_at: { lte: new Date() } },
+      where: { status: "pending", available_at: { lte: new Date() }, ...(pausedEventTypes.length ? { event_type: { notIn: pausedEventTypes } } : {}) },
       orderBy: { created_at: "asc" },
     });
     if (!event) break;
@@ -312,6 +373,8 @@ export async function runOutboxWorker(): Promise<void> {
   const pollInterval = Math.max(250, Number(process.env.OUTBOX_POLL_INTERVAL_MS || 2000));
   let stopping = false;
   let nextValidityScanAt = 0;
+  let nextIntegrationSweepAt = 0;
+  let nextGenerationSweepAt = 0;
   const stop = () => { stopping = true; };
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
@@ -320,6 +383,14 @@ export async function runOutboxWorker(): Promise<void> {
     if (Date.now() >= nextValidityScanAt) {
       await documentValidityReminderService.enqueueDueReminders();
       nextValidityScanAt = Date.now() + 6 * 60 * 60 * 1000;
+    }
+    if (Date.now() >= nextIntegrationSweepAt) {
+      await integrationSyncService.enqueueDueReconciliation();
+      nextIntegrationSweepAt = Date.now() + 5 * 60 * 1000;
+    }
+    if (Date.now() >= nextGenerationSweepAt && env.DYNAMIC_FORMS_ENABLED === "true" && env.DOCX_TEMPLATE_ENABLED === "true") {
+      await documentGenerationCleanupService.enqueueDueReconciliation();
+      nextGenerationSweepAt = Date.now() + 5 * 60 * 1000;
     }
     const processed = await processOutboxBatch();
     if (processed === 0) await new Promise((resolve) => setTimeout(resolve, pollInterval));

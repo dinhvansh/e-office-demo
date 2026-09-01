@@ -21,6 +21,7 @@ dist/
 .test-dist/
 build/
 .next/
+.next-reference-smoke/
 out/
 backend/dss-validator/target/
 *.tsbuildinfo

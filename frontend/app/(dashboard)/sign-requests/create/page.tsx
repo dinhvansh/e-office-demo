@@ -6,6 +6,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
+  Braces,
   CheckCircle2,
   FilePenLine,
   FileText,
@@ -14,6 +15,7 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers/auth-provider";
+import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
 import { AdhocWorkflowBuilder } from "@/components/workflow/AdhocWorkflowBuilder";
 import { WorkflowCustomizer } from "@/components/workflow/WorkflowCustomizer";
 import { WorkflowPreview } from "@/components/workflow/WorkflowPreview";
@@ -141,6 +143,7 @@ interface RevisionSource {
 export default function CreateSignRequestPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const dynamicFormCapabilities = useDynamicFormCapabilities();
   const { fetchJson } = useAuth();
 
   const existingSignRequestId = Number(searchParams.get("signRequestId") || "");
@@ -874,6 +877,23 @@ export default function CreateSignRequestPage() {
         description="Chuẩn bị tài liệu, chốt quy trình, đặt trường ký khi cần rồi kiểm tra trước khi gửi."
         iconColor="text-blue-600"
       />
+
+      {!isEditMode && !isReplacementDraft && dynamicFormCapabilities.capabilities.dynamic_forms ? (
+        <Card className="mx-auto max-w-5xl border-blue-200 bg-blue-50/60">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold text-slate-900">Tạo hồ sơ từ Dynamic Form</p>
+              <p className="mt-1 text-sm text-slate-600">
+                Chọn Form đã publish để nhập dữ liệu và tạo PDF; hoặc tiếp tục wizard bên dưới để upload PDF.
+              </p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => router.push("/requests/create")}>
+              <Braces className="mr-2 h-4 w-4" />
+              Tạo từ Dynamic Form
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <form
         className="mx-auto max-w-5xl space-y-6 pb-24 sm:pb-6"

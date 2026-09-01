@@ -42,6 +42,8 @@ export interface DatePickerProps {
   className?: string;
   id?: string;
   'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
+  'aria-label'?: string;
 }
 
 export function DatePicker({
@@ -53,6 +55,8 @@ export function DatePicker({
   className,
   id,
   'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+  'aria-label': ariaLabel,
 }: DatePickerProps) {
   const selectedDate = parseDate(value);
   const minDate = parseDate(min);
@@ -89,6 +93,8 @@ export function DatePicker({
           variant="outline"
           disabled={disabled}
           aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
+          aria-label={ariaLabel}
           className={cn(
             'h-11 w-full justify-between rounded-lg bg-background px-3 text-left font-normal',
             !selectedDate && 'text-muted-foreground',

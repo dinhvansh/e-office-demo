@@ -74,10 +74,16 @@ test('document-type policy UI preserves ACL templates it does not edit', () => {
     path.resolve(root, '../frontend/components/roles/DocumentTypePermissionsTab.tsx'),
     'utf8',
   );
+  const statusGroups = fs.readFileSync(
+    path.resolve(root, '../frontend/lib/document-status-groups.ts'),
+    'utf8',
+  );
   assert.match(source, /policy\?\.acl_templates \|\| \[\]\)\.filter\(\(item\) => !editableSubjectTypes\.has\(item\.subject_type\)\)/);
-  assert.match(source, /'PENDING_APPROVAL'/);
-  assert.match(source, /'COMPLETED'/);
-  assert.match(source, /'ARCHIVED'/);
+  assert.match(source, /documentStatusGroups/);
+  assert.match(source, /toggleDocumentStatusGroup/);
+  assert.match(statusGroups, /'PENDING_APPROVAL'/);
+  assert.match(statusGroups, /'COMPLETED'/);
+  assert.match(statusGroups, /'ARCHIVED'/);
 });
 
 test('nested legacy policy fields round-trip without being discarded', () => {
