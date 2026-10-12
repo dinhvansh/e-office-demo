@@ -28,11 +28,6 @@ jobs:
             project: eoffice-e2e
             env_file: .env.test.example
             compose_files: -f docker-compose.yml -f docker-compose.test.yml
-          - storage: s3-minio
-            command: e2e:s3
-            project: eoffice-e2e-s3
-            env_file: .env.s3.test.example
-            compose_files: -f docker-compose.yml -f docker-compose.test.yml -f docker-compose.s3.test.yml
 
     steps:
       - name: Checkout

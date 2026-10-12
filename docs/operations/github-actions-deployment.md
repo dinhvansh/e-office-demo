@@ -4,6 +4,11 @@ The production pipeline deploys only a commit that completed the `CI` and
 `Docker Storage E2E` workflow chain. A manual `workflow_dispatch` remains
 available for an operator-approved deployment.
 
+The automatic `Docker Storage E2E` gate runs local filesystem storage only.
+S3/MinIO is not part of this deployment gate. Its Compose overlays and the
+`npm run e2e:s3` command remain available for explicit S3 validation when needed.
+Removing the S3 test does not change storage configuration or data on the VPS.
+
 ## Trust boundary
 
 - Application secrets stay on the VPS in `/etc/eoffice/eoffice.env`.
