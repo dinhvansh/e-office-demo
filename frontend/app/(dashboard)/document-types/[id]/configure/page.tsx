@@ -21,6 +21,7 @@ import {
   ListChecks,
   Plus,
   Save,
+  Search,
   Settings2,
   Table2,
   Trash2,
@@ -213,6 +214,30 @@ const fieldTypes: Array<{ value: FieldType; label: string }> = [
   ["COMPUTED", "Giá trị tính toán"],
   ["SYSTEM", "Dữ liệu hệ thống"],
 ].map(([value, label]) => ({ value: value as FieldType, label }));
+
+const componentGroups: Array<{ title: string; items: Array<{ type: FieldType; label: string; description: string; icon: typeof Type }> }> = [
+  { title: "Cơ bản", items: [
+    { type: "TEXT", label: "Câu trả lời ngắn", description: "Tên, mã hoặc thông tin ngắn", icon: Type },
+    { type: "LONG_TEXT", label: "Nội dung dài", description: "Diễn giải, lý do hoặc ghi chú", icon: FileText },
+    { type: "NUMBER", label: "Số lượng", description: "Số lượng hoặc giá trị đo lường", icon: Hash },
+    { type: "MONEY", label: "Số tiền", description: "Đơn giá và giá trị thanh toán", icon: CircleDollarSign },
+    { type: "DATE", label: "Ngày", description: "Ngày đề nghị hoặc ngày hạch toán", icon: CalendarDays },
+    { type: "CHOICE", label: "Danh sách lựa chọn", description: "Chọn một giá trị trong danh sách", icon: ListChecks },
+    { type: "MULTI_CHOICE", label: "Nhiều lựa chọn", description: "Chọn nhiều giá trị cùng lúc", icon: ListChecks },
+    { type: "BOOLEAN", label: "Có / Không", description: "Xác nhận hoặc bật một tùy chọn", icon: CheckCircle2 },
+  ] },
+  { title: "Danh mục & tổ chức", items: [
+    { type: "REFERENCE", label: "Dữ liệu tham chiếu", description: "Danh mục ERP: nhà cung cấp, mã hàng…", icon: FileCode2 },
+    { type: "USER", label: "Người dùng", description: "Chọn người trong workspace", icon: Users },
+    { type: "DEPARTMENT", label: "Phòng ban", description: "Chọn phòng ban trong workspace", icon: Users },
+    { type: "POSITION", label: "Chức danh", description: "Chọn chức danh trong workspace", icon: Users },
+  ] },
+  { title: "Chuyên dụng", items: [
+    { type: "ARRAY", label: "Bảng nhiều dòng", description: "Chi tiết chi phí hoặc danh sách hàng", icon: Table2 },
+    { type: "COMPUTED", label: "Giá trị tự tính", description: "Tổng tiền và công thức từ trường khác", icon: Braces },
+  ] },
+];
+const searchComponentText = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d");
 
 const emptyDefinition = (): FormDefinitionJson => ({
   version: 1,
@@ -641,6 +666,7 @@ export default function DocumentTypeConfigurationPage() {
   const [studioPane, setStudioPane] = useState<
     "COMPONENTS" | "FORM" | "PROPERTIES"
   >("FORM");
+  const [componentSearch, setComponentSearch] = useState("");
   const [builderMode, setBuilderMode] = useState<"DESIGN" | "PREVIEW">(
     "DESIGN",
   );
@@ -734,6 +760,8 @@ export default function DocumentTypeConfigurationPage() {
       definition.sections[0],
     [definition, selectedSectionId],
   );
+  const componentWords = searchComponentText(componentSearch.trim()).split(/\s+/).filter(Boolean);
+  const visibleComponentGroups = componentGroups.map((group) => ({ ...group, items: group.items.filter((item) => componentWords.every((word) => searchComponentText(`${item.label} ${item.description} ${group.title}`).includes(word))) })).filter((group) => group.items.length > 0);
   const needsReviewCount = useMemo(
     () =>
       definition.sections.reduce(
@@ -1003,6 +1031,13 @@ export default function DocumentTypeConfigurationPage() {
       ],
     );
   };
+  const availableFieldKey = (baseKey: string, sectionId?: string, index?: number | null) => {
+    const keys = new Set(definition.sections.flatMap((section) => section.fields.filter((_, fieldIndex) => section.id !== sectionId || fieldIndex !== index).map((field) => field.key)));
+    let key = baseKey;
+    let suffix = 1;
+    while (keys.has(key)) key = `${baseKey}_${++suffix}`;
+    return key;
+  };
   const startNewField = (type: FieldType, label: string) => {
     if (!selectedSection || !draftVersion) return;
     const prefix = selectedSection.fields[0]?.key.split(".")[0] || "form";
@@ -1010,7 +1045,7 @@ export default function DocumentTypeConfigurationPage() {
       ...emptyField(),
       type,
       label,
-      key: `${prefix}.${machineSegment(label) || `field_${selectedSection.fields.length + 1}`}`,
+      key: availableFieldKey(`${prefix}.${machineSegment(label) || `field_${selectedSection.fields.length + 1}`}`),
       width: type === "ARRAY" || type === "LONG_TEXT" ? "FULL" : "HALF",
       read_only: type === "COMPUTED" || type === "SYSTEM",
       review_status: "REVIEWED",
@@ -1666,7 +1701,7 @@ export default function DocumentTypeConfigurationPage() {
                     ))}
                   </div>
 
-                  <div className="grid items-start gap-4 xl:grid-cols-[220px_minmax(360px,1fr)_280px]">
+                  <div className="grid items-start gap-4 xl:grid-cols-[240px_minmax(0,1fr)_280px]">
                     <Card
                       className={`${studioPane === "COMPONENTS" ? "block" : "hidden"} xl:sticky xl:top-0 xl:block`}
                     >
@@ -1677,47 +1712,35 @@ export default function DocumentTypeConfigurationPage() {
                         </CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-5">
-                        {[
-                          {
-                            title: "Cơ bản",
-                            items: [
-                              ["TEXT", "Câu trả lời ngắn", Type],
-                              ["LONG_TEXT", "Nội dung dài", FileText],
-                              ["NUMBER", "Số lượng", Hash],
-                              ["MONEY", "Số tiền", CircleDollarSign],
-                              ["DATE", "Ngày", CalendarDays],
-                              ["CHOICE", "Danh sách lựa chọn", ListChecks],
-                            ] as Array<[FieldType, string, typeof Type]>,
-                          },
-                          {
-                            title: "Chuyên dụng",
-                            items: [
-                              ["REFERENCE", "Dữ liệu tham chiếu", FileCode2],
-                              ["USER", "Người / phòng ban", Users],
-                              ["ARRAY", "Bảng nhiều dòng", Table2],
-                              ["COMPUTED", "Giá trị tự tính", Braces],
-                            ] as Array<[FieldType, string, typeof Type]>,
-                          },
-                        ].map((group) => (
+                        <div className="space-y-2">
+                          <Label htmlFor="component-search">Tìm thành phần</Label>
+                          <div className="relative">
+                            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" />
+                            <Input id="component-search" className="pl-9" placeholder="Tên, tiền, nhà cung cấp…" value={componentSearch} onChange={(event) => setComponentSearch(event.target.value)} />
+                          </div>
+                          {componentSearch && <Button type="button" variant="ghost" size="sm" onClick={() => setComponentSearch("")}>Xóa tìm kiếm</Button>}
+                        </div>
+                        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800" role="status">
+                          <span className="block font-semibold">Thêm vào phần</span>
+                          <Select value={selectedSection?.id ?? ""} onValueChange={(id) => { setSelectedSectionId(id); setFieldDialog(null); }}>
+                            <SelectTrigger className="mt-2 bg-white text-slate-900" aria-label="Phần nhận thành phần"><SelectValue placeholder="Chọn phần" /></SelectTrigger>
+                            <SelectContent>{definition.sections.map((section) => <SelectItem key={section.id} value={section.id}>{section.title}</SelectItem>)}</SelectContent>
+                          </Select>
+                          {!draftVersion && <span className="mt-2 block">Tạo bản nháp Form để thêm thành phần.</span>}
+                        </div>
+                        {visibleComponentGroups.map((group) => (
                           <div key={group.title} className="space-y-2">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                              {group.title}
-                            </p>
-                            {group.items.map(([type, label, Icon]) => (
-                              <button
-                                key={type}
-                                type="button"
-                                disabled={!draftVersion}
-                                onClick={() => startNewField(type, label)}
-                                className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-medium text-slate-700 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <Icon className="h-4 w-4 shrink-0" />
-                                <span>{label}</span>
-                                <Plus className="ml-auto h-4 w-4 text-slate-400" />
-                              </button>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{group.title}</p>
+                            {group.items.map(({ type, label, description, icon: Icon }) => (
+                              <Button key={type} type="button" variant="outline" disabled={!draftVersion || !selectedSection} onClick={() => startNewField(type, label)} aria-label={`Thêm ${label}`} className="h-auto min-h-14 w-full justify-start whitespace-normal px-3 py-3 text-left hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800">
+                                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{label}</span><span className="mt-1 block text-xs font-normal leading-5 text-slate-500">{description}</span></span>
+                                <Plus className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                              </Button>
                             ))}
                           </div>
                         ))}
+                        {!visibleComponentGroups.length && <div className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500" role="status">Không tìm thấy thành phần phù hợp. Thử “số tiền”, “phòng ban” hoặc xóa tìm kiếm.</div>}
                         <div className="border-t border-slate-200 pt-4">
                           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
                             Các phần
@@ -2051,14 +2074,14 @@ export default function DocumentTypeConfigurationPage() {
                         <CardTitle className="text-base">Cấu hình</CardTitle>
                         <CardDescription>
                           {fieldDialog
-                            ? "Chỉnh field đang chọn."
-                            : "Chọn một field trên form để chỉnh sửa."}
+                            ? `Đang chỉnh “${fieldDialog.value.label}”. Thay đổi được áp dụng ngay.`
+                            : "Chọn một trường trên form hoặc thêm thành phần để bắt đầu."}
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
                         {!fieldDialog ? (
                           <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-                            Chưa chọn field.
+                            Chưa chọn trường. Chọn nội dung trên phiếu để sửa tên, bố cục và kiểm tra dữ liệu.
                           </div>
                         ) : (
                           <div className="space-y-5">
@@ -2107,7 +2130,7 @@ export default function DocumentTypeConfigurationPage() {
                                   updateFieldDraft({
                                     label,
                                     key: autoFieldKey
-                                      ? `${prefix}.${machineSegment(label) || `field_${(selectedSection?.fields.length ?? 0) + 1}`}`
+                                      ? availableFieldKey(`${prefix}.${machineSegment(label) || `field_${(selectedSection?.fields.length ?? 0) + 1}`}`, fieldDialog.sectionId, fieldDialog.index)
                                       : fieldDialog.value.key,
                                   });
                                 }}

@@ -397,3 +397,12 @@ Sau khi sửa:
 - [ ] Evidence và test liên quan đã cập nhật.
 
 Một UI task chưa đạt checklist này thì chưa Done, dù màn hình đã “trông đẹp”.
+
+
+## Dynamic Form — bảng thành phần có tìm kiếm
+
+Bảng `Thành phần` trong Document Type Studio dùng shared `Input`, `Button` và `Select`. Tìm kiếm theo tên và mô tả, hỗ trợ tiếng Việt có/không dấu; không có kết quả phải hiển thị hướng dẫn và nút xóa tìm kiếm. Nhóm thành phần gồm Cơ bản, Danh mục & tổ chức và Chuyên dụng. Mỗi thành phần có mô tả nghiệp vụ ngắn. Trường Người dùng, Phòng ban và Chức danh chọn đúng loại dữ liệu riêng.
+
+Hiển thị bộ chọn phần nhận trường ngay trước danh sách thành phần. Trên mobile, thêm trường tiếp tục mở tab Cấu hình hiện có. Thêm nhiều trường cùng nhãn tự tạo mã riêng; không đổi mã của các trường đã lưu. Không thay đổi schema, renderer, luồng Release hoặc giao diện ERP trong nâng cấp này.
+
+Evidence: `docs/ux/evidence/dynamic-form-palette-upgrade-desktop.png` và `docs/ux/evidence/dynamic-form-palette-upgrade-mobile.png`. Browser test dùng dữ liệu API giả lập để kiểm tra UX và payload tự lưu; không chứng minh kết nối ERP thật.
