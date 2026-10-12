@@ -12,12 +12,12 @@ test("Dynamic Form capability contract is authenticated and every feature defaul
   assert.match(route, /use\(authGuard\)/);
   for (const name of ["DYNAMIC_FORMS_ENABLED", "DOCX_TEMPLATE_ENABLED", "FORM_WORKFLOW_CONDITIONS_ENABLED", "ERP_INTEGRATION_ENABLED"]) {
     assert.match(env, new RegExp(`${name}:[\\s\\S]{0,80}default\\(\"false\"\\)`));
-    assert.match(route, new RegExp(`env\\.${name} === \"true\"`));
+    if (name !== "DYNAMIC_FORMS_ENABLED") assert.match(route, new RegExp(`env\\.${name} === \"true\"`));
   }
 });
 
 test("Disabled capabilities are enforced at server route boundaries, not only hidden in UI", () => {
-  assert.match(adminRoutes, /DYNAMIC_FORMS_DISABLED/);
+  assert.match(adminRoutes, /import \{ requireDynamicFormsEnabled \} from "\.\/dynamicFormFeature.service"/);
   assert.match(adminRoutes, /DOCX_TEMPLATE_DISABLED/);
   assert.match(adminRoutes, /FORM_WORKFLOW_PLAN_DISABLED/);
   assert.doesNotMatch(adminRoutes, /documentTypeConfigurationRouter\.use\(requireDynamicFormsEnabled\)/);

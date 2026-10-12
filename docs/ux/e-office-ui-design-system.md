@@ -406,3 +406,8 @@ Bảng `Thành phần` trong Document Type Studio dùng shared `Input`, `Button`
 Hiển thị bộ chọn phần nhận trường ngay trước danh sách thành phần. Trên mobile, thêm trường tiếp tục mở tab Cấu hình hiện có. Thêm nhiều trường cùng nhãn tự tạo mã riêng; không đổi mã của các trường đã lưu. Không thay đổi schema, renderer, luồng Release hoặc giao diện ERP trong nâng cấp này.
 
 Evidence: `docs/ux/evidence/dynamic-form-palette-upgrade-desktop.png` và `docs/ux/evidence/dynamic-form-palette-upgrade-mobile.png`. Browser test dùng dữ liệu API giả lập để kiểm tra UX và payload tự lưu; không chứng minh kết nối ERP thật.
+
+
+## Dynamic Form — công tắc Admin theo workspace
+
+Trang Loại văn bản hiển thị công tắc `Thiết kế biểu mẫu · Dynamic Form` cho tài khoản có role `admin`. Dùng shared Switch/Label, hiển thị trạng thái tải/lưu/thất bại và thử lại; chỉ cập nhật sau phản hồi server. Khi bật, nút Cấu hình nghiệp vụ hiện theo quyền hiện có. Khi tắt, không xóa dữ liệu. Evidence: `docs/ux/evidence/dynamic-form-admin-toggle-desktop.png` và `docs/ux/evidence/dynamic-form-admin-toggle-mobile.png`.

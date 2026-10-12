@@ -9,6 +9,7 @@ import { evaluateForm } from "./formRuntime.engine";
 import { storageService } from "../../core/storage/storage.service";
 import { readStoredFile } from "../../core/storage/fileStorage";
 import { documentGenerationCleanupService } from "./documentGenerationCleanup.service";
+import { dynamicFormFeatureService } from "./dynamicFormFeature.service";
 import { referenceDataService } from "./referenceData.service";
 
 const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
@@ -36,7 +37,7 @@ export function generationKey(input: { purpose: DocumentGenerationPurpose; insta
 
 export const documentGenerationService = {
   async request(input: { tenantId: number; instanceId: number; actorId: number; expectedLockVersion: number; idempotencyKey: string; purpose: DocumentGenerationPurpose }) {
-    if (env.DYNAMIC_FORMS_ENABLED !== "true" || env.DOCX_TEMPLATE_ENABLED !== "true") {
+    if (env.DOCX_TEMPLATE_ENABLED !== "true" || !await dynamicFormFeatureService.isEnabled(input.tenantId)) {
       throw ApiError.notFound("DOCX generation is not enabled", "DOCX_GENERATION_DISABLED");
     }
     return prisma.$transaction(async (tx) => {
@@ -130,7 +131,7 @@ export const documentGenerationService = {
   },
 
   async retry(input: { tenantId: number; instanceId: number; runId: number; actorId: number; expectedLockVersion: number; idempotencyKey: string }) {
-    if (env.DYNAMIC_FORMS_ENABLED !== "true" || env.DOCX_TEMPLATE_ENABLED !== "true") throw ApiError.notFound("DOCX generation is not enabled", "DOCX_GENERATION_DISABLED");
+    if (env.DOCX_TEMPLATE_ENABLED !== "true" || !await dynamicFormFeatureService.isEnabled(input.tenantId)) throw ApiError.notFound("DOCX generation is not enabled", "DOCX_GENERATION_DISABLED");
     return prisma.$transaction(async (tx) => {
       const run = await tx.document_generation_runs.findFirst({ where: { id: input.runId, tenant_id: input.tenantId, form_instance_id: input.instanceId }, include: { form_instance: true } });
       if (!run || run.form_instance.owner_id !== input.actorId) throw ApiError.notFound("Generation run not found", "FORM_GENERATION_RUN_NOT_FOUND");

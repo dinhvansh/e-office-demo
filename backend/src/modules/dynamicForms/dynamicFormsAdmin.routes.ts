@@ -4,9 +4,9 @@ import { requirePermission } from "../../middleware/permission";
 import { asyncHandler } from "../../core/utils/asyncHandler";
 import { dynamicFormsAdminController as controller } from "./dynamicFormsAdmin.controller";
 import { env } from "../../config/env";
+import { requireDynamicFormsEnabled } from "./dynamicFormFeature.service";
 import { ApiError } from "../../core/errors/api-error";
 
-const requireDynamicFormsEnabled = (_req: import("express").Request, _res: import("express").Response, next: import("express").NextFunction) => env.DYNAMIC_FORMS_ENABLED === "true" ? next() : next(ApiError.notFound("Dynamic Forms are not enabled", "DYNAMIC_FORMS_DISABLED"));
 const requireDocxEnabled = (_req: import("express").Request, _res: import("express").Response, next: import("express").NextFunction) => env.DOCX_TEMPLATE_ENABLED === "true" ? next() : next(ApiError.notFound("DOCX Templates are not enabled", "DOCX_TEMPLATE_DISABLED"));
 const requireConditionsEnabled = (_req: import("express").Request, _res: import("express").Response, next: import("express").NextFunction) => env.FORM_WORKFLOW_CONDITIONS_ENABLED === "true" ? next() : next(ApiError.notFound("Form Workflow Conditions are not enabled", "FORM_WORKFLOW_PLAN_DISABLED"));
 

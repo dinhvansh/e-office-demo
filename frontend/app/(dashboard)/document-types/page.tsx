@@ -22,6 +22,7 @@ import {
 import { DocumentType, DocumentTypePolicy } from '@/lib/types';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DynamicFormFeatureToggle } from '@/components/dynamic-forms/dynamic-form-feature-toggle';
 import { useDynamicFormCapabilities } from '@/components/dynamic-forms/use-dynamic-form-capabilities';
 
 type VisibilityScope =
@@ -656,6 +657,8 @@ export default function DocumentTypesPage() {
           </Button>
         }
       />
+
+      <DynamicFormFeatureToggle />
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {isLoading ? (

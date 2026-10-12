@@ -14,6 +14,6 @@ const disabled: DynamicFormCapabilities = { dynamic_forms: false, docx_template:
 
 export function useDynamicFormCapabilities() {
   const { fetchJson } = useAuth();
-  const query = useQuery({ queryKey: ['dynamic-form-capabilities'], queryFn: () => fetchJson<DynamicFormCapabilities>('/dynamic-form-capabilities'), staleTime: 60_000 });
+  const query = useQuery({ queryKey: ['dynamic-form-capabilities'], queryFn: () => fetchJson<DynamicFormCapabilities>('/dynamic-form-capabilities'), staleTime: 10_000, refetchInterval: 10_000 });
   return { ...query, capabilities: query.data ?? disabled };
 }

@@ -303,3 +303,32 @@ test("permanent delivery failure is marked failed without retry", async () => {
     outbox.updateMany = originals.updateMany; outbox.findFirst = originals.findFirst; outbox.update = originals.update; service.deliver = originalDeliver;
   }
 });
+
+test("queued generation drains with DOCX enabled even when the global Dynamic Form default is off", async () => {
+  const { env } = await import("../src/config/env");
+  const { documentGenerationWorker } = await import("../src/modules/dynamicForms/documentGeneration.worker");
+  const previousFlags = { dynamic: env.DYNAMIC_FORMS_ENABLED, docx: env.DOCX_TEMPLATE_ENABLED };
+  const originalProcess = documentGenerationWorker.process;
+  const outbox = prisma.outbox_events as unknown as {
+    updateMany: (...args: unknown[]) => Promise<{ count: number }>;
+    findFirst: (input: { where: { event_type?: { notIn: string[] } } }) => Promise<unknown>;
+    update: (input: { data: Record<string, unknown> }) => Promise<unknown>;
+  };
+  const originals = { updateMany: outbox.updateMany, findFirst: outbox.findFirst, update: outbox.update };
+  let dispatchedTenant: number | undefined;
+  let finalStatus: unknown;
+  env.DYNAMIC_FORMS_ENABLED = "false"; env.DOCX_TEMPLATE_ENABLED = "true";
+  outbox.updateMany = async () => ({ count: 1 });
+  outbox.findFirst = async ({ where }) => where.event_type?.notIn.includes("DOCUMENT_GENERATION_REQUESTED") ? null : { id: "queued-generation", tenant_id: 7, event_type: "DOCUMENT_GENERATION_REQUESTED", payload: { generation_run_id: 11 }, attempt_count: 0 };
+  outbox.update = async ({ data }) => { finalStatus = data.status; return {}; };
+  documentGenerationWorker.process = async (tenantId) => { dispatchedTenant = tenantId; };
+  try {
+    assert.equal(await processOutboxBatch(1), 1);
+    assert.equal(dispatchedTenant, 7);
+    assert.equal(finalStatus, "processed");
+  } finally {
+    env.DYNAMIC_FORMS_ENABLED = previousFlags.dynamic; env.DOCX_TEMPLATE_ENABLED = previousFlags.docx;
+    documentGenerationWorker.process = originalProcess;
+    outbox.updateMany = originals.updateMany; outbox.findFirst = originals.findFirst; outbox.update = originals.update;
+  }
+});

@@ -323,7 +323,7 @@ export async function processOutboxBatch(limit = 20): Promise<number> {
   let processed = 0;
   for (let index = 0; index < limit; index += 1) {
     const pausedEventTypes = [
-      ...(env.DYNAMIC_FORMS_ENABLED === "true" && env.DOCX_TEMPLATE_ENABLED === "true" ? [] : ["DOCUMENT_GENERATION_REQUESTED", "DOCUMENT_GENERATION_CLEANUP_REQUESTED"]),
+      ...(env.DOCX_TEMPLATE_ENABLED === "true" ? [] : ["DOCUMENT_GENERATION_REQUESTED", "DOCUMENT_GENERATION_CLEANUP_REQUESTED"]),
       ...(env.ERP_INTEGRATION_ENABLED === "true" ? [] : ["ERP_DOCUMENT_SYNC_REQUESTED", "ERP_ATTACHMENT_UPLOAD_REQUESTED", "ERP_RECONCILIATION_REQUESTED", "REFERENCE_DATA_SYNC_REQUESTED"]),
     ];
     const event = await prisma.outbox_events.findFirst({
@@ -388,7 +388,7 @@ export async function runOutboxWorker(): Promise<void> {
       await integrationSyncService.enqueueDueReconciliation();
       nextIntegrationSweepAt = Date.now() + 5 * 60 * 1000;
     }
-    if (Date.now() >= nextGenerationSweepAt && env.DYNAMIC_FORMS_ENABLED === "true" && env.DOCX_TEMPLATE_ENABLED === "true") {
+    if (Date.now() >= nextGenerationSweepAt && env.DOCX_TEMPLATE_ENABLED === "true") {
       await documentGenerationCleanupService.enqueueDueReconciliation();
       nextGenerationSweepAt = Date.now() + 5 * 60 * 1000;
     }

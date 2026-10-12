@@ -74,3 +74,16 @@ deploy command creates that network, connects the existing `nginx-proxy`
 container, and exposes the aliases `eoffice-frontend` and `eoffice-backend`.
 Configure the public host to route the main application to
 `eoffice-frontend:3000` and `/api/` to `eoffice-backend:4000`.
+
+
+## Dynamic Form workspace switch
+
+After deployment, workspace Admin accounts can enable/disable Dynamic Form on
+**Loại văn bản → Thiết kế biểu mẫu · Dynamic Form**. The database setting is
+scoped to that workspace and persists through restarts/deployments. It takes
+precedence over `DYNAMIC_FORMS_ENABLED`; this environment variable remains the
+default only for workspaces without a saved override. No environment-file edit
+is required to enable the Builder. DOCX generation, workflow conditions and ERP
+still require their respective runtime capabilities. Disabling Dynamic Form
+blocks its API operations but does not remove stored forms/documents; already
+queued DOCX work drains while DOCX is enabled.
