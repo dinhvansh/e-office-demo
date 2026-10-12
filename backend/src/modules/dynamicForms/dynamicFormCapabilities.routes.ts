@@ -19,7 +19,7 @@ dynamicFormCapabilitiesRouter.get("/", asyncHandler(async (req, res) => {
 
 // Use the database-loaded role, never a request body or token role claim.
 dynamicFormCapabilitiesRouter.put("/", asyncHandler(async (req, res) => {
-  if (req.user?.role !== "admin") throw ApiError.forbidden("Only workspace admins can change this feature", "DYNAMIC_FORMS_ADMIN_REQUIRED");
+  if (!["admin", "super_admin"].includes(req.user?.role ?? "")) throw ApiError.forbidden("Only workspace admins can change this feature", "DYNAMIC_FORMS_ADMIN_REQUIRED");
   const input = z.object({ dynamic_forms: z.boolean() }).strict().parse(req.body);
   await dynamicFormFeatureService.setEnabled(req.auth!.tenantId, req.auth!.userId, input.dynamic_forms);
   res.json({ success: true, data: { dynamic_forms: input.dynamic_forms } });

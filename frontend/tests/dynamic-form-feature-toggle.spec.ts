@@ -21,8 +21,9 @@ async function fixture(page: Page, role: string) {
   return { rejectNextUpdate: () => { rejectUpdate = true; }, writeCount: () => writes };
 }
 
-test('Admin toggles Dynamic Form, configuration entry updates and state survives page reload', async ({ page }) => {
-  await fixture(page, 'admin');
+for (const role of ['admin', 'super_admin']) {
+test(`${role} toggles Dynamic Form, configuration entry updates and state survives page reload`, async ({ page }) => {
+  await fixture(page, role);
   await page.goto('/document-types');
   const toggle = page.getByRole('switch', { name: 'Thiết kế biểu mẫu · Dynamic Form' });
   await expect(toggle).not.toBeChecked();
@@ -41,6 +42,8 @@ test('Admin toggles Dynamic Form, configuration entry updates and state survives
   await expect(toggle).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Cấu hình nghiệp vụ Đề nghị thanh toán', exact: true })).toHaveCount(0);
 });
+
+}
 
 test('failed update keeps the old state and explains how to retry', async ({ page }) => {
   const setup = await fixture(page, 'admin');

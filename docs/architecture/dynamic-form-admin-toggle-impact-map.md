@@ -3,7 +3,7 @@
 ## Behavior and scope
 
 The document-type list exposes a Dynamic Form switch to users whose current
-workspace role is `admin`. `PUT /api/v1/dynamic-form-capabilities` authenticates
+workspace role is `admin` or `super_admin`. `PUT /api/v1/dynamic-form-capabilities` authenticates
 the user, authorizes against the database-loaded role, accepts only a boolean
 `dynamic_forms`, and derives the tenant and actor from authenticated context.
 The endpoint remains available while Dynamic Form is disabled.

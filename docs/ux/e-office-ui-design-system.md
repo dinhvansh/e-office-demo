@@ -410,4 +410,4 @@ Evidence: `docs/ux/evidence/dynamic-form-palette-upgrade-desktop.png` và `docs/
 
 ## Dynamic Form — công tắc Admin theo workspace
 
-Trang Loại văn bản hiển thị công tắc `Thiết kế biểu mẫu · Dynamic Form` cho tài khoản có role `admin`. Dùng shared Switch/Label, hiển thị trạng thái tải/lưu/thất bại và thử lại; chỉ cập nhật sau phản hồi server. Khi bật, nút Cấu hình nghiệp vụ hiện theo quyền hiện có. Khi tắt, không xóa dữ liệu. Evidence: `docs/ux/evidence/dynamic-form-admin-toggle-desktop.png` và `docs/ux/evidence/dynamic-form-admin-toggle-mobile.png`.
+Trang Loại văn bản hiển thị công tắc `Thiết kế biểu mẫu · Dynamic Form` cho tài khoản có role `admin` hoặc `super_admin`. Dùng shared Switch/Label, hiển thị trạng thái tải/lưu/thất bại và thử lại; chỉ cập nhật sau phản hồi server. Khi bật, nút Cấu hình nghiệp vụ hiện theo quyền hiện có. Khi tắt, không xóa dữ liệu. Evidence: `docs/ux/evidence/dynamic-form-admin-toggle-desktop.png` và `docs/ux/evidence/dynamic-form-admin-toggle-mobile.png`.

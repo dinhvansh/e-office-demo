@@ -46,6 +46,7 @@ test("Admin feature toggle persists, enforces current role and isolates tenants"
     const stored = await prisma.tenant_settings.findUniqueOrThrow({ where: { tenant_id_setting_key: { tenant_id: first.id, setting_key: DYNAMIC_FORM_SETTING_KEY } } });
     assert.equal(stored.setting_value, true); assert.equal(stored.updated_by, admin.id);
     assert.equal(await prisma.dynamic_form_audit_events.count({ where: { tenant_id: first.id, event: "DYNAMIC_FORMS_TOGGLED" } }), 1);
+    await prisma.users.update({ where: { id: admin.id }, data: { role: "super_admin" } });
     assert.equal((await call("/capabilities", token(admin.id, first.id), { dynamic_forms: false })).status, 200);
     env.DYNAMIC_FORMS_ENABLED = "true";
     assert.equal(await dynamicFormFeatureService.isEnabled(first.id), false);
