@@ -1,0 +1,16 @@
+# E-Office Platform — Product master plan
+Status: PROPOSED / PREPARATION INCOMPLETE / NOT A RELEASE CLAIM
+Date: 2026-12-13. Baseline: c4ae1f5da33d153ef89ffb592419ea3f81b0cd7c. Scope: competitive product planning, not a claim of parity or market leadership.
+
+## Read order
+1. [Competitive strategy and feature scope](01-competitive-strategy.md)
+2. [Golden Path requirements and acceptance](02-golden-path.md)
+3. [Readiness gates and missing specifications](03-readiness-gates.md)
+
+Engineering foundation: ../../architecture/frontend-v2/README.md.
+External access: ../../architecture/platform-access/README.md.
+Existing UI design system and AGENTS remain authoritative until approved changes. Product concepts here are not authorization to change database/API or activate AI/MCP/CLI.
+
+The strategy starts with Vietnamese mid-market internal business approvals and ERP-linked documents, not replacing all Kyta product lines. Assumptions on customer segment, pricing, milestones and differentiation must be tested with users; no revenue or adoption claims. Do not use employer confidential information or production data for product demos.
+
+Preparation is sufficient to start scoped refactoring, not to declare product design complete. High-fidelity screens, approved UX, application metadata ADR, detailed API contracts, security verification, compliance, operations and commercial validation remain open.
