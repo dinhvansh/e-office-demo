@@ -179,3 +179,14 @@ jobs:
           path: frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  platform-plan-contract:
+    name: Platform Planning Contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Verify roadmap and policy seed consistency
+        run: node scripts/validate-platform-plan.mjs

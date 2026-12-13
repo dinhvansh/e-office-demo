@@ -21,7 +21,7 @@ Do not batch all work into one unreviewable PR. Track old-to-new paths and remov
 - npm run lint
 - npm run typecheck
 - npm run build
-- PLAYWRIGHT_BASE_URL=http://127.0.0.1:3211 PLAYWRIGHT_MANAGED_SERVER=1 npx playwright test tests/request-picker.spec.ts
+- npx playwright test --config=playwright.request-picker.config.ts
 - Relevant existing dynamic form, navigation, signing, workflow and UX suites. Some use special config files; read each before run. Run all unaffected contract tests and relevant integration suites before merge; record exact SHA, command, result, environment, artifacts.
 - Backend tests only where contract/regression requires; full CI and Docker E2E must pass at merge candidate. No test PASS claimed from baseline alone.
 

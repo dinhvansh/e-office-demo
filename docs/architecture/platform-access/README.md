@@ -17,3 +17,6 @@ Read [access rules](01-access-rules.md), [CLI design](02-cli.md), [MCP design](0
 References: https://spec.openapis.org/oas/v3.1 ; https://ts.sdk.modelcontextprotocol.io/ ; https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization . Select supported MCP protocol/SDK version at implementation, not an assumed latest release.
 
 [Authorization V2](../authorization-v2/README.md) defines shared tenant, resource, field and action policy across channels. Proposed access profile and registry entries do not grant runtime access.
+
+## Source-derived contract seed
+[API contract inventory](05-api-contract-seed.md) and [OpenAPI existing subset](openapi-existing-seed.v0.json) document 8 existing operations, with minimum response projections. Full contract validation and scoped auth remain blockers. No CLI/MCP exposure.

@@ -14,10 +14,13 @@ Status: planning baseline expanded; NOT product-ready. All proposed artifacts re
 | G9 Commercial | pilot and cost worksheet | verified pricing and cost, customer support agreement, actual pilot |
 | G10 Release | gates and test evidence requirements | exact SHA green, accepted scope, owner approval |
 ## Immediate next phase
-1. Resolve Frontend Foundation Gate failure, inspect retained trace if candidate fails, never bypass check. Review diff and owner acceptance of pilot.
+1. Candidate browser fix passed 5/5 at 7206b93; verify latest exact SHA, inspect retained trace if regression, never bypass check. Review diff and owner acceptance of pilot.
 2. Complete dependency and route guard inventories, baseline browser evidence; do not add large features into PR #3.
 3. Open separate security PR for scoped credentials, secret/egress, grant ceiling and tenant negatives; keep ERP/external access disabled until gates.
 4. Split Form Builder C0-C8 and Workflow D0-D7 through characterization tests. Approve high-fidelity Golden Path before redesign.
 5. Review M5 ADR and process subject adapter, explicit migration/rollback, then M6/M7/M8. 
 ## Stop rule
 Planning is sufficient for a scoped task only when PRD, source evidence, UX/state, API/data, policy, tests, rollout/rollback are present and approved for that task. Product-wide preparation is not "complete" merely because all work IDs have documents. Do not block safe M0 tasks waiting for M11 detail; future modules need phase-specific PRDs. Unverified real-world claims remain blockers. No background work promise, deployment or merge implied.
+
+## Automated planning consistency
+Run node scripts/validate-platform-plan.mjs from repo root. This checks register IDs/parents, exact permission catalog snapshot, disabled adapter seeds and sample references. Not full JSON Schema/OpenAPI validation, not proof of implementation or security.

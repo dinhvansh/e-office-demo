@@ -63,6 +63,6 @@ npm run lint
 npm run typecheck
 npm run build
 npx playwright install --with-deps chromium
-PLAYWRIGHT_BASE_URL=http://127.0.0.1:3211 PLAYWRIGHT_MANAGED_SERVER=1 npx playwright test tests/request-picker.spec.ts
+npx playwright test --config=playwright.request-picker.config.ts
 ```
 Read each special Playwright config before other suites. Use isolated DB/synthetic fixtures; no production. Record baseline and candidate exact SHA, commands, exit, artifacts, browser/viewport, known gaps. Build PASS alone is not a usability or security pass.
