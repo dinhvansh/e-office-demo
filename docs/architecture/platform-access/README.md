@@ -15,3 +15,5 @@ One operation can have multiple adapters. No generic auto-exposure of every REST
 A0: inventory route/permission/DTO/feature flags; design OpenAPI + registry with drift validation. A1: service account and scoped token/OAuth security, atomic revoke, tenant tests. A2: typed SDK + mock contract test. A3: local CLI read-only; A4: local stdio MCP read-only; A5: remote Streamable HTTP with OAuth resource-server controls; A6: restricted draft writes after explicit acceptance. Publication/signing/approval/role changes excluded from MVP. Stages require independent PRs and tests.
 Read [access rules](01-access-rules.md), [CLI design](02-cli.md), [MCP design](03-mcp.md), [acceptance](04-acceptance.md).
 References: https://spec.openapis.org/oas/v3.1 ; https://ts.sdk.modelcontextprotocol.io/ ; https://ts.sdk.modelcontextprotocol.io/v2/serving/authorization . Select supported MCP protocol/SDK version at implementation, not an assumed latest release.
+
+[Authorization V2](../authorization-v2/README.md) defines shared tenant, resource, field and action policy across channels. Proposed access profile and registry entries do not grant runtime access.

@@ -16,3 +16,6 @@ Existing UI design system and AGENTS remain authoritative until approved changes
 The strategy starts with Vietnamese mid-market internal business approvals and ERP-linked documents, not replacing all Kyta product lines. Assumptions on customer segment, pricing, milestones and differentiation must be tested with users; no revenue or adoption claims. Do not use employer confidential information or production data for product demos.
 
 Preparation is sufficient to start scoped refactoring, not to declare product design complete. High-fidelity screens, approved UX, application metadata ADR, detailed API contracts, security verification, compliance, operations and commercial validation remain open.
+
+## Authorization gate for every product capability
+[Authorization V2](../../architecture/authorization-v2/README.md) applies to M0-M11 and K01-K20. Each work item needs a permission impact map and negative tests before implementation/activation. Target role templates are not runtime grants.

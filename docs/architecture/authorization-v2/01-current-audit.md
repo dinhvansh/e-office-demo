@@ -1,0 +1,23 @@
+# 01 — Current source and review findings
+Static source inspection at baseline; not an exploit, runtime test, or exhaustive route audit. Existing legacy documents may lag code.
+| Evidence ID | Source | Observed behavior | Required next verification |
+|---|---|---|---|
+| CUR-01 | backend/src/modules/roles/permission-catalog.ts | 69 resource/action entries; broad approvals:update and sign_requests:update | inventory every route and actual action-level service guard |
+| CUR-02 | backend/src/modules/authorization/authorization.service.ts | tenant check, module RBAC then document resolver; DocumentAction only read/edit/approve/share/delete | compare catalog/action mappings, read/download separation, approval route compatibility |
+| CUR-03 | backend/src/modules/authorization/document-permission-resolver.service.ts | same-tenant super_admin early return full permission map; owner/participant/visibility grants; explicit deny applied at end for normal path | test admin bypass, immutable state and deny; migrate intentionally |
+| CUR-04 | same resolver | participation lookup uses approval/signer/CC rows; approver/signer booleans not proof of active task | verify Runtime V2 command guards and stale/skipped/completed task denial |
+| CUR-05 | backend/src/modules/documents/documents.routes.ts | download, view and attachment download use read middleware; attachment add/withdraw also read at route | inspect controller/service-specific download and mutation checks; write negative tests; do not assume exploitable |
+| CUR-06 | backend/src/modules/auth/auth.middleware.ts | API token maps to creator user and role; JWT role from token, current user/status/tenant checked | verify revocation, role-change propagation, credential scopes and token distinction |
+| CUR-07 | backend/src/modules/webhooks/apiTokens.service.ts | token metadata stored in tenant JSON; earlier static review identified read-modify-write race risk | concurrent revoke/touch tests; migrate to atomic scoped records |
+| CUR-08 | backend/src/modules/roles/roles.routes.ts, roles.service.ts, roles.repository.ts | role CRUD route permissions; system role restrictions and tenant scoping | verify grant ceiling, assignment scope, transaction and last-admin protections |
+| CUR-09 | backend/src/modules/authorization/authorization.service.ts | authorization audit is best effort; includes document ID and reasons | verify denial event tenant consistency, failure policy, redaction, no cross-tenant existence leak |
+| CUR-10 | backend/src/middleware/document-access.ts | denial response contains reasons and denied_by | ensure ordinary caller receives safe error; detailed diagnostics restricted |
+| CUR-11 | backend/src/middleware/tenant-isolation.ts | helper sets query tenant_id and offers where helper | verify service/worker/storage predicates; helper alone not isolation |
+| CUR-12 | docs/dev/AUTHORIZATION-MODEL.md vs backend/tests/documentTypeAuthorization.hardening.test.ts | older documentation describes confidentiality rank inferred from position; test explicitly says classification must not infer access from position hierarchy | reconcile source/docs and test actual classification policies; no rank-based clearance assumption |
+| CUR-13 | document resolver batch path | accepts preloaded document data and separately loads ACL relations | prove every call site tenant-scoped and batch/single policy parity, no totals leakage |
+| CUR-14 | approvalAuthorization.contract.test.ts | self-scoped approval routes intentionally do not need broad module permission; actor derived from auth | preserve assigned-task access; no global approvals read/update grant needed as workaround |
+| CUR-15 | signRequestFieldAccess.policy.test.ts | assigned/shared field allowed, guessed foreign field/request denied in policy tests | real API and active-task/hardware path tests in addition to unit fixtures |
+| CUR-16 | dynamicForms integration routes and earlier integrationAdmin/service review | integration_mapping:manage covers configuration; credential reference and endpoint policy need stronger boundaries | separate connection, secret binding, mapping, run/retry/reconcile permissions; no arbitrary env key access |
+
+## Priorities
+P0 before external automation/public SaaS: CUR-03/06/07/08, tenant isolation, secret/connector boundary, active task/signing invariants. P1: download/attachment guard parity, field/record/search/export, audit/error handling, legacy policy reconciliation. Severity is design prioritization, not a confirmed vulnerability rating. Each issue gets a reproducer, owner, fix PR, regression evidence, and release gate.
