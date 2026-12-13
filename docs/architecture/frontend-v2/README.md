@@ -23,6 +23,10 @@ The current UI contract in ../../ux/e-office-ui-design-system.md and frontend/AG
 3. [Technical flows and security](03-technical-flows.md)
 4. [Delivery backlog, verification and rollback](04-delivery.md)
 5. [Phase 1 pilot evidence](05-pilot.md)
+6. [Mandatory engineering rules (rule IDs)](06-engineering-rules.md)
+7. [Refactoring cookbook (step-by-step)](07-refactoring-cookbook.md)
+8. [Detailed UX implementation specification (proposed)](08-ux-implementation-spec.md)
+9. [Work item / PR template and migration ledger](09-work-item-template.md)
 
 ## Non-goals
 No API, DB, schema migration, workflow engine, agent, signature coordinate, permission semantics, Redis or production deployment changes in the first frontend-only PR. No blanket deletion of legacy files. No new UI library. No AI runtime privileges. No merge until independent checks and user acceptance.

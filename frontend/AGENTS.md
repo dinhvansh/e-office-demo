@@ -47,3 +47,9 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 - Run frontend lint and typecheck plus focused Playwright coverage for changed behavior.
 - For material visual changes, capture desktop and mobile evidence under `../docs/ux/evidence/` and compare against the approved shell/component language.
 - Report every intentional visual deviation and its business justification. Unreported deviation is a defect.
+
+## Frontend V2 migration (Phase 1)
+- Before touching a frontend feature, read [Frontend V2 Engineering Rules](../docs/architecture/frontend-v2/06-engineering-rules.md), [Refactoring Cookbook](../docs/architecture/frontend-v2/07-refactoring-cookbook.md), and the applicable domain AGENTS. Use [work item template](../docs/architecture/frontend-v2/09-work-item-template.md).
+- New/migrated code follows feature-first layering and rule IDs FE/UX/SEC-R/DEV. Existing UI fidelity contract above remains in force; proposed V2 visual designs do not supersede it until owner approval.
+- Keep API/DB/authorization/workflow/signing contracts unchanged in structural PRs. Update CSS scanning and source-based test paths when moving files. Do not remove tests to satisfy refactor.
+- Record exact SHA, lint/typecheck/build/focused browser results and known limitations before marking done; report NOT RUN explicitly. Do not merge/deploy draft work.

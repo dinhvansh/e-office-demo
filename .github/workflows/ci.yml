@@ -147,3 +147,30 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  frontend-foundation:
+    name: Frontend Foundation Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Lint frontend
+        run: npm run lint
+      - name: Typecheck frontend
+        run: npm run typecheck
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Request picker behavior
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3211
+          PLAYWRIGHT_MANAGED_SERVER: "1"
+        run: npx playwright test tests/request-picker.spec.ts
