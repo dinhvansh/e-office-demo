@@ -1,0 +1,12 @@
+# 12 — Public capability evidence recheck
+Review date 2026-12-13. Public vendor pages only; no private trial or independent performance claims. Sources:
+- https://kyta.fpt.com/vi/bang-gia : seven product groups in search result; pricing page variants may omit eGRC. Advertised Platform/Smart Office features, online editor, contract batches, AI knowledge, role personalization, attendance, correspondence, newsfeed, IOC data platform.
+- https://kyta.fpt.com/vi/kyta-alm : named ALM modules, simultaneous editing, Repository, Wiki, Intelligent, Analysis.
+- https://kyta.fpt.com/vi/kyta-gate : identity and loan workflow.
+- https://kyta.fpt.com/vi/trung-tam-kien-thuc/ung-dung-ai-trong-quy-trinh-phe-duyet-kyta-erequest : summaries, history, search, approval assistance.
+- https://kyta.fpt.com/vi/trung-tam-kien-thuc/kien-truc-phe-duyet-da-cap-cho-tap-doan-da-phap-nhan-voi-kyta-eflow-va-kyta-erequest : search excerpt indicates multi-legal-entity authority; full page inaccessible during review. Treat as research lead, not complete vendor spec.
+- https://kyta.fpt.com/vi/trung-tam-kien-thuc/quan-tri-ai-trong-quy-trinh-doanh-nghiep-tu-dong-hoa-va-trach-nhiem : search excerpt describes extraction with source evidence. 
+## Clarifications mapped to existing IDs (no duplicate work items)
+Multi-legal entity / approval authority -> M1.03/M5.06/M3.08/K04, logical design in 06. Group management and membership -> M1.03 / Authorization V2. Distinct legal entities and signing authority are not departments. AI summarization, classification, evidence and task history query -> K16/K17/M11.02, design in 08. AI assisted smart assignment/reminders -> K16/M11.06, advisory vs runtime distinction. Role-personalized workspace, calendar views -> M2.01/M2.02/M11.04/K03. Knowledge authoring and audience-scoped publication -> K01/K14/K18. Training, update, support and implementation services -> M9.09/M9.12. IOC SSO, staging/marts, observability, reliability/security -> M11.08/K19/M9.06-M9.08. eID individual/business -> K10. No verified additional product called Agentic Social from these sources; research on authorized trial.
+## Remaining research
+Authorized competitor demo by persona with scope/edition, every reachable screen/action, role behavior, contract lifecycle, legal providers, pricing and rollout quote; compare identical use cases, not marketing claims. Track unknown vs absent. No claim of 100% coverage. 

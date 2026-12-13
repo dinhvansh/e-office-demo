@@ -35,3 +35,6 @@ No API, DB, schema migration, workflow engine, agent, signature coordinate, perm
 See [REST/SDK/CLI/MCP foundation](../platform-access/README.md) for the separate access architecture, rule IDs, registry and rollout gates. Frontend-only PRs must preserve the existing API; no MCP or CLI runtime activation in this branch.
 
 See [Authorization V2](../authorization-v2/README.md) for role/scope/field policy and admin UX specifications. Existing backend authorization remains authoritative until approved migration.
+
+## Pilot CI follow-up
+See [10-pilot-ci-followup.md](10-pilot-ci-followup.md) for the failed browser gate and candidate fixture/config fix. The prior build success is not browser acceptance.

@@ -42,3 +42,6 @@ These rules describe current source. Re-verify implementation and generated maps
 
 ## Authorization V2 design and acceptance
 - Read [Authorization V2](docs/architecture/authorization-v2/README.md) and its policy, role/scope, module coverage and verification contracts for every feature touching access. Document principal, action, tenant/resource scope, fields/state, channel, audit and negative tests. Existing runtime policy is unchanged until explicit migration PR approval. Never grant admin or bypass task checks to fix UI. No new feature exposure with unknown access policy.
+
+## Product preparation gate
+- Before M5/M6/M7/M8 work, read docs/product/e-office-platform/06-application-data-engine.md, 07-metadata-contract.md, 08-ai-engine.md and relevant Authorization V2/platform-access contracts. These are draft designs; do not create schema/API changes without approved ADR and phase scope. Use feature-register.v1.json for stable IDs, not proof of completion. See 13-preparation-exit.md for blockers.

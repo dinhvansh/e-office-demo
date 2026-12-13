@@ -22,3 +22,14 @@ Preparation is sufficient to start scoped refactoring, not to declare product de
 
 ## Unified backlog
 The master milestones now include all K01-K20 gap packages alongside 133 original work items. Total 153 tracked entries, including overlapping refinements; not 153 unique or implemented features. Deferred verticals remain deferred. Use the master roadmap for delivery and gap register for competitor evidence.
+
+## Detailed preparation specifications
+- [Application and Data Engine ADR](06-application-data-engine.md)
+- [Metadata contract and structural schema seed](07-metadata-contract.md)
+- [AI architecture and evaluation](08-ai-engine.md)
+- [Workflow evolution](09-workflow-evolution.md)
+- [Operations, compliance and commercial preparation](10-operations-commercial.md)
+- [Actual screen inventory and approval](11-ux-screen-inventory.md)
+- [Competitive traceability recheck](12-competitive-traceability.md)
+- [Preparation exit gate and next work](13-preparation-exit.md)
+- [Machine-readable work register](feature-register.v1.json)
