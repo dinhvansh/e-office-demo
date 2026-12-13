@@ -1,0 +1,16 @@
+# Access engineering rules (normative for future adapters)
+- ACCESS-001: one authoritative business operation; no second workflow/signing engine or direct DB queries from CLI/MCP.
+- ACCESS-002: versioned typed REST contracts, stable operationId, explicit input/output schema, error code, pagination, required permissions, feature flags, side effect, data classification, audit policy. Unknown fields rejected for writes.
+- ACCESS-003: default deny. Explicit operation allowlist per channel; registry metadata and MCP hints are not enforcement.
+- ACCESS-004: principal from verified credential; derive tenant from server-authorized membership; never accept arbitrary actor/tenant override. Service accounts cannot impersonate employees.
+- ACCESS-005: effective access is intersection of channel allowlist, credential scopes, server RBAC/ACL, tenant, feature flag and state. Recheck per execution, not only discovery.
+- ACCESS-006: SEC-001/002/003/004 in frontend-v2 security backlog must be addressed before applicable exposure. Legacy creator-linked API tokens are not the authorization model for public automation.
+- ACCESS-007: scoped, expiring, revocable credentials; hash opaque tokens, atomic revoke, unique token records, no shared admin token. Human delegated login via OAuth authorization code + PKCE; CLI device flow only when supported by authorization server. Service accounts separate for automation with explicit tenant and least privilege. No password grants.
+- ACCESS-008: secure storage via OS keychain or approved secret manager; no tokens in argv, repo, shell history, stdout, URLs, model context or diagnostics. TLS required remotely; check issuer/audience/expiry/scopes. Never forward incoming MCP bearer token to unrelated downstream services.
+- ACCESS-009: writes explicit, preview/dry-run must be genuine and side-effect-free; no pretend dry-run. Require operator confirmation for supported sensitive actions; no automated approve/sign/publish in MVP. Server enforces actual confirmation/intent when needed.
+- ACCESS-010: mutations need documented idempotency, concurrency, retry semantics. No blind retry after ambiguous commit. Stable structured error codes with request ID and safe remediation.
+- ACCESS-011: tenant-scoped rate limits, payload/result limits, timeouts, pagination, query quotas, audit and redaction. No unbounded bulk export.
+- ACCESS-012: user/AI-provided content untrusted; no arbitrary tool generation, URL fetch, shell, SQL or credential resolution. MCP resources/results cannot override authorization or cause tool execution.
+- ACCESS-013: audit actor/service account, tenant, channel, operationId, correlation ID, policy decision, result and timing; redact payload/secrets. Never log external signing tokens or PIN. Logs are not proof of legal signing.
+- ACCESS-014: contract tests shared by REST/SDK/CLI/MCP; negative tests across tenants, scopes, revoked token, resource ACL and feature flags. Mock success does not certify production.
+- ACCESS-015: no activation/merge/deploy without approved threat model and exact-SHA acceptance; adapters disabled by default.

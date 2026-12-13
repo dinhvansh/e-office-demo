@@ -35,3 +35,7 @@
 - Before a large feature change, create an impact map covering API/UI, template and runtime state, tenant keys, transaction/outbox boundaries, storage/artifact effects, migrations/compatibility and required tests.
 
 These rules describe current source. Re-verify implementation and generated maps before relying on them after a change.
+
+## Platform access foundation
+- New business features must document stable API contracts and operation semantics so Web, CLI and MCP can reuse Core. Read [platform access rules](docs/architecture/platform-access/01-access-rules.md) before implementing any non-browser adapter.
+- CLI/MCP are explicit allowlisted adapters, not alternative authorization or database paths. Registry at docs/architecture/platform-access/capabilities.v1.json is design-only and disabled by default. No public exposure, new runtime credentials or privileged writes until separate security acceptance.

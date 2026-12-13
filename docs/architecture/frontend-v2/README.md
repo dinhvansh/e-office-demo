@@ -30,3 +30,6 @@ The current UI contract in ../../ux/e-office-ui-design-system.md and frontend/AG
 
 ## Non-goals
 No API, DB, schema migration, workflow engine, agent, signature coordinate, permission semantics, Redis or production deployment changes in the first frontend-only PR. No blanket deletion of legacy files. No new UI library. No AI runtime privileges. No merge until independent checks and user acceptance.
+
+## Cross-channel platform access
+See [REST/SDK/CLI/MCP foundation](../platform-access/README.md) for the separate access architecture, rule IDs, registry and rollout gates. Frontend-only PRs must preserve the existing API; no MCP or CLI runtime activation in this branch.

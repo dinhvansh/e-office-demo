@@ -38,3 +38,6 @@ Performance: capture JS bundle and interaction timings before/after; no invented
 Frontend-only pilot requires no schema migration. Revert pilot commit/PR if regression; keep prior image by immutable SHA. For later release rollback, preserve application data and runtime snapshots; never blindly revert database migrations. Do not delete source docs/evidence/test artifacts without owner approval.
 ## Definition of done
 PR reviewed, no unrelated diff, CI exact SHA green, relevant tests run and recorded, visual evidence if UI changed, user sign-off for new visual language, staging smoke, release notes and rollback steps. If a gate cannot run, label BLOCKED/NOT RUN, keep draft.
+
+## Parallel platform access workstream
+A0-A6 in [Platform Access acceptance](../platform-access/04-acceptance.md) are separate scoped PRs. Start API contract inventory during foundation; scoped identity/security before exposing external adapters; read-only CLI and MCP first, restricted draft writes last. UI refactoring does not depend on remote MCP deployment.

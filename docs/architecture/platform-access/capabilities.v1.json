@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "status": "design-only",
+  "defaultExposure": "deny",
+  "apiBasePath": "/api/v1",
+  "operations": [
+    {
+      "operationId": "identity.getCurrentUser",
+      "method": "GET",
+      "path": "/auth/me",
+      "source": "backend/src/modules/auth/auth.routes.ts",
+      "existingPermission": "authenticated actor",
+      "proposedScope": "identity:read",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "channels": {
+        "cli": "whoami",
+        "mcp": null
+      },
+      "enabled": false
+    },
+    {
+      "operationId": "platform.getCapabilities",
+      "method": "GET",
+      "path": "/dynamic-form-capabilities",
+      "source": "backend/src/modules/dynamicForms/dynamicFormCapabilities.routes.ts",
+      "existingPermission": "authenticated actor",
+      "proposedScope": "capabilities:read",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "channels": {
+        "cli": "capabilities list",
+        "mcp": "eoffice_capabilities_list"
+      },
+      "enabled": false
+    },
+    {
+      "operationId": "requests.listAvailableTypes",
+      "method": "GET",
+      "path": "/form-instances/available-document-types",
+      "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "existingPermission": "documents:create + dynamic forms enabled",
+      "proposedScope": "requests:catalog:read",
+      "effect": "read",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "channels": {
+        "cli": "requests types",
+        "mcp": "eoffice_request_types_list"
+      },
+      "enabled": false
+    },
+    {
+      "operationId": "requests.createDraft",
+      "method": "POST",
+      "path": "/form-instances",
+      "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "existingPermission": "documents:create + dynamic forms enabled",
+      "proposedScope": "requests:draft:create",
+      "effect": "write-draft",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "document_type_id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "document_type_id"
+        ],
+        "additionalProperties": false
+      },
+      "channels": {
+        "cli": "requests create-draft",
+        "mcp": null
+      },
+      "enabled": false
+    }
+  ],
+  "explicitlyExcluded": [
+    "approve",
+    "reject",
+    "sign",
+    "publish",
+    "activate",
+    "provision",
+    "manage-roles",
+    "read-secrets",
+    "arbitrary-http",
+    "arbitrary-sql",
+    "arbitrary-shell"
+  ]
+}
