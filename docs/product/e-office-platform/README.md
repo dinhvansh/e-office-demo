@@ -19,3 +19,6 @@ Preparation is sufficient to start scoped refactoring, not to declare product de
 
 ## Authorization gate for every product capability
 [Authorization V2](../../architecture/authorization-v2/README.md) applies to M0-M11 and K01-K20. Each work item needs a permission impact map and negative tests before implementation/activation. Target role templates are not runtime grants.
+
+## Unified backlog
+The master milestones now include all K01-K20 gap packages alongside 133 original work items. Total 153 tracked entries, including overlapping refinements; not 153 unique or implemented features. Deferred verticals remain deferred. Use the master roadmap for delivery and gap register for competitor evidence.

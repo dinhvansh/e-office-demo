@@ -1,6 +1,9 @@
 # 04 — Master feature milestones
 Status: proposed feature backlog; not a release schedule or claim of implementation. Baseline 8b1322cf73bfe1cbc53c71ec572649b545959c13. IDs stable. M0-M11 product milestones are distinct from engineering PR phases 01A-08 and access stages A0-A6.
 
+## Backlog accounting
+133 original M-series work items + 20 linked K-series gap packages = 153 tracked entries (not 153 independent features). K-series packages refine or extend existing capabilities; retain original IDs and count them only once. All are planned or deferred, not accepted implementation. Priority is proposed, not an approved scope expansion. See [Kyta evidence and gap register](05-kyta-capability-gaps.md) and [Authorization V2](../../architecture/authorization-v2/README.md).
+
 ## Dependencies
 M0 and M1 start together; M2 after approved UX and safe frontend seams; M3 reuses Core; M4 limited sandbox/pilot after connector security; M5 metadata ADR before schema/API changes; M6 builds on M5 and current compilers; M7 validated metadata/security; M8 contract/SDK work can start earlier after access prerequisites; M9 commercial exposure only after release gates; M10/M11 demand-gated. No new exposure or privileged writes authorized by this plan.
 
@@ -60,6 +63,11 @@ Status: Planned.
 | M2.09 | Notifications and deep links |
 | M2.10 | Responsive accessible UI, VI/EN |
 
+### Linked Kyta gap packages (additional scope, not MVP commitment)
+| ID | Parent work item(s) | Priority | Capability | Security and acceptance gate |
+|---|---|---|---|---|
+| K03 | M2.06/M6.09 | P1 | Saved views, Kanban, filter/group and authorized bulk actions (extend in M6) | Filter/count on authorized data; test mixed-scope bulk operation and inaccessible cards |
+
 **Exit gate:** Approved high-fidelity UX; preserve URLs or explicit redirect ADR; mobile/keyboard and UAT for create/approve/sign/track.
 
 ## M3 — Document & Workflow Core V2
@@ -79,6 +87,14 @@ Status: Existing foundation; completion planned.
 | M3.10 | USB Token and PAdES verification |
 | M3.11 | External invitation/OTP signing |
 | M3.12 | Approval/reject/cancel and audit history |
+
+### Linked Kyta gap packages (additional scope, not MVP commitment)
+| ID | Parent work item(s) | Priority | Capability | Security and acceptance gate |
+|---|---|---|---|---|
+| K06 | M3.04/M3.11/M10.10 | P1 | Batch document preparation and send; remote signing adapter in M10 | Per-record and recipient authorization, retry per item, no auto-sign; provider/legal gate |
+| K07 | M3.03/M10.08 | P1 | Document lifecycle and retention/hold policy | Distinct archive/restore/purge actions; signed originals immutable; test legal hold |
+| K08 | M3.10/M1.06 | P1 | Independent signature verification UI/API, trust results; encryption/key lifecycle | Authorized artifact, key custodian separation; trust fixture and forbidden artifact test |
+| K13 | M3.02 | P2 | Incoming/outgoing correspondence register, dispatch and receipt evidence | Separate registration/dispatch/routing rights and classification; test unauthorized dispatch |
 
 **Exit gate:** Preserve Runtime V2 semantics and immutable release/instance/artifact. Hardware/trust evidence for supported signing methods; no legal certification claim.
 
@@ -117,6 +133,11 @@ Status: Planned; ADR required.
 | M5.09 | App import/export and dependency validation |
 | M5.10 | Release test/publish/compatible rollback |
 
+### Linked Kyta gap packages (additional scope, not MVP commitment)
+| ID | Parent work item(s) | Priority | Capability | Security and acceptance gate |
+|---|---|---|---|---|
+| K05 | M5.04/M6.05 | P1 | Master data stewardship, code uniqueness, hierarchy, import, activation/history | Separate consumer/steward/publisher; test foreign tenant reference and unauthorized import |
+
 **Exit gate:** Metadata ADR, API/DB contracts, additive migration rehearsal, negative tenant/field/row tests; preserve legacy running instances; no arbitrary tenant SQL/code.
 
 ## M6 — Visual Low-code Studio
@@ -137,6 +158,11 @@ Status: Partial Form/Workflow tooling exists.
 | M6.11 | Version diff and publish readiness |
 | M6.12 | Starter template catalog |
 
+### Linked Kyta gap packages (additional scope, not MVP commitment)
+| ID | Parent work item(s) | Priority | Capability | Security and acceptance gate |
+|---|---|---|---|---|
+| K01 | M6.07 | P1 | Online editor and template binding | Editor view/edit grants; immutable signed versions; license/security gate; test save/conflict and denied edit |
+
 **Exit gate:** Three apps without custom business code within declared supported scope; deterministic validation, versioned releases and review. No free-form runtime graph implied.
 
 ## M7 — AI-native Builder
@@ -155,6 +181,13 @@ Status: Planned.
 | M7.09 | Prompt injection and redaction controls |
 | M7.10 | AI quotas and cost telemetry |
 | M7.11 | Evaluation dataset and reproducible tests |
+
+### Linked Kyta gap packages (additional scope, not MVP commitment)
+| ID | Parent work item(s) | Priority | Capability | Security and acceptance gate |
+|---|---|---|---|---|
+| K15 | M7.04/M7.07 | P1 | AI validation/regex suggestions and explain/preview | Draft only, safe regex limits and compiler validation; test unsafe expression and unauthorized publish |
+| K16 | M7.05/M11.02 | P1 | AI classification, checklists and approval recommendations | Advisory only, policy-context scope and no automatic decisions; test unauthorized action |
+| K17 | M7.06/M10.04 | P1 | OCR and document extraction with evidence and review | Source ACL, field masks, confidence and review before write; test hidden field leakage |
 
 **Exit gate:** Compiler/permission validation, no raw secrets/SQL/shell or auto-publish/approve/sign. Measure GP build time with/without AI.
 
@@ -213,6 +246,13 @@ Status: Planned, demand-gated.
 | M10.09 | Contract dashboards and ERP references |
 | M10.10 | Authorized partner signing/identity integrations |
 
+### Linked Kyta gap packages (additional scope, not MVP commitment)
+| ID | Parent work item(s) | Priority | Capability | Security and acceptance gate |
+|---|---|---|---|---|
+| K02 | M10.02/M10.03 | P2 | Concurrent collaboration, comments, track changes and revision comparison | Explicit collaborator ACL and expiry; test revoked external participant and finalized version |
+| K09 | M10.10 | P2 | CeCA partner certification integration and evidence | Authorized provider and legal review; verify receipt, scope and failed certification; no own certification claim |
+| K10 | M10.10 | P2 | eID/eKYC provider integration, consent and evidence retention | Privacy/legal gate; test consent, cross-tenant access and data deletion policy |
+
 **Exit gate:** Validated customer demand, legal/security review, immutable signed originals and revision lineage, obligation/renewal UAT.
 
 ## M11 — Enterprise suite and ecosystem
@@ -230,6 +270,17 @@ Status: Deferred, demand-gated.
 | M11.08 | SSO/SCIM and enterprise federation |
 | M11.09 | Advanced reporting/IOC |
 | M11.10 | Risk/compliance eGRC after domain validation |
+
+### Linked Kyta gap packages (additional scope, not MVP commitment)
+| ID | Parent work item(s) | Priority | Capability | Security and acceptance gate |
+|---|---|---|---|---|
+| K04 | M11.06 | P2 | Event/scheduled triggers, timers, runtime branches and subflows | Runtime ADR first; service identity, per-step bounds and idempotency; test denied trigger and duplicate event |
+| K11 | M11.10 | P3/deferred vertical | Loan case management, verification, approval, disbursement handoff | Separate regulated-domain PRD; maker/checker and financial data restrictions; lender integration only |
+| K12 | M11.03 | P3/deferred | Attendance check-in/out, corrections and HR/payroll export | Own/team scope; correction approval and separate export; labor/privacy review |
+| K14 | M11.03 | P3/deferred | Internal newsfeed, announcements and acknowledgement | Audience scope, author/publisher and moderation; test restricted audience |
+| K18 | M11.01/M11.02 | P2 | ACL-scoped knowledge ingestion, retrieval and cited answers | Revocation-aware retrieval and output; test cross-tenant and revoked source |
+| K19 | M11.09 | P3/deferred | ETL/data platform, warehouse/marts, operational dashboards and alerts via integration | Prefer external data platform; source/mart/report row/field enforcement; test aggregate and export leakage |
+| K20 | M11.10 | P3/deferred | Risk register, controls, assessments, findings, evidence and remediation | Assessor/reviewer segregation, evidence ACL and audit; domain expert acceptance |
 
 **Exit gate:** Separate PRDs/ADRs and validated demand, support capacity, access controls and commercial viability. Do not rebuild ERP/trust providers.
 
