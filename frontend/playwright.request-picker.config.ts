@@ -1,0 +1,25 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Isolated, mocked browser suite: no real API and no production data.
+// Same origin avoids CORS/preflight differences in mock transport.
+const baseURL = 'http://localhost:3211';
+
+export default defineConfig({
+  testDir: './tests',
+  testMatch: 'request-picker.spec.ts',
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
+  use: { baseURL, headless: true, actionTimeout: 15_000, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: {
+    command: 'npx next dev --webpack -p 3211',
+    url: baseURL,
+    reuseExistingServer: false,
+    timeout: 120_000,
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_API_BASE_URL: baseURL + '/api/v1',
+      NEXT_PUBLIC_API_URL: baseURL + '/api/v1',
+    },
+  },
+});

@@ -6,14 +6,15 @@ const contract = { id: 8, code: 'CONTRACT', name: 'Hợp đồng', creation_mode
 async function fixture(page: Page, options: { enabled?: boolean; empty?: boolean; failCreate?: boolean } = {}) {
   const writes: unknown[] = [];
   await page.addInitScript(() => localStorage.setItem('esign.auth', JSON.stringify({
-    user: { id: 1, email: 'fixture@example.test', role: 'admin' },
-    tenant: { id: 1, name: 'Workspace kiểm thử' },
+    user: { id: 1, email: 'fixture@example.test', full_name: 'Fixture Admin', role: 'admin' },
+    tenant: { id: 1, name: 'Workspace kiểm thử', plan: 'test', status: 'active' },
     tokens: { accessToken: 'ui-fixture' },
     permissions: ['documents:read', 'documents:create'],
   })));
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let data: unknown = [];
+    if (path.endsWith('/notifications/unread-count')) data = { count: 0 };
     if (path.endsWith('/dynamic-form-capabilities')) {
       data = { dynamic_forms: options.enabled !== false, docx_template: true, form_workflow_conditions: false, erp_integration: false };
     } else if (path.endsWith('/form-instances/available-document-types')) {
@@ -24,8 +25,10 @@ async function fixture(page: Page, options: { enabled?: boolean; empty?: boolean
         return route.fulfill({ status: 400, json: { success: false, error: { message: 'Không thể tạo bản nháp' } } });
       }
       data = { id: 42 };
+    } else if (path.endsWith('/form-instances/42')) {
+      data = { id: 42, status: 'DRAFT', lock_version: 1, user_input_json: {}, computed_json: {}, release: { version_no: 2 }, form_schema_version: { compiled_schema_json: { definition: { version: 1, sections: [] } } } };
     }
-    return route.fulfill({ json: { success: true, data } });
+    return route.fulfill({ status: route.request().method() === 'POST' && path.endsWith('/form-instances') ? 201 : 200, json: { success: true, data } });
   });
   return writes;
 }

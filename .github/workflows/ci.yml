@@ -170,7 +170,12 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Request picker behavior
-        env:
-          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3211
-          PLAYWRIGHT_MANAGED_SERVER: "1"
-        run: npx playwright test tests/request-picker.spec.ts
+        run: npx playwright test --config=playwright.request-picker.config.ts
+      - name: Upload request picker failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: request-picker-failure
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
