@@ -7,6 +7,7 @@ Date: 2026-12-13. Baseline: c4ae1f5da33d153ef89ffb592419ea3f81b0cd7c. Scope: com
 2. [Golden Path requirements and acceptance](02-golden-path.md)
 3. [Readiness gates and missing specifications](03-readiness-gates.md)
 4. [Master feature milestones M0-M11](04-feature-milestones.md)
+5. [Kyta public capability gap register (proposed)](05-kyta-capability-gaps.md)
 
 Engineering foundation: ../../architecture/frontend-v2/README.md.
 External access: ../../architecture/platform-access/README.md.
