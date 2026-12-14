@@ -53,3 +53,6 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 - New/migrated code follows feature-first layering and rule IDs FE/UX/SEC-R/DEV. Existing UI fidelity contract above remains in force; proposed V2 visual designs do not supersede it until owner approval.
 - Keep API/DB/authorization/workflow/signing contracts unchanged in structural PRs. Update CSS scanning and source-based test paths when moving files. Do not remove tests to satisfy refactor.
 - Record exact SHA, lint/typecheck/build/focused browser results and known limitations before marking done; report NOT RUN explicitly. Do not merge/deploy draft work.
+
+## Selected V2 dashboard direction
+- Owner selected [V2 dashboard reference](../docs/ux/e-office-ui-v2-reference.md) on 2026-12-14 for prototype recreation and future scoped redesign. Use its tokens and component anatomy for approved V2 dashboard work; do not apply a blanket restyle or change current runtime contracts. Current production design contract remains binding until migration PR approval and visual/regression evidence.

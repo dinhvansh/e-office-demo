@@ -47,3 +47,28 @@ test('prototype access simulation and responsive state navigation', async ({ pag
   await expect(page.getByText('Bạn không có quyền thực hiện thao tác này.')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('V2 dashboard exposes task tabs, date navigation, local search and AI demo', async ({ page }) => {
+  await page.setViewportSize({ width: 1648, height: 928 });
+  await page.goto(url);
+  await expect(page.getByRole('heading', { name: /Chào anh Minh/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Công việc của tôi' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tiến trình yêu cầu' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lịch làm việc' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI Assistant' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/e-office-v2-desktop.png', fullPage: true });
+  await page.getByRole('button', { name: 'Đã giao (5)' }).click();
+  await expect(page.getByText('Đề nghị thanh toán nhà cung cấp', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Ngày 16 tháng 12', exact: true }).click();
+  await expect(page.getByText('Không có lịch mẫu ngày 16/12.')).toBeVisible();
+  await page.getByLabel('Hỏi AI', { exact: true }).fill('Tạo ứng dụng');
+  await page.getByRole('button', { name: 'Gửi yêu cầu AI' }).click();
+  await expect(page.getByText('Đây là trợ lý mô phỏng.', { exact: false })).toBeVisible();
+  await page.getByLabel('Tìm công việc, văn bản, hồ sơ').fill('Form Builder');
+  await page.locator('#topPopup').getByRole('button', { name: 'Form Builder' }).click();
+  await expect(page.getByRole('heading', { name: 'Form Builder' })).toBeVisible();
+  await page.getByRole('button', { name: 'Trang chủ', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/e-office-v2-mobile.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

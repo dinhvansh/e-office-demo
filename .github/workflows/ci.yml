@@ -173,6 +173,14 @@ jobs:
         run: npx playwright test --config=playwright.request-picker.config.ts
       - name: Prototype concept navigation
         run: npx playwright test --config=playwright.prototype-review.config.ts
+      - name: Upload dashboard concept screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e-office-v2-design-evidence
+          path: frontend/test-results/e-office-v2-*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Upload request picker failure evidence
         if: failure()
         uses: actions/upload-artifact@v4
