@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const definition = { version: 1, sections: [{ id: 'general', title: 'Thông tin chung', columns: 2, fields: [] }] };
 
-test('component palette searches Vietnamese, adds distinct fields and remains usable on mobile', async ({ page }) => {
+async function openBuilder(page: Page) {
   let version = { id: 11, version_no: 1, status: 'DRAFT', definition_json: definition, definition_hash: 'palette-fixture', lock_version: 0, updated_at: new Date().toISOString() };
   const savedKeys: string[][] = [];
   await page.addInitScript(() => localStorage.setItem('esign.auth', JSON.stringify({ user: { id: 1, email: 'admin@example.test', full_name: 'Quản trị viên', role: 'admin' }, tenant: { id: 1, name: 'Workspace kiểm thử', plan: 'demo', status: 'active' }, tokens: { accessToken: 'ui-fixture' }, permissions: ['document_types:update', 'document_types:read'] })));
@@ -25,6 +25,11 @@ test('component palette searches Vietnamese, adds distinct fields and remains us
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/document-types/1/configure');
   await page.getByRole('tab', { name: 'Dynamic Form', exact: true }).click();
+  return savedKeys;
+}
+
+test('component palette searches Vietnamese, adds distinct fields and remains usable on mobile', async ({ page }) => {
+  const savedKeys = await openBuilder(page);
   const search = page.getByLabel('Tìm thành phần');
   await search.fill('NHA CUNG CAP');
   await expect(page.getByRole('button', { name: 'Thêm Dữ liệu tham chiếu', exact: true })).toBeVisible();
@@ -53,4 +58,33 @@ test('component palette searches Vietnamese, adds distinct fields and remains us
       await page.screenshot({ path: '../docs/ux/evidence/dynamic-form-palette-upgrade-mobile.png', fullPage: true });
     }
   }
+});
+
+test('table columns keep their keys, order and text limits across a mobile resize', async ({ page }) => {
+  await openBuilder(page);
+  await page.getByRole('button', { name: 'Thêm Bảng nhiều dòng', exact: true }).click();
+  const add = page.getByRole('button', { name: 'Thêm cột', exact: true });
+  await add.click();
+  await page.locator('#column-label-0').fill('Sản phẩm');
+  await page.locator('#column-max-0').fill('60');
+  await add.click();
+  await page.locator('#column-label-1').fill('Ghi chú');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Đưa Ghi chú lên', exact: true }).click();
+  await expect(page.locator('#column-label-0')).toHaveValue('Ghi chú');
+  await expect(page.locator('#column-max-1')).toHaveValue('60');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const saving = page.waitForRequest(request =>
+    request.method() === 'PUT' && request.url().endsWith('/form-definition-versions/11'));
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  const saved = (await saving).postDataJSON().definition_json.sections[0].fields[0];
+  expect(saved.width).toBe('FULL');
+  for (const column of saved.children) expect(column).not.toHaveProperty('width');
+  expect(saved).toMatchObject({
+    type: 'ARRAY', key: 'form.bang_nhieu_dong',
+    children: [
+      { key: 'form.bang_nhieu_dong[].column_2', label: 'Ghi chú' },
+      { key: 'form.bang_nhieu_dong[].column_1', label: 'Sản phẩm', validation: { max_length: 60 } },
+    ],
+  });
 });

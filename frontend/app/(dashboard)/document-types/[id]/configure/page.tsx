@@ -74,72 +74,24 @@ import {
 } from "@/components/dynamic-forms/dynamic-form-renderer";
 import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
 
-type FieldType =
-  | "TEXT"
-  | "LONG_TEXT"
-  | "NUMBER"
-  | "MONEY"
-  | "DATE"
-  | "DATETIME"
-  | "BOOLEAN"
-  | "CHOICE"
-  | "MULTI_CHOICE"
-  | "USER"
-  | "DEPARTMENT"
-  | "POSITION"
-  | "REFERENCE"
-  | "FILE"
-  | "ARRAY"
-  | "COMPUTED"
-  | "SYSTEM";
-type FormulaOperation =
-  | "ADD"
-  | "SUBTRACT"
-  | "MULTIPLY"
-  | "DIVIDE"
-  | "SUM"
-  | "MIN"
-  | "MAX"
-  | "COUNT"
-  | "ROUND"
-  | "IF"
-  | "AND"
-  | "OR"
-  | "DATE_DIFF";
-type FormulaArg =
-  { field: string } | { value: string | number | boolean | null };
-type FormField = {
-  key: string;
-  label: string;
-  type: FieldType;
-  required: boolean;
-  read_only: boolean;
-  sensitive: boolean;
-  width: "FULL" | "HALF" | "THIRD";
-  review_status?: "NEEDS_REVIEW" | "REVIEWED";
-  help_text?: string;
-  reference_source?: string;
-  options?: Array<{ value: string; label: string }>;
-  children?: FormField[];
-  formula?: { op: FormulaOperation; args: FormulaArg[] };
-  validation?: {
-    min?: number;
-    max?: number;
-    min_length?: number;
-    max_length?: number;
-    pattern?: string;
-    scale?: number;
-    rounding?: "HALF_UP" | "HALF_EVEN" | "DOWN" | "UP";
-  };
-};
-type FormSection = {
-  id: string;
-  title: string;
-  description?: string;
-  columns: 1 | 2 | 3;
-  fields: FormField[];
-};
-type FormDefinitionJson = { version: 1; sections: FormSection[] };
+import { ArrayColumnsEditor } from "@/features/form-builder/components/ArrayColumnsEditor";
+import { DesignerFieldPreview } from "@/features/form-builder/components/DesignerFieldPreview";
+import {
+  emptyDefinition,
+  emptyField,
+  fieldTypes,
+  machineSegment,
+  parseChoiceOptions,
+  validationPatterns,
+  toFormPayload,
+  type FieldType,
+  type FormDefinitionJson,
+  type FormField,
+  type FormSection,
+  type FormulaArg,
+  type FormulaOperation,
+} from "@/features/form-builder/model/fields";
+
 type ConfigurationResponse = {
   documentType: { id: number; code: string; name: string; is_active: boolean };
   configuration: {
@@ -195,26 +147,6 @@ type FormPreview = {
   dependency_hash: string;
 };
 
-const fieldTypes: Array<{ value: FieldType; label: string }> = [
-  ["TEXT", "Văn bản"],
-  ["LONG_TEXT", "Văn bản dài"],
-  ["NUMBER", "Số"],
-  ["MONEY", "Tiền tệ"],
-  ["DATE", "Ngày"],
-  ["DATETIME", "Ngày giờ"],
-  ["BOOLEAN", "Có / Không"],
-  ["CHOICE", "Lựa chọn"],
-  ["MULTI_CHOICE", "Nhiều lựa chọn"],
-  ["USER", "Người dùng"],
-  ["DEPARTMENT", "Phòng ban"],
-  ["POSITION", "Chức danh"],
-  ["REFERENCE", "Dữ liệu tham chiếu"],
-  ["FILE", "Tệp đính kèm"],
-  ["ARRAY", "Bảng lặp"],
-  ["COMPUTED", "Giá trị tính toán"],
-  ["SYSTEM", "Dữ liệu hệ thống"],
-].map(([value, label]) => ({ value: value as FieldType, label }));
-
 const componentGroups: Array<{ title: string; items: Array<{ type: FieldType; label: string; description: string; icon: typeof Type }> }> = [
   { title: "Cơ bản", items: [
     { type: "TEXT", label: "Câu trả lời ngắn", description: "Tên, mã hoặc thông tin ngắn", icon: Type },
@@ -239,133 +171,6 @@ const componentGroups: Array<{ title: string; items: Array<{ type: FieldType; la
 ];
 const searchComponentText = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/đ/g, "d");
 
-const emptyDefinition = (): FormDefinitionJson => ({
-  version: 1,
-  sections: [
-    { id: "general", title: "Thông tin chung", columns: 2, fields: [] },
-  ],
-});
-const emptyField = (): FormField => ({
-  key: "",
-  label: "",
-  type: "TEXT",
-  required: false,
-  read_only: false,
-  sensitive: false,
-  width: "FULL",
-});
-const machineSegment = (label: string) =>
-  label
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/đ/g, "d")
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .slice(0, 80);
-
-const parseChoiceOptions = (source: string) =>
-  source
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [value, ...label] = line.split("|");
-      return {
-        value: value.trim(),
-        label: (label.join("|") || value).trim(),
-      };
-    });
-
-const validationPatterns = {
-  NONE: "",
-  EMAIL: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
-  PHONE: "^0[0-9]{9}$",
-  TAX_CODE: "^[0-9]{10}(-[0-9]{3})?$",
-  DIGITS: "^[0-9]+$",
-} as const;
-
-function DesignerFieldPreview({ field }: { field: FormField }) {
-  if (field.type === "ARRAY")
-    return (
-      <div className="overflow-hidden rounded-lg border border-slate-200">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] border-collapse text-left">
-            <thead className="bg-slate-50">
-              <tr>
-                {(field.children ?? []).slice(0, 6).map((child) => (
-                  <th
-                    key={child.key}
-                    className="border-b border-r border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 last:border-r-0"
-                  >
-                    {child.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                {(field.children ?? []).slice(0, 6).map((child) => (
-                  <td
-                    key={child.key}
-                    className="border-r border-slate-200 px-3 py-3 text-xs text-slate-400 last:border-r-0"
-                  >
-                    {child.type === "MONEY"
-                      ? "0"
-                      : child.type === "DATE"
-                        ? "dd/mm/yyyy"
-                        : "Dữ liệu"}
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div className="border-t border-slate-200 bg-white px-3 py-2 text-center text-xs font-medium text-blue-700">
-          + Thêm dòng mới
-        </div>
-      </div>
-    );
-  if (field.type === "LONG_TEXT")
-    return (
-      <Textarea disabled rows={2} placeholder="Người dùng nhập nội dung" />
-    );
-  if (field.type === "BOOLEAN")
-    return (
-      <div className="flex h-10 items-center justify-between rounded-lg border border-slate-200 px-3">
-        <span className="text-sm text-slate-500">Có / Không</span>
-        <Switch disabled />
-      </div>
-    );
-  if (["CHOICE", "MULTI_CHOICE", "REFERENCE"].includes(field.type))
-    return (
-      <Select disabled>
-        <SelectTrigger>
-          <SelectValue placeholder="Chọn một giá trị" />
-        </SelectTrigger>
-      </Select>
-    );
-  if (["COMPUTED", "SYSTEM"].includes(field.type))
-    return (
-      <div className="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
-        Giá trị được hệ thống tự tính
-      </div>
-    );
-  return (
-    <Input
-      disabled
-      className={["MONEY", "NUMBER"].includes(field.type) ? "text-right" : ""}
-      placeholder={
-        field.type === "DATE"
-          ? "Chọn ngày"
-          : field.type === "MONEY"
-            ? "0 VNĐ"
-            : "Người dùng nhập dữ liệu"
-      }
-    />
-  );
-}
-
 function PhaseGate({
   icon: Icon,
   title,
@@ -381,255 +186,6 @@ function PhaseGate({
         <EmptyState icon={Icon} title={title} description={description} />
       </CardContent>
     </Card>
-  );
-}
-
-function ArrayColumnsEditor({
-  parentKey,
-  columns,
-  setColumns,
-  readOnly,
-}: {
-  parentKey: string;
-  columns: FormField[];
-  setColumns: (updater: (current: FormField[]) => FormField[]) => void;
-  readOnly: boolean;
-}) {
-  const updateColumn = (index: number, patch: Partial<FormField>) =>
-    setColumns((current) =>
-      current.map((column, columnIndex) =>
-        columnIndex === index ? { ...column, ...patch } : column,
-      ),
-    );
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">
-            Các cột trong bảng
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Đặt tên, kiểu dữ liệu, giới hạn ký tự và thứ tự hiển thị của từng
-            cột. Mã kỹ thuật được tự tạo và nằm trong phần Nâng cao.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={readOnly}
-          onClick={() =>
-            setColumns((current) => [
-              ...current,
-              {
-                key: `${parentKey.trim() || "table"}[].column_${current.length + 1}`,
-                label: `Cột ${current.length + 1}`,
-                type: "TEXT",
-                required: false,
-                read_only: false,
-                sensitive: false,
-                review_status: "REVIEWED",
-                width: "FULL",
-              },
-            ])
-          }
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Thêm cột
-        </Button>
-      </div>
-
-      {columns.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-          Chưa có cột. Bấm “Thêm cột” để bắt đầu thiết kế bảng.
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {columns.map((column, index) => {
-            const supportsLength = ["TEXT", "LONG_TEXT"].includes(column.type);
-            return (
-              <div
-                key={`${column.key}-${index}`}
-                className="rounded-xl border border-slate-200 bg-slate-50 p-4"
-              >
-                <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Badge variant="outline">Cột {index + 1}</Badge>
-                    <span className="truncate text-sm font-semibold text-slate-800">
-                      {column.label || "Chưa đặt tên"}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      aria-label={`Đưa ${column.label} lên`}
-                      disabled={readOnly || index === 0}
-                      onClick={() =>
-                        setColumns((current) => {
-                          const next = [...current];
-                          [next[index - 1], next[index]] = [
-                            next[index],
-                            next[index - 1],
-                          ];
-                          return next;
-                        })
-                      }
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      aria-label={`Đưa ${column.label} xuống`}
-                      disabled={readOnly || index === columns.length - 1}
-                      onClick={() =>
-                        setColumns((current) => {
-                          const next = [...current];
-                          [next[index], next[index + 1]] = [
-                            next[index + 1],
-                            next[index],
-                          ];
-                          return next;
-                        })
-                      }
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="text-red-600"
-                      aria-label={`Xóa cột ${column.label}`}
-                      disabled={readOnly}
-                      onClick={() =>
-                        setColumns((current) =>
-                          current.filter(
-                            (_, columnIndex) => columnIndex !== index,
-                          ),
-                        )
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_220px_180px_160px]">
-                  <div className="space-y-2">
-                    <Label htmlFor={`column-label-${index}`}>Tên cột</Label>
-                    <Input
-                      id={`column-label-${index}`}
-                      maxLength={120}
-                      value={column.label}
-                      disabled={readOnly}
-                      onChange={(event) =>
-                        updateColumn(index, { label: event.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Kiểu dữ liệu</Label>
-                    <Select
-                      value={column.type}
-                      disabled={readOnly}
-                      onValueChange={(type: FieldType) =>
-                        updateColumn(index, {
-                          type,
-                          validation: ["TEXT", "LONG_TEXT"].includes(type)
-                            ? column.validation
-                            : {
-                                ...column.validation,
-                                min_length: undefined,
-                                max_length: undefined,
-                              },
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {fieldTypes
-                          .filter((type) => type.value !== "ARRAY")
-                          .map((type) => (
-                            <SelectItem key={type.value} value={type.value}>
-                              {type.label}
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={`column-max-${index}`}>Tối đa ký tự</Label>
-                    <Input
-                      id={`column-max-${index}`}
-                      type="number"
-                      min={1}
-                      placeholder="Không giới hạn"
-                      disabled={readOnly || !supportsLength}
-                      value={column.validation?.max_length ?? ""}
-                      onChange={(event) =>
-                        updateColumn(index, {
-                          validation: {
-                            ...column.validation,
-                            max_length:
-                              event.target.value === ""
-                                ? undefined
-                                : Number(event.target.value),
-                          },
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="flex items-end">
-                    <div className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3">
-                      <Label htmlFor={`column-required-${index}`}>
-                        Bắt buộc
-                      </Label>
-                      <Switch
-                        id={`column-required-${index}`}
-                        checked={column.required}
-                        disabled={readOnly}
-                        onCheckedChange={(required) =>
-                          updateColumn(index, { required })
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <details className="mt-4 rounded-lg border border-slate-200 bg-white px-3 py-2">
-                  <summary className="cursor-pointer text-xs font-semibold text-slate-600">
-                    Nâng cao · Stable key
-                  </summary>
-                  <div className="mt-3 max-w-2xl space-y-2">
-                    <Label htmlFor={`column-key-${index}`}>Stable key</Label>
-                    <Input
-                      id={`column-key-${index}`}
-                      value={column.key}
-                      disabled={readOnly}
-                      onChange={(event) =>
-                        updateColumn(index, {
-                          key: event.target.value.toLowerCase(),
-                        })
-                      }
-                    />
-                    <p className="text-xs text-slate-500">
-                      Không đổi stable key sau khi đã publish vì DOCX, Condition
-                      và ERP Mapping có thể đang sử dụng.
-                    </p>
-                  </div>
-                </details>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -838,7 +394,7 @@ export default function DocumentTypeConfigurationPage() {
         method: "PUT",
         body: JSON.stringify({
           expected_lock_version: draftVersion.lock_version,
-          definition_json: source,
+          definition_json: toFormPayload(source),
         }),
       });
     },
@@ -885,7 +441,7 @@ export default function DocumentTypeConfigurationPage() {
           method: "PUT",
           body: JSON.stringify({
             expected_lock_version: draftVersion.lock_version,
-            definition_json: definition,
+            definition_json: toFormPayload(definition),
           }),
         },
       );
@@ -926,7 +482,7 @@ export default function DocumentTypeConfigurationPage() {
             method: "PUT",
             body: JSON.stringify({
               expected_lock_version: draftVersion.lock_version,
-              definition_json: definition,
+              definition_json: toFormPayload(definition),
             }),
           },
         );
