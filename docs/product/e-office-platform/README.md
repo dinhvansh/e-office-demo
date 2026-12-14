@@ -49,3 +49,6 @@ The master milestones now include all K01-K20 gap packages alongside 133 origina
 
 ## Per-screen UX specifications
 [39 existing screen cards](ux-specs/01-existing-screens.md) · [42 target screen cards](ux-specs/02-target-screens.md) · [screen register](ux-specs/screen-register.json). These specify persona, layout, actions, states, authorization and acceptance; they are not 81 approved high-fidelity mockups.
+
+## Execution handbook
+[Execution pipeline, dependencies, runtime sequences and agent runbook](execution/README.md) is the delivery flow for all 153 work cards. Start from EX00 review and follow explicit gates; not release authority.

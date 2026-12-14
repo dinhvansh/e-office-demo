@@ -45,3 +45,6 @@ These rules describe current source. Re-verify implementation and generated maps
 
 ## Product preparation gate
 - Before M5/M6/M7/M8 work, read docs/product/e-office-platform/06-application-data-engine.md, 07-metadata-contract.md, 08-ai-engine.md and relevant Authorization V2/platform-access contracts. These are draft designs; do not create schema/API changes without approved ADR and phase scope. Use feature-register.v1.json for stable IDs, not proof of completion. See 13-preparation-exit.md for blockers.
+
+## Execution flow
+- For each implementation task read [execution handbook](docs/product/e-office-platform/execution/README.md), resolve feature ID and work package dependencies, and complete an execution record. No implied approval to merge/deploy or activate privileged features. Failed/missing gates remain BLOCKED, not accepted; exact SHA evidence required.
