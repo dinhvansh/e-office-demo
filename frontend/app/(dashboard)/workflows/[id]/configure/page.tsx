@@ -106,9 +106,9 @@ export default function ConfigureWorkflowPage() {
       return (response.workflow || response) as Flow;
     },
   });
-  const { data: usersResponse = [] } = useQuery({
-    queryKey: ["users"],
-    queryFn: () => fetchJson<any>("/users"),
+  const { data: users = [] } = useQuery({
+    queryKey: ["workflow-assignees", workflowId],
+    queryFn: () => fetchJson<WorkflowUser[]>("/users/active"),
   });
   const { data: departmentsResponse = [] } = useQuery({
     queryKey: ["departments"],
@@ -127,9 +127,6 @@ export default function ConfigureWorkflowPage() {
     queryFn: () => fetchJson<Array<{ id: number; version_no: number; status: "DRAFT" | "PUBLISHED" | "RETIRED"; lock_version: number; base_workflow_id?: number | null; form_schema_version_id?: number | null; form_workflow_plan_version_id?: number | null }>>(`/document-types/${flow!.document_type_id}/releases`),
     enabled: Number.isInteger(releaseContextId) && releaseContextId > 0 && Boolean(flow?.document_type_id),
   });
-  const users = (
-    Array.isArray(usersResponse) ? usersResponse : usersResponse?.users || []
-  ) as WorkflowUser[];
   const departments = (
     Array.isArray(departmentsResponse)
       ? departmentsResponse

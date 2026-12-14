@@ -55,7 +55,7 @@ async function openStudio(page: Page, withBlocks = true, multiple = false) {
       savedBlock = route.request().postDataJSON() as Record<string, unknown>;
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ block: { ...blocks[0], ...savedBlock } }) });
     }
-    if (url.pathname.endsWith('/users')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 1, full_name: 'Admin User', email: 'admin@example.test' }]) });
+    if (url.pathname.endsWith('/users/active')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 1, full_name: 'Admin User', email: 'admin@example.test' }]) });
     if (url.pathname.endsWith('/departments') || url.pathname.endsWith('/document-types')) return route.fulfill({ contentType: 'application/json', body: '[]' });
     if (url.pathname.endsWith('/positions')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ positions: [] }) });
     return route.fulfill({ contentType: 'application/json', body: '{}' });
