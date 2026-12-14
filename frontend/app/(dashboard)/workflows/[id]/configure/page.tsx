@@ -748,31 +748,31 @@ export default function ConfigureWorkflowPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
-      <header className="sticky top-0 z-40 flex min-h-[78px] items-center justify-between gap-4 border-b bg-white px-5 shadow-sm">
-        <div className="flex min-w-0 items-center gap-4">
-          <Button variant="ghost" onClick={() => router.push("/workflows")}>
+      <header className="sticky top-0 z-40 flex min-h-[78px] flex-col justify-between gap-2 border-b bg-white px-3 py-2 shadow-sm lg:flex-row lg:items-center lg:gap-4 lg:px-5 lg:py-0">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-4">
+          <Button variant="ghost" className="max-sm:px-1" onClick={() => router.push("/workflows")}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Quay lại
           </Button>
-          <span className="text-slate-300">◆</span>
+          <span className="hidden text-slate-300 sm:inline">◆</span>
           <div className="min-w-0">
             <div className="flex items-center gap-3">
               <h1 className="truncate text-lg font-semibold">{flow.name}</h1>
-              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
+              <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
                 {flow.is_active ? "Đang hoạt động" : "Bản nháp"}
               </span>
             </div>
             <p className="text-xs text-slate-500">Mã: {code}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" disabled aria-label="Hoàn tác">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:justify-end max-sm:[&>button]:px-1 max-sm:[&>button>svg]:hidden">
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" disabled aria-label="Hoàn tác">
             <Undo2 className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" disabled aria-label="Làm lại">
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" disabled aria-label="Làm lại">
             <Redo2 className="h-4 w-4" />
           </Button>
-          <span className="mx-1 h-8 w-px bg-slate-200" />
+          <span className="mx-1 hidden h-8 w-px bg-slate-200 sm:block" />
           <Button
             variant="outline"
             onClick={() => void openPreview()}
@@ -808,13 +808,13 @@ export default function ConfigureWorkflowPage() {
               Tiếp tục <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           )}
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex">
             <MoreVertical className="h-4 w-4" />
           </Button>
         </div>
       </header>
 
-      <nav className="grid h-[78px] grid-cols-3 items-center border-b bg-white px-[18%]">
+      <nav className="grid h-[78px] grid-cols-3 items-center border-b bg-white px-2 lg:px-[18%]">
         {(
           [
             { n: 1, label: "Thông tin" },
@@ -830,19 +830,19 @@ export default function ConfigureWorkflowPage() {
               disabled={!enabled}
               aria-current={stage === item.n ? "step" : undefined}
               onClick={() => setStage(item.n)}
-              className={`group flex items-center ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
+              className={`group flex flex-col items-center gap-1 sm:flex-row sm:gap-0 ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
             >
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-full border text-sm ${stage === item.n ? "border-blue-600 bg-blue-600 text-white" : stage > item.n ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-500"}`}
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm ${stage === item.n ? "border-blue-600 bg-blue-600 text-white" : stage > item.n ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-500"}`}
               >
                 {stage > item.n ? <Check className="h-4 w-4" /> : item.n}
               </span>
               <span
-                className={`ml-3 text-sm font-medium ${stage === item.n ? "text-blue-600" : "text-slate-500"}`}
+                className={`text-xs font-medium sm:ml-3 sm:text-sm ${stage === item.n ? "text-blue-600" : "text-slate-500"}`}
               >
                 {item.label}
               </span>
-              {index < 2 && <span className="mx-6 h-px flex-1 bg-slate-200" />}
+              {index < 2 && <span className="mx-6 hidden h-px flex-1 bg-slate-200 sm:block" />}
             </button>
           );
         })}
@@ -851,7 +851,7 @@ export default function ConfigureWorkflowPage() {
       {Number.isInteger(releaseContextId) && releaseContextId > 0 && flow.document_type_id ? <details className="border-b bg-slate-50" open><summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">Form Workflow Plan · Release context #{releaseContextId}</summary><div className="mx-auto max-w-[1600px] p-5"><FormWorkflowPlanEditor documentTypeId={flow.document_type_id} releases={releaseContext.filter((release) => release.id === releaseContextId)} /></div></details> : null}
 
       {stage === 1 && (
-        <div className="grid flex-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid flex-1 grid-cols-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-xl border bg-white p-6">
             <h2 className="font-semibold">Thông tin chung</h2>
             <p className="mt-1 text-sm text-slate-500">
@@ -1081,7 +1081,7 @@ export default function ConfigureWorkflowPage() {
       )}
 
       {stage === 2 && (
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[260px_minmax(0,1fr)_390px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_390px]">
           <aside className="border-r bg-white p-5">
             <h2 className="text-lg font-semibold">Thêm bước</h2>
             <p className="mt-1 text-xs text-slate-500">
@@ -1898,7 +1898,7 @@ export default function ConfigureWorkflowPage() {
       )}
 
       {stage === 3 && (
-        <div className="grid flex-1 bg-slate-50/40 lg:grid-cols-[420px_minmax(0,1fr)]">
+        <div className="grid flex-1 grid-cols-1 bg-slate-50/40 lg:grid-cols-[420px_minmax(0,1fr)]">
           <aside className="border-r bg-white p-6">
             <div className="flex items-center justify-between">
               <div>

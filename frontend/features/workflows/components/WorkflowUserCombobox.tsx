@@ -117,7 +117,7 @@ export function WorkflowUserCombobox({
       <PopoverContent
         align="start"
         portalled={false}
-        className="w-[var(--radix-popover-trigger-width)] min-w-[350px] p-0"
+        className="w-[var(--radix-popover-trigger-width)] p-0 sm:min-w-[350px]"
       >
         <Command>
           <CommandInput placeholder="Tìm theo tên hoặc email..." />
