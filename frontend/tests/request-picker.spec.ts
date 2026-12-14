@@ -98,3 +98,49 @@ test('published picker stays usable when the viewport changes', async ({ page })
   }
   expect(writes).toHaveLength(0);
 });
+
+test('login stays disabled until hydration and never defaults to a GET submission', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  try {
+    const page = await context.newPage();
+    await page.goto('/login');
+    await expect(page.locator('form').filter({ has: page.locator('input[type=password]') })).toHaveAttribute('method', 'post');
+    await expect(page.getByLabel('Email')).toBeDisabled();
+    await expect(page.locator('input[type=password]')).toBeDisabled();
+    await expect(page.locator('button[type=submit]')).toBeDisabled();
+  } finally {
+    await context.close();
+  }
+});
+
+for (const sameTenant of [true, false]) {
+  test('refresh retries only the original session, same tenant = ' + sameTenant, async ({ page }) => {
+    await fixture(page);
+    await page.route('**/api/v1/auth/demo-access', route => route.fulfill({ status: 404, json: { success: false } }));
+    let refreshes = 0;
+    const attempts: string[] = [];
+    await page.route('**/api/v1/auth/refresh', async route => {
+      refreshes++;
+      await route.fulfill({ json: { success: true, data: {
+        tokens: { accessToken: 'new-fixture' }, user: { id: 1, role: 'admin' },
+        tenant: { id: sameTenant ? 1 : 2, name: 'Sandbox' },
+      } } });
+    });
+    await page.route('**/api/v1/form-instances/available-document-types', async route => {
+      const token = route.request().headers().authorization;
+      attempts.push(token);
+      if (token === 'Bearer new-fixture') return route.fulfill({ json: { success: true, data: [payment] } });
+      await route.fulfill({ status: 401, json: { success: false } });
+    });
+    await page.goto('/requests/create');
+    if (sameTenant) {
+      await expect(page.getByText(payment.name, { exact: true })).toBeVisible();
+      expect(attempts).toEqual(['Bearer ui-fixture', 'Bearer new-fixture']);
+    } else {
+      await expect(page).toHaveURL(/\/login/);
+      await expect(page.getByLabel('Email')).toBeEnabled();
+      expect(attempts).toEqual(['Bearer ui-fixture']);
+    }
+    expect(refreshes).toBe(1);
+  });
+}

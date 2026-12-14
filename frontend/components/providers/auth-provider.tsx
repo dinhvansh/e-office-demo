@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 export type AuthUser = {
   id: number;
@@ -107,6 +107,8 @@ const writeStoredSession = (session?: StoredSession) => {
 };
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  // A request may only retry within the session that started it.
+  const session = useRef<{ accessToken: string; userId: number; tenantId: number; pending?: Promise<string | undefined> } | null>(null);
   const [tokens, setTokens] = useState<Tokens | undefined>();
   const [user, setUser] = useState<AuthUser | undefined>();
   const [tenant, setTenant] = useState<TenantProfile | undefined>();
@@ -116,7 +118,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const stored = readStoredSession();
     queueMicrotask(() => {
-      if (stored?.tokens) {
+      if (stored?.tokens && stored.user && stored.tenant) {
+        session.current = { accessToken: stored.tokens.accessToken, userId: stored.user.id, tenantId: stored.tenant.id };
         setTokens(stored.tokens);
         setUser(stored.user);
         setTenant(stored.tenant);
@@ -134,6 +137,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [isLoading, tokens, user, tenant, permissions]);
 
   const fetchPermissions = useCallback(async (accessToken?: string) => {
+    if (accessToken !== session.current?.accessToken) return;
     if (!accessToken) {
       setPermissions([]);
       return;
@@ -149,16 +153,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         },
       });
 
+      if (session.current?.accessToken !== accessToken) return;
       if (!res.ok) {
         setPermissions([]);
         return;
       }
 
       const payload = await res.json();
+      if (session.current?.accessToken !== accessToken) return;
       const items = (payload?.data ?? []) as UserPermission[];
       setPermissions(items.map((item) => `${item.resource}:${item.action}`));
     } catch {
-      setPermissions([]);
+      if (session.current?.accessToken === accessToken) setPermissions([]);
     }
   }, []);
 
@@ -208,6 +214,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       throw new Error(payload.error?.message ?? 'Đăng nhập thất bại');
     }
     
+    session.current = { accessToken: payload.data.tokens.accessToken, userId: payload.data.user.id, tenantId: payload.data.tenant.id };
     writeStoredSession({
       tokens: payload.data.tokens,
       user: payload.data.user,
@@ -223,6 +230,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = useCallback(() => {
     const apiBaseUrl = getApiBaseUrl();
     fetch(`${apiBaseUrl}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => undefined);
+    session.current = null;
     setTokens(undefined);
     setUser(undefined);
     setTenant(undefined);
@@ -230,36 +238,36 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     writeStoredSession(undefined);
   }, []);
 
-  const refreshTokens = useCallback(async () => {
-    try {
-      const apiBaseUrl = getApiBaseUrl();
-      const res = await fetch(`${apiBaseUrl}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
-      });
-      if (!res.ok) {
-        logout();
-        return false;
+  const refreshTokens = useCallback(async (active: NonNullable<typeof session.current>) => {
+    if (active.pending) return active.pending;
+    const refresh = async () => {
+      try {
+        const res = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+        });
+        const payload = res.ok ? await res.json() : null;
+        if (session.current !== active) return;
+        const data = payload?.data;
+        const fresh = data?.tokens?.accessToken;
+        if (!payload?.success || typeof fresh !== 'string' || !fresh ||
+            data.user?.id !== active.userId || data.tenant?.id !== active.tenantId) {
+          logout();
+          return;
+        }
+        active.accessToken = fresh;
+        setTokens(data.tokens);
+        setUser(data.user);
+        setTenant(data.tenant);
+        await fetchPermissions(fresh);
+        return session.current === active ? fresh : undefined;
+      } catch {
+        if (session.current === active) logout();
+        return;
       }
-      const payload = await res.json();
-      if (!payload.success) {
-        logout();
-        return false;
-      }
-      setTokens(payload.data.tokens);
-      setUser(payload.data.user);
-      setTenant(payload.data.tenant);
-      await fetchPermissions(payload.data.tokens?.accessToken);
-      return true;
-    } catch (error) {
-      // Only logout if it's an auth error, not network error
-      if (error instanceof Error && !error.message.includes('fetch')) {
-        logout();
-      }
-      return false;
-    }
+    };
+    active.pending = refresh().finally(() => { active.pending = undefined; });
+    return active.pending;
   }, [fetchPermissions, logout]);
 
   const hasPermission = useCallback(
@@ -275,7 +283,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const fetchJson = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
-      const attempt = async (retry = false): Promise<T> => {
+      const active = session.current;
+      const attempt = async (accessToken: string | undefined, retry = false): Promise<T> => {
         const apiBaseUrl = getApiBaseUrl();
         const res = await fetch(`${apiBaseUrl}${path}`, {
           ...init,
@@ -283,15 +292,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           headers: {
             'Content-Type': 'application/json',
             ...(init?.headers ?? {}),
-            ...(tokens?.accessToken ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
           },
         });
         if (res.status === 401 && !retry) {
-          const refreshed = await refreshTokens();
-          if (refreshed) {
-            return attempt(true);
+          if (active && session.current === active) {
+            const fresh = active.accessToken === accessToken ? await refreshTokens(active) : active.accessToken;
+            if (fresh && session.current === active) return attempt(fresh, true);
           }
-          logout();
           throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
         }
         // Handle non-JSON responses
@@ -318,9 +326,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         // Otherwise return the whole response
         return json as T;
       };
-      return attempt();
+      return attempt(active?.accessToken);
     },
-    [logout, refreshTokens, tokens?.accessToken],
+    [refreshTokens],
   );
 
   const fetchMedia = useCallback(async (path: string, init?: RequestInit): Promise<Blob> => {

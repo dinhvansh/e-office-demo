@@ -21,7 +21,7 @@ type DemoAccess = {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, tokens } = useAuth();
+  const { login, tokens, isLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +68,7 @@ export default function LoginPage() {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(59,130,246,0.15),transparent_60%)]" />
       <div className="absolute inset-y-0 right-0 hidden w-1/2 bg-gradient-to-br from-blue-500/40 to-slate-900/60 blur-3xl md:block" />
       <form
+        method="post"
         onSubmit={handleSubmit}
         autoComplete="on"
         className="relative w-full max-w-lg rounded-[32px] border border-white/60 bg-white/80 p-10 shadow-[0_25px_70px_rgba(15,23,42,0.15)] backdrop-blur"
@@ -131,6 +132,7 @@ export default function LoginPage() {
           <input
             id="login-email"
             name="username"
+            disabled={isLoading}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="input mt-2"
@@ -146,6 +148,7 @@ export default function LoginPage() {
           <input
             id="login-password"
             name="password"
+            disabled={isLoading}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="input mt-2"
@@ -159,7 +162,7 @@ export default function LoginPage() {
             Quên mật khẩu?
           </a>
         </div>
-        <button type="submit" disabled={isSubmitting} className="button-primary w-full">
+        <button type="submit" disabled={isLoading || isSubmitting} className="button-primary w-full">
           {isSubmitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
         <div className="hidden">
