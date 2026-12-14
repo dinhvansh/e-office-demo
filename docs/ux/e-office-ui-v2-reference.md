@@ -26,3 +26,5 @@ Reference at 1648×928; adapt at 1920/1366, tablet and 390×844. At narrower wid
  
 ## Intentional differences
 Dates and task data synthetic December 2026 instead of image's March 2025; initials avatar instead of generated face; decorative SVG approximates building art; calendar uses month grid rather than one-week strip; explicit planned-feature messages for Contract/Report/full Calendar and non-connected AI. Prototype keeps all 23 mock journeys. No production API/backend/database/route changes; no real sign, publish, tenant switch or AI execution. Image fidelity is a design target; actual desktop screenshot comparison and user review remain gates.
+
+[Inner screen decomposition and interaction coverage](e-office-ui-v2-inner-screens.md) extends the selected visual direction to every prototype screen. This is not production approval.

@@ -11,3 +11,6 @@ All seven non-home Workspace screens have purpose-built V2 layouts: task list/fi
 
 ## Inner-screen refinement — Studio
 All eight Studio screens now have V2 purpose-built layouts with app/environment context, visual form and workflow canvas, inspector, entity relationship view, document preview/mapping, ERP sandbox, AI draft workbench and release checklist. Add/select/reorder form fields, save step attributes, add TEXT entity field, change mapping, generate fixed sample proposal, and validate/review are local interactions; no real compiler/API/model/runtime. Edits invalidate simulated release review. Only Payment Request is the interactive Studio sample.
+
+## Inner-screen refinement — Admin and full coverage
+All seven Admin concepts now use V2 layout, including entity tree, role selection, field matrix, access decision details, scoped account, audit filters and feature catalog. All 23 screens now have purpose-built content and local interactions where applicable. See docs/ux/e-office-ui-v2-inner-screens.md. Added per-screen desktop/mobile capture and interaction tests. Exact-SHA CI and visual approval pending.
