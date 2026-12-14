@@ -1,0 +1,2207 @@
+{
+  "status": "literal route registration inventory part 1; static heuristic; not security proof",
+  "baseline": "28e6e7a060baf21c05f1e195faf74eae132734cf",
+  "sourceFiles": 13,
+  "matchedRoutes": 137,
+  "files": [
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/approvals",
+          "alias": "approvalsRouter",
+          "source": "backend/src/modules/approvals/approvals.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "router"
+      ],
+      "matchedRoutes": 14,
+      "routerMiddleware": [
+        "router.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/archive",
+          "alias": "archiveRouter",
+          "source": "backend/src/modules/archive/archive.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "archiveRouter"
+      ],
+      "matchedRoutes": 9,
+      "routerMiddleware": [
+        "archiveRouter.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/audit/audit.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/audit",
+          "alias": "auditRouter",
+          "source": "backend/src/modules/audit/audit.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "auditRouter"
+      ],
+      "matchedRoutes": 2,
+      "routerMiddleware": [
+        "auditRouter.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/auth",
+          "alias": "authRouter",
+          "source": "backend/src/modules/auth/auth.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "authRouter"
+      ],
+      "matchedRoutes": 8,
+      "routerMiddleware": []
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/departments",
+          "alias": "departmentsRouter",
+          "source": "backend/src/modules/departments/departments.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "router"
+      ],
+      "matchedRoutes": 8,
+      "routerMiddleware": [
+        "router.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/documentFlow/documentFlow.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/documents",
+          "alias": "documentFlowRouter",
+          "source": "backend/src/modules/documentFlow/documentFlow.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "router"
+      ],
+      "matchedRoutes": 1,
+      "routerMiddleware": [
+        "router.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/documentTypes/documentTypes.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/document-types",
+          "alias": "documentTypesRouter",
+          "source": "backend/src/modules/documentTypes/documentTypes.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "router"
+      ],
+      "matchedRoutes": 6,
+      "routerMiddleware": [
+        "router.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/documents",
+          "alias": "documentsRouter",
+          "source": "backend/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "documentsRouter"
+      ],
+      "matchedRoutes": 31,
+      "routerMiddleware": [
+        "documentsRouter.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormCapabilities.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/dynamic-form-capabilities",
+          "alias": "dynamicFormCapabilitiesRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormCapabilities.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "dynamicFormCapabilitiesRouter"
+      ],
+      "matchedRoutes": 2,
+      "routerMiddleware": [
+        "dynamicFormCapabilitiesRouter.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/document-types",
+          "alias": "documentTypeConfigurationRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/form-definitions",
+          "alias": "formDefinitionsRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/form-definition-versions",
+          "alias": "formDefinitionVersionsRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/document-templates",
+          "alias": "documentTemplatesRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/document-template-versions",
+          "alias": "documentTemplateVersionsRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/document-type-releases",
+          "alias": "documentTypeReleasesRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/form-workflow-plan-versions",
+          "alias": "formWorkflowPlanVersionsRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/form-instances",
+          "alias": "formInstancesRouter",
+          "source": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "documentTypeConfigurationRouter",
+        "formDefinitionsRouter",
+        "formDefinitionVersionsRouter",
+        "documentTemplatesRouter",
+        "documentTemplateVersionsRouter",
+        "documentTypeReleasesRouter",
+        "formWorkflowPlanVersionsRouter",
+        "formInstancesRouter"
+      ],
+      "matchedRoutes": 45,
+      "routerMiddleware": [
+        "documentTypeConfigurationRouter.use(authGuard);",
+        "formDefinitionsRouter.use(authGuard);",
+        "formDefinitionsRouter.use(requireDynamicFormsEnabled);",
+        "formDefinitionVersionsRouter.use(authGuard);",
+        "formDefinitionVersionsRouter.use(requireDynamicFormsEnabled);",
+        "documentTemplatesRouter.use(authGuard);",
+        "documentTemplatesRouter.use(requireDynamicFormsEnabled, requireDocxEnabled);",
+        "documentTemplateVersionsRouter.use(authGuard);",
+        "documentTemplateVersionsRouter.use(requireDynamicFormsEnabled, requireDocxEnabled);",
+        "documentTypeReleasesRouter.use(authGuard);",
+        "documentTypeReleasesRouter.use(requireDynamicFormsEnabled, requireConditionsEnabled);",
+        "formWorkflowPlanVersionsRouter.use(authGuard);",
+        "formWorkflowPlanVersionsRouter.use(requireDynamicFormsEnabled, requireConditionsEnabled);",
+        "formInstancesRouter.use(authGuard);",
+        "formInstancesRouter.use(requireDynamicFormsEnabled);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/integration-connections",
+          "alias": "integrationConnectionsRouter",
+          "source": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/integration-mapping-versions",
+          "alias": "integrationMappingsRouter",
+          "source": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/integration-sync-records",
+          "alias": "integrationOperationsRouter",
+          "source": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts"
+        },
+        {
+          "prefix": "/api/v1/documents",
+          "alias": "documentIntegrationRouter",
+          "source": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "integrationConnectionsRouter",
+        "integrationMappingsRouter",
+        "integrationOperationsRouter",
+        "documentIntegrationRouter"
+      ],
+      "matchedRoutes": 0,
+      "routerMiddleware": []
+    },
+    {
+      "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/external-orgs",
+          "alias": "externalOrgsRouter",
+          "source": "backend/src/modules/external-orgs/external-orgs.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "router"
+      ],
+      "matchedRoutes": 6,
+      "routerMiddleware": [
+        "router.use(authGuard);"
+      ]
+    },
+    {
+      "file": "backend/src/modules/notifications/notifications.routes.ts",
+      "mounts": [
+        {
+          "prefix": "/api/v1/notifications",
+          "alias": "notificationsRouter",
+          "source": "backend/src/modules/notifications/notifications.routes.ts"
+        }
+      ],
+      "routerAliases": [
+        "router"
+      ],
+      "matchedRoutes": 5,
+      "routerMiddleware": [
+        "router.use(authGuard);"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 12,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/approvals",
+      "permissionHints": [
+        "approvals:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 19,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/my-pending",
+      "mountedPath": "/api/v1/approvals/my-pending",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 25,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/my-tasks",
+      "mountedPath": "/api/v1/approvals/my-tasks",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 31,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/document/:documentId",
+      "mountedPath": "/api/v1/approvals/document/:documentId",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 36,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/document/:documentId/workflow",
+      "mountedPath": "/api/v1/approvals/document/:documentId/workflow",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 44,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/submit",
+      "mountedPath": "/api/v1/approvals/submit",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 51,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id/comments",
+      "mountedPath": "/api/v1/approvals/:id/comments",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 55,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/:id/comments",
+      "mountedPath": "/api/v1/approvals/:id/comments",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 60,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/:id/approve",
+      "mountedPath": "/api/v1/approvals/:id/approve",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 65,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/:id/reject",
+      "mountedPath": "/api/v1/approvals/:id/reject",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 70,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/:id/request-info",
+      "mountedPath": "/api/v1/approvals/:id/request-info",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 75,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id/document/view",
+      "mountedPath": "/api/v1/approvals/:id/document/view",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 80,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id/document/download",
+      "mountedPath": "/api/v1/approvals/:id/document/download",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/approvals/approvals.routes.ts",
+      "line": 87,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/approvals/:id",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 36,
+      "router": "archiveRouter",
+      "method": "GET",
+      "localPath": "/documents",
+      "mountedPath": "/api/v1/archive/documents",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 38,
+      "router": "archiveRouter",
+      "method": "GET",
+      "localPath": "/documents/:id/flow",
+      "mountedPath": "/api/v1/archive/documents/:id/flow",
+      "permissionHints": [
+        "archive:view"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 43,
+      "router": "archiveRouter",
+      "method": "GET",
+      "localPath": "/documents/:id/view",
+      "mountedPath": "/api/v1/archive/documents/:id/view",
+      "permissionHints": [
+        "archive:view"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 44,
+      "router": "archiveRouter",
+      "method": "GET",
+      "localPath": "/documents/:id/view-signed",
+      "mountedPath": "/api/v1/archive/documents/:id/view-signed",
+      "permissionHints": [
+        "archive:view"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 45,
+      "router": "archiveRouter",
+      "method": "GET",
+      "localPath": "/documents/:id/download",
+      "mountedPath": "/api/v1/archive/documents/:id/download",
+      "permissionHints": [
+        "archive:view"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 46,
+      "router": "archiveRouter",
+      "method": "GET",
+      "localPath": "/documents/:id/download-signed",
+      "mountedPath": "/api/v1/archive/documents/:id/download-signed",
+      "permissionHints": [
+        "archive:view"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 47,
+      "router": "archiveRouter",
+      "method": "GET",
+      "localPath": "/documents/:id",
+      "mountedPath": "/api/v1/archive/documents/:id",
+      "permissionHints": [
+        "archive:view"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 48,
+      "router": "archiveRouter",
+      "method": "POST",
+      "localPath": "/documents/:id/restore",
+      "mountedPath": "/api/v1/archive/documents/:id/restore",
+      "permissionHints": [
+        "archive:restore"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/archive/archive.routes.ts",
+      "line": 49,
+      "router": "archiveRouter",
+      "method": "DELETE",
+      "localPath": "/documents/:id/permanent",
+      "mountedPath": "/api/v1/archive/documents/:id/permanent",
+      "permissionHints": [
+        "archive:delete_permanently"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/audit/audit.routes.ts",
+      "line": 13,
+      "router": "auditRouter",
+      "method": "GET",
+      "localPath": "/authz/decisions",
+      "mountedPath": "/api/v1/audit/authz/decisions",
+      "permissionHints": [
+        "audit_logs:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/audit/audit.routes.ts",
+      "line": 14,
+      "router": "auditRouter",
+      "method": "GET",
+      "localPath": "/:documentId",
+      "mountedPath": "/api/v1/audit/:documentId",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 13,
+      "router": "authRouter",
+      "method": "GET",
+      "localPath": "/demo-access",
+      "mountedPath": "/api/v1/auth/demo-access",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 14,
+      "router": "authRouter",
+      "method": "POST",
+      "localPath": "/login",
+      "mountedPath": "/api/v1/auth/login",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 15,
+      "router": "authRouter",
+      "method": "POST",
+      "localPath": "/refresh",
+      "mountedPath": "/api/v1/auth/refresh",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 16,
+      "router": "authRouter",
+      "method": "POST",
+      "localPath": "/logout",
+      "mountedPath": "/api/v1/auth/logout",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 17,
+      "router": "authRouter",
+      "method": "GET",
+      "localPath": "/me",
+      "mountedPath": "/api/v1/auth/me",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 20,
+      "router": "authRouter",
+      "method": "POST",
+      "localPath": "/forgot-password",
+      "mountedPath": "/api/v1/auth/forgot-password",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 21,
+      "router": "authRouter",
+      "method": "GET",
+      "localPath": "/verify-reset-token/:token",
+      "mountedPath": "/api/v1/auth/verify-reset-token/:token",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "line": 22,
+      "router": "authRouter",
+      "method": "POST",
+      "localPath": "/reset-password",
+      "mountedPath": "/api/v1/auth/reset-password",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 9,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/departments",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 11,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/tree",
+      "mountedPath": "/api/v1/departments/tree",
+      "permissionHints": [
+        "departments:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 12,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id/organization",
+      "mountedPath": "/api/v1/departments/:id/organization",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 13,
+      "router": "router",
+      "method": "PUT",
+      "localPath": "/:id/organization",
+      "mountedPath": "/api/v1/departments/:id/organization",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 14,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/departments/:id",
+      "permissionHints": [
+        "departments:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 15,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/departments",
+      "permissionHints": [
+        "departments:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 16,
+      "router": "router",
+      "method": "PUT",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/departments/:id",
+      "permissionHints": [
+        "departments:update"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/departments/departments.routes.ts",
+      "line": 17,
+      "router": "router",
+      "method": "DELETE",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/departments/:id",
+      "permissionHints": [
+        "departments:delete"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documentFlow/documentFlow.routes.ts",
+      "line": 18,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id/flow",
+      "mountedPath": "/api/v1/documents/:id/flow",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documentTypes/documentTypes.routes.ts",
+      "line": 9,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/document-types",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documentTypes/documentTypes.routes.ts",
+      "line": 11,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/stats",
+      "mountedPath": "/api/v1/document-types/stats",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documentTypes/documentTypes.routes.ts",
+      "line": 12,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/document-types/:id",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documentTypes/documentTypes.routes.ts",
+      "line": 13,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/document-types",
+      "permissionHints": [
+        "document_types:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documentTypes/documentTypes.routes.ts",
+      "line": 14,
+      "router": "router",
+      "method": "PUT",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/document-types/:id",
+      "permissionHints": [
+        "document_types:update"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documentTypes/documentTypes.routes.ts",
+      "line": 15,
+      "router": "router",
+      "method": "DELETE",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/document-types/:id",
+      "permissionHints": [
+        "document_types:delete"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 16,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/documents",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 17,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/tags/all",
+      "mountedPath": "/api/v1/documents/tags/all",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 18,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/revision-sources",
+      "mountedPath": "/api/v1/documents/revision-sources",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 19,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/download",
+      "mountedPath": "/api/v1/documents/:id/download",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 20,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/download-signed",
+      "mountedPath": "/api/v1/documents/:id/download-signed",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 21,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/dossier/download",
+      "mountedPath": "/api/v1/documents/:id/dossier/download",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 22,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/view",
+      "mountedPath": "/api/v1/documents/:id/view",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 23,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/view-signed",
+      "mountedPath": "/api/v1/documents/:id/view-signed",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 24,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/attachments",
+      "mountedPath": "/api/v1/documents/:id/attachments",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 25,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/attachments/:attachmentId/download",
+      "mountedPath": "/api/v1/documents/:id/attachments/:attachmentId/download",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 26,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/tags",
+      "mountedPath": "/api/v1/documents/:id/tags",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 27,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/documents/:id",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 28,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/permissions",
+      "mountedPath": "/api/v1/documents/:id/permissions",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 29,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/permissions/effective",
+      "mountedPath": "/api/v1/documents/:id/permissions/effective",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 30,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/access-viewers",
+      "mountedPath": "/api/v1/documents/:id/access-viewers",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 31,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/versions",
+      "mountedPath": "/api/v1/documents/:id/versions",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 32,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/versions/latest",
+      "mountedPath": "/api/v1/documents/:id/versions/latest",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 33,
+      "router": "documentsRouter",
+      "method": "GET",
+      "localPath": "/:id/revision-history",
+      "mountedPath": "/api/v1/documents/:id/revision-history",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 36,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/documents",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 39,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/tags",
+      "mountedPath": "/api/v1/documents/:id/tags",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "edit"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 40,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/attachments",
+      "mountedPath": "/api/v1/documents/:id/attachments",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 41,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/attachments/:attachmentId/withdraw",
+      "mountedPath": "/api/v1/documents/:id/attachments/:attachmentId/withdraw",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 42,
+      "router": "documentsRouter",
+      "method": "PUT",
+      "localPath": "/:id/cc-emails",
+      "mountedPath": "/api/v1/documents/:id/cc-emails",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "edit"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 43,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/permissions",
+      "mountedPath": "/api/v1/documents/:id/permissions",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "share"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 44,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/versions",
+      "mountedPath": "/api/v1/documents/:id/versions",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "edit"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 45,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/submit-for-approval",
+      "mountedPath": "/api/v1/documents/:id/submit-for-approval",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "approve"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 46,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/archive",
+      "mountedPath": "/api/v1/documents/:id/archive",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "share"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 47,
+      "router": "documentsRouter",
+      "method": "POST",
+      "localPath": "/:id/cancel",
+      "mountedPath": "/api/v1/documents/:id/cancel",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "edit"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 48,
+      "router": "documentsRouter",
+      "method": "DELETE",
+      "localPath": "/:id/tags",
+      "mountedPath": "/api/v1/documents/:id/tags",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "edit"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 49,
+      "router": "documentsRouter",
+      "method": "DELETE",
+      "localPath": "/:id/permissions",
+      "mountedPath": "/api/v1/documents/:id/permissions",
+      "permissionHints": [
+        "documents:update"
+      ],
+      "documentAccessHints": [
+        "share"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/documents/documents.routes.ts",
+      "line": 52,
+      "router": "documentsRouter",
+      "method": "DELETE",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/documents/:id",
+      "permissionHints": [
+        "documents:delete"
+      ],
+      "documentAccessHints": [
+        "delete"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormCapabilities.routes.ts",
+      "line": 11,
+      "router": "dynamicFormCapabilitiesRouter",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/dynamic-form-capabilities",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormCapabilities.routes.ts",
+      "line": 21,
+      "router": "dynamicFormCapabilitiesRouter",
+      "method": "PUT",
+      "localPath": "/",
+      "mountedPath": "/api/v1/dynamic-form-capabilities",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 15,
+      "router": "documentTypeConfigurationRouter",
+      "method": "GET",
+      "localPath": "/:id/configuration",
+      "mountedPath": "/api/v1/document-types/:id/configuration",
+      "permissionHints": [
+        "document_type_release:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 16,
+      "router": "documentTypeConfigurationRouter",
+      "method": "GET",
+      "localPath": "/:id/releases",
+      "mountedPath": "/api/v1/document-types/:id/releases",
+      "permissionHints": [
+        "document_type_release:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 17,
+      "router": "documentTypeConfigurationRouter",
+      "method": "POST",
+      "localPath": "/:id/releases",
+      "mountedPath": "/api/v1/document-types/:id/releases",
+      "permissionHints": [
+        "document_type_release:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 18,
+      "router": "documentTypeConfigurationRouter",
+      "method": "GET",
+      "localPath": "/:id/releases/:releaseId",
+      "mountedPath": "/api/v1/document-types/:id/releases/:releaseId",
+      "permissionHints": [
+        "document_type_release:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 19,
+      "router": "documentTypeConfigurationRouter",
+      "method": "PUT",
+      "localPath": "/:id/releases/:releaseId",
+      "mountedPath": "/api/v1/document-types/:id/releases/:releaseId",
+      "permissionHints": [
+        "document_type_release:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 20,
+      "router": "documentTypeConfigurationRouter",
+      "method": "POST",
+      "localPath": "/:id/releases/:releaseId/validate",
+      "mountedPath": "/api/v1/document-types/:id/releases/:releaseId/validate",
+      "permissionHints": [
+        "document_type_release:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 21,
+      "router": "documentTypeConfigurationRouter",
+      "method": "POST",
+      "localPath": "/:id/releases/:releaseId/publish",
+      "mountedPath": "/api/v1/document-types/:id/releases/:releaseId/publish",
+      "permissionHints": [
+        "document_type_release:publish"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 22,
+      "router": "documentTypeConfigurationRouter",
+      "method": "POST",
+      "localPath": "/:id/releases/:releaseId/clone",
+      "mountedPath": "/api/v1/document-types/:id/releases/:releaseId/clone",
+      "permissionHints": [
+        "document_type_release:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 27,
+      "router": "formDefinitionsRouter",
+      "method": "GET",
+      "localPath": "/by-document-type/:documentTypeId",
+      "mountedPath": "/api/v1/form-definitions/by-document-type/:documentTypeId",
+      "permissionHints": [
+        "form_definition:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 28,
+      "router": "formDefinitionsRouter",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/form-definitions",
+      "permissionHints": [
+        "form_definition:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 29,
+      "router": "formDefinitionsRouter",
+      "method": "POST",
+      "localPath": "/:id/versions",
+      "mountedPath": "/api/v1/form-definitions/:id/versions",
+      "permissionHints": [
+        "form_definition:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 34,
+      "router": "formDefinitionVersionsRouter",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/form-definition-versions/:id",
+      "permissionHints": [
+        "form_definition:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 35,
+      "router": "formDefinitionVersionsRouter",
+      "method": "PUT",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/form-definition-versions/:id",
+      "permissionHints": [
+        "form_definition:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 36,
+      "router": "formDefinitionVersionsRouter",
+      "method": "POST",
+      "localPath": "/:id/compile",
+      "mountedPath": "/api/v1/form-definition-versions/:id/compile",
+      "permissionHints": [
+        "form_definition:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 37,
+      "router": "formDefinitionVersionsRouter",
+      "method": "POST",
+      "localPath": "/:id/preview",
+      "mountedPath": "/api/v1/form-definition-versions/:id/preview",
+      "permissionHints": [
+        "form_definition:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 38,
+      "router": "formDefinitionVersionsRouter",
+      "method": "GET",
+      "localPath": "/:id/dependencies",
+      "mountedPath": "/api/v1/form-definition-versions/:id/dependencies",
+      "permissionHints": [
+        "form_definition:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 43,
+      "router": "documentTemplatesRouter",
+      "method": "GET",
+      "localPath": "/by-document-type/:documentTypeId",
+      "mountedPath": "/api/v1/document-templates/by-document-type/:documentTypeId",
+      "permissionHints": [
+        "document_template:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 44,
+      "router": "documentTemplatesRouter",
+      "method": "POST",
+      "localPath": "/versions",
+      "mountedPath": "/api/v1/document-templates/versions",
+      "permissionHints": [
+        "document_template:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 49,
+      "router": "documentTemplateVersionsRouter",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/document-template-versions/:id",
+      "permissionHints": [
+        "document_template:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 50,
+      "router": "documentTemplateVersionsRouter",
+      "method": "PUT",
+      "localPath": "/:id/binding",
+      "mountedPath": "/api/v1/document-template-versions/:id/binding",
+      "permissionHints": [
+        "document_template:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 51,
+      "router": "documentTemplateVersionsRouter",
+      "method": "POST",
+      "localPath": "/:id/preview",
+      "mountedPath": "/api/v1/document-template-versions/:id/preview",
+      "permissionHints": [
+        "document_template:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 52,
+      "router": "documentTemplateVersionsRouter",
+      "method": "POST",
+      "localPath": "/:id/generate-form-draft",
+      "mountedPath": "/api/v1/document-template-versions/:id/generate-form-draft",
+      "permissionHints": [
+        "document_template:create",
+        "form_definition:create",
+        "form_definition:update_draft"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 57,
+      "router": "documentTypeReleasesRouter",
+      "method": "POST",
+      "localPath": "/:releaseId/workflow-plan-versions",
+      "mountedPath": "/api/v1/document-type-releases/:releaseId/workflow-plan-versions",
+      "permissionHints": [
+        "form_workflow_plan:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 62,
+      "router": "formWorkflowPlanVersionsRouter",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/form-workflow-plan-versions/:id",
+      "permissionHints": [
+        "form_workflow_plan:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 63,
+      "router": "formWorkflowPlanVersionsRouter",
+      "method": "PUT",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/form-workflow-plan-versions/:id",
+      "permissionHints": [
+        "form_workflow_plan:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 64,
+      "router": "formWorkflowPlanVersionsRouter",
+      "method": "POST",
+      "localPath": "/:id/compile",
+      "mountedPath": "/api/v1/form-workflow-plan-versions/:id/compile",
+      "permissionHints": [
+        "form_workflow_plan:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 65,
+      "router": "formWorkflowPlanVersionsRouter",
+      "method": "POST",
+      "localPath": "/:id/test",
+      "mountedPath": "/api/v1/form-workflow-plan-versions/:id/test",
+      "permissionHints": [
+        "form_workflow_plan:test"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 70,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/available-document-types",
+      "mountedPath": "/api/v1/form-instances/available-document-types",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 71,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/form-instances",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 72,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/form-instances/:id",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 73,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/:id/reference-data/:sourceKey",
+      "mountedPath": "/api/v1/form-instances/:id/reference-data/:sourceKey",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 74,
+      "router": "formInstancesRouter",
+      "method": "PUT",
+      "localPath": "/:id/data",
+      "mountedPath": "/api/v1/form-instances/:id/data",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 75,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/validate",
+      "mountedPath": "/api/v1/form-instances/:id/validate",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 76,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/generate",
+      "mountedPath": "/api/v1/form-instances/:id/generate",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 77,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/:id/generation-runs",
+      "mountedPath": "/api/v1/form-instances/:id/generation-runs",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 78,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/:id/generation-runs/:runId/pdf",
+      "mountedPath": "/api/v1/form-instances/:id/generation-runs/:runId/pdf",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 79,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/generation-runs/:runId/retry",
+      "mountedPath": "/api/v1/form-instances/:id/generation-runs/:runId/retry",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 80,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/materialize",
+      "mountedPath": "/api/v1/form-instances/:id/materialize",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 81,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/:id/workflow-plan-resolution",
+      "mountedPath": "/api/v1/form-instances/:id/workflow-plan-resolution",
+      "permissionHints": [
+        "form_workflow_plan_resolution:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 82,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/:id/attachments",
+      "mountedPath": "/api/v1/form-instances/:id/attachments",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 83,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/attachments",
+      "mountedPath": "/api/v1/form-instances/:id/attachments",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 84,
+      "router": "formInstancesRouter",
+      "method": "DELETE",
+      "localPath": "/:id/attachments/:attachmentId",
+      "mountedPath": "/api/v1/form-instances/:id/attachments/:attachmentId",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 85,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/cancel",
+      "mountedPath": "/api/v1/form-instances/:id/cancel",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 86,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/release-migrations",
+      "mountedPath": "/api/v1/form-instances/:id/release-migrations",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 87,
+      "router": "formInstancesRouter",
+      "method": "POST",
+      "localPath": "/:id/revisions",
+      "mountedPath": "/api/v1/form-instances/:id/revisions",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
+      "line": 10,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/external-orgs",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
+      "line": 12,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/stats",
+      "mountedPath": "/api/v1/external-orgs/stats",
+      "permissionHints": [
+        "external_orgs:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
+      "line": 13,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/external-orgs/:id",
+      "permissionHints": [
+        "external_orgs:read"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
+      "line": 14,
+      "router": "router",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/external-orgs",
+      "permissionHints": [
+        "external_orgs:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
+      "line": 15,
+      "router": "router",
+      "method": "PUT",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/external-orgs/:id",
+      "permissionHints": [
+        "external_orgs:update"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
+      "line": 16,
+      "router": "router",
+      "method": "DELETE",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/external-orgs/:id",
+      "permissionHints": [
+        "external_orgs:delete"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/notifications/notifications.routes.ts",
+      "line": 11,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/notifications",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/notifications/notifications.routes.ts",
+      "line": 14,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/unread-count",
+      "mountedPath": "/api/v1/notifications/unread-count",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/notifications/notifications.routes.ts",
+      "line": 17,
+      "router": "router",
+      "method": "PATCH",
+      "localPath": "/read-all",
+      "mountedPath": "/api/v1/notifications/read-all",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/notifications/notifications.routes.ts",
+      "line": 20,
+      "router": "router",
+      "method": "PATCH",
+      "localPath": "/:id/read",
+      "mountedPath": "/api/v1/notifications/:id/read",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/notifications/notifications.routes.ts",
+      "line": 23,
+      "router": "router",
+      "method": "DELETE",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/notifications/:id",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    }
+  ]
+}
