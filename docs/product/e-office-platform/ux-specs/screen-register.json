@@ -1,0 +1,494 @@
+{
+  "status": "draft; screen IDs are design references not route grants",
+  "baseline": "313ba856b3fcbbba65eebaf2bf14346515845054",
+  "existing": [
+    {
+      "id": "E-01",
+      "route": "/login",
+      "zone": "Auth",
+      "actor": "Người dùng"
+    },
+    {
+      "id": "E-02",
+      "route": "/forgot-password",
+      "zone": "Auth",
+      "actor": "Người dùng"
+    },
+    {
+      "id": "E-03",
+      "route": "/reset-password",
+      "zone": "Auth",
+      "actor": "Người dùng"
+    },
+    {
+      "id": "E-04",
+      "route": "/",
+      "zone": "Workspace",
+      "actor": "Nhân viên"
+    },
+    {
+      "id": "E-05",
+      "route": "/approvals",
+      "zone": "Workspace",
+      "actor": "Approver"
+    },
+    {
+      "id": "E-06",
+      "route": "/approvals/[id]",
+      "zone": "Workspace",
+      "actor": "Approver"
+    },
+    {
+      "id": "E-07",
+      "route": "/archive",
+      "zone": "Workspace",
+      "actor": "Custodian"
+    },
+    {
+      "id": "E-08",
+      "route": "/audit/[documentId]",
+      "zone": "Record/Admin",
+      "actor": "Auditor"
+    },
+    {
+      "id": "E-09",
+      "route": "/departments",
+      "zone": "Admin",
+      "actor": "Org admin"
+    },
+    {
+      "id": "E-10",
+      "route": "/document-types",
+      "zone": "Studio",
+      "actor": "Builder"
+    },
+    {
+      "id": "E-11",
+      "route": "/document-types/[id]/configure",
+      "zone": "Studio",
+      "actor": "Builder/publisher"
+    },
+    {
+      "id": "E-12",
+      "route": "/documents",
+      "zone": "Workspace",
+      "actor": "Requester/custodian"
+    },
+    {
+      "id": "E-13",
+      "route": "/documents/[id]/flow",
+      "zone": "Workspace",
+      "actor": "Participant"
+    },
+    {
+      "id": "E-14",
+      "route": "/external-orgs",
+      "zone": "Admin",
+      "actor": "Org admin"
+    },
+    {
+      "id": "E-15",
+      "route": "/my-tasks",
+      "zone": "Workspace",
+      "actor": "Employee"
+    },
+    {
+      "id": "E-16",
+      "route": "/notifications",
+      "zone": "Workspace",
+      "actor": "Employee"
+    },
+    {
+      "id": "E-17",
+      "route": "/organization",
+      "zone": "Admin",
+      "actor": "Org admin"
+    },
+    {
+      "id": "E-18",
+      "route": "/positions",
+      "zone": "Admin",
+      "actor": "Org admin"
+    },
+    {
+      "id": "E-19",
+      "route": "/profile",
+      "zone": "Account",
+      "actor": "Employee"
+    },
+    {
+      "id": "E-20",
+      "route": "/requests/create",
+      "zone": "Workspace",
+      "actor": "Requester"
+    },
+    {
+      "id": "E-21",
+      "route": "/requests/drafts/[formInstanceId]",
+      "zone": "Workspace",
+      "actor": "Requester"
+    },
+    {
+      "id": "E-22",
+      "route": "/roles",
+      "zone": "Admin",
+      "actor": "Security admin"
+    },
+    {
+      "id": "E-23",
+      "route": "/settings/billing",
+      "zone": "Admin",
+      "actor": "Billing admin"
+    },
+    {
+      "id": "E-24",
+      "route": "/settings/system",
+      "zone": "Admin",
+      "actor": "System admin"
+    },
+    {
+      "id": "E-25",
+      "route": "/settings/tenant",
+      "zone": "Admin",
+      "actor": "Tenant owner"
+    },
+    {
+      "id": "E-26",
+      "route": "/sign-requests",
+      "zone": "Workspace",
+      "actor": "Requester/signer"
+    },
+    {
+      "id": "E-27",
+      "route": "/sign-requests/create",
+      "zone": "Workspace",
+      "actor": "Requester"
+    },
+    {
+      "id": "E-28",
+      "route": "/sign-requests/[id]",
+      "zone": "Workspace",
+      "actor": "Participant"
+    },
+    {
+      "id": "E-29",
+      "route": "/sign-requests/[id]/editor",
+      "zone": "Signing studio",
+      "actor": "Preparer"
+    },
+    {
+      "id": "E-30",
+      "route": "/sign-requests/[id]/internal-sign",
+      "zone": "Signing",
+      "actor": "Assigned signer"
+    },
+    {
+      "id": "E-31",
+      "route": "/sign-requests/[id]/sign",
+      "zone": "Signing",
+      "actor": "Assigned signer"
+    },
+    {
+      "id": "E-32",
+      "route": "/users",
+      "zone": "Admin",
+      "actor": "Org admin"
+    },
+    {
+      "id": "E-33",
+      "route": "/webhooks",
+      "zone": "Admin",
+      "actor": "Integration admin"
+    },
+    {
+      "id": "E-34",
+      "route": "/workflows",
+      "zone": "Studio",
+      "actor": "Builder"
+    },
+    {
+      "id": "E-35",
+      "route": "/workflows/[id]/configure",
+      "zone": "Studio",
+      "actor": "Builder/publisher"
+    },
+    {
+      "id": "E-36",
+      "route": "/docs/webhooks-api-token",
+      "zone": "Developer",
+      "actor": "Developer"
+    },
+    {
+      "id": "E-37",
+      "route": "/privacy",
+      "zone": "Public",
+      "actor": "Visitor"
+    },
+    {
+      "id": "E-38",
+      "route": "/sign/[token]",
+      "zone": "External",
+      "actor": "External signer"
+    },
+    {
+      "id": "E-39",
+      "route": "/terms",
+      "zone": "Public",
+      "actor": "Visitor"
+    }
+  ],
+  "planned": [
+    {
+      "id": "P-01",
+      "zone": "Workspace",
+      "title": "Application catalog",
+      "actor": "Employee"
+    },
+    {
+      "id": "P-02",
+      "zone": "Workspace",
+      "title": "Unified request intake",
+      "actor": "Requester"
+    },
+    {
+      "id": "P-03",
+      "zone": "Workspace",
+      "title": "My records and saved views",
+      "actor": "Requester"
+    },
+    {
+      "id": "P-04",
+      "zone": "Workspace",
+      "title": "Unified inbox",
+      "actor": "Assigned actor"
+    },
+    {
+      "id": "P-05",
+      "zone": "Workspace",
+      "title": "Business record detail",
+      "actor": "Participant"
+    },
+    {
+      "id": "P-06",
+      "zone": "Studio",
+      "title": "Application overview",
+      "actor": "App owner"
+    },
+    {
+      "id": "P-07",
+      "zone": "Studio",
+      "title": "Data entity designer",
+      "actor": "Builder"
+    },
+    {
+      "id": "P-08",
+      "zone": "Studio",
+      "title": "Form designer",
+      "actor": "Builder"
+    },
+    {
+      "id": "P-09",
+      "zone": "Studio",
+      "title": "Workflow designer",
+      "actor": "Builder"
+    },
+    {
+      "id": "P-10",
+      "zone": "Studio",
+      "title": "Document template studio",
+      "actor": "Builder"
+    },
+    {
+      "id": "P-11",
+      "zone": "Studio",
+      "title": "Online editor / collaboration",
+      "actor": "Authorized editor"
+    },
+    {
+      "id": "P-12",
+      "zone": "Studio",
+      "title": "Integration mapping",
+      "actor": "Integration builder"
+    },
+    {
+      "id": "P-13",
+      "zone": "Studio",
+      "title": "View and report designer",
+      "actor": "Report designer"
+    },
+    {
+      "id": "P-14",
+      "zone": "Studio",
+      "title": "Preview & simulation",
+      "actor": "Reviewer"
+    },
+    {
+      "id": "P-15",
+      "zone": "Studio",
+      "title": "Version/release review",
+      "actor": "Publisher"
+    },
+    {
+      "id": "P-16",
+      "zone": "Studio",
+      "title": "AI Builder",
+      "actor": "Builder"
+    },
+    {
+      "id": "P-17",
+      "zone": "Admin",
+      "title": "Role and membership editor",
+      "actor": "Security admin"
+    },
+    {
+      "id": "P-18",
+      "zone": "Admin",
+      "title": "Row/field policy",
+      "actor": "Data security admin"
+    },
+    {
+      "id": "P-19",
+      "zone": "Admin",
+      "title": "Effective access explorer",
+      "actor": "Security admin"
+    },
+    {
+      "id": "P-20",
+      "zone": "Admin",
+      "title": "Service accounts / token lifecycle",
+      "actor": "Security admin"
+    },
+    {
+      "id": "P-21",
+      "zone": "Admin",
+      "title": "Secret and connection policy",
+      "actor": "Secret custodian"
+    },
+    {
+      "id": "P-22",
+      "zone": "Admin",
+      "title": "Audit and access review",
+      "actor": "Auditor"
+    },
+    {
+      "id": "P-23",
+      "zone": "Admin",
+      "title": "Legal entities and authority",
+      "actor": "Org/security admin"
+    },
+    {
+      "id": "P-24",
+      "zone": "Developer",
+      "title": "API / SDK portal",
+      "actor": "Developer"
+    },
+    {
+      "id": "P-25",
+      "zone": "Developer",
+      "title": "CLI/MCP access management",
+      "actor": "Security admin"
+    },
+    {
+      "id": "P-26",
+      "zone": "Admin",
+      "title": "Tenant onboarding & branding",
+      "actor": "Tenant owner"
+    },
+    {
+      "id": "P-27",
+      "zone": "Admin",
+      "title": "Usage and support",
+      "actor": "Billing admin/operator"
+    },
+    {
+      "id": "P-28",
+      "zone": "Contracts",
+      "title": "Contract catalog/detail",
+      "actor": "Legal/contract owner"
+    },
+    {
+      "id": "P-29",
+      "zone": "Contracts",
+      "title": "Obligation / renewal",
+      "actor": "Contract owner"
+    },
+    {
+      "id": "P-30",
+      "zone": "Contracts",
+      "title": "Verification / provider evidence",
+      "actor": "Reviewer/integration operator"
+    },
+    {
+      "id": "P-31",
+      "zone": "Office",
+      "title": "Task/project workspace",
+      "actor": "Project member"
+    },
+    {
+      "id": "P-32",
+      "zone": "Office",
+      "title": "Calendar/meeting/booking",
+      "actor": "Employee"
+    },
+    {
+      "id": "P-33",
+      "zone": "Office",
+      "title": "Knowledge and news",
+      "actor": "Publisher/employee"
+    },
+    {
+      "id": "P-34",
+      "zone": "Office",
+      "title": "Attendance",
+      "actor": "Employee/HR"
+    },
+    {
+      "id": "P-35",
+      "zone": "Office",
+      "title": "Correspondence registry",
+      "actor": "Registry clerk"
+    },
+    {
+      "id": "P-36",
+      "zone": "AI",
+      "title": "OCR and recommendation review",
+      "actor": "Reviewer"
+    },
+    {
+      "id": "P-37",
+      "zone": "AI",
+      "title": "Knowledge assistant",
+      "actor": "Employee"
+    },
+    {
+      "id": "P-38",
+      "zone": "Analytics",
+      "title": "IOC and dashboards",
+      "actor": "Analyst"
+    },
+    {
+      "id": "P-39",
+      "zone": "Governance",
+      "title": "Risk and controls",
+      "actor": "Risk assessor"
+    },
+    {
+      "id": "P-40",
+      "zone": "Vertical",
+      "title": "Loan case",
+      "actor": "Authorized reviewer"
+    },
+    {
+      "id": "P-41",
+      "zone": "Identity",
+      "title": "eKYC and certification case",
+      "actor": "Identity reviewer"
+    },
+    {
+      "id": "P-42",
+      "zone": "Studio",
+      "title": "Advanced trigger / subflow",
+      "actor": "Builder"
+    }
+  ]
+}

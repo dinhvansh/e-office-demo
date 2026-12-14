@@ -46,3 +46,6 @@ The master milestones now include all K01-K20 gap packages alongside 133 origina
 
 ## Interactive UI concept
 [Prototype instructions](prototype/README.md) · [Self-contained HTML](prototype/index.html). 23 representative screens and local mock journeys; owner approval and actual UI acceptance pending.
+
+## Per-screen UX specifications
+[39 existing screen cards](ux-specs/01-existing-screens.md) · [42 target screen cards](ux-specs/02-target-screens.md) · [screen register](ux-specs/screen-register.json). These specify persona, layout, actions, states, authorization and acceptance; they are not 81 approved high-fidelity mockups.
