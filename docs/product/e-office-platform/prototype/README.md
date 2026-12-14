@@ -8,3 +8,6 @@ Dashboard, shell, timeline, calendar, notifications, favorite apps and assistant
 
 ## Inner-screen refinement — Workspace
 All seven non-home Workspace screens have purpose-built V2 layouts: task list/filter, app selection, request editor, approval, signing preview, record timeline and document library. Search/filter, local draft fields/comments and preview zoom are local simulations. Payment form remains representative; real business schemas and backend operations are not implemented. Home is unchanged.
+
+## Inner-screen refinement — Studio
+All eight Studio screens now have V2 purpose-built layouts with app/environment context, visual form and workflow canvas, inspector, entity relationship view, document preview/mapping, ERP sandbox, AI draft workbench and release checklist. Add/select/reorder form fields, save step attributes, add TEXT entity field, change mapping, generate fixed sample proposal, and validate/review are local interactions; no real compiler/API/model/runtime. Edits invalidate simulated release review. Only Payment Request is the interactive Studio sample.
