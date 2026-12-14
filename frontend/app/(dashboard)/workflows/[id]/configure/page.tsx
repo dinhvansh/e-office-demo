@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,13 +10,9 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  ChevronRight,
   CircleUserRound,
-  FileCheck2,
   FileText,
   Focus,
-  GripVertical,
-  Maximize2,
   MoreVertical,
   Plus,
   Redo2,
@@ -24,11 +20,8 @@ import {
   ShieldCheck,
   Trash2,
   Undo2,
-  UserRound,
   UsersRound,
   Workflow,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -45,6 +38,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { WorkflowCanvas } from "@/features/workflows/components/WorkflowCanvas";
+import { useCanvasViewport } from "@/features/workflows/components/useCanvasViewport";
+import { typeTheme } from "@/features/workflows/components/stepTheme";
 import { WorkflowUserCombobox } from "@/features/workflows/components/WorkflowUserCombobox";
 import {
   emptyAssignment,
@@ -65,7 +61,6 @@ import {
 import { cn } from "@/lib/utils";
 import {
   WORKFLOW_STEP_UX,
-  getWorkflowAssignmentLabel,
   type WorkflowAssignment,
   type WorkflowRuntimeStepType,
 } from "@/lib/workflow-runtime-ux";
@@ -90,38 +85,6 @@ const assignmentLabels = {
   POSITION: "Chức danh",
   EXTERNAL_PLACEHOLDER: "Người ký bên ngoài",
 } as const;
-const completionLabels: Record<CompletionMode, string> = {
-  ALL: "Tất cả",
-  ANY: "Một bất kỳ",
-  MINIMUM_N: "Tối thiểu N",
-};
-
-function typeTheme(type: WorkflowRuntimeStepType) {
-  if (type === "APPROVAL")
-    return {
-      icon: UserRound,
-      box: "border-blue-200 bg-blue-50 text-blue-700",
-      line: "bg-blue-500",
-    };
-  if (type === "INTERNAL_ELECTRONIC_SIGN")
-    return {
-      icon: FileCheck2,
-      box: "border-violet-200 bg-violet-50 text-violet-700",
-      line: "bg-violet-500",
-    };
-  if (type === "USB_TOKEN_SIGN")
-    return {
-      icon: ShieldCheck,
-      box: "border-emerald-200 bg-emerald-50 text-emerald-700",
-      line: "bg-emerald-500",
-    };
-  return {
-    icon: UsersRound,
-    box: "border-orange-200 bg-orange-50 text-orange-700",
-    line: "bg-orange-500",
-  };
-}
-
 export default function ConfigureWorkflowPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -137,23 +100,7 @@ export default function ConfigureWorkflowPage() {
   const [metadata, setMetadata] = useState<WorkflowMetadata | null>(null);
   const [layoutPreference, setLayoutPreference] = useState<FlowLayoutMode | null>(null);
   const [insertAt, setInsertAt] = useState<number | null>(null);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [dropIndex, setDropIndex] = useState<number | null>(null);
-  const [blockDragIndex, setBlockDragIndex] = useState<number | null>(null);
-  const [branchDrag, setBranchDrag] = useState<{ blockId: number; index: number } | null>(null);
-  const stepReorderPointer = useRef<{ pointerId: number; from: number } | null>(
-    null,
-  );
-  const [isCanvasPanning, setIsCanvasPanning] = useState(false);
-  const [canvasOffset, setCanvasOffset] = useState({ x: 0, y: 0 });
-  const canvasElement = useRef<HTMLElement | null>(null);
-  const canvasPanStart = useRef<{
-    x: number;
-    y: number;
-    offsetX: number;
-    offsetY: number;
-  } | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const viewport = useCanvasViewport(stage === 2);
   const [activationConfirmed, setActivationConfirmed] = useState(false);
   const [activationOpen, setActivationOpen] = useState(false);
   const [pendingLayoutMode, setPendingLayoutMode] = useState<Exclude<FlowLayoutMode, "HYBRID"> | null>(null);
@@ -270,22 +217,6 @@ export default function ConfigureWorkflowPage() {
   };
   const dirty = Boolean(metadata || selected || blockDraft);
   const code = `WF-${String(workflowId).padStart(4, "0")}`;
-  const minimapViewport = useMemo(() => {
-    const width = Math.min(82, Math.max(30, 56 / zoom));
-    const height = Math.min(76, Math.max(30, 48 / zoom));
-    return {
-      width,
-      height,
-      left: Math.min(
-        100 - width,
-        Math.max(0, (100 - width) / 2 - canvasOffset.x / 18),
-      ),
-      top: Math.min(
-        100 - height,
-        Math.max(0, (100 - height) / 2 - canvasOffset.y / 12),
-      ),
-    };
-  }, [canvasOffset.x, canvasOffset.y, zoom]);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["workflow", workflowId] });
@@ -486,8 +417,6 @@ export default function ConfigureWorkflowPage() {
       await refresh();
     } catch (error: any) {
       toast.error(error?.message || "Không thể đổi thứ tự khối");
-    } finally {
-      setBlockDragIndex(null);
     }
   }
   async function moveStepInBlock(block: WorkflowBlock, from: number, to: number) {
@@ -508,47 +437,7 @@ export default function ConfigureWorkflowPage() {
       await refresh();
     } catch (error: any) {
       toast.error(error?.message || "Không thể đổi thứ tự nhánh");
-    } finally {
-      setBranchDrag(null);
     }
-  }
-  function resetStepReorder() {
-    stepReorderPointer.current = null;
-    setDragIndex(null);
-    setDropIndex(null);
-  }
-  function startStepReorder(event: PointerEvent<SVGSVGElement>, index: number) {
-    event.preventDefault();
-    event.stopPropagation();
-    stepReorderPointer.current = { pointerId: event.pointerId, from: index };
-    setDragIndex(index);
-    setDropIndex(index);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-  function updateStepReorder(event: PointerEvent<SVGSVGElement>) {
-    const active = stepReorderPointer.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const target = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>("[data-step-index]");
-    if (target) setDropIndex(Number(target.dataset.stepIndex));
-  }
-  function finishStepReorder(event: PointerEvent<SVGSVGElement>) {
-    const active = stepReorderPointer.current;
-    if (!active || active.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const target = document
-      .elementFromPoint(event.clientX, event.clientY)
-      ?.closest<HTMLElement>("[data-step-index]");
-    const to = target ? Number(target.dataset.stepIndex) : dropIndex;
-    if (Number.isInteger(to) && to !== active.from)
-      void move(active.from, to as number);
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    resetStepReorder();
   }
   function addStep(
     type: WorkflowRuntimeStepType,
@@ -673,33 +562,6 @@ export default function ConfigureWorkflowPage() {
     }
     await openPreview();
   }
-  function startCanvasPan(event: PointerEvent<HTMLElement>) {
-    const target = event.target as HTMLElement;
-    if (target.closest('button, input, textarea, [role="combobox"]')) return;
-    canvasPanStart.current = {
-      x: event.clientX,
-      y: event.clientY,
-      offsetX: canvasOffset.x,
-      offsetY: canvasOffset.y,
-    };
-    setIsCanvasPanning(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-  function moveCanvasPan(event: PointerEvent<HTMLElement>) {
-    const start = canvasPanStart.current;
-    if (!start) return;
-    setCanvasOffset({
-      x: start.offsetX + event.clientX - start.x,
-      y: start.offsetY + event.clientY - start.y,
-    });
-  }
-  function stopCanvasPan(event: PointerEvent<HTMLElement>) {
-    canvasPanStart.current = null;
-    setIsCanvasPanning(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId);
-  }
-
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (!dirty) return;
@@ -709,27 +571,6 @@ export default function ConfigureWorkflowPage() {
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty]);
-  useEffect(() => {
-    if (stage !== 2 || !canvasElement.current) return;
-    const canvas = canvasElement.current;
-    const handleWheel = (event: globalThis.WheelEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.ctrlKey) {
-        setZoom((current) =>
-          Math.min(1.5, Math.max(0.5, current - event.deltaY * 0.0015)),
-        );
-        return;
-      }
-      setCanvasOffset((current) => ({
-        x: current.x - event.deltaX,
-        y: current.y - event.deltaY,
-      }));
-    };
-    canvas.addEventListener("wheel", handleWheel, { passive: false });
-    return () => canvas.removeEventListener("wheel", handleWheel);
-  }, [stage]);
-
   if (isLoading)
     return (
       <div className="flex min-h-screen items-center justify-center text-slate-500">
@@ -1135,347 +976,26 @@ export default function ConfigureWorkflowPage() {
               chạy lần lượt từ trái sang phải.
             </div>
           </aside>
-          <main
-            ref={canvasElement}
-            aria-label="Canvas quy trình"
-            onPointerDown={startCanvasPan}
-            onPointerMove={moveCanvasPan}
-            onPointerUp={stopCanvasPan}
-            onPointerCancel={stopCanvasPan}
-            className={`relative min-h-[590px] touch-none overflow-hidden bg-slate-50 ${isCanvasPanning ? "cursor-grabbing select-none" : "cursor-grab"}`}
-            style={{
-              backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)",
-              backgroundSize: "22px 22px",
+          <WorkflowCanvas
+            viewport={viewport}
+            blocks={blocks}
+            steps={steps}
+            selectedBlockId={selectedBlockId}
+            selectedStepId={selected?.id}
+            selectBlock={(block) => {
+              setSelected(null);
+              setSelectedBlockId(block.id);
+              setBlockDraft(block);
             }}
-          >
-            <div
-              className="flex min-h-full min-w-full w-max items-center justify-center px-10 py-10"
-              style={{
-                transform: `translate3d(${canvasOffset.x}px, ${canvasOffset.y}px, 0) scale(${zoom})`,
-                transformOrigin: "center center",
-              }}
-            >
-              {blocks.map((block, blockIndex) => (
-                <div key={block.id} className="flex items-center">
-                  <section
-                    draggable
-                    onDragStart={(event) => {
-                      event.stopPropagation();
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("application/x-workflow-block", String(blockIndex));
-                      setBlockDragIndex(blockIndex);
-                    }}
-                    onDragOver={(event) => {
-                      if (blockDragIndex === null) return;
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                    }}
-                    onDrop={(event) => {
-                      const raw = event.dataTransfer.getData("application/x-workflow-block");
-                      if (!raw) return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      void moveBlock(Number(raw), blockIndex);
-                    }}
-                    onDragEnd={() => setBlockDragIndex(null)}
-                    className={`min-w-[210px] rounded-xl border-2 bg-white/90 p-3 shadow-sm transition ${blockDragIndex === blockIndex ? "scale-95 opacity-60" : ""} ${selectedBlockId === block.id ? "border-blue-500 ring-2 ring-blue-100" : "border-slate-200"}`}
-                  >
-                    <button
-                      type="button"
-                      aria-label={`Chọn khối ${block.name}`}
-                      onClick={() => {
-                        setSelected(null);
-                        setSelectedBlockId(block.id);
-                        setBlockDraft(block);
-                      }}
-                      className="w-full rounded-lg bg-slate-50 px-3 py-2 text-left hover:bg-slate-100"
-                    >
-                      <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                        Khối {blockIndex + 1}
-                      </span>
-                      <span className="mt-1 block text-sm font-semibold text-slate-800">
-                        {block.name}
-                      </span>
-                      <span className="mt-1 block text-[11px] text-blue-700">
-                        {completionLabels[block.completion_mode]}
-                        {block.completion_mode === "MINIMUM_N"
-                          ? ` (${block.minimum_required})`
-                          : ""}
-                      </span>
-                    </button>
-                    <div className="mt-3 space-y-2">
-                      {block.steps.map((step, stepIndex) => {
-                        const theme = typeTheme(step.step_type);
-                        const Icon = theme.icon;
-                        return (
-                          <button
-                            key={step.id}
-                            type="button"
-                            data-block-id={block.id}
-                            data-branch-index={stepIndex}
-                            draggable
-                            onDragStart={(event) => {
-                              event.stopPropagation();
-                              event.dataTransfer.effectAllowed = "move";
-                              event.dataTransfer.setData("application/x-workflow-branch", String(stepIndex));
-                              setBranchDrag({ blockId: block.id, index: stepIndex });
-                            }}
-                            onDragOver={(event) => {
-                              if (branchDrag?.blockId !== block.id) return;
-                              event.preventDefault();
-                              event.stopPropagation();
-                              event.dataTransfer.dropEffect = "move";
-                            }}
-                            onDrop={(event) => {
-                              const raw = event.dataTransfer.getData("application/x-workflow-branch");
-                              if (!raw) return;
-                              event.preventDefault();
-                              event.stopPropagation();
-                              void moveStepInBlock(block, Number(raw), stepIndex);
-                            }}
-                            onDragEnd={(event) => {
-                              event.stopPropagation();
-                              setBranchDrag(null);
-                            }}
-                            onClick={() => {
-                              setSelectedBlockId(block.id);
-                              setBlockDraft(null);
-                              setSelected(step);
-                            }}
-                            className={`w-full rounded-lg border bg-white p-3 text-left transition hover:shadow-md ${branchDrag?.blockId === block.id && branchDrag.index === stepIndex ? "scale-95 opacity-60" : ""} ${selected?.id === step.id ? "ring-2 ring-blue-500" : ""}`}
-                          >
-                            <span className="flex items-center gap-2">
-                              <span
-                                className={`rounded-md border p-1.5 ${theme.box}`}
-                              >
-                                <Icon className="h-4 w-4" />
-                              </span>
-                              <span className="min-w-0">
-                                <b className="block truncate text-xs">
-                                  {step.step_name}
-                                </b>
-                                <small className="block truncate text-[10px] text-slate-500">
-                                  {getWorkflowAssignmentLabel(step)}
-                                </small>
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        addStep("APPROVAL", steps.length, block.id)
-                      }
-                      className="mt-3 flex w-full items-center justify-center rounded-lg border border-dashed p-2 text-xs text-slate-600 hover:border-blue-500 hover:text-blue-700"
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Thêm nhánh song song
-                    </button>
-                  </section>
-                  {blockIndex < blocks.length - 1 && (
-                    <div className="flex items-center">
-                      <span className="h-px w-8 bg-slate-400" />
-                      <ChevronRight className="-ml-1 h-4 w-4 text-slate-500" />
-                    </div>
-                  )}
-                </div>
-              ))}
-              {false &&
-                steps.map((step, index) => {
-                  const theme = typeTheme(step.step_type);
-                  const Icon = theme.icon;
-                  return (
-                    <div key={step.id} className="flex items-center">
-                      <button
-                        data-step-index={index}
-                        draggable
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = "move";
-                          event.dataTransfer.setData(
-                            "text/plain",
-                            String(index),
-                          );
-                          setDragIndex(index);
-                          setDropIndex(index);
-                        }}
-                        onDragEnter={() => setDropIndex(index)}
-                        onDragOver={(event) => {
-                          event.preventDefault();
-                          event.dataTransfer.dropEffect = "move";
-                          setDropIndex(index);
-                        }}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const from =
-                            dragIndex ??
-                            Number(event.dataTransfer.getData("text/plain"));
-                          if (Number.isInteger(from) && from !== index)
-                            void move(from, index);
-                          resetStepReorder();
-                        }}
-                        onDragEnd={resetStepReorder}
-                        onKeyDown={(event) => {
-                          if (
-                            event.altKey &&
-                            event.key === "ArrowLeft" &&
-                            index > 0
-                          ) {
-                            event.preventDefault();
-                            void move(index, index - 1);
-                          }
-                          if (
-                            event.altKey &&
-                            event.key === "ArrowRight" &&
-                            index < steps.length - 1
-                          ) {
-                            event.preventDefault();
-                            void move(index, index + 1);
-                          }
-                        }}
-                        onClick={() => setSelected(step)}
-                        className={`relative w-[170px] cursor-pointer rounded-lg border bg-white p-4 text-left shadow-sm transition hover:shadow-md ${selected?.id === step.id ? "ring-2 ring-blue-500" : ""} ${dragIndex === index ? "scale-95 opacity-50" : ""} ${dropIndex === index && dragIndex !== null && dragIndex !== index ? "ring-2 ring-indigo-500 ring-offset-4" : ""}`}
-                      >
-                        <div className="flex items-start gap-2">
-                          <span
-                            className={`rounded-md border p-1.5 ${theme.box}`}
-                          >
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <b className="text-sm">{index + 1}</b>
-                          <GripVertical
-                            aria-label={`Kéo để đổi thứ tự bước ${index + 1}`}
-                            onPointerDown={(event) =>
-                              startStepReorder(event, index)
-                            }
-                            onPointerMove={updateStepReorder}
-                            onPointerUp={finishStepReorder}
-                            onPointerCancel={(event) => {
-                              if (
-                                event.currentTarget.hasPointerCapture(
-                                  event.pointerId,
-                                )
-                              )
-                                event.currentTarget.releasePointerCapture(
-                                  event.pointerId,
-                                );
-                              resetStepReorder();
-                            }}
-                            className="ml-auto h-6 w-6 cursor-grab touch-none rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
-                          />
-                        </div>
-                        <p className="mt-3 line-clamp-2 text-sm font-semibold">
-                          {step.step_name}
-                        </p>
-                        <p className="mt-1 truncate text-xs text-slate-500">
-                          {getWorkflowAssignmentLabel(step)}
-                        </p>
-                        <p className="mt-1 text-[11px] text-slate-400">
-                          SLA: {step.due_in_days || 3} ngày
-                        </p>
-                        <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full border border-emerald-300 bg-white p-0.5 text-emerald-600">
-                          <Check className="h-3 w-3" />
-                        </span>
-                      </button>
-                      <div className="flex items-center">
-                        <span className="h-px w-6 bg-slate-400" />
-                        <button
-                          onClick={() => addStep("APPROVAL", index + 1)}
-                          className="flex h-6 w-6 items-center justify-center rounded-full border bg-white text-slate-500 hover:border-blue-500 hover:text-blue-600"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </button>
-                        <span className="h-px w-6 bg-slate-400" />
-                        <ChevronRight className="-ml-2 h-4 w-4 text-slate-500" />
-                      </div>
-                    </div>
-                  );
-                })}
-              <button
-                onClick={() => addStep("APPROVAL")}
-                className="hidden h-[76px] w-[76px] items-center justify-center rounded-lg border border-dashed border-slate-400 bg-white/70 hover:border-blue-500"
-              >
-                <Plus className="h-6 w-6" />
-              </button>
-            </div>
-            <div className="absolute bottom-5 left-5 z-10 flex items-center rounded-lg border bg-white p-1 shadow-sm">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setZoom(Math.max(0.5, zoom - 0.1))}
-              >
-                <ZoomOut className="h-4 w-4" />
-              </Button>
-              <span className="w-14 text-center text-xs">
-                {Math.round(zoom * 100)}%
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setZoom(Math.min(1.5, zoom + 0.1))}
-              >
-                <ZoomIn className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  setZoom(1);
-                  setCanvasOffset({ x: 0, y: 0 });
-                }}
-              >
-                <Maximize2 className="h-4 w-4" />
-              </Button>
-            </div>
-            <button
-              type="button"
-              aria-label="Đưa canvas về trung tâm"
-              title="Bấm để đưa canvas về trung tâm"
-              onClick={() => {
-                setZoom(1);
-                setCanvasOffset({ x: 0, y: 0 });
-              }}
-              className="absolute bottom-5 right-5 z-10 hidden h-28 w-56 overflow-hidden rounded-lg border bg-white/95 p-3 text-left shadow-md md:block"
-            >
-              <span className="absolute left-3 top-2 text-[10px] font-medium uppercase tracking-wide text-slate-500">
-                Vị trí trên canvas
-              </span>
-              <span
-                className="absolute inset-x-3 bottom-3 top-8 rounded border bg-slate-50"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(#cbd5e1 1px, transparent 1px)",
-                  backgroundSize: "10px 10px",
-                }}
-              >
-                <span className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 gap-1">
-                  {steps.map((step) => (
-                    <span
-                      key={step.id}
-                      className={`h-3 w-4 rounded-sm border ${typeTheme(step.step_type).box}`}
-                    />
-                  ))}
-                </span>
-                <span
-                  className="absolute rounded border-2 border-blue-500 bg-blue-200/25 shadow-[0_0_0_1px_rgba(255,255,255,.8)_inset]"
-                  style={{
-                    left: `${minimapViewport.left}%`,
-                    top: `${minimapViewport.top}%`,
-                    width: `${minimapViewport.width}%`,
-                    height: `${minimapViewport.height}%`,
-                  }}
-                >
-                  <span className="absolute -top-5 left-0 whitespace-nowrap rounded bg-blue-600 px-1.5 py-0.5 text-[9px] font-medium text-white">
-                    Bạn đang ở đây
-                  </span>
-                </span>
-              </span>
-            </button>
-            <div className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 rounded-full border bg-white/90 px-3 py-1 text-[11px] text-slate-500 shadow-sm">
-              Kéo khối để đổi thứ tự · Kéo nền để di chuyển · Ctrl + lăn để thu
-              phóng
-            </div>
-          </main>
+            selectStep={(blockId, step) => {
+              setSelectedBlockId(blockId);
+              setBlockDraft(null);
+              setSelected(step);
+            }}
+            addBranch={(blockId) => addStep("APPROVAL", steps.length, blockId)}
+            moveBlock={flow.blocks?.length ? moveBlock : move}
+            moveStepInBlock={moveStepInBlock}
+          />
           <aside className="border-l bg-white p-5">
             {selected ? (
               <div>
