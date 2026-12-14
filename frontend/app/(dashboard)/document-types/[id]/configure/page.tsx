@@ -575,7 +575,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
                   <p role="status" className="mt-1 text-sm text-slate-500">
                     {conflict ? "Bản nháp đã thay đổi ở nơi khác. Đã dừng tự lưu."
                       : failed && hasUnsavedChanges ? "Không thể tự lưu. Chọn Lưu ngay để thử lại."
-                      : pending ? "Đang xử lý…"
+                      : pending ? (previewPending ? "Đang dựng preview…" : "Đang lưu thay đổi…")
                       : hasUnsavedChanges ? "Có thay đổi chưa lưu"
                       : lastSavedAt ? `Đã lưu lúc ${lastSavedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
                       : "Mọi thay đổi sẽ được tự động lưu"}
