@@ -73,3 +73,10 @@ for (const part of routeParts) {
 const routeKeys = routeParts.flatMap(x=>x.routes.map(r=>r.method+' '+r.mountedPath));
 assert.equal(routeKeys.length,270);
 console.log('PASS: 153 draft feature work cards and 270 static route registrations accounted for; not runtime verification.');
+
+const { checkGraph, checkHandbook, checkCards } = await import('./preparation-contract.mjs');
+const packages = json(product + 'execution/work-packages.v1.json').workPackages;
+checkGraph(packages, ids);
+checkHandbook(packages, text(product + 'execution/02-work-packages.md'));
+checkCards(register, workCards, file => text(product + file));
+console.log('PASS: 19 acyclic packages, unique assignment and Markdown parity for 153 cards.');

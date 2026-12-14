@@ -200,3 +200,5 @@ jobs:
           node-version: 24
       - name: Verify roadmap and policy seed consistency
         run: node scripts/validate-platform-plan.mjs
+        - name: Test preparation contract failures
+          run: node --test scripts/preparation-contract.test.mjs
