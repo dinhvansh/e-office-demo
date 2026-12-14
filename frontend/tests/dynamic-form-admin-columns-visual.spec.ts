@@ -21,16 +21,14 @@ test("Admin edits repeating-table columns on a dedicated screen", async ({
   const labels = await configurationActions.evaluateAll((items) =>
     items.map((item) => item.getAttribute("aria-label") ?? ""),
   );
-  const paymentIndex = Math.max(
-    0,
-    labels.findIndex((label) => /thanh toán|payment/i.test(label)),
+  const paymentName = process.env.E2E_PAYMENT_NAME;
+  const paymentIndex = labels.findIndex(label =>
+    paymentName ? label.includes(paymentName) : /thanh toán|payment/i.test(label),
   );
+  expect(paymentIndex, "Payment document type fixture is required").toBeGreaterThanOrEqual(0);
   await configurationActions.nth(paymentIndex).click();
   await page.getByRole("tab", { name: "Dynamic Form" }).click();
-  await page.getByRole("button", { name: /Chi tiết hóa đơn/i }).click();
-  const editArray = page
-    .getByRole("button", { name: /Sửa .*hóa đơn/i })
-    .first();
+  const editArray = page.getByRole("button", { name: "Cấu hình Chi tiết hóa đơn", exact: true });
   await expect(editArray).toBeVisible();
   await editArray.click();
 

@@ -83,6 +83,7 @@ import {
   machineSegment,
   parseChoiceOptions,
   validationPatterns,
+  toFormPayload,
   type FieldType,
   type FormDefinitionJson,
   type FormField,
@@ -393,7 +394,7 @@ export default function DocumentTypeConfigurationPage() {
         method: "PUT",
         body: JSON.stringify({
           expected_lock_version: draftVersion.lock_version,
-          definition_json: source,
+          definition_json: toFormPayload(source),
         }),
       });
     },
@@ -440,7 +441,7 @@ export default function DocumentTypeConfigurationPage() {
           method: "PUT",
           body: JSON.stringify({
             expected_lock_version: draftVersion.lock_version,
-            definition_json: definition,
+            definition_json: toFormPayload(definition),
           }),
         },
       );
@@ -481,7 +482,7 @@ export default function DocumentTypeConfigurationPage() {
             method: "PUT",
             body: JSON.stringify({
               expected_lock_version: draftVersion.lock_version,
-              definition_json: definition,
+              definition_json: toFormPayload(definition),
             }),
           },
         );

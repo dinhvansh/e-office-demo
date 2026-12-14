@@ -130,3 +130,23 @@ export const validationPatterns = {
   TAX_CODE: "^[0-9]{10}(-[0-9]{3})?$",
   DIGITS: "^[0-9]+$",
 } as const;
+
+// Width positions a field on the canvas. Array columns have no layout width
+// in the compiler contract, including columns saved by older designers.
+export function toFormPayload(definition: FormDefinitionJson) {
+  return {
+    ...definition,
+    sections: definition.sections.map(section => ({
+      ...section,
+      fields: section.fields.map(field => {
+        if (field.type !== "ARRAY" || !field.children) return field;
+        const children = field.children.map(child => {
+          const column: Partial<FormField> = { ...child };
+          delete column.width;
+          return column;
+        });
+        return { ...field, children };
+      }),
+    })),
+  };
+}

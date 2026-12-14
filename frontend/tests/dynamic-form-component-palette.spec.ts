@@ -78,6 +78,8 @@ test('table columns keep their keys, order and text limits across a mobile resiz
     request.method() === 'PUT' && request.url().endsWith('/form-definition-versions/11'));
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   const saved = (await saving).postDataJSON().definition_json.sections[0].fields[0];
+  expect(saved.width).toBe('FULL');
+  for (const column of saved.children) expect(column).not.toHaveProperty('width');
   expect(saved).toMatchObject({
     type: 'ARRAY', key: 'form.bang_nhieu_dong',
     children: [

@@ -12,8 +12,10 @@ test('Dynamic Form payment draft is usable on desktop and mobile', async ({ page
   await expect(page).toHaveURL(/\/$/);
 
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/requests/drafts/4');
-  await expect(page.getByText('Dynamic Form #4')).toBeVisible();
+  const draftId = process.env.E2E_PAYMENT_DRAFT_ID ?? '4';
+  expect(draftId).toMatch(/^[1-9]\d*$/);
+  await page.goto('/requests/drafts/' + draftId);
+  await expect(page.getByText('Dynamic Form #' + draftId)).toBeVisible();
   await expect(page.locator('input[type="date"], input[type="datetime-local"], input[type="time"]')).toHaveCount(0);
   await page.keyboard.press('F2');
   await expect(page.getByText('01', { exact: true })).toBeVisible();
