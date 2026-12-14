@@ -33,3 +33,6 @@ The master milestones now include all K01-K20 gap packages alongside 133 origina
 - [Competitive traceability recheck](12-competitive-traceability.md)
 - [Preparation exit gate and next work](13-preparation-exit.md)
 - [Machine-readable work register](feature-register.v1.json)
+
+## Feature-level requirements
+[153 work cards by milestone](feature-specs/README.md), with specific actor, behavior, permission and acceptance criteria. Drafts, not implementation authority.
