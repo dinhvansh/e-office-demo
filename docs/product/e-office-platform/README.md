@@ -36,3 +36,10 @@ The master milestones now include all K01-K20 gap packages alongside 133 origina
 
 ## Feature-level requirements
 [153 work cards by milestone](feature-specs/README.md), with specific actor, behavior, permission and acceptance criteria. Drafts, not implementation authority.
+
+## Detailed implementation and release design
+- [Physical data model and migration proposal](14-physical-data-design.md)
+- [Target application API contracts](15-target-api-contract.md)
+- [Threat model and QA plan](16-threat-model-and-qa.md)
+- [Compliance and commercial workbook](17-compliance-commercial-workbook.md)
+- [Decision and blocker log](18-implementation-decision-log.md)
