@@ -1,0 +1,145 @@
+{
+  "status": "design-only",
+  "defaultEffect": "deny",
+  "automaticGrant": false,
+  "profiles": [
+    {
+      "id": "platform_operator",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "tenant_owner",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "security_admin",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "organization_admin",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "app_owner",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "app_builder",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "release_reviewer",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "publisher",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "requester",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "department_lead",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "assigned_approver",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "assigned_signer",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "document_custodian",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "finance_reviewer",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "legal_reviewer",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "auditor",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "integration_admin",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "secret_custodian",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "integration_operator",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "ai_operator",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "external_collaborator",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "external_signer",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    },
+    {
+      "id": "service_account",
+      "enabled": false,
+      "policyRef": "03-role-permission-matrix.md",
+      "requiresExplicitScope": true
+    }
+  ]
+}

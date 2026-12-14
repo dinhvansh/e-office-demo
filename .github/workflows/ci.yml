@@ -64,6 +64,9 @@ jobs:
       - name: Install backend dependencies
         run: npm ci
 
+      - name: Compare literal route registrations with inventory
+        run: node ../scripts/check-route-inventory.mjs
+
       - name: Generate Prisma client
         run: npx prisma generate
 
@@ -147,3 +150,66 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  frontend-foundation:
+    name: Frontend Foundation Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Lint frontend
+        run: npm run lint
+      - name: Typecheck frontend
+        run: npm run typecheck
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Request picker behavior
+        run: npx playwright test --config=playwright.request-picker.config.ts
+      - name: Upload request picker viewport evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: request-picker-viewports
+          path: frontend/test-results/request-picker-*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Prototype concept navigation
+        run: npx playwright test --config=playwright.prototype-review.config.ts
+      - name: Upload dashboard concept screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e-office-v2-design-evidence
+          path: frontend/test-results/e-office-v2-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Upload request picker failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: request-picker-failure
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  platform-plan-contract:
+    name: Platform Planning Contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Verify roadmap and policy seed consistency
+        run: node scripts/validate-platform-plan.mjs
+      - name: Test preparation contract failures
+        run: node --test scripts/preparation-contract.test.mjs

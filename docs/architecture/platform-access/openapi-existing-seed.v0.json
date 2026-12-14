@@ -1,0 +1,704 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "E-Office existing REST contract seed",
+    "version": "0.1.0-draft",
+    "description": "Source-derived subset for contract characterization; not full API specification, not authorization, not a runtime service. Response schemas are minimum projections, not exhaustive. No adapters enabled."
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/dynamic-form-capabilities": {
+      "get": {
+        "operationId": "platform.getCapabilities",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "authenticated actor",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "responses": {
+          "200": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "dynamic_forms": {
+                          "type": "boolean"
+                        },
+                        "docx_template": {
+                          "type": "boolean"
+                        },
+                        "form_workflow_conditions": {
+                          "type": "boolean"
+                        },
+                        "erp_integration": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "dynamic_forms",
+                        "docx_template",
+                        "form_workflow_conditions",
+                        "erp_integration"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    },
+    "/form-instances/available-document-types": {
+      "get": {
+        "operationId": "requests.listAvailableTypes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "documents:create + dynamic forms enabled + applicable instance/type policy",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "responses": {
+          "200": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "creation_mode": {
+                            "type": "string",
+                            "enum": [
+                              "FORM_ONLY",
+                              "UPLOAD_OR_FORM"
+                            ]
+                          },
+                          "release_version": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "code",
+                          "name",
+                          "creation_mode",
+                          "release_version"
+                        ],
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    },
+    "/form-instances": {
+      "post": {
+        "operationId": "requests.createDraft",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "documents:create + dynamic forms enabled + applicable instance/type policy",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "document_type_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "document_type_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    },
+    "/form-instances/{id}": {
+      "get": {
+        "operationId": "requests.getDraft",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "documents:create + dynamic forms enabled + applicable instance/type policy",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "lock_version": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "status",
+                        "lock_version"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    },
+    "/form-instances/{id}/data": {
+      "put": {
+        "operationId": "requests.saveDraft",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "documents:create + dynamic forms enabled + applicable instance/type policy",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_lock_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "user_input": {}
+                },
+                "required": [
+                  "expected_lock_version",
+                  "user_input"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "instance": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "validation": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [
+                        "instance",
+                        "validation"
+                      ],
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    },
+    "/form-instances/{id}/validate": {
+      "post": {
+        "operationId": "requests.validateDraft",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "documents:create + dynamic forms enabled + applicable instance/type policy",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_input": {}
+                },
+                "required": [
+                  "user_input"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "valid": {
+                          "type": "boolean"
+                        },
+                        "issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "computed": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      },
+                      "required": [
+                        "valid",
+                        "issues",
+                        "computed"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    },
+    "/form-instances/{id}/generate": {
+      "post": {
+        "operationId": "requests.generateDocument",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "documents:create + dynamic forms enabled + applicable instance/type policy",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_lock_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 160
+                  },
+                  "purpose": {
+                    "enum": [
+                      "PREVIEW",
+                      "OFFICIAL"
+                    ]
+                  }
+                },
+                "required": [
+                  "expected_lock_version",
+                  "idempotency_key",
+                  "purpose"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    },
+    "/form-instances/{id}/materialize": {
+      "post": {
+        "operationId": "requests.materialize",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-current-route-permission": "documents:create + dynamic forms enabled + applicable instance/type policy",
+        "x-exposure": "disabled-for-cli-mcp",
+        "x-contract-status": "source-derived-minimum-projection-not-complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_lock_version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "idempotency_key": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 160
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "expected_lock_version",
+                  "idempotency_key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success (documented minimum projection; full DTO inventory pending)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated; existing envelope not exhaustively mapped"
+          },
+          "403": {
+            "description": "Access/feature policy denial; existing status behavior to verify"
+          },
+          "default": {
+            "description": "Other existing errors; full route/service contract verification pending"
+          }
+        }
+      }
+    }
+  }
+}

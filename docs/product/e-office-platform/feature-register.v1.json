@@ -1,0 +1,1342 @@
+{
+  "status": "planning-only; delivery unverified",
+  "baseline": "7206b938fcb73f7370429ed35b355ab5455780bf",
+  "total": 153,
+  "items": [
+    {
+      "id": "M0.01",
+      "title": "Audit architecture and dependency graph",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.02",
+      "title": "Remove verified dead code and duplicate scripts/components",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.03",
+      "title": "Feature-based frontend organization",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.04",
+      "title": "Incremental Form Builder extraction",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.05",
+      "title": "Incremental Workflow Studio extraction",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.06",
+      "title": "API client inventory and SDK contract",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.07",
+      "title": "Coding rules and AGENTS",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.08",
+      "title": "CI/CD and regression tests",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.09",
+      "title": "Design system proposal and interactive prototype",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M0.10",
+      "title": "Application architecture ADR",
+      "milestone": "M0",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.01",
+      "title": "Authentication/session hardening",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.02",
+      "title": "Tenant isolation",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.03",
+      "title": "RBAC and document ACL",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.04",
+      "title": "Service accounts",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.05",
+      "title": "Scoped API tokens",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.06",
+      "title": "Tenant secret vault",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.07",
+      "title": "Network egress policy",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.08",
+      "title": "File upload security",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.09",
+      "title": "Isolated document worker",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.10",
+      "title": "Audit and log redaction",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.11",
+      "title": "Rate limiting and quotas",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.12",
+      "title": "Vulnerability scanning",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.13",
+      "title": "Backup and restore tests",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M1.14",
+      "title": "Job leasing, retry and idempotency",
+      "milestone": "M1",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.01",
+      "title": "Workspace/Studio/Admin role-aware shell",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.02",
+      "title": "Action-oriented homepage",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.03",
+      "title": "Unified task inbox",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.04",
+      "title": "Unified create request entry",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.05",
+      "title": "Published app/type catalog",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.06",
+      "title": "My requests and drafts",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.07",
+      "title": "Record detail and timeline",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.08",
+      "title": "Scoped global metadata search",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.09",
+      "title": "Notifications and deep links",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M2.10",
+      "title": "Responsive accessible UI, VI/EN",
+      "milestone": "M2",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.01",
+      "title": "Document upload and library",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.02",
+      "title": "Numbering and classification",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.03",
+      "title": "Document versions and archive",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.04",
+      "title": "DOCX binding and PDF preview/official generation",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.05",
+      "title": "Ordered blocks and sequential/parallel steps",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.06",
+      "title": "ALL/ANY/MINIMUM_N policies",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.07",
+      "title": "Pre-submit typed conditions",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.08",
+      "title": "Participant assignment and review",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.09",
+      "title": "Internal electronic signature",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.10",
+      "title": "USB Token and PAdES verification",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.11",
+      "title": "External invitation/OTP signing",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M3.12",
+      "title": "Approval/reject/cancel and audit history",
+      "milestone": "M3",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.01",
+      "title": "Tenant connection manager",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.02",
+      "title": "ERP/API reference lookup and sync",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.03",
+      "title": "Versioned field/response mapping",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.04",
+      "title": "Safe outbound webhook and delivery history",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.05",
+      "title": "Sandbox connection testing",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.06",
+      "title": "ERP create/lookup/PDF attachment handoff",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.07",
+      "title": "Retry/reconciliation/unknown commit",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.08",
+      "title": "Operational status and error recovery",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.09",
+      "title": "Payment Request template",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.10",
+      "title": "Travel Expense template",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M4.11",
+      "title": "Purchase Request template",
+      "milestone": "M4",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.01",
+      "title": "Application catalog and ownership",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.02",
+      "title": "Application definition/version/release manifest",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.03",
+      "title": "Business Record independent of optional Document",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.04",
+      "title": "Entity/field schema and typed relations",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.05",
+      "title": "Data validation and field/row access",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.06",
+      "title": "Application permissions and environment boundaries",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.07",
+      "title": "Schema evolution and migration",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.08",
+      "title": "Record CRUD and pagination",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.09",
+      "title": "App import/export and dependency validation",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M5.10",
+      "title": "Release test/publish/compatible rollback",
+      "milestone": "M5",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.01",
+      "title": "Application Builder menus and views",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.02",
+      "title": "Form Builder layout/drag-drop",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.03",
+      "title": "Repeating tables and computed fields",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.04",
+      "title": "Field visibility and validation",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.05",
+      "title": "Data Builder entities/relations/reference lists",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.06",
+      "title": "Workflow Builder on Runtime V2",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.07",
+      "title": "Document Template Builder",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.08",
+      "title": "Integration mapping UI",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.09",
+      "title": "List/detail views and Report Builder",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.10",
+      "title": "Preview as role and simulation",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.11",
+      "title": "Version diff and publish readiness",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M6.12",
+      "title": "Starter template catalog",
+      "milestone": "M6",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.01",
+      "title": "AI gateway/provider policy",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.02",
+      "title": "Natural-language brief and clarification",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.03",
+      "title": "Prompt-to-application structured metadata",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.04",
+      "title": "AI form and data-schema suggestions",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.05",
+      "title": "AI workflow suggestions within supported runtime",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.06",
+      "title": "AI document template/mapping suggestions",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.07",
+      "title": "Explain compiler errors and draft repair",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.08",
+      "title": "Diff/preview and human review",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.09",
+      "title": "Prompt injection and redaction controls",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.10",
+      "title": "AI quotas and cost telemetry",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M7.11",
+      "title": "Evaluation dataset and reproducible tests",
+      "milestone": "M7",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.01",
+      "title": "OpenAPI inventory and stable operation IDs",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.02",
+      "title": "Capability registry validation/drift",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.03",
+      "title": "Typed SDK and error contracts",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.04",
+      "title": "Delegated OAuth/PKCE and service account policies",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.05",
+      "title": "CLI auth/whoami/capabilities/request types",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.06",
+      "title": "CLI metadata export/validate/plan after API support",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.07",
+      "title": "Local stdio MCP reads",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.08",
+      "title": "Remote Streamable HTTP MCP with OAuth",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.09",
+      "title": "Scoped document metadata/task read APIs",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.10",
+      "title": "Restricted draft write with consent/idempotency",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M8.11",
+      "title": "Versioned metadata Git/GitOps and sandbox fixtures",
+      "milestone": "M8",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.01",
+      "title": "Tenant onboarding wizard",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.02",
+      "title": "Workspace branding and domain",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.03",
+      "title": "Subscription/entitlements and metering",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.04",
+      "title": "AI/signing/storage quotas",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.05",
+      "title": "Customer import/migration",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.06",
+      "title": "Staging/prod isolation and rollout",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.07",
+      "title": "Monitoring, incident alerts and runbooks",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.08",
+      "title": "Backup/restore/DR and upgrade/rollback",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.09",
+      "title": "Support/admin/user docs and training",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.10",
+      "title": "Privacy/retention/export/delete and legal review",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.11",
+      "title": "Pricing and cost validation",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M9.12",
+      "title": "Paid pilot, UAT, SLA and feedback",
+      "milestone": "M9",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.01",
+      "title": "Contract templates and records",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.02",
+      "title": "Review and negotiation versions",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.03",
+      "title": "Internal/external ACL collaboration",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.04",
+      "title": "Clause library and reviewed extraction",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.05",
+      "title": "Approval and signing",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.06",
+      "title": "Obligations/owners/due dates",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.07",
+      "title": "Renewal/expiry/amendments",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.08",
+      "title": "Search/retention/archive/access history",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.09",
+      "title": "Contract dashboards and ERP references",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M10.10",
+      "title": "Authorized partner signing/identity integrations",
+      "milestone": "M10",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.01",
+      "title": "Knowledge base and scoped search",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.02",
+      "title": "Enterprise AI assistant with authorized retrieval",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.03",
+      "title": "Task/project/workspace management",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.04",
+      "title": "Calendar/meeting/booking integrations",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.05",
+      "title": "Business dashboards and KPI",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.06",
+      "title": "Advanced runtime timers/escalation/delegation after ADR",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.07",
+      "title": "Marketplace and versioned extensions",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.08",
+      "title": "SSO/SCIM and enterprise federation",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.09",
+      "title": "Advanced reporting/IOC",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "M11.10",
+      "title": "Risk/compliance eGRC after domain validation",
+      "milestone": "M11",
+      "deliveryStatus": "unverified",
+      "specStatus": "roadmap",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K03",
+      "parents": [
+        "M2.06",
+        "M6.09"
+      ],
+      "priority": "P1",
+      "title": "Saved views, Kanban, filter/group and authorized bulk actions (extend in M6)",
+      "acceptance": "Filter/count on authorized data; test mixed-scope bulk operation and inaccessible cards",
+      "milestone": "M2",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K06",
+      "parents": [
+        "M3.04",
+        "M3.11",
+        "M10.10"
+      ],
+      "priority": "P1",
+      "title": "Batch document preparation and send; remote signing adapter in M10",
+      "acceptance": "Per-record and recipient authorization, retry per item, no auto-sign; provider/legal gate",
+      "milestone": "M3",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K07",
+      "parents": [
+        "M3.03",
+        "M10.08"
+      ],
+      "priority": "P1",
+      "title": "Document lifecycle and retention/hold policy",
+      "acceptance": "Distinct archive/restore/purge actions; signed originals immutable; test legal hold",
+      "milestone": "M3",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K08",
+      "parents": [
+        "M3.10",
+        "M1.06"
+      ],
+      "priority": "P1",
+      "title": "Independent signature verification UI/API, trust results; encryption/key lifecycle",
+      "acceptance": "Authorized artifact, key custodian separation; trust fixture and forbidden artifact test",
+      "milestone": "M3",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K13",
+      "parents": [
+        "M3.02"
+      ],
+      "priority": "P2",
+      "title": "Incoming/outgoing correspondence register, dispatch and receipt evidence",
+      "acceptance": "Separate registration/dispatch/routing rights and classification; test unauthorized dispatch",
+      "milestone": "M3",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K05",
+      "parents": [
+        "M5.04",
+        "M6.05"
+      ],
+      "priority": "P1",
+      "title": "Master data stewardship, code uniqueness, hierarchy, import, activation/history",
+      "acceptance": "Separate consumer/steward/publisher; test foreign tenant reference and unauthorized import",
+      "milestone": "M5",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K01",
+      "parents": [
+        "M6.07"
+      ],
+      "priority": "P1",
+      "title": "Online editor and template binding",
+      "acceptance": "Editor view/edit grants; immutable signed versions; license/security gate; test save/conflict and denied edit",
+      "milestone": "M6",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K15",
+      "parents": [
+        "M7.04",
+        "M7.07"
+      ],
+      "priority": "P1",
+      "title": "AI validation/regex suggestions and explain/preview",
+      "acceptance": "Draft only, safe regex limits and compiler validation; test unsafe expression and unauthorized publish",
+      "milestone": "M7",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K16",
+      "parents": [
+        "M7.05",
+        "M11.02"
+      ],
+      "priority": "P1",
+      "title": "AI classification, checklists and approval recommendations",
+      "acceptance": "Advisory only, policy-context scope and no automatic decisions; test unauthorized action",
+      "milestone": "M7",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K17",
+      "parents": [
+        "M7.06",
+        "M10.04"
+      ],
+      "priority": "P1",
+      "title": "OCR and document extraction with evidence and review",
+      "acceptance": "Source ACL, field masks, confidence and review before write; test hidden field leakage",
+      "milestone": "M7",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K02",
+      "parents": [
+        "M10.02",
+        "M10.03"
+      ],
+      "priority": "P2",
+      "title": "Concurrent collaboration, comments, track changes and revision comparison",
+      "acceptance": "Explicit collaborator ACL and expiry; test revoked external participant and finalized version",
+      "milestone": "M10",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K09",
+      "parents": [
+        "M10.10"
+      ],
+      "priority": "P2",
+      "title": "CeCA partner certification integration and evidence",
+      "acceptance": "Authorized provider and legal review; verify receipt, scope and failed certification; no own certification claim",
+      "milestone": "M10",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K10",
+      "parents": [
+        "M10.10"
+      ],
+      "priority": "P2",
+      "title": "eID/eKYC provider integration, consent and evidence retention",
+      "acceptance": "Privacy/legal gate; test consent, cross-tenant access and data deletion policy",
+      "milestone": "M10",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K04",
+      "parents": [
+        "M11.06"
+      ],
+      "priority": "P2",
+      "title": "Event/scheduled triggers, timers, runtime branches and subflows",
+      "acceptance": "Runtime ADR first; service identity, per-step bounds and idempotency; test denied trigger and duplicate event",
+      "milestone": "M11",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K11",
+      "parents": [
+        "M11.10"
+      ],
+      "priority": "P3/deferred vertical",
+      "title": "Loan case management, verification, approval, disbursement handoff",
+      "acceptance": "Separate regulated-domain PRD; maker/checker and financial data restrictions; lender integration only",
+      "milestone": "M11",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K12",
+      "parents": [
+        "M11.03"
+      ],
+      "priority": "P3/deferred",
+      "title": "Attendance check-in/out, corrections and HR/payroll export",
+      "acceptance": "Own/team scope; correction approval and separate export; labor/privacy review",
+      "milestone": "M11",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K14",
+      "parents": [
+        "M11.03"
+      ],
+      "priority": "P3/deferred",
+      "title": "Internal newsfeed, announcements and acknowledgement",
+      "acceptance": "Audience scope, author/publisher and moderation; test restricted audience",
+      "milestone": "M11",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K18",
+      "parents": [
+        "M11.01",
+        "M11.02"
+      ],
+      "priority": "P2",
+      "title": "ACL-scoped knowledge ingestion, retrieval and cited answers",
+      "acceptance": "Revocation-aware retrieval and output; test cross-tenant and revoked source",
+      "milestone": "M11",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K19",
+      "parents": [
+        "M11.09"
+      ],
+      "priority": "P3/deferred",
+      "title": "ETL/data platform, warehouse/marts, operational dashboards and alerts via integration",
+      "acceptance": "Prefer external data platform; source/mart/report row/field enforcement; test aggregate and export leakage",
+      "milestone": "M11",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    },
+    {
+      "id": "K20",
+      "parents": [
+        "M11.10"
+      ],
+      "priority": "P3/deferred",
+      "title": "Risk register, controls, assessments, findings, evidence and remediation",
+      "acceptance": "Assessor/reviewer segregation, evidence ACL and audit; domain expert acceptance",
+      "milestone": "M11",
+      "deliveryStatus": "planned",
+      "specStatus": "gap-linked",
+      "authorizationRequired": true
+    }
+  ]
+}

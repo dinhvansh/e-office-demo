@@ -38,7 +38,7 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 ## Accessibility and responsive gates
 
 - Icon-only controls need accessible names; fields need labels; status/error text needs semantic roles; focus must remain visible; dialogs must trap/restore focus; drag/reorder needs a keyboard/button fallback.
-- Verify 390×844, tablet, 1366×768, and 1920×1080. No clipped CTA, hidden validation, accidental page overflow, or mobile bottom-nav overlap.
+- Verify 360×800, 390×844, 430×932, 768×1024, 1366×768, 1648×928 and 1920×1080. No clipped CTA, hidden validation, accidental page overflow, or mobile bottom-nav overlap.
 - Studio layouts collapse to tabs/drawers/ordered sections on mobile; do not squeeze three columns into a narrow viewport.
 
 ## Verification
@@ -47,3 +47,19 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 - Run frontend lint and typecheck plus focused Playwright coverage for changed behavior.
 - For material visual changes, capture desktop and mobile evidence under `../docs/ux/evidence/` and compare against the approved shell/component language.
 - Report every intentional visual deviation and its business justification. Unreported deviation is a defect.
+
+## Frontend V2 migration (Phase 1)
+- Before touching a frontend feature, read [Frontend V2 Engineering Rules](../docs/architecture/frontend-v2/06-engineering-rules.md), [Refactoring Cookbook](../docs/architecture/frontend-v2/07-refactoring-cookbook.md), and the applicable domain AGENTS. Use [work item template](../docs/architecture/frontend-v2/09-work-item-template.md).
+- New/migrated code follows feature-first layering and rule IDs FE/UX/SEC-R/DEV. Existing UI fidelity contract above remains in force; proposed V2 visual designs do not supersede it until owner approval.
+- Keep API/DB/authorization/workflow/signing contracts unchanged in structural PRs. Update CSS scanning and source-based test paths when moving files. Do not remove tests to satisfy refactor.
+- Record exact SHA, lint/typecheck/build/focused browser results and known limitations before marking done; report NOT RUN explicitly. Do not merge/deploy draft work.
+
+## Hybrid V2 scope
+- Retain colored module icons, Tab Holder, Tab Header, Filter Tabs, Page Header and DashboardHeaderPortal. Apply V2 task-first layouts only within approved routes. Compare the existing route first and follow the [hybrid UI contract](../docs/ux/e-office-ui-design-system.md#hybrid-v2).
+- Use mobile navigation with direct destinations. Preserve data through viewport changes and check safe areas, touch, keyboard and open overlays. Record real route evidence separately from prototype captures.
+
+## Selected V2 dashboard direction
+- Owner selected [V2 dashboard reference](../docs/ux/e-office-ui-v2-reference.md) on 2026-12-14 for prototype recreation and future scoped redesign. Use its tokens and component anatomy for approved V2 dashboard work; do not apply a blanket restyle or change current runtime contracts. Current production design contract remains binding until migration PR approval and visual/regression evidence.
+
+## Mandatory control fidelity — owner feedback
+- Follow [V2 control fidelity](../docs/ux/e-office-ui-v2-controls.md) for every new or migrated control. No visible browser-native select dropdown, default date/time popup, unstyled controls or browser confirmation dialogs. Reuse existing Radix Select/Combobox/DropdownMenu and shared controls. Test open states, keyboard, focus, viewport collision and mobile; do not accept closed screenshots alone. Legacy migration must be separately scoped.

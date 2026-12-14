@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "E-Office Application metadata v0 design seed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "code",
+    "name",
+    "entities",
+    "forms",
+    "policyRef"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1-draft"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,79}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "entities": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "fields"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,79}$"
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "key",
+                "label",
+                "type"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,79}$"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "type": {
+                  "enum": [
+                    "TEXT",
+                    "LONG_TEXT",
+                    "INTEGER",
+                    "DECIMAL",
+                    "MONEY",
+                    "DATE",
+                    "DATETIME",
+                    "BOOLEAN",
+                    "CHOICE",
+                    "MULTI_CHOICE",
+                    "USER",
+                    "DEPARTMENT",
+                    "POSITION",
+                    "REFERENCE",
+                    "ATTACHMENT",
+                    "COMPUTED",
+                    "SYSTEM"
+                  ]
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "sensitive": {
+                  "type": "boolean"
+                },
+                "referenceEntity": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "forms": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entity",
+          "sections"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,79}$"
+          },
+          "sections": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "fields"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "fields": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,79}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "policyRef": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.-]{1,100}$"
+    },
+    "workflowRef": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.-]{1,100}$"
+    },
+    "documentTemplateRef": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.-]{1,100}$"
+    }
+  }
+}

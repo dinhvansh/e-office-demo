@@ -1,0 +1,208 @@
+import { expect, test } from '@playwright/test';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+const url = pathToFileURL(path.resolve(process.cwd(), '../docs/product/e-office-platform/prototype/index.html')).href;
+
+test('prototype employee journey validates and tracks a synthetic request', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Tạo yêu cầu', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Tạo bản nháp' }).first().click();
+  await page.getByLabel('Số tiền (VND)').fill('0');
+  await page.getByRole('button', { name: 'Kiểm tra & gửi' }).click();
+  await expect(page.getByRole('status')).toContainText('lớn hơn 0');
+  await page.getByLabel('Số tiền (VND)').fill('150000001');
+  await page.getByRole('button', { name: 'Kiểm tra & gửi' }).click();
+  await expect(page.getByText('CEO · Phê duyệt theo điều kiện')).toBeVisible();
+  await page.getByRole('button', { name: 'Phê duyệt mô phỏng' }).click();
+  await expect(page.getByRole('heading', { name: 'Theo dõi hồ sơ' })).toBeVisible();
+});
+
+test('prototype studio generation and review gate remain simulated', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page.getByRole('button', { name: 'AI Builder', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Sinh đề xuất mô phỏng' }).click();
+  await expect(page.getByRole('heading', { name: 'Đề xuất giả lập' })).toBeVisible();
+  await page.getByRole('button', { name: 'Kiểm thử bản nháp' }).click();
+  await expect(page.getByRole('button', { name: 'Publish mô phỏng' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Validate mô phỏng' }).click();
+  await page.getByRole('button', { name: 'Review mô phỏng' }).click();
+  await expect(page.getByRole('button', { name: 'Publish mô phỏng' })).toBeEnabled();
+});
+
+test('prototype access simulation and responsive state navigation', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.getByRole('button', { name: 'Kiểm tra quyền', exact: true }).click();
+  await page.getByRole('button', { name: 'Kiểm tra mô phỏng' }).click();
+  await expect(page.locator('#accessResult')).toContainText('DENY (mô phỏng)');
+  await page.getByRole('combobox', { name: 'Vai trò', exact: true }).click();
+  await page.getByRole('option', { name: 'Publisher', exact: true }).click();
+  await page.getByRole('button', { name: 'Kiểm tra mô phỏng' }).click();
+  await expect(page.locator('#accessResult')).toContainText('ALLOW (mô phỏng)');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('combobox', { name: 'Màn hình', exact: true }).click();
+  await page.getByRole('option', { name: 'Danh mục 153 hạng mục', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Danh mục yêu cầu' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Trạng thái màn hình' }).click();
+  await page.getByRole('option', { name: 'Không có quyền', exact: true }).click();
+  await expect(page.getByText('Bạn không có quyền thực hiện thao tác này.')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('V2 dashboard exposes task tabs, date navigation, local search and AI demo', async ({ page }) => {
+  await page.setViewportSize({ width: 1648, height: 928 });
+  await page.goto(url);
+  await expect(page.getByRole('heading', { name: /Chào anh Minh/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Công việc của tôi' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tiến trình yêu cầu' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lịch làm việc' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI Assistant' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/e-office-v2-desktop.png', fullPage: true });
+  await page.getByRole('button', { name: 'Đã giao (5)' }).click();
+  await expect(page.getByText('Đề nghị thanh toán nhà cung cấp', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Ngày 16 tháng 12', exact: true }).click();
+  await expect(page.getByText('Không có lịch mẫu ngày 16/12.')).toBeVisible();
+  await page.getByLabel('Hỏi AI', { exact: true }).fill('Tạo ứng dụng');
+  await page.getByRole('button', { name: 'Gửi yêu cầu AI' }).click();
+  await expect(page.getByText('Đây là trợ lý mô phỏng.', { exact: false })).toBeVisible();
+  await page.getByLabel('Tìm công việc, văn bản, hồ sơ').fill('Form Builder');
+  await page.locator('#topPopup').getByRole('button', { name: 'Form Builder' }).click();
+  await expect(page.getByRole('heading', { name: 'Form Builder' })).toBeVisible();
+  await page.getByRole('button', { name: 'Trang chủ', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/e-office-v2-mobile.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('V2 form, workflow and data workbenches support local editing and invalidate review', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page.getByRole('button', { name: 'Cấu hình', exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm Văn bản', exact: true }).click();
+  await page.getByLabel('Nhãn trường').fill('Mã chứng từ');
+  await page.getByRole('button', { name: 'Áp dụng nhãn' }).click();
+  await expect(page.locator('.designer-field').filter({ hasText: 'Mã chứng từ' })).toBeVisible();
+  await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+  await expect(page.locator('.form-sheet')).toHaveClass(/mobile-preview/);
+  await page.locator('.context-tabs').getByRole('button', { name: 'Quy trình' }).click();
+  await page.locator('[data-add-step="USB_TOKEN_SIGN"]').click();
+  await page.getByLabel('Tên bước').fill('Ký tài liệu');
+  await page.getByRole('button', { name: 'Lưu cấu hình bước' }).click();
+  await expect(page.locator('.flow-node-v2').filter({ hasText: 'Ký tài liệu' })).toBeVisible();
+  await page.locator('.context-tabs').getByRole('button', { name: 'Dữ liệu' }).click();
+  await page.getByLabel('Tên field mới').fill('invoice_no');
+  await page.getByRole('button', { name: '+ Thêm TEXT' }).click();
+  await expect(page.getByText('invoice_no', { exact: true })).toBeVisible();
+  await page.locator('.context-tabs').getByRole('button', { name: 'Phát hành' }).click();
+  await page.getByRole('button', { name: 'Validate mô phỏng' }).click();
+  await page.getByRole('button', { name: 'Review mô phỏng' }).click();
+  await expect(page.getByRole('button', { name: 'Publish mô phỏng' })).toBeEnabled();
+  await page.locator('.context-tabs').getByRole('button', { name: 'Biểu mẫu' }).click();
+  await page.getByRole('button', { name: 'Thêm Ngày', exact: true }).click();
+  await page.locator('.context-tabs').getByRole('button', { name: 'Phát hành' }).click();
+  await expect(page.getByRole('button', { name: 'Publish mô phỏng' })).toBeDisabled();
+});
+
+test('V2 inner list filters and admin profiles are functional local demos', async ({ page }) => {
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Công việc', exact: false }).first().click();
+  await page.getByRole('button', { name: 'Ký số', exact: true }).last().click();
+  await expect(page.locator('#taskRowsV2 tbody tr')).toHaveCount(1);
+  await page.getByLabel('Tìm công việc', { exact: true }).fill('khong-ton-tai');
+  await expect(page.getByText('Không tìm thấy dữ liệu mẫu phù hợp.')).toBeVisible();
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.getByRole('button', { name: /Pháp nhân B/ }).click();
+  await expect(page.locator('.surface').filter({ has: page.getByRole('heading', { name: 'Danh sách phòng ban' }) }).getByText('Legal', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Vai trò & quyền', exact: true }).click();
+  await page.locator('[data-role-profile="Publisher"]').click();
+  await expect(page.getByRole('heading', { name: 'Publisher', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Nhật ký', exact: true }).click();
+  await page.getByRole('button', { name: 'Deny', exact: true }).click();
+  await expect(page.locator('#auditRowsV2 tbody tr')).toHaveCount(2);
+});
+
+const V2Groups = [
+  ['workspace', ['home','inbox','create','draft','approval','sign','track','documents']],
+  ['studio', ['apps','form','flow','data','template','integration','ai','release']],
+  ['admin', ['org','roles','fields','access','tokens','audit','catalog']],
+] as const;
+for (const [zone, screens] of V2Groups) {
+  test('V2 '+zone+' screen rendering and responsive evidence', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url);
+    for (const id of screens) {
+      await page.setViewportSize({ width:1648,height:928 });
+      await page.evaluate(name => (window as unknown as {go:(id:string)=>void}).go(name),id);
+      await expect(page.locator('#view h1')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id+' desktop overflow').toBe(true);
+      await page.screenshot({path:'test-results/e-office-v2-'+id+'-desktop.png',fullPage:true});
+      await page.setViewportSize({width:390,height:844});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id+' mobile overflow').toBe(true);
+      await page.screenshot({path:'test-results/e-office-v2-'+id+'-mobile.png',fullPage:true});
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('shared V2 dropdown opens themed overlay, supports keyboard and avoids clipping', async ({ page }) => {
+  await page.setViewportSize({width:1648,height:928});
+  await page.goto(url);
+  await page.evaluate(() => (window as unknown as {go:(id:string)=>void}).go('integration'));
+  const state = page.getByRole('combobox',{name:'Trạng thái màn hình'});
+  await state.scrollIntoViewIfNeeded();
+  await state.click();
+  const menu = page.getByRole('listbox',{name:'Trạng thái màn hình'});
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('option',{name:'Bình thường',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('select:visible')).toHaveCount(0);
+  const box=await menu.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x+box!.width).toBeLessThanOrEqual(1648);
+  expect(box!.y+box!.height).toBeLessThanOrEqual(928);
+  await page.screenshot({path:'test-results/e-office-v2-dropdown-desktop.png'});
+  await state.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(state).toBeFocused();
+  await state.press('Enter');
+  await state.press('End');
+  await state.press('Enter');
+  await expect(page.getByText('Dữ liệu đã thay đổi. Tải lại để kiểm tra phiên bản.')).toBeVisible();
+  await page.getByRole('button',{name:'Về trạng thái bình thường'}).click();
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('combobox',{name:'Trạng thái màn hình'}).click();
+  await expect(menu).toBeVisible();
+  const mobileBox=await menu.boundingBox();
+  expect(mobileBox!.x).toBeGreaterThanOrEqual(0);
+  expect(mobileBox!.x+mobileBox!.width).toBeLessThanOrEqual(390);
+  expect(mobileBox!.y+mobileBox!.height).toBeLessThanOrEqual(844);
+  await page.screenshot({path:'test-results/e-office-v2-dropdown-mobile.png'});
+  await menu.getByRole('option',{name:'Không có quyền',exact:true}).click();
+  await expect(page.getByText('Bạn không có quyền thực hiện thao tác này.')).toBeVisible();
+});
+
+test('all prototype dropdowns use the shared V2 component, including regenerated controls',async({page})=>{
+  await page.goto(url);
+  for(const [,screens] of V2Groups){
+    for(const id of screens){
+      await page.evaluate(name=>(window as unknown as {go:(id:string)=>void}).go(name),id);
+      await expect(page.locator('select:visible')).toHaveCount(0);
+      const count=await page.locator('select').count();
+      await expect(page.locator('.v2-select-trigger')).toHaveCount(count);
+    }
+  }
+  await page.evaluate(()=>(window as unknown as {go:(id:string)=>void}).go('flow'));
+  await page.getByRole('combobox',{name:'Completion policy'}).click();
+  await page.getByRole('option',{name:'ANY',exact:true}).click();
+  await page.getByRole('button',{name:'Lưu cấu hình bước'}).click();
+  await expect(page.locator('.flow-node-v2[aria-pressed="true"]')).toContainText('ANY');
+  await page.evaluate(()=>(window as unknown as {go:(id:string)=>void}).go('template'));
+  await page.getByRole('combobox',{name:'Ánh xạ purpose'}).click();
+  await page.getByRole('option',{name:'vendor',exact:true}).click();
+  await expect(page.getByRole('combobox',{name:'Ánh xạ purpose'})).toContainText('vendor');
+});

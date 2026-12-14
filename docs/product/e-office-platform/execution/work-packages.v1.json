@@ -1,0 +1,381 @@
+{
+  "status": "proposed execution sequence; no implementation/merge authority",
+  "baseline": "f1f9f39c0cecd2be0d24381e0f9460851f50e3ae",
+  "workPackages": [
+    {
+      "id": "EX00",
+      "dependsOn": [],
+      "featureIds": [],
+      "scope": "Review current draft PR #3, exact SHA gates, owner decision on refactor pilot; no merge without approval.",
+      "exitGate": "CI all applicable checks PASS, review and explicit approval. Current prototype test candidate fix must pass.",
+      "status": "blocked-pending-exact-sha-review"
+    },
+    {
+      "id": "EX01",
+      "dependsOn": [
+        "EX00"
+      ],
+      "featureIds": [
+        "M0.01",
+        "M0.06"
+      ],
+      "scope": "Read-only dependency and transport inventory; verify 286 route hints against middleware/controller/service; map test consumers.",
+      "exitGate": "Inventory evidence and baseline commands; no semantic changes.",
+      "status": "planned"
+    },
+    {
+      "id": "EX02",
+      "dependsOn": [
+        "EX00"
+      ],
+      "featureIds": [
+        "M0.02",
+        "M0.03",
+        "M0.04",
+        "M0.05"
+      ],
+      "scope": "Small structural PRs: characterization tests, Form C0-C8, Workflow D0-D7, dead code by proven consumers.",
+      "exitGate": "Same payloads, URLs, flags, runtime and visuals; no rewrite.",
+      "status": "planned"
+    },
+    {
+      "id": "EX03",
+      "dependsOn": [
+        "EX00"
+      ],
+      "featureIds": [
+        "M0.07",
+        "M0.08"
+      ],
+      "scope": "Maintain rules, planning contract, CI and evidence workflow; baseline existing suites.",
+      "exitGate": "Exact SHA CI and test reports; no weakened assertion.",
+      "status": "planned"
+    },
+    {
+      "id": "EX04",
+      "dependsOn": [
+        "EX01"
+      ],
+      "featureIds": [
+        "M1.01",
+        "M1.02",
+        "M1.03",
+        "M1.04",
+        "M1.05",
+        "M1.10"
+      ],
+      "scope": "Security track: tenant/object guard inventory, reproduction, grant ceiling, scoped credentials, audit, revocation.",
+      "exitGate": "Separate security PRs; HTTP/DB negative tests; independent review before exposure.",
+      "status": "planned"
+    },
+    {
+      "id": "EX05",
+      "dependsOn": [
+        "EX04"
+      ],
+      "featureIds": [
+        "M1.06",
+        "M1.07",
+        "M1.08",
+        "M1.09",
+        "M1.11",
+        "M1.12",
+        "M1.13",
+        "M1.14"
+      ],
+      "scope": "Secrets/egress, file worker isolation, rate limits, scans, restore, outbox retry/lease; keep connector flag off until accepted.",
+      "exitGate": "No arbitrary secret/endpoint; restore and idempotency evidence; scoped security gates.",
+      "status": "planned"
+    },
+    {
+      "id": "EX06",
+      "dependsOn": [
+        "EX00"
+      ],
+      "featureIds": [
+        "M0.09"
+      ],
+      "scope": "Capture authenticated baseline and approve design system V2 and Golden Path prototype.",
+      "exitGate": "Owner review; desktop/mobile/keyboard; actual screenshot evidence.",
+      "status": "planned"
+    },
+    {
+      "id": "EX07",
+      "dependsOn": [
+        "EX02",
+        "EX06",
+        "EX04"
+      ],
+      "featureIds": [
+        "M2.01",
+        "M2.02",
+        "M2.03",
+        "M2.04",
+        "M2.05",
+        "M2.06",
+        "M2.07",
+        "M2.08",
+        "M2.09",
+        "M2.10",
+        "K03"
+      ],
+      "scope": "Workspace shell, employee task journeys, create/track/search/notification. Split by screen; K03 advanced bulk after row policy.",
+      "exitGate": "Preserve deep links and backend authority; role-aware UAT and query ACL.",
+      "status": "planned"
+    },
+    {
+      "id": "EX08",
+      "dependsOn": [
+        "EX02",
+        "EX05",
+        "EX06"
+      ],
+      "featureIds": [
+        "M3.01",
+        "M3.02",
+        "M3.03",
+        "M3.04",
+        "M3.05",
+        "M3.06",
+        "M3.07",
+        "M3.08",
+        "M3.09",
+        "M3.10",
+        "M3.11",
+        "M3.12",
+        "K06",
+        "K07",
+        "K08",
+        "K13"
+      ],
+      "scope": "Complete supported dynamic form checkpoints, document workflows, signing and evidence; separate optional gap PRs, provider adapter deferred to EX17.",
+      "exitGate": "Existing V2 semantics, artifact hash and real hardware/provider acceptance; no auto-sign or legal claims.",
+      "status": "planned"
+    },
+    {
+      "id": "EX09",
+      "dependsOn": [
+        "EX05",
+        "EX08"
+      ],
+      "featureIds": [
+        "M4.01",
+        "M4.02",
+        "M4.03",
+        "M4.04",
+        "M4.05",
+        "M4.06",
+        "M4.07",
+        "M4.08",
+        "M4.09",
+        "M4.10",
+        "M4.11"
+      ],
+      "scope": "Sandbox integration plus three Golden Paths on current supported scope; no real ERP writes in demo.",
+      "exitGate": "Unknown commit reconciliation, no duplicate external write; private pilot only with applicable gates.",
+      "status": "planned"
+    },
+    {
+      "id": "EX10",
+      "dependsOn": [
+        "EX01"
+      ],
+      "featureIds": [
+        "M0.10"
+      ],
+      "scope": "Application metadata, physical model and ProcessSubject ADR review, legacy mapping and benchmark design.",
+      "exitGate": "Approved data/API/runtime decisions before schema change. Independent from early UI refactor.",
+      "status": "planned"
+    },
+    {
+      "id": "EX11",
+      "dependsOn": [
+        "EX04",
+        "EX10"
+      ],
+      "featureIds": [
+        "M5.01",
+        "M5.02",
+        "M5.03",
+        "M5.04",
+        "M5.05",
+        "M5.06",
+        "M5.07",
+        "M5.08",
+        "M5.09",
+        "M5.10",
+        "K05"
+      ],
+      "scope": "Additive application kernel, environment, record CRUD, relations, policy, release, migration, master data; generic workflow blocked until adapter ADR.",
+      "exitGate": "Non-document CRUD, tenant/env/field tests, pinned release, restore/rehearsal; no arbitrary DDL.",
+      "status": "planned"
+    },
+    {
+      "id": "EX12",
+      "dependsOn": [
+        "EX11",
+        "EX06",
+        "EX08"
+      ],
+      "featureIds": [
+        "M6.01",
+        "M6.02",
+        "M6.03",
+        "M6.04",
+        "M6.05",
+        "M6.06",
+        "M6.07",
+        "M6.08",
+        "M6.09",
+        "M6.10",
+        "M6.11",
+        "M6.12",
+        "K01"
+      ],
+      "scope": "Visual Studio on approved kernel, reuse current compilers; online editor only after license/security review.",
+      "exitGate": "3 configured apps in declared scope; compile/review/publish, no live impersonation.",
+      "status": "planned"
+    },
+    {
+      "id": "EX13",
+      "dependsOn": [
+        "EX04",
+        "EX11",
+        "EX12"
+      ],
+      "featureIds": [
+        "M7.01",
+        "M7.02",
+        "M7.03",
+        "M7.04",
+        "M7.05",
+        "M7.06",
+        "M7.07",
+        "M7.08",
+        "M7.09",
+        "M7.10",
+        "M7.11",
+        "K15",
+        "K16",
+        "K17"
+      ],
+      "scope": "AI gateway, structured draft builder, advisory and OCR, policy and eval; synthetic first.",
+      "exitGate": "No unauthorized retrieval, publish/approve/sign; validated drafts and human review.",
+      "status": "planned"
+    },
+    {
+      "id": "EX14",
+      "dependsOn": [
+        "EX01",
+        "EX04"
+      ],
+      "featureIds": [
+        "M8.01",
+        "M8.02",
+        "M8.03",
+        "M8.04",
+        "M8.05",
+        "M8.07",
+        "M8.09"
+      ],
+      "scope": "API/registry contracts, scoped identity, SDK, local read CLI/MCP. Can run parallel to kernel after access gates.",
+      "exitGate": "Contract parity and negative tests, per-call auth; allowlisted local read only.",
+      "status": "planned"
+    },
+    {
+      "id": "EX15",
+      "dependsOn": [
+        "EX14",
+        "EX11"
+      ],
+      "featureIds": [
+        "M8.06",
+        "M8.08",
+        "M8.10",
+        "M8.11"
+      ],
+      "scope": "Metadata CLI and GitOps, remote MCP and restricted draft write as separately accepted increments.",
+      "exitGate": "Remote security gate, idempotency, explicit approval; no privileged signing/approval/publication.",
+      "status": "planned"
+    },
+    {
+      "id": "EX16",
+      "dependsOn": [
+        "EX07",
+        "EX09",
+        "EX05"
+      ],
+      "featureIds": [
+        "M9.01",
+        "M9.02",
+        "M9.03",
+        "M9.04",
+        "M9.05",
+        "M9.06",
+        "M9.07",
+        "M9.08",
+        "M9.09",
+        "M9.10",
+        "M9.11",
+        "M9.12"
+      ],
+      "scope": "Controlled Core pilot and operational/market preparation can start early; public platform release depends additionally on accepted included M5-M8 scope and G0-G10.",
+      "exitGate": "Legal/provider review, cost evidence, UAT, restore, approved release; no public SaaS by default.",
+      "status": "planned"
+    },
+    {
+      "id": "EX17",
+      "dependsOn": [
+        "EX08",
+        "EX16"
+      ],
+      "featureIds": [
+        "M10.01",
+        "M10.02",
+        "M10.03",
+        "M10.04",
+        "M10.05",
+        "M10.06",
+        "M10.07",
+        "M10.08",
+        "M10.09",
+        "M10.10",
+        "K02",
+        "K09",
+        "K10"
+      ],
+      "scope": "Demand-gated CLM, collaboration, obligation, provider certification/identity and deferred K06 provider work.",
+      "exitGate": "Approved demand and provider/legal review; immutable signed originals and external scope.",
+      "status": "planned"
+    },
+    {
+      "id": "EX18",
+      "dependsOn": [
+        "EX16",
+        "EX11"
+      ],
+      "featureIds": [
+        "M11.01",
+        "M11.02",
+        "M11.03",
+        "M11.04",
+        "M11.05",
+        "M11.06",
+        "M11.07",
+        "M11.08",
+        "M11.09",
+        "M11.10",
+        "K04",
+        "K11",
+        "K12",
+        "K14",
+        "K18",
+        "K19",
+        "K20"
+      ],
+      "scope": "Demand-gated enterprise suite; split by domain and prerequisite (AI requires EX13, remote access EX15 if used, CLM deps EX17 where required).",
+      "exitGate": "Separate PRDs, runtime ADR for advanced flow, provider/legal and domain approval; no duplicate ETL.",
+      "status": "planned"
+    }
+  ]
+}

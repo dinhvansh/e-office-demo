@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "0.1-draft",
+  "code": "PAYMENT_REQUEST",
+  "name": "Đề nghị thanh toán (synthetic)",
+  "entities": [
+    {
+      "key": "payment_request",
+      "fields": [
+        {
+          "key": "purpose",
+          "label": "Nội dung",
+          "type": "TEXT",
+          "required": true
+        },
+        {
+          "key": "amount",
+          "label": "Số tiền",
+          "type": "MONEY",
+          "required": true
+        },
+        {
+          "key": "vendor",
+          "label": "Nhà cung cấp",
+          "type": "REFERENCE",
+          "referenceEntity": "vendor"
+        },
+        {
+          "key": "bank_account",
+          "label": "Tài khoản ngân hàng",
+          "type": "TEXT",
+          "sensitive": true
+        }
+      ]
+    },
+    {
+      "key": "vendor",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Tên",
+          "type": "TEXT",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "entity": "payment_request",
+      "sections": [
+        {
+          "title": "Thông tin chung",
+          "fields": [
+            "purpose",
+            "amount",
+            "vendor",
+            "bank_account"
+          ]
+        }
+      ]
+    }
+  ],
+  "policyRef": "sandbox.payment.policy.v1",
+  "workflowRef": "sandbox.payment.flow.v1"
+}
