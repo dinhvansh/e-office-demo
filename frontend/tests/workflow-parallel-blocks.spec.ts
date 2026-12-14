@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const session = {
   tokens: { accessToken: 'workflow-parallel-blocks' },
@@ -22,21 +22,26 @@ const step = (id: number, order: number, blockId: number, name: string) => ({
   is_required: true,
 });
 
-test('Workflow Studio hiển thị block song song và lưu MINIMUM_N', async ({ page }) => {
+async function openStudio(page: Page, withBlocks = true) {
   await page.addInitScript((value) => localStorage.setItem('esign.auth', JSON.stringify(value)), session);
   const steps = [step(701, 1, 501, 'Pháp chế'), step(702, 2, 501, 'Tài chính'), step(703, 3, 502, 'Giám đốc')];
   const blocks = [
     { id: 501, block_order: 1, name: 'Thẩm định song song', completion_mode: 'ANY', minimum_required: null, steps: steps.slice(0, 2) },
     { id: 502, block_order: 2, name: 'Phê duyệt cuối', completion_mode: 'ALL', minimum_required: null, steps: steps.slice(2) },
   ];
+  const writes: Array<{ path: string; body: unknown }> = [];
   let savedBlock: Record<string, unknown> | null = null;
 
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
+    if (method === 'POST' && url.pathname.endsWith('/reorder')) {
+      writes.push({ path: url.pathname, body: route.request().postDataJSON() });
+      return route.fulfill({ json: {} });
+    }
     if (url.pathname.endsWith('/roles/my-permissions')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) });
     if (url.pathname.endsWith('/workflows/88') && method === 'GET') {
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 88, name: 'Luồng hỗn hợp', description: '', is_active: false, steps, blocks } }) });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 88, name: 'Luồng hỗn hợp', description: '', is_active: false, steps, blocks: withBlocks ? blocks : [] } }) });
     }
     if (url.pathname.endsWith('/workflows/blocks/501') && method === 'PUT') {
       savedBlock = route.request().postDataJSON() as Record<string, unknown>;
@@ -50,20 +55,91 @@ test('Workflow Studio hiển thị block song song và lưu MINIMUM_N', async ({
 
   await page.goto('/workflows/88/configure');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
+  if (!withBlocks) return { writes, savedBlock: () => savedBlock };
   await expect(page.getByText('Thẩm định song song', { exact: true })).toBeVisible();
   await expect(page.getByText('Một bất kỳ', { exact: true })).toBeVisible();
   await expect(page.getByText('Pháp chế', { exact: true })).toBeVisible();
   await expect(page.getByText('Tài chính', { exact: true })).toBeVisible();
 
+  return { writes, savedBlock: () => savedBlock };
+}
+
+test('Workflow Studio hiển thị block song song và lưu MINIMUM_N', async ({ page }) => {
+  const { savedBlock } = await openStudio(page);
   await page.getByRole('button', { name: 'Chọn khối Thẩm định song song' }).click();
   await page.getByRole('combobox', { name: 'Chính sách hoàn tất khối' }).click();
   await page.getByRole('option', { name: 'Tối thiểu N nhánh hoàn tất' }).click();
   await page.getByRole('spinbutton', { name: 'Số nhánh tối thiểu' }).fill('2');
   await page.getByRole('button', { name: 'Lưu chính sách khối' }).click();
 
-  await expect.poll(() => savedBlock).toMatchObject({
+  await expect.poll(savedBlock).toMatchObject({
     name: 'Thẩm định song song',
     completion_mode: 'MINIMUM_N',
     minimum_required: 2,
   });
+});
+
+test('canvas pans, clamps zoom and resets without persisting geometry', async ({ page }) => {
+  const { writes } = await openStudio(page);
+  const canvas = page.getByRole('main', { name: 'Canvas quy trình' });
+  const surface = canvas.locator(':scope > div').first();
+  await canvas.dispatchEvent('wheel', { deltaX: 24, deltaY: 52 });
+  await expect(surface).toHaveCSS('transform', 'matrix(1, 0, 0, 1, -24, -52)');
+  await canvas.dispatchEvent('wheel', { deltaY: -1200, ctrlKey: true });
+  await expect(canvas.getByText('150%', { exact: true })).toBeVisible();
+  await canvas.dispatchEvent('wheel', { deltaY: 1200, ctrlKey: true });
+  await expect(canvas.getByText('50%', { exact: true })).toBeVisible();
+  await canvas.getByRole('button', { name: 'Đưa canvas về trung tâm' }).click();
+  await expect(surface).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + 120);
+  await page.mouse.up();
+  await expect(surface).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 30, 20)');
+  await canvas.getByRole('button', { name: 'Đặt lại khung nhìn' }).click();
+  await expect(surface).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await canvas.scrollIntoViewIfNeeded();
+    const zoomIn = canvas.getByRole('button', { name: 'Phóng to' });
+    await zoomIn.click();
+    await expect(canvas.getByText('110%', { exact: true })).toBeVisible();
+    await canvas.getByRole('button', { name: 'Thu nhỏ' }).click();
+    await expect(canvas.getByText('100%', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: 'test-results/workflow-canvas-' + width + '.png', animations: 'disabled' });
+  }
+  expect(writes).toEqual([]);
+});
+
+test('canvas keyboard reorder uses the correct block and branch endpoints', async ({ page }) => {
+  const { writes } = await openStudio(page);
+  const block = page.getByRole('button', { name: 'Chọn khối Thẩm định song song' });
+  const branch = page.locator('[data-block-id="501"][data-branch-index="0"]');
+  await branch.dragTo(page.locator('[data-block-id="502"][data-branch-index="0"]'));
+  await block.press('Alt+ArrowLeft');
+  await branch.press('Alt+ArrowUp');
+  await block.press('Alt+ArrowRight');
+  await expect.poll(() => writes).toEqual([{
+    path: '/api/v1/workflows/88/blocks/reorder',
+    body: { blocks: [{ id: 502, block_order: 1 }, { id: 501, block_order: 2 }] },
+  }]);
+  await branch.press('Alt+ArrowDown');
+  await expect.poll(() => writes[1]).toEqual({
+    path: '/api/v1/workflows/88/blocks/501/steps/reorder',
+    body: { steps: [{ id: 702, order_in_block: 1 }, { id: 701, order_in_block: 2 }] },
+  });
+  await expect(branch).toBeFocused();
+  expect(writes).toHaveLength(2);
+});
+
+test('a workflow without persisted blocks only reorders real step IDs', async ({ page }) => {
+  const { writes } = await openStudio(page, false);
+  await page.getByRole('button', { name: 'Chọn khối Pháp chế' }).press('Alt+ArrowRight');
+  await expect.poll(() => writes).toEqual([{
+    path: '/api/v1/workflows/88/steps/reorder',
+    body: { steps: [{ id: 702, step_order: 1 }, { id: 701, step_order: 2 }, { id: 703, step_order: 3 }] },
+  }]);
 });
