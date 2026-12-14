@@ -42,19 +42,24 @@ export function ArrayColumnsEditor({
           variant="outline"
           disabled={readOnly}
           onClick={() =>
-            setColumns((current) => [
-              ...current,
-              {
-                key: `${parentKey.trim() || "table"}[].column_${current.length + 1}`,
-                label: `Cột ${current.length + 1}`,
-                type: "TEXT",
-                required: false,
-                read_only: false,
-                sensitive: false,
-                review_status: "REVIEWED",
-                width: "FULL",
-              },
-            ])
+            setColumns((current) => {
+              const prefix = (parentKey.trim() || "table") + "[].column_";
+              let number = current.length + 1;
+              while (current.some((item) => item.key === prefix + number)) number++;
+              return [
+                ...current,
+                {
+                  key: prefix + number,
+                  label: `Cột ${number}`,
+                  type: "TEXT",
+                  required: false,
+                  read_only: false,
+                  sensitive: false,
+                  review_status: "REVIEWED",
+                  width: "FULL",
+                },
+              ];
+            })
           }
         >
           <Plus className="mr-2 h-4 w-4" />
@@ -72,7 +77,7 @@ export function ArrayColumnsEditor({
             const supportsLength = ["TEXT", "LONG_TEXT"].includes(column.type);
             return (
               <div
-                key={`${column.key}-${index}`}
+                key={index}
                 className="rounded-xl border border-slate-200 bg-slate-50 p-4"
               >
                 <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-3">

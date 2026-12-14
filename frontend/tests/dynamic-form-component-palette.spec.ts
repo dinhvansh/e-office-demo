@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const definition = { version: 1, sections: [{ id: 'general', title: 'Thông tin chung', columns: 2, fields: [] }] };
 
-async function openBuilder(page: Page) {
-  let version = { id: 11, version_no: 1, status: 'DRAFT', definition_json: definition, definition_hash: 'palette-fixture', lock_version: 0, updated_at: new Date().toISOString() };
+async function openBuilder(page: Page, initialFields: object[] = []) {
+  let version = { id: 11, version_no: 1, status: 'DRAFT', definition_json: { ...definition, sections: [{ ...definition.sections[0], fields: initialFields }] }, definition_hash: 'palette-fixture', lock_version: 0, updated_at: new Date().toISOString() };
   const savedKeys: string[][] = [];
   await page.addInitScript(() => localStorage.setItem('esign.auth', JSON.stringify({ user: { id: 1, email: 'admin@example.test', full_name: 'Quản trị viên', role: 'admin' }, tenant: { id: 1, name: 'Workspace kiểm thử', plan: 'demo', status: 'active' }, tokens: { accessToken: 'ui-fixture' }, permissions: ['document_types:update', 'document_types:read'] })));
   await page.route('**/api/v1/**', async route => {
@@ -13,6 +13,7 @@ async function openBuilder(page: Page) {
     else if (path.endsWith('/configuration')) data = { documentType: { id: 1, code: 'PAYMENT', name: 'Đề nghị thanh toán', is_active: true }, configuration: { id: 1, lock_version: 0, current_release_id: null } };
     else if (path.includes('/form-definitions/by-document-type/')) data = { id: 1, code: 'PAYMENT', name: 'Đề nghị thanh toán', versions: [version] };
     else if (path.includes('/document-templates/by-document-type/')) data = null;
+    else if (path.endsWith('/preview')) data = { definition: version.definition_json, user_input: {}, computed: { form: { gia_tri_tu_tinh: 42 } }, compiled_hash: 'fixture-compiled', dependency_hash: 'fixture-dependencies', issues: [], valid: true };
     else if (path.endsWith('/dependencies')) data = { compiled: true, field_catalog: [], computed_order: [], review_required_fields: [], dependency_manifest: {} };
     else if (path.endsWith('/form-definition-versions/11') && route.request().method() === 'PUT') {
       const body = route.request().postDataJSON();
@@ -197,4 +198,88 @@ test('canvas rejects undo if a new field has reused the deleted key', async ({ p
   await page.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
   await expect(page.getByText('Không thể hoàn tác vì phần hoặc mã trường đã thay đổi.')).toBeVisible();
   await expect.poll(() => saved.at(-1)).toEqual(['form.so_tien']);
+});
+
+test('formula editor keeps drafts local, validates numbers and previews the saved operation', async ({ page }) => {
+  const saved = await openBuilder(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Thêm Giá trị tự tính').click();
+  await expect.poll(() => saved.at(-1)).toEqual(['form.gia_tri_tu_tinh']);
+  const trigger = button('Chỉnh công thức');
+  await trigger.click();
+  const operation = page.getByRole('combobox', { name: 'Phép tính' });
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await operation.press('Enter');
+    const menu = page.getByRole('listbox');
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+    await page.screenshot({ path: 'test-results/formula-open-' + width + '.png', animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(operation).toBeFocused();
+  }
+  await operation.click();
+  await page.getByRole('option', { name: 'Nhân (MULTIPLY)' }).click();
+  const apply = button('Áp dụng công thức');
+  await page.getByLabel('Toán hạng 1', { exact: true }).fill('NaN');
+  await expect(apply).toBeDisabled();
+  await page.getByLabel('Toán hạng 1', { exact: true }).fill('6');
+  await page.getByLabel('Toán hạng 2', { exact: true }).fill('7');
+  const before = saved.length;
+  await button('Đóng').click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(operation).toContainText('ADD');
+  await expect(page.getByLabel('Toán hạng 1', { exact: true })).toHaveValue('0');
+  expect(saved.length).toBe(before);
+  await operation.click();
+  await page.getByRole('option', { name: 'Nhân (MULTIPLY)' }).click();
+  await page.getByLabel('Toán hạng 1', { exact: true }).fill('6');
+  await page.getByLabel('Toán hạng 2', { exact: true }).fill('7');
+  const put = page.waitForRequest(req => req.method() === 'PUT' && req.url().endsWith('/form-definition-versions/11'));
+  await apply.click();
+  const payload = (await put).postDataJSON().definition_json;
+  expect(payload.sections[0].fields[0]).toMatchObject({
+    key: 'form.gia_tri_tu_tinh', type: 'COMPUTED', read_only: true,
+    formula: { op: 'MULTIPLY', args: [{ value: 6 }, { value: 7 }] },
+  });
+  await button('Xem như người dùng').click();
+  await expect(page.getByText('42', { exact: true })).toBeVisible();
+});
+
+test('editing precision and flags preserves nested formula nodes, dates and literal types', async ({ page }) => {
+  const formula = { op: 'IF', args: [{ value: true }, { op: 'SUM', args: [{ value: 4.25 }] }, { value: null }] };
+  const date = { key: 'form.date', type: 'DATETIME', label: 'Ngày giờ', required: true, read_only: false, sensitive: false, width: 'FULL' };
+  await openBuilder(page, [date, { ...date, key: 'form.total', type: 'COMPUTED', label: 'Thành tiền', read_only: true, formula, validation: { rounding: 'HALF_EVEN' } }]);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Cấu hình Thành tiền').click();
+  await button('Chỉnh công thức').click();
+  await button('Áp dụng công thức').click();
+  await button('Kiểm tra').click();
+  await page.getByLabel('Số chữ số thập phân').fill('4');
+  await button('Nâng cao').click();
+  await expect(page.getByRole('switch', { name: 'Chỉ đọc' })).toBeDisabled();
+  const put = page.waitForRequest(req => req.method() === 'PUT' && req.postDataJSON().definition_json.sections[0].fields[1].sensitive);
+  await page.getByRole('switch', { name: 'Dữ liệu nhạy cảm' }).click();
+  const fields = (await put).postDataJSON().definition_json.sections[0].fields;
+  expect(fields[0]).toEqual(date);
+  expect(fields[1]).toMatchObject({ formula, required: true, read_only: true, sensitive: true, validation: { scale: 4, rounding: 'HALF_EVEN' } });
+});
+
+test('table rename preserves unique column keys after a deletion and a new column', async ({ page }) => {
+  await openBuilder(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Thêm Bảng nhiều dòng').click();
+  for (let i = 0; i < 3; i++) await button('Thêm cột').click();
+  await button('Xóa cột Cột 2').click();
+  await button('Thêm cột').click();
+  await page.locator('#array-field-label').fill('Chi phí');
+  const put = page.waitForRequest(req => req.method() === 'PUT');
+  await button('Áp dụng vào form').click();
+  const table = (await put).postDataJSON().definition_json.sections[0].fields[0];
+  expect(table.key).toBe('form.chi_phi');
+  expect(table.children.map((item: { key: string }) => item.key)).toEqual(
+    [1, 3, 4].map(n => 'form.chi_phi[].column_' + n),
+  );
 });

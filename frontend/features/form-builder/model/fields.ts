@@ -30,8 +30,8 @@ export type FormulaOperation =
   | "AND"
   | "OR"
   | "DATE_DIFF";
-export type FormulaArg =
-  { field: string } | { value: string | number | boolean | null };
+export type Formula = { op: FormulaOperation; args: FormulaArg[] };
+export type FormulaArg = { field: string } | { value: string | number | boolean | null } | Formula;
 export type FormField = {
   key: string;
   label: string;
@@ -45,7 +45,7 @@ export type FormField = {
   reference_source?: string;
   options?: Array<{ value: string; label: string }>;
   children?: FormField[];
-  formula?: { op: FormulaOperation; args: FormulaArg[] };
+  formula?: FormulaArg;
   validation?: {
     min?: number;
     max?: number;
