@@ -61,7 +61,18 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
     return route.fulfill({ contentType: 'application/json', body: '{}' });
   });
 
+  const desktop = page.viewportSize()!;
+  async function checkMobileActions(next: string) {
+    await page.setViewportSize({ width: 360, height: 800 });
+    for (const name of ['Quay lại', 'Xem trước', 'Lưu nháp', next]) {
+      await expect(page.locator('header').getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    await page.setViewportSize(desktop);
+  }
+
   await page.goto('/workflows/77/configure');
+  await checkMobileActions('Tiếp tục');
   await page.getByRole('button', { name: 'Tiếp tục' }).click();
   await page.locator('[data-block-id="900"][data-branch-index="0"]').dragTo(page.locator('[data-block-id="900"][data-branch-index="1"]'));
 
@@ -71,14 +82,29 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
 
   await page.getByRole('button', { name: 'Áp dụng & kích hoạt' }).click();
   await expect(page.getByRole('heading', { name: 'Xác nhận kích hoạt workflow' })).toBeVisible();
+  await checkMobileActions('Kích hoạt');
   await expect(page.getByText('Admin User')).toHaveCount(2);
   await expect(page.getByText('admin@example.test')).toHaveCount(2);
   await page.getByRole('button', { name: 'Thiết kế luồng' }).click();
 
   await page.locator('[data-block-id="900"][data-branch-index="0"]').click();
   const userPicker = page.getByRole('combobox', { name: 'Chọn người dùng' });
+  await checkMobileActions('Tiếp tục');
+  await page.setViewportSize({ width: 360, height: 800 });
   await userPicker.click();
-  await page.getByPlaceholder('Tìm theo tên hoặc email...').fill('finance@example.test');
+  const search = page.getByPlaceholder('Tìm theo tên hoặc email...');
+  await expect(search).toBeFocused();
+  await search.fill('missing@example.invalid');
+  await expect(page.getByText('Không tìm thấy người dùng phù hợp.')).toBeVisible();
+  await expect(search).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await search.press('Escape');
+  await expect(userPicker).toBeFocused();
+  await expect(userPicker).toContainText('Admin User');
+  await page.setViewportSize(desktop);
+  await userPicker.press('Enter');
+  await expect(search).toBeFocused();
+  await search.fill('finance@example.test');
   const financeOption = page.getByRole('option').filter({ hasText: 'Phạm Thị Tài Chính' });
   await expect(financeOption).toContainText('finance@example.test');
   await expect(financeOption).toContainText('Chuyên viên tài chính');

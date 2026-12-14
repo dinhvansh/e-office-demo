@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -12,7 +11,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronsUpDown,
   CircleUserRound,
   FileCheck2,
   FileText,
@@ -47,18 +45,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { WorkflowUserCombobox } from "@/features/workflows/components/WorkflowUserCombobox";
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  emptyAssignment,
+  validBlockPolicy,
+  validStep,
+  type Step,
+  type CompletionMode,
+  type FlowLayoutMode,
+  type WorkflowBlock,
+  type Flow,
+  type WizardStep,
+  type DocumentType,
+  type WorkflowMetadata,
+  type WorkflowUser,
+  type WorkflowDepartment,
+  type WorkflowPosition,
+} from "@/features/workflows/model/configuration";
 import { cn } from "@/lib/utils";
 import {
   WORKFLOW_STEP_UX,
@@ -66,72 +69,6 @@ import {
   type WorkflowAssignment,
   type WorkflowRuntimeStepType,
 } from "@/lib/workflow-runtime-ux";
-
-type Step = {
-  id?: number;
-  step_name: string;
-  step_order?: number;
-  step_type: WorkflowRuntimeStepType;
-  assignments: WorkflowAssignment[];
-  due_in_days?: number;
-  description?: string | null;
-  is_required?: boolean;
-  approver_name?: string;
-  approver_email?: string;
-  workflow_block_id?: number;
-  order_in_block?: number;
-  completion_mode?: CompletionMode;
-  minimum_required?: number | null;
-};
-type CompletionMode = "ALL" | "ANY" | "MINIMUM_N";
-type FlowLayoutMode = "SEQUENTIAL" | "PARALLEL" | "HYBRID";
-type WorkflowBlock = {
-  id: number;
-  block_order: number;
-  name: string;
-  completion_mode: CompletionMode;
-  minimum_required?: number | null;
-  steps: Step[];
-};
-type Flow = {
-  id: number;
-  name: string;
-  description?: string | null;
-  document_type_id?: number | null;
-  document_type?: { id?: number; name: string; code?: string | null } | null;
-  allow_workflow_override?: boolean;
-  is_active: boolean;
-  steps: Step[];
-  blocks?: WorkflowBlock[];
-  created_at?: string;
-  updated_at?: string;
-};
-type WizardStep = 1 | 2 | 3;
-type DocumentType = {
-  id: number;
-  name: string;
-  default_workflow_id?: number | null;
-  allow_workflow_override?: boolean;
-};
-type WorkflowMetadata = {
-  name: string;
-  description: string;
-  document_type_id?: number | null;
-  allow_workflow_override: boolean;
-};
-type WorkflowUser = {
-  id: number;
-  email: string;
-  full_name?: string | null;
-  avatar_url?: string | null;
-  position?: { id: number; name: string; code?: string | null } | null;
-};
-type WorkflowDepartment = {
-  id: number;
-  name: string;
-  manager?: { full_name?: string | null; email?: string | null } | null;
-};
-type WorkflowPosition = { id: number; name: string };
 
 const stepTypes: WorkflowRuntimeStepType[] = [
   "APPROVAL",
@@ -159,34 +96,6 @@ const completionLabels: Record<CompletionMode, string> = {
   MINIMUM_N: "Tối thiểu N",
 };
 
-function emptyAssignment(type: WorkflowRuntimeStepType): WorkflowAssignment {
-  return type === "EXTERNAL_SIGN"
-    ? { assignment_type: "EXTERNAL_PLACEHOLDER", quantity: 1 }
-    : { assignment_type: "USER" };
-}
-function validStep(step: Step) {
-  const a = step.assignments[0];
-  return Boolean(
-    step.step_name.trim() &&
-    a &&
-    (a.assignment_type === "MANAGER" ||
-      a.assignment_type === "EXTERNAL_PLACEHOLDER" ||
-      a.user_id ||
-      a.department_id ||
-      a.position_id) &&
-    (step.completion_mode !== "MINIMUM_N" ||
-      (Number.isInteger(step.minimum_required) &&
-        Number(step.minimum_required) >= 1 &&
-        Number(step.minimum_required) <= step.assignments.length)),
-  );
-}
-function validBlockPolicy(block: WorkflowBlock) {
-  return block.completion_mode !== "MINIMUM_N" || (
-    Number.isInteger(block.minimum_required) &&
-    Number(block.minimum_required) >= 1 &&
-    Number(block.minimum_required) <= block.steps.length
-  );
-}
 function typeTheme(type: WorkflowRuntimeStepType) {
   if (type === "APPROVAL")
     return {
@@ -211,147 +120,6 @@ function typeTheme(type: WorkflowRuntimeStepType) {
     box: "border-orange-200 bg-orange-50 text-orange-700",
     line: "bg-orange-500",
   };
-}
-
-function userInitials(user: WorkflowUser) {
-  return (user.full_name || user.email || "?")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
-function WorkflowUserAvatar({
-  user,
-  fetchMedia,
-}: {
-  user: WorkflowUser;
-  fetchMedia: (path: string) => Promise<Blob>;
-}) {
-  const [source, setSource] = useState<string | null>(null);
-  useEffect(() => {
-    if (!user.avatar_url) return;
-    let active = true;
-    let objectUrl: string | null = null;
-    void fetchMedia(`/users/${user.id}/avatar`)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setSource(objectUrl);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [fetchMedia, user.avatar_url, user.id]);
-  return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-xs font-bold text-blue-700">
-      {source ? (
-        <Image
-          src={source}
-          alt=""
-          width={36}
-          height={36}
-          unoptimized
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        userInitials(user)
-      )}
-    </span>
-  );
-}
-
-function WorkflowUserCombobox({
-  users,
-  value,
-  onChange,
-  fetchMedia,
-}: {
-  users: WorkflowUser[];
-  value?: number | null;
-  onChange: (userId: number) => void;
-  fetchMedia: (path: string) => Promise<Blob>;
-}) {
-  const [open, setOpen] = useState(false);
-  const selectedUser = users.find((user) => user.id === value);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          aria-label="Chọn người dùng"
-          className="h-auto min-h-12 w-full justify-between px-3 py-2 font-normal"
-        >
-          {selectedUser ? (
-            <span className="flex min-w-0 items-center gap-3 text-left">
-              <WorkflowUserAvatar user={selectedUser} fetchMedia={fetchMedia} />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-900">
-                  {selectedUser.full_name || selectedUser.email}
-                </span>
-                <span className="block truncate text-xs text-slate-500">
-                  {selectedUser.email}
-                  {selectedUser.position?.name
-                    ? ` · ${selectedUser.position.name}`
-                    : ""}
-                </span>
-              </span>
-            </span>
-          ) : (
-            <span className="text-slate-500">Chọn người dùng</span>
-          )}
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        portalled={false}
-        className="w-[var(--radix-popover-trigger-width)] min-w-[350px] p-0"
-      >
-        <Command>
-          <CommandInput placeholder="Tìm theo tên hoặc email..." />
-          <CommandEmpty>Không tìm thấy người dùng phù hợp.</CommandEmpty>
-          <CommandGroup className="max-h-72 overflow-y-auto p-1">
-            {users.map((user) => (
-              <CommandItem
-                key={user.id}
-                value={`${user.full_name || ""} ${user.email} ${user.position?.name || ""}`}
-                onSelect={() => {
-                  onChange(user.id);
-                  setOpen(false);
-                }}
-                className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2.5"
-              >
-                <WorkflowUserAvatar user={user} fetchMedia={fetchMedia} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-slate-900">
-                    {user.full_name || user.email}
-                  </span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {user.email}
-                  </span>
-                  <span className="block truncate text-xs text-slate-400">
-                    {user.position?.name || "Chưa có chức danh"}
-                  </span>
-                </span>
-                <Check
-                  className={cn(
-                    "h-4 w-4 shrink-0 text-blue-600",
-                    value === user.id ? "opacity-100" : "opacity-0",
-                  )}
-                />
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
 }
 
 export default function ConfigureWorkflowPage() {
@@ -980,31 +748,31 @@ export default function ConfigureWorkflowPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
-      <header className="sticky top-0 z-40 flex min-h-[78px] items-center justify-between gap-4 border-b bg-white px-5 shadow-sm">
-        <div className="flex min-w-0 items-center gap-4">
-          <Button variant="ghost" onClick={() => router.push("/workflows")}>
+      <header className="sticky top-0 z-40 flex min-h-[78px] flex-col justify-between gap-2 border-b bg-white px-3 py-2 shadow-sm lg:flex-row lg:items-center lg:gap-4 lg:px-5 lg:py-0">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-4">
+          <Button variant="ghost" className="max-sm:px-1" onClick={() => router.push("/workflows")}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Quay lại
           </Button>
-          <span className="text-slate-300">◆</span>
+          <span className="hidden text-slate-300 sm:inline">◆</span>
           <div className="min-w-0">
             <div className="flex items-center gap-3">
               <h1 className="truncate text-lg font-semibold">{flow.name}</h1>
-              <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
+              <span className="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
                 {flow.is_active ? "Đang hoạt động" : "Bản nháp"}
               </span>
             </div>
             <p className="text-xs text-slate-500">Mã: {code}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" disabled aria-label="Hoàn tác">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:justify-end max-sm:[&>button]:px-1 max-sm:[&>button>svg]:hidden">
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" disabled aria-label="Hoàn tác">
             <Undo2 className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" disabled aria-label="Làm lại">
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" disabled aria-label="Làm lại">
             <Redo2 className="h-4 w-4" />
           </Button>
-          <span className="mx-1 h-8 w-px bg-slate-200" />
+          <span className="mx-1 hidden h-8 w-px bg-slate-200 sm:block" />
           <Button
             variant="outline"
             onClick={() => void openPreview()}
@@ -1040,13 +808,13 @@ export default function ConfigureWorkflowPage() {
               Tiếp tục <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           )}
-          <Button variant="ghost" size="icon">
+          <Button variant="ghost" size="icon" className="hidden sm:inline-flex">
             <MoreVertical className="h-4 w-4" />
           </Button>
         </div>
       </header>
 
-      <nav className="grid h-[78px] grid-cols-3 items-center border-b bg-white px-[18%]">
+      <nav className="grid h-[78px] grid-cols-3 items-center border-b bg-white px-2 lg:px-[18%]">
         {(
           [
             { n: 1, label: "Thông tin" },
@@ -1062,19 +830,19 @@ export default function ConfigureWorkflowPage() {
               disabled={!enabled}
               aria-current={stage === item.n ? "step" : undefined}
               onClick={() => setStage(item.n)}
-              className={`group flex items-center ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
+              className={`group flex flex-col items-center gap-1 sm:flex-row sm:gap-0 ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
             >
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-full border text-sm ${stage === item.n ? "border-blue-600 bg-blue-600 text-white" : stage > item.n ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-500"}`}
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm ${stage === item.n ? "border-blue-600 bg-blue-600 text-white" : stage > item.n ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-500"}`}
               >
                 {stage > item.n ? <Check className="h-4 w-4" /> : item.n}
               </span>
               <span
-                className={`ml-3 text-sm font-medium ${stage === item.n ? "text-blue-600" : "text-slate-500"}`}
+                className={`text-xs font-medium sm:ml-3 sm:text-sm ${stage === item.n ? "text-blue-600" : "text-slate-500"}`}
               >
                 {item.label}
               </span>
-              {index < 2 && <span className="mx-6 h-px flex-1 bg-slate-200" />}
+              {index < 2 && <span className="mx-6 hidden h-px flex-1 bg-slate-200 sm:block" />}
             </button>
           );
         })}
@@ -1083,7 +851,7 @@ export default function ConfigureWorkflowPage() {
       {Number.isInteger(releaseContextId) && releaseContextId > 0 && flow.document_type_id ? <details className="border-b bg-slate-50" open><summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">Form Workflow Plan · Release context #{releaseContextId}</summary><div className="mx-auto max-w-[1600px] p-5"><FormWorkflowPlanEditor documentTypeId={flow.document_type_id} releases={releaseContext.filter((release) => release.id === releaseContextId)} /></div></details> : null}
 
       {stage === 1 && (
-        <div className="grid flex-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid flex-1 grid-cols-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-xl border bg-white p-6">
             <h2 className="font-semibold">Thông tin chung</h2>
             <p className="mt-1 text-sm text-slate-500">
@@ -1313,7 +1081,7 @@ export default function ConfigureWorkflowPage() {
       )}
 
       {stage === 2 && (
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[260px_minmax(0,1fr)_390px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_390px]">
           <aside className="border-r bg-white p-5">
             <h2 className="text-lg font-semibold">Thêm bước</h2>
             <p className="mt-1 text-xs text-slate-500">
@@ -2130,7 +1898,7 @@ export default function ConfigureWorkflowPage() {
       )}
 
       {stage === 3 && (
-        <div className="grid flex-1 bg-slate-50/40 lg:grid-cols-[420px_minmax(0,1fr)]">
+        <div className="grid flex-1 grid-cols-1 bg-slate-50/40 lg:grid-cols-[420px_minmax(0,1fr)]">
           <aside className="border-r bg-white p-6">
             <div className="flex items-center justify-between">
               <div>
