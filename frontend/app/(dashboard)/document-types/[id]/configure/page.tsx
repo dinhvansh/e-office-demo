@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFormDraft, type FormPreview } from "@/features/form-builder/hooks/useFormDraft";
 import {
   ArrowLeft,
   Braces,
@@ -44,8 +44,6 @@ import { ErpIntegrationTab } from "@/components/dynamic-forms/erp-integration-ta
 import { ReleaseManagement } from "@/components/dynamic-forms/release-management";
 import {
   DynamicFormRenderer,
-  type RuntimeDefinition,
-  type ValidationIssue,
 } from "@/components/dynamic-forms/dynamic-form-renderer";
 import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
 
@@ -54,72 +52,14 @@ import { ArrayProperties } from "@/features/form-builder/components/ArrayPropert
 import { FieldProperties } from "@/features/form-builder/components/FieldProperties";
 import { FormCanvas, type FieldSelection } from "@/features/form-builder/components/FormCanvas";
 import {
-  emptyDefinition,
   emptyField,
   machineSegment,
   parseChoiceOptions,
   validationPatterns,
-  toFormPayload,
   type FieldType,
-  type FormDefinitionJson,
   type FormField,
   type FormSection,
 } from "@/features/form-builder/model/fields";
-
-type ConfigurationResponse = {
-  documentType: { id: number; code: string; name: string; is_active: boolean };
-  configuration: {
-    id: number;
-    lock_version: number;
-    current_release_id: number | null;
-    current_release?: Release | null;
-  } | null;
-};
-type Release = {
-  id: number;
-  version_no: number;
-  status: "DRAFT" | "PUBLISHED" | "RETIRED";
-  creation_mode: "UPLOAD_ONLY" | "FORM_ONLY" | "UPLOAD_OR_FORM";
-  lock_version: number;
-  release_hash?: string | null;
-  base_workflow_id?: number | null;
-  form_schema_version_id?: number | null;
-  template_version_id?: number | null;
-  form_workflow_plan_version_id?: number | null;
-  integration_mapping_version_id?: number | null;
-};
-type FormVersion = {
-  id: number;
-  version_no: number;
-  status: "DRAFT" | "PUBLISHED" | "RETIRED";
-  definition_json: FormDefinitionJson;
-  definition_hash: string;
-  compiled_schema_json?: unknown;
-  lock_version: number;
-  updated_at: string;
-};
-type FormDefinition = {
-  id: number;
-  code: string;
-  name: string;
-  versions: FormVersion[];
-};
-type FormDependencies = {
-  compiled: boolean;
-  field_catalog: Array<{ key: string; type: string }>;
-  computed_order: string[];
-  review_required_fields: string[];
-  dependency_manifest: unknown;
-};
-type FormPreview = {
-  definition: RuntimeDefinition;
-  user_input: Record<string, unknown>;
-  computed: Record<string, unknown>;
-  valid: boolean;
-  issues: ValidationIssue[];
-  compiled_hash: string;
-  dependency_hash: string;
-};
 
 function PhaseGate({
   icon: Icon,
@@ -142,13 +82,13 @@ function PhaseGate({
 export default function DocumentTypeConfigurationPage() {
   const params = useParams<{ id: string }>();
   const documentTypeId = Number(params.id);
+  return <ConfigurationStudio key={documentTypeId} documentTypeId={documentTypeId} />;
+}
+
+function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { fetchJson, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
   const capabilityQuery = useDynamicFormCapabilities();
-  const [definition, setDefinition] =
-    useState<FormDefinitionJson>(emptyDefinition());
-  const [selectedSectionId, setSelectedSectionId] = useState("general");
   const [fieldDialog, setFieldDialog] = useState<FieldSelection | null>(null);
   const [optionsText, setOptionsText] = useState("");
   const [arrayChildren, setArrayChildren] = useState<FormField[]>([]);
@@ -167,77 +107,17 @@ export default function DocumentTypeConfigurationPage() {
   const [propertyTab, setPropertyTab] = useState<
     "GENERAL" | "VALIDATION" | "ADVANCED"
   >("GENERAL");
-  const [lastSavedFingerprint, setLastSavedFingerprint] = useState("");
-  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
-  const hydratedVersionId = useRef<number | null>(null);
-
-  const configurationQuery = useQuery({
-    queryKey: ["document-type-configuration", documentTypeId],
-    queryFn: () =>
-      fetchJson<ConfigurationResponse>(
-        `/document-types/${documentTypeId}/configuration`,
-      ),
-    enabled: Number.isInteger(documentTypeId) && documentTypeId > 0,
+  const [confirmReload, setConfirmReload] = useState(false);
+  const {
+    configurationQuery, releasesQuery, formQuery, dependenciesQuery, form, draftVersion, latestVersion,
+    definition, setDefinition, selectedSectionId, setSelectedSectionId, lastSavedAt, hasUnsavedChanges,
+    createForm, createRelease, pending, failed, conflict, submit, previewPending,
+  } = useFormDraft(documentTypeId, fieldDialog?.value.type === "ARRAY", (result) => {
+    setPreviewResult(result);
+    setPreviewInput(result.user_input);
+    setPreviewOpen(false);
+    setBuilderMode("PREVIEW");
   });
-  const releasesQuery = useQuery({
-    queryKey: ["document-type-releases", documentTypeId],
-    queryFn: () =>
-      fetchJson<Release[]>(`/document-types/${documentTypeId}/releases`),
-    enabled: configurationQuery.isSuccess,
-  });
-  const formQuery = useQuery({
-    queryKey: ["form-definition", documentTypeId],
-    queryFn: () =>
-      fetchJson<FormDefinition | null>(
-        `/form-definitions/by-document-type/${documentTypeId}`,
-      ),
-    enabled: configurationQuery.isSuccess,
-  });
-  const form = formQuery.data;
-  const draftVersion =
-    form?.versions.find((version) => version.status === "DRAFT") ?? null;
-  const latestVersion = draftVersion ?? form?.versions[0] ?? null;
-  const dependenciesQuery = useQuery({
-    queryKey: [
-      "form-version-dependencies",
-      latestVersion?.id,
-      latestVersion?.definition_hash,
-    ],
-    queryFn: () =>
-      fetchJson<FormDependencies>(
-        `/form-definition-versions/${latestVersion!.id}/dependencies`,
-      ),
-    enabled: Boolean(latestVersion),
-  });
-
-  const definitionFingerprint = useMemo(
-    () => JSON.stringify(definition),
-    [definition],
-  );
-  const hasUnsavedChanges = Boolean(
-    draftVersion &&
-    lastSavedFingerprint &&
-    definitionFingerprint !== lastSavedFingerprint,
-  );
-
-  useEffect(() => {
-    if (!latestVersion?.definition_json) return;
-    const incomingFingerprint = JSON.stringify(latestVersion.definition_json);
-    if (hydratedVersionId.current === latestVersion.id) return;
-    let cancelled = false;
-    void Promise.resolve().then(() => {
-      if (cancelled) return;
-      setDefinition(latestVersion.definition_json);
-      setLastSavedFingerprint(incomingFingerprint);
-      hydratedVersionId.current = latestVersion.id;
-      setSelectedSectionId(
-        latestVersion.definition_json.sections[0]?.id ?? "general",
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [latestVersion?.definition_json, latestVersion?.id]);
 
   useEffect(() => {
     if (fieldDialog?.value.type !== "ARRAY") return;
@@ -294,172 +174,6 @@ export default function DocumentTypeConfigurationPage() {
       ),
     [definition],
   );
-
-  const createForm = useMutation({
-    mutationFn: async () => {
-      const created = await fetchJson<{ id: number }>("/form-definitions", {
-        method: "POST",
-        body: JSON.stringify({
-          document_type_id: documentTypeId,
-          code: `form_${configurationQuery.data!.documentType.code.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`,
-          name: configurationQuery.data!.documentType.name,
-        }),
-      });
-      return fetchJson(`/form-definitions/${created.id}/versions`, {
-        method: "POST",
-        body: JSON.stringify({ definition_json: emptyDefinition() }),
-      });
-    },
-    onSuccess: async () => {
-      toast.success("Đã tạo Dynamic Form draft");
-      await queryClient.invalidateQueries({
-        queryKey: ["form-definition", documentTypeId],
-      });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  const saveForm = useMutation({
-    mutationFn: ({
-      source,
-      silent,
-    }: {
-      source: FormDefinitionJson;
-      silent: boolean;
-    }) => {
-      if (!draftVersion)
-        throw new Error(
-          "Version đã publish không thể chỉnh sửa. Hãy clone release để tạo draft mới.",
-        );
-      return fetchJson(`/form-definition-versions/${draftVersion.id}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          expected_lock_version: draftVersion.lock_version,
-          definition_json: toFormPayload(source),
-        }),
-      });
-    },
-    onSuccess: async (_result, variables) => {
-      setLastSavedFingerprint(JSON.stringify(variables.source));
-      setLastSavedAt(new Date());
-      if (!variables.silent) toast.success("Đã lưu bản nháp");
-      await queryClient.invalidateQueries({
-        queryKey: ["form-definition", documentTypeId],
-      });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  useEffect(() => {
-    if (
-      !draftVersion ||
-      !hasUnsavedChanges ||
-      saveForm.isPending ||
-      fieldDialog?.value.type === "ARRAY"
-    )
-      return;
-    const source = structuredClone(definition);
-    const timeout = window.setTimeout(
-      () => saveForm.mutate({ source, silent: true }),
-      1500,
-    );
-    return () => window.clearTimeout(timeout);
-  }, [
-    definition,
-    draftVersion,
-    fieldDialog?.value.type,
-    hasUnsavedChanges,
-    saveForm,
-    saveForm.isPending,
-  ]);
-
-  const compileForm = useMutation({
-    mutationFn: async () => {
-      if (!draftVersion) throw new Error("Không có Form draft để compile");
-      const saved = await fetchJson<FormVersion>(
-        `/form-definition-versions/${draftVersion.id}`,
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            expected_lock_version: draftVersion.lock_version,
-            definition_json: toFormPayload(definition),
-          }),
-        },
-      );
-      return fetchJson(`/form-definition-versions/${saved.id}/compile`, {
-        method: "POST",
-        body: JSON.stringify({
-          expected_lock_version: saved.lock_version,
-          expected_definition_hash: saved.definition_hash,
-        }),
-      });
-    },
-    onSuccess: async () => {
-      toast.success("Form Schema hợp lệ và đã compile");
-      await queryClient.invalidateQueries({
-        queryKey: ["form-definition", documentTypeId],
-      });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  const previewForm = useMutation({
-    mutationFn: async ({
-      sampleData,
-      saveSource,
-    }: {
-      sampleData: Record<string, unknown>;
-      saveSource: boolean;
-    }) => {
-      let version = latestVersion;
-      if (saveSource) {
-        if (!draftVersion)
-          throw new Error(
-            "Version Published chỉ có thể preview dữ liệu đã lưu",
-          );
-        version = await fetchJson<FormVersion>(
-          `/form-definition-versions/${draftVersion.id}`,
-          {
-            method: "PUT",
-            body: JSON.stringify({
-              expected_lock_version: draftVersion.lock_version,
-              definition_json: toFormPayload(definition),
-            }),
-          },
-        );
-      }
-      if (!version) throw new Error("Chưa có Form version để preview");
-      return fetchJson<FormPreview>(
-        `/form-definition-versions/${version.id}/preview`,
-        { method: "POST", body: JSON.stringify({ sample_data: sampleData }) },
-      );
-    },
-    onSuccess: async (result) => {
-      setPreviewResult(result);
-      setPreviewInput(result.user_input);
-      setPreviewOpen(false);
-      setBuilderMode("PREVIEW");
-      await queryClient.invalidateQueries({
-        queryKey: ["form-definition", documentTypeId],
-      });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  const createRelease = useMutation({
-    mutationFn: () =>
-      fetchJson(`/document-types/${documentTypeId}/releases`, {
-        method: "POST",
-        body: JSON.stringify({ creation_mode: "UPLOAD_ONLY" }),
-      }),
-    onSuccess: async () => {
-      toast.success("Đã tạo Release draft");
-      await queryClient.invalidateQueries({
-        queryKey: ["document-type-releases", documentTypeId],
-      });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
 
   const updateSection = (sectionId: string, patch: Partial<FormSection>) =>
     setDefinition((current) => ({
@@ -858,39 +572,42 @@ export default function DocumentTypeConfigurationPage() {
                       </Badge>
                     )}
                   </div>
-                  <p className="mt-1 text-sm text-slate-500">
-                    {saveForm.isPending
-                      ? "Đang lưu thay đổi…"
-                      : hasUnsavedChanges
-                        ? "Có thay đổi chưa lưu"
-                        : lastSavedAt
-                          ? `Đã lưu lúc ${lastSavedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
-                          : "Mọi thay đổi sẽ được tự động lưu"}
+                  <p role="status" className="mt-1 text-sm text-slate-500">
+                    {conflict ? "Bản nháp đã thay đổi ở nơi khác. Đã dừng tự lưu."
+                      : failed && hasUnsavedChanges ? "Không thể tự lưu. Chọn Lưu ngay để thử lại."
+                      : pending ? "Đang xử lý…"
+                      : hasUnsavedChanges ? "Có thay đổi chưa lưu"
+                      : lastSavedAt ? `Đã lưu lúc ${lastSavedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
+                      : "Mọi thay đổi sẽ được tự động lưu"}
                   </p>
+                  {conflict && (
+                    <Button variant="outline" onClick={() => setConfirmReload(true)}>Tải bản mới</Button>
+                  )}
+                  <Dialog open={confirmReload} onOpenChange={setConfirmReload}>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Tải lại bản nháp?</DialogTitle>
+                        <DialogDescription>Các thay đổi chưa lưu trên màn hình này sẽ bị mất.</DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirmReload(false)}>Hủy</Button>
+                        <Button onClick={() => window.location.reload()}>Bỏ thay đổi và tải lại</Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
-                    onClick={() =>
-                      saveForm.mutate({
-                        source: structuredClone(definition),
-                        silent: false,
-                      })
-                    }
-                    disabled={
-                      !draftVersion || saveForm.isPending || !hasUnsavedChanges
-                    }
+                    onClick={() => submit({ kind: "save" })}
+                    disabled={!draftVersion || pending || conflict || !hasUnsavedChanges}
                   >
                     <Save className="mr-2 h-4 w-4" />
                     Lưu ngay
                   </Button>
                   <Button
-                    onClick={() => compileForm.mutate()}
-                    disabled={
-                      !draftVersion ||
-                      compileForm.isPending ||
-                      saveForm.isPending
-                    }
+                    onClick={() => submit({ kind: "compile" })}
+                    disabled={!draftVersion || pending || conflict}
                   >
                     <FileCode2 className="mr-2 h-4 w-4" />
                     Kiểm tra form
@@ -905,15 +622,15 @@ export default function DocumentTypeConfigurationPage() {
                       setBuilderMode("DESIGN");
                       return;
                     }
-                    previewForm.mutate({
+                    submit({ kind: "preview",
                       sampleData: {},
                       saveSource: Boolean(draftVersion),
                     });
                   }}
-                  disabled={previewForm.isPending || saveForm.isPending}
+                  disabled={pending || (conflict && builderMode !== "PREVIEW")}
                 >
                   <Eye className="mr-2 h-4 w-4" />
-                  {previewForm.isPending
+                  {previewPending
                     ? "Đang dựng preview…"
                     : builderMode === "PREVIEW"
                       ? "Quay lại thiết kế"
@@ -1167,14 +884,14 @@ export default function DocumentTypeConfigurationPage() {
                 <Button
                   variant="outline"
                   onClick={() =>
-                    previewForm.mutate({
+                    submit({ kind: "preview",
                       sampleData: previewInput,
                       saveSource: false,
                     })
                   }
-                  disabled={previewForm.isPending}
+                  disabled={pending || conflict}
                 >
-                  {previewForm.isPending
+                  {previewPending
                     ? "Đang kiểm tra…"
                     : "Kiểm tra dữ liệu mẫu"}
                 </Button>
