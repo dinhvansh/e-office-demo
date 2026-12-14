@@ -37,13 +37,16 @@ test('prototype access simulation and responsive state navigation', async ({ pag
   await page.getByRole('button', { name: 'Kiểm tra quyền', exact: true }).click();
   await page.getByRole('button', { name: 'Kiểm tra mô phỏng' }).click();
   await expect(page.locator('#accessResult')).toContainText('DENY (mô phỏng)');
-  await page.getByLabel('Vai trò', { exact: true }).selectOption('Publisher');
+  await page.getByRole('combobox', { name: 'Vai trò', exact: true }).click();
+  await page.getByRole('option', { name: 'Publisher', exact: true }).click();
   await page.getByRole('button', { name: 'Kiểm tra mô phỏng' }).click();
   await expect(page.locator('#accessResult')).toContainText('ALLOW (mô phỏng)');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByLabel('Màn hình', { exact: true }).selectOption('catalog');
+  await page.getByRole('combobox', { name: 'Màn hình', exact: true }).click();
+  await page.getByRole('option', { name: 'Danh mục 153 hạng mục', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Danh mục yêu cầu' })).toBeVisible();
-  await page.getByLabel('Trạng thái màn hình').selectOption('denied');
+  await page.getByRole('combobox', { name: 'Trạng thái màn hình' }).click();
+  await page.getByRole('option', { name: 'Không có quyền', exact: true }).click();
   await expect(page.getByText('Bạn không có quyền thực hiện thao tác này.')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -144,3 +147,62 @@ for (const [zone, screens] of V2Groups) {
     expect(errors).toEqual([]);
   });
 }
+
+test('shared V2 dropdown opens themed overlay, supports keyboard and avoids clipping', async ({ page }) => {
+  await page.setViewportSize({width:1648,height:928});
+  await page.goto(url);
+  await page.evaluate(() => (window as unknown as {go:(id:string)=>void}).go('integration'));
+  const state = page.getByRole('combobox',{name:'Trạng thái màn hình'});
+  await state.scrollIntoViewIfNeeded();
+  await state.click();
+  const menu = page.getByRole('listbox',{name:'Trạng thái màn hình'});
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('option',{name:'Bình thường',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.locator('select:visible')).toHaveCount(0);
+  const box=await menu.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.x+box!.width).toBeLessThanOrEqual(1648);
+  expect(box!.y+box!.height).toBeLessThanOrEqual(928);
+  await page.screenshot({path:'test-results/e-office-v2-dropdown-desktop.png'});
+  await state.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(state).toBeFocused();
+  await state.press('Enter');
+  await state.press('End');
+  await state.press('Enter');
+  await expect(page.getByText('Dữ liệu đã thay đổi. Tải lại để kiểm tra phiên bản.')).toBeVisible();
+  await page.getByRole('button',{name:'Về trạng thái bình thường'}).click();
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('combobox',{name:'Trạng thái màn hình'}).click();
+  await expect(menu).toBeVisible();
+  const mobileBox=await menu.boundingBox();
+  expect(mobileBox!.x).toBeGreaterThanOrEqual(0);
+  expect(mobileBox!.x+mobileBox!.width).toBeLessThanOrEqual(390);
+  expect(mobileBox!.y+mobileBox!.height).toBeLessThanOrEqual(844);
+  await page.screenshot({path:'test-results/e-office-v2-dropdown-mobile.png'});
+  await menu.getByRole('option',{name:'Không có quyền',exact:true}).click();
+  await expect(page.getByText('Bạn không có quyền thực hiện thao tác này.')).toBeVisible();
+});
+
+test('all prototype dropdowns use the shared V2 component, including regenerated controls',async({page})=>{
+  await page.goto(url);
+  for(const [,screens] of V2Groups){
+    for(const id of screens){
+      await page.evaluate(name=>(window as unknown as {go:(id:string)=>void}).go(name),id);
+      await expect(page.locator('select:visible')).toHaveCount(0);
+      const count=await page.locator('select').count();
+      await expect(page.locator('.v2-select-trigger')).toHaveCount(count);
+    }
+  }
+  await page.evaluate(()=>(window as unknown as {go:(id:string)=>void}).go('flow'));
+  await page.getByRole('combobox',{name:'Completion policy'}).click();
+  await page.getByRole('option',{name:'ANY',exact:true}).click();
+  await page.getByRole('button',{name:'Lưu cấu hình bước'}).click();
+  await expect(page.locator('.flow-node-v2[aria-pressed="true"]')).toContainText('ANY');
+  await page.evaluate(()=>(window as unknown as {go:(id:string)=>void}).go('template'));
+  await page.getByRole('combobox',{name:'Ánh xạ purpose'}).click();
+  await page.getByRole('option',{name:'vendor',exact:true}).click();
+  await expect(page.getByRole('combobox',{name:'Ánh xạ purpose'})).toContainText('vendor');
+});

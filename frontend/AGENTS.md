@@ -56,3 +56,6 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 
 ## Selected V2 dashboard direction
 - Owner selected [V2 dashboard reference](../docs/ux/e-office-ui-v2-reference.md) on 2026-12-14 for prototype recreation and future scoped redesign. Use its tokens and component anatomy for approved V2 dashboard work; do not apply a blanket restyle or change current runtime contracts. Current production design contract remains binding until migration PR approval and visual/regression evidence.
+
+## Mandatory control fidelity — owner feedback
+- Follow [V2 control fidelity](../docs/ux/e-office-ui-v2-controls.md) for every new or migrated control. No visible browser-native select dropdown, default date/time popup, unstyled controls or browser confirmation dialogs. Reuse existing Radix Select/Combobox/DropdownMenu and shared controls. Test open states, keyboard, focus, viewport collision and mobile; do not accept closed screenshots alone. Legacy migration must be separately scoped.

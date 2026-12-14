@@ -14,3 +14,6 @@ All eight Studio screens now have V2 purpose-built layouts with app/environment 
 
 ## Inner-screen refinement — Admin and full coverage
 All seven Admin concepts now use V2 layout, including entity tree, role selection, field matrix, access decision details, scoped account, audit filters and feature catalog. All 23 screens now have purpose-built content and local interactions where applicable. See docs/ux/e-office-ui-v2-inner-screens.md. Added per-screen desktop/mobile capture and interaction tests. Exact-SHA CI and visual approval pending.
+
+## Dropdown fidelity
+All select controls are enhanced by one shared V2 combobox with a portal menu, viewport positioning, keyboard and selected state. Native select elements are hidden state bridges only. Existing event behavior retained; prototype tests exercise visible controls rather than selectOption. Open-state screenshots added to CI. See docs/ux/e-office-ui-v2-controls.md. No production control migration in this PR.
