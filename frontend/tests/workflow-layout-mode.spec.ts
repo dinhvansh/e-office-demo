@@ -82,7 +82,7 @@ test('chuyển luồng tuần tự sang song song toàn luồng', async ({ page 
     if (url.pathname.endsWith('/workflows/88') && method === 'GET') {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow }) });
     }
-    if (url.pathname.endsWith('/users')) {
+    if (url.pathname.endsWith('/users/active')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 1, full_name: 'Admin User', email: 'admin@example.test' }]) });
     }
     if (url.pathname.endsWith('/departments') || url.pathname.endsWith('/document-types')) {

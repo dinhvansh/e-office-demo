@@ -46,7 +46,7 @@ test('Workflow Studio owns document type mapping and request-time customization 
         ]),
       });
     }
-    if (url.pathname.endsWith('/users') || url.pathname.endsWith('/departments')) {
+    if (url.pathname.endsWith('/users/active') || url.pathname.endsWith('/departments')) {
       return route.fulfill({ contentType: 'application/json', body: '[]' });
     }
     if (url.pathname.endsWith('/positions')) {

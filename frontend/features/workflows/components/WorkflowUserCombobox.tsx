@@ -72,11 +72,13 @@ function WorkflowUserAvatar({
 
 export function WorkflowUserCombobox({
   users,
+  label = "Chọn người dùng",
   value,
   onChange,
   fetchMedia,
 }: {
   users: WorkflowUser[];
+  label?: string;
   value?: number | null;
   onChange: (userId: number) => void;
   fetchMedia: (path: string) => Promise<Blob>;
@@ -90,7 +92,7 @@ export function WorkflowUserCombobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          aria-label="Chọn người dùng"
+          aria-label={label}
           className="h-auto min-h-12 w-full justify-between px-3 py-2 font-normal"
         >
           {selectedUser ? (

@@ -22,9 +22,13 @@ const step = (id: number, order: number, blockId: number, name: string) => ({
   is_required: true,
 });
 
-async function openStudio(page: Page, withBlocks = true) {
+async function openStudio(page: Page, withBlocks = true, multiple = false) {
   await page.addInitScript((value) => localStorage.setItem('esign.auth', JSON.stringify(value)), session);
   const steps = [step(701, 1, 501, 'Pháp chế'), step(702, 2, 501, 'Tài chính'), step(703, 3, 502, 'Giám đốc')];
+  if (multiple) steps[0].assignments = [
+    { assignment_type: 'USER', user_id: 1 },
+    { assignment_type: 'USER', user_id: 2 },
+  ];
   const blocks = [
     { id: 501, block_order: 1, name: 'Thẩm định song song', completion_mode: 'ANY', minimum_required: null, steps: steps.slice(0, 2) },
     { id: 502, block_order: 2, name: 'Phê duyệt cuối', completion_mode: 'ALL', minimum_required: null, steps: steps.slice(2) },
@@ -35,6 +39,10 @@ async function openStudio(page: Page, withBlocks = true) {
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
+    if (method === 'PUT' && url.pathname.endsWith('/workflows/steps/701')) {
+      writes.push({ path: url.pathname, body: route.request().postDataJSON() });
+      return route.fulfill({ json: { step: { ...steps[0], ...route.request().postDataJSON() } } });
+    }
     if (method === 'POST' && url.pathname.endsWith('/reorder')) {
       writes.push({ path: url.pathname, body: route.request().postDataJSON() });
       return route.fulfill({ json: {} });
@@ -47,7 +55,7 @@ async function openStudio(page: Page, withBlocks = true) {
       savedBlock = route.request().postDataJSON() as Record<string, unknown>;
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ block: { ...blocks[0], ...savedBlock } }) });
     }
-    if (url.pathname.endsWith('/users')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 1, full_name: 'Admin User', email: 'admin@example.test' }]) });
+    if (url.pathname.endsWith('/users/active')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 1, full_name: 'Admin User', email: 'admin@example.test' }]) });
     if (url.pathname.endsWith('/departments') || url.pathname.endsWith('/document-types')) return route.fulfill({ contentType: 'application/json', body: '[]' });
     if (url.pathname.endsWith('/positions')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ positions: [] }) });
     return route.fulfill({ contentType: 'application/json', body: '{}' });
@@ -141,5 +149,70 @@ test('a workflow without persisted blocks only reorders real step IDs', async ({
   await expect.poll(() => writes).toEqual([{
     path: '/api/v1/workflows/88/steps/reorder',
     body: { steps: [{ id: 702, step_order: 1 }, { id: 701, step_order: 2 }, { id: 703, step_order: 3 }] },
+  }]);
+});
+
+
+test('step properties retain other assignments and enforce the minimum before saving', async ({ page }) => {
+  const { writes } = await openStudio(page, true, true);
+  await page.locator('[data-block-id="501"][data-branch-index="0"]').click();
+  const save = page.getByRole('button', { name: 'Lưu bước', exact: true });
+  const kind = page.getByRole('combobox', { name: 'Loại người xử lý 2' });
+  await kind.click();
+  await expect(page.getByRole('option', { name: 'Người ký bên ngoài' })).toHaveCount(0);
+  await page.getByRole('option', { name: 'Trưởng phòng ban' }).click();
+  await expect(save).toBeDisabled();
+  await kind.click();
+  await page.getByRole('option', { name: 'Quản lý trực tiếp' }).click();
+  await page.getByRole('combobox', { name: 'Hoàn tất bước khi' }).click();
+  await page.getByRole('option', { name: 'Tối thiểu N người' }).click();
+  const minimum = page.getByLabel('Số người tối thiểu');
+  await minimum.fill('3');
+  await expect(save).toBeDisabled();
+  await minimum.fill('0');
+  await expect(minimum).toHaveValue('0');
+  await expect(save).toBeDisabled();
+  expect(writes).toEqual([]);
+  await minimum.fill('2');
+  await save.click();
+  await expect.poll(() => writes).toEqual([{
+    path: '/api/v1/workflows/steps/701',
+    body: expect.objectContaining({
+      step_type: 'APPROVAL', completion_mode: 'MINIMUM_N', minimum_required: 2,
+      assignments: [{ assignment_type: 'USER', user_id: 1 }, { assignment_type: 'MANAGER' }],
+    }),
+  }]);
+});
+
+test('step type dropdown fits seven viewports and external signing saves only the placeholder', async ({ page }) => {
+  const { writes } = await openStudio(page);
+  await page.locator('[data-block-id="501"][data-branch-index="0"]').click();
+  const type = page.getByRole('combobox', { name: 'Loại bước', exact: true });
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await type.evaluate(node => node.scrollIntoView({ block: 'center' }));
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await type.press('Enter');
+    const menu = page.getByRole('listbox');
+    await expect(menu.getByRole('option')).toHaveCount(4);
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+    await page.screenshot({ path: 'test-results/step-properties-' + width + '.png', animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(type).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await type.click();
+  await page.getByRole('option', { name: 'Ký ngoài hệ thống' }).click();
+  const kind = page.getByRole('combobox', { name: 'Loại người xử lý' });
+  await expect(kind).toBeDisabled();
+  await expect(kind).toContainText('Người ký bên ngoài');
+  await expect(page.getByRole('combobox', { name: 'Chọn người dùng' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lưu bước', exact: true }).click();
+  await expect.poll(() => writes).toEqual([{
+    path: '/api/v1/workflows/steps/701',
+    body: expect.objectContaining({
+      step_type: 'EXTERNAL_SIGN',
+      assignments: [{ assignment_type: 'EXTERNAL_PLACEHOLDER', quantity: 1 }],
+    }),
   }]);
 });

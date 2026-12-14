@@ -42,7 +42,7 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
     if (url.pathname.endsWith('/workflows/77') && method === 'GET') {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 77, name: 'Quy trình kéo thả', description: '', is_active: false, steps, blocks: [{ ...block, steps }] } }) });
     }
-    if (url.pathname.endsWith('/users')) {
+    if (url.pathname.endsWith('/users/active')) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify([
         { id: 1, full_name: 'Admin User', email: 'admin@example.test', avatar_url: null, position: { id: 1, name: 'Quản trị hệ thống' } },
         { id: 2, full_name: 'Phạm Thị Tài Chính', email: 'finance@example.test', avatar_url: 'stored-avatar', position: { id: 2, name: 'Chuyên viên tài chính' } },
