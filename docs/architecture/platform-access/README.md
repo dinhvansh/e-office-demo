@@ -20,3 +20,5 @@ References: https://spec.openapis.org/oas/v3.1 ; https://ts.sdk.modelcontextprot
 
 ## Source-derived contract seed
 [API contract inventory](05-api-contract-seed.md) and [OpenAPI existing subset](openapi-existing-seed.v0.json) document 8 existing operations, with minimum response projections. Full contract validation and scoped auth remain blockers. No CLI/MCP exposure.
+
+[Source route inventory](06-route-inventory.md) is the endpoint audit queue, not verified authorization or a complete API specification.
