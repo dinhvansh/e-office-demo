@@ -216,3 +216,39 @@ test('step type dropdown fits seven viewports and external signing saves only th
     }),
   }]);
 });
+
+
+test('header save persists a block draft and a rejected preview keeps the draft editable', async ({ page }) => {
+  const { savedBlock } = await openStudio(page);
+  await page.getByRole('button', { name: 'Chọn khối Thẩm định song song' }).click();
+  const name = page.getByLabel('Tên khối');
+  await name.fill('Khối đã chỉnh');
+  await page.route('**/workflows/blocks/501', route => route.fulfill({
+    status: 422, json: { success: false, error: { message: 'Chưa thể lưu chính sách' } },
+  }), { times: 1 });
+  await page.locator('header').getByRole('button', { name: 'Xem trước' }).click();
+  await expect(page.getByText('Chưa thể lưu chính sách')).toBeVisible();
+  await expect(name).toHaveValue('Khối đã chỉnh');
+  await expect(page.getByRole('heading', { name: 'Xác nhận kích hoạt workflow' })).toHaveCount(0);
+  await page.locator('header').getByRole('button', { name: 'Lưu nháp' }).click();
+  await expect.poll(savedBlock).toMatchObject({ name: 'Khối đã chỉnh', completion_mode: 'ANY', minimum_required: null });
+});
+
+test('activation requires review and cancelling the dialog sends no activation', async ({ page }) => {
+  await openStudio(page);
+  const activations: unknown[] = [];
+  await page.route('**/workflows/88', async route => {
+    if (route.request().method() === 'PUT') activations.push(route.request().postDataJSON());
+    await route.fallback();
+  });
+  const header = page.locator('header');
+  await header.getByRole('button', { name: 'Xem trước' }).click();
+  const activate = header.getByRole('button', { name: 'Kích hoạt' });
+  await expect(activate).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ }).check();
+  await activate.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(activations).toEqual([]);
+});

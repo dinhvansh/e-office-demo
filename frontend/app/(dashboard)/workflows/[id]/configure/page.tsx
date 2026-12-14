@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWorkflowData, useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowData";
 import {
   ArrowLeft,
   ArrowRight,
@@ -49,13 +49,8 @@ import {
   type CompletionMode,
   type FlowLayoutMode,
   type WorkflowBlock,
-  type Flow,
   type WizardStep,
-  type DocumentType,
   type WorkflowMetadata,
-  type WorkflowUser,
-  type WorkflowDepartment,
-  type WorkflowPosition,
 } from "@/features/workflows/model/configuration";
 import { cn } from "@/lib/utils";
 import {
@@ -75,8 +70,8 @@ export default function ConfigureWorkflowPage() {
   const releaseContextId = Number(searchParams.get("releaseId"));
   const workflowId = Number(id);
   const router = useRouter();
-  const { fetchJson, fetchMedia, user } = useAuth();
-  const queryClient = useQueryClient();
+  const { fetchMedia, user } = useAuth();
+  const { flow, isLoading, isError, users, departments, positions, documentTypes, releaseContext } = useWorkflowData(workflowId, releaseContextId);
   const [stage, setStage] = useState<WizardStep>(1);
   const [selected, setSelected] = useState<Step | null>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<number | null>(null);
@@ -94,49 +89,6 @@ export default function ConfigureWorkflowPage() {
     | null
   >(null);
 
-  const {
-    data: flow,
-    isLoading,
-    isError,
-  } = useQuery({
-    queryKey: ["workflow", workflowId],
-    enabled: Number.isInteger(workflowId),
-    queryFn: async () => {
-      const response: any = await fetchJson(`/workflows/${workflowId}`);
-      return (response.workflow || response) as Flow;
-    },
-  });
-  const { data: users = [] } = useQuery({
-    queryKey: ["workflow-assignees", workflowId],
-    queryFn: () => fetchJson<WorkflowUser[]>("/users/active"),
-  });
-  const { data: departmentsResponse = [] } = useQuery({
-    queryKey: ["departments"],
-    queryFn: () => fetchJson<any>("/departments"),
-  });
-  const { data: positionsResponse = [] } = useQuery({
-    queryKey: ["positions"],
-    queryFn: () => fetchJson<any>("/positions"),
-  });
-  const { data: documentTypes = [] } = useQuery({
-    queryKey: ["document-types"],
-    queryFn: () => fetchJson<DocumentType[]>("/document-types"),
-  });
-  const { data: releaseContext = [] } = useQuery({
-    queryKey: ["document-type-releases", flow?.document_type_id, releaseContextId],
-    queryFn: () => fetchJson<Array<{ id: number; version_no: number; status: "DRAFT" | "PUBLISHED" | "RETIRED"; lock_version: number; base_workflow_id?: number | null; form_schema_version_id?: number | null; form_workflow_plan_version_id?: number | null }>>(`/document-types/${flow!.document_type_id}/releases`),
-    enabled: Number.isInteger(releaseContextId) && releaseContextId > 0 && Boolean(flow?.document_type_id),
-  });
-  const departments = (
-    Array.isArray(departmentsResponse)
-      ? departmentsResponse
-      : departmentsResponse?.departments || []
-  ) as WorkflowDepartment[];
-  const positions = (
-    Array.isArray(positionsResponse)
-      ? positionsResponse
-      : positionsResponse?.positions || []
-  ) as WorkflowPosition[];
   const steps = useMemo(
     () =>
       [...(flow?.steps || [])].sort(
@@ -199,49 +151,37 @@ export default function ConfigureWorkflowPage() {
   const dirty = Boolean(metadata || selected || blockDraft);
   const code = `WF-${String(workflowId).padStart(4, "0")}`;
 
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: ["workflow", workflowId] });
-    await queryClient.invalidateQueries({ queryKey: ["workflows"] });
-  };
-  const saveMetadata = useMutation({
-    mutationFn: () =>
-      fetchJson(`/workflows/${workflowId}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          name: meta.name.trim(),
-          description: meta.description.trim(),
-          document_type_id: meta.document_type_id ?? null,
-          allow_workflow_override: meta.allow_workflow_override,
-        }),
-      }),
-    onSuccess: async () => {
-      setMetadata(null);
-      await refresh();
-      toast.success("Đã lưu bản nháp");
-    },
-    onError: (e: any) => toast.error(e?.message || "Không thể lưu thông tin"),
-  });
-  const applyLayoutMode = useMutation({
-    mutationFn: (mode: Exclude<FlowLayoutMode, "HYBRID">) =>
-      fetchJson<any>(`/workflows/${workflowId}/layout-mode`, {
-        method: "POST",
-        body: JSON.stringify({ mode }),
-      }),
-    onSuccess: async (result: any, mode) => {
-      const workflow = result?.workflow || result;
-      if (workflow?.id) {
-        queryClient.setQueryData(["workflow", workflowId], workflow);
-      }
+  const {
+    saveMetadata, applyLayoutMode, saveStep, activate, createBlock, saveBlock,
+    move, moveBlock, moveStepInBlock, remove,
+  } = useWorkflowMutations(workflowId, steps, blocks, {
+    metadataSaved: (snapshot) => setMetadata(current => current === snapshot ? null : current),
+    layoutApplied: (preference) => {
       setSelected(null);
       setSelectedBlockId(null);
       setBlockDraft(null);
-      setLayoutPreference((workflow?.steps?.length || 0) <= 1 ? mode : null);
-      await refresh();
-      toast.success("Đã cập nhật cách vận hành của luồng");
+      setLayoutPreference(preference);
     },
-    onError: (error: any) =>
-      toast.error(error?.message || "Không thể đổi cách vận hành của luồng"),
+    stepSaved: (snapshot) => {
+      setSelected(current => current === snapshot ? null : current);
+      setInsertAt(null);
+    },
+    activated: () => router.push("/workflows"),
+    blockCreated: (id) => {
+      setSelected(null);
+      setSelectedBlockId(id);
+      setBlockDraft(null);
+    },
+    blockSaved: (snapshot) => setBlockDraft(current => current === snapshot ? null : current),
+    removed: (kind) => {
+      if (kind === "step") setSelected(null);
+      else {
+        setSelectedBlockId(null);
+        setBlockDraft(null);
+      }
+    },
   });
+  const saving = saveMetadata.isPending || saveStep.isPending || saveBlock.isPending || remove.isPending || createBlock.isPending || applyLayoutMode.isPending || activate.isPending;
 
   function chooseLayoutMode(mode: FlowLayoutMode) {
     if (mode === flowLayoutMode) return;
@@ -258,167 +198,6 @@ export default function ConfigureWorkflowPage() {
       return;
     }
     setPendingLayoutMode(mode);
-  }
-  const saveStep = useMutation({
-    mutationFn: () => {
-      if (!selected || !validStep(selected))
-        throw new Error("Nhập tên bước và người xử lý hợp lệ.");
-      return fetchJson(
-        selected.id
-          ? `/workflows/steps/${selected.id}`
-          : `/workflows/${workflowId}/steps`,
-        {
-          method: selected.id ? "PUT" : "POST",
-          body: JSON.stringify({
-            step_name: selected.step_name.trim(),
-            step_type: selected.step_type,
-            assignments: selected.assignments,
-            due_in_days: Number(selected.due_in_days || 3),
-            description: selected.description || "",
-            is_required: selected.is_required !== false,
-            workflow_block_id: selected.workflow_block_id,
-            order_in_block: selected.order_in_block,
-            completion_mode: selected.completion_mode || "ALL",
-            minimum_required:
-              selected.completion_mode === "MINIMUM_N"
-                ? selected.minimum_required
-                : null,
-          }),
-        },
-      );
-    },
-    onSuccess: async (result: any) => {
-      const created = result?.step || result;
-      if (!selected?.id && insertAt !== null && created?.id) {
-        const next = [...steps];
-        next.splice(insertAt, 0, created);
-        await reorder(next);
-      }
-      setSelected(null);
-      setInsertAt(null);
-      await refresh();
-      toast.success("Đã lưu bước");
-    },
-    onError: (e: any) => toast.error(e?.message || "Không thể lưu bước"),
-  });
-  const activate = useMutation({
-    mutationFn: () =>
-      fetchJson(`/workflows/${workflowId}`, {
-        method: "PUT",
-        body: JSON.stringify({ is_active: true }),
-      }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success("Đã kích hoạt quy trình");
-      router.push("/workflows");
-    },
-    onError: (e: any) => toast.error(e?.message || "Không thể kích hoạt"),
-  });
-  const createBlock = useMutation({
-    mutationFn: () =>
-      fetchJson(`/workflows/${workflowId}/blocks`, {
-        method: "POST",
-        body: JSON.stringify({
-          name: `Khối ${blocks.length + 1}`,
-          completion_mode: "ALL",
-        }),
-      }),
-    onSuccess: async (result: any) => {
-      const block = result?.block || result;
-      setSelected(null);
-      setSelectedBlockId(block.id);
-      await refresh();
-      toast.success("Đã thêm khối xử lý");
-    },
-    onError: (error: any) =>
-      toast.error(error?.message || "Không thể thêm khối"),
-  });
-  const saveBlock = useMutation({
-    mutationFn: (block: WorkflowBlock) => {
-      if (!validBlockPolicy(block)) throw new Error("Số nhánh tối thiểu phải nằm trong số nhánh của khối.");
-      return fetchJson(`/workflows/blocks/${block.id}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          name: block.name,
-          completion_mode: block.completion_mode,
-          minimum_required:
-            block.completion_mode === "MINIMUM_N"
-              ? block.minimum_required
-              : null,
-        }),
-      });
-    },
-    onSuccess: async () => {
-      setBlockDraft(null);
-      await refresh();
-      toast.success("Đã lưu chính sách khối");
-    },
-    onError: (error: any) =>
-      toast.error(error?.message || "Không thể lưu khối"),
-  });
-
-  async function reorder(next: Step[]) {
-    await fetchJson(`/workflows/${workflowId}/steps/reorder`, {
-      method: "POST",
-      body: JSON.stringify({
-        steps: next.map((step, index) => ({
-          id: step.id,
-          step_order: index + 1,
-        })),
-      }),
-    });
-  }
-  async function move(from: number, to: number) {
-    if (from === to || to < 0 || to >= steps.length) return;
-    const next = [...steps];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    try {
-      await reorder(next);
-      await refresh();
-    } catch (e: any) {
-      toast.error(e?.message || "Không thể đổi thứ tự");
-    }
-  }
-  async function moveBlock(from: number, to: number) {
-    if (from === to || to < 0 || to >= blocks.length) return;
-    const next = [...blocks];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    try {
-      await fetchJson(`/workflows/${workflowId}/blocks/reorder`, {
-        method: "POST",
-        body: JSON.stringify({
-          blocks: next.map((block, index) => ({
-            id: block.id,
-            block_order: index + 1,
-          })),
-        }),
-      });
-      await refresh();
-    } catch (error: any) {
-      toast.error(error?.message || "Không thể đổi thứ tự khối");
-    }
-  }
-  async function moveStepInBlock(block: WorkflowBlock, from: number, to: number) {
-    if (from === to || to < 0 || to >= block.steps.length) return;
-    const next = [...block.steps];
-    const [item] = next.splice(from, 1);
-    next.splice(to, 0, item);
-    try {
-      await fetchJson(`/workflows/${workflowId}/blocks/${block.id}/steps/reorder`, {
-        method: "POST",
-        body: JSON.stringify({
-          steps: next.map((step, index) => ({
-            id: step.id,
-            order_in_block: index + 1,
-          })),
-        }),
-      });
-      await refresh();
-    } catch (error: any) {
-      toast.error(error?.message || "Không thể đổi thứ tự nhánh");
-    }
   }
   function addStep(
     type: WorkflowRuntimeStepType,
@@ -437,19 +216,6 @@ export default function ConfigureWorkflowPage() {
       completion_mode: "ALL",
       minimum_required: null,
     });
-  }
-  async function removeStep(stepId: number) {
-    await fetchJson(`/workflows/steps/${stepId}`, { method: "DELETE" });
-    setSelected(null);
-    await refresh();
-  }
-  async function removeBlock(blockId: number) {
-    await fetchJson(`/workflows/blocks/${blockId}`, {
-      method: "DELETE",
-    });
-    setSelectedBlockId(null);
-    setBlockDraft(null);
-    await refresh();
   }
   function getActorDetails(step: Step) {
     const assignment = step.assignments[0];
@@ -510,8 +276,9 @@ export default function ConfigureWorkflowPage() {
     };
   }
   async function persistPendingChanges() {
-    if (metadata) await saveMetadata.mutateAsync();
-    if (selected) await saveStep.mutateAsync();
+    if (metadata) await saveMetadata.mutateAsync(metadata);
+    if (selected) await saveStep.mutateAsync({ selected, insertAt });
+    if (blockDraft) await saveBlock.mutateAsync(blockDraft);
   }
   async function saveDraft() {
     try {
@@ -523,19 +290,21 @@ export default function ConfigureWorkflowPage() {
   async function openPreview() {
     try {
       await persistPendingChanges();
+      setActivationConfirmed(false);
       setStage(3);
     } catch {
       // Keep the user in the editor when pending changes cannot be saved.
     }
   }
   function canOpenStage(nextStage: WizardStep) {
+    if (saving) return false;
     if (nextStage <= stage) return true;
     if (nextStage === 2) return Boolean(meta.name.trim());
     return allValid;
   }
   async function continueToNextStage() {
     if (stage === 1) {
-      saveMetadata.mutate(undefined, { onSuccess: () => setStage(2) });
+      saveMetadata.mutate(meta, { onSuccess: () => setStage(2) });
       return;
     }
     await openPreview();
@@ -595,7 +364,7 @@ export default function ConfigureWorkflowPage() {
           <Button
             variant="outline"
             onClick={() => void openPreview()}
-            disabled={saveMetadata.isPending || saveStep.isPending}
+            disabled={saving}
           >
             <Focus className="mr-2 h-4 w-4" />
             Xem trước
@@ -603,7 +372,7 @@ export default function ConfigureWorkflowPage() {
           <Button
             variant="outline"
             onClick={() => void saveDraft()}
-            disabled={saveMetadata.isPending || saveStep.isPending}
+            disabled={saving}
           >
             <Save className="mr-2 h-4 w-4" />
             Lưu nháp
@@ -611,7 +380,7 @@ export default function ConfigureWorkflowPage() {
           {stage === 3 ? (
             <Button
               onClick={() => setActivationOpen(true)}
-              disabled={!allValid || activate.isPending}
+              disabled={!allValid || !activationConfirmed || activate.isPending || dirty}
             >
               Kích hoạt
             </Button>
@@ -620,8 +389,8 @@ export default function ConfigureWorkflowPage() {
               onClick={() => void continueToNextStage()}
               disabled={
                 stage === 1
-                  ? !meta.name.trim() || saveMetadata.isPending
-                  : !allValid || saveStep.isPending
+                  ? !meta.name.trim() || saving
+                  : !allValid || saving
               }
             >
               Tiếp tục <ArrowRight className="ml-2 h-4 w-4" />
@@ -648,7 +417,10 @@ export default function ConfigureWorkflowPage() {
               type="button"
               disabled={!enabled}
               aria-current={stage === item.n ? "step" : undefined}
-              onClick={() => setStage(item.n)}
+              onClick={() => {
+                if (item.n === 3 && stage !== 3) void openPreview();
+                else setStage(item.n);
+              }}
               className={`group flex flex-col items-center gap-1 sm:flex-row sm:gap-0 ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
             >
               <span
@@ -746,7 +518,7 @@ export default function ConfigureWorkflowPage() {
                         type="button"
                         aria-label={`Chọn loại luồng ${option.title}`}
                         aria-pressed={active}
-                        disabled={applyLayoutMode.isPending}
+                        disabled={saving}
                         onClick={() => chooseLayoutMode(option.mode)}
                         className={cn(
                           "rounded-xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-wait disabled:opacity-60",
@@ -942,7 +714,7 @@ export default function ConfigureWorkflowPage() {
               variant="outline"
               className="mt-5 w-full border-dashed"
               onClick={() => createBlock.mutate()}
-              disabled={createBlock.isPending}
+              disabled={saving}
             >
               <Plus className="mr-2 h-4 w-4" />
               Thêm khối song song
@@ -963,7 +735,7 @@ export default function ConfigureWorkflowPage() {
             selectBlock={(block) => {
               setSelected(null);
               setSelectedBlockId(block.id);
-              setBlockDraft(block);
+              setBlockDraft(null);
             }}
             selectStep={(blockId, step) => {
               setSelectedBlockId(blockId);
@@ -974,13 +746,13 @@ export default function ConfigureWorkflowPage() {
             moveBlock={flow.blocks?.length ? moveBlock : move}
             moveStepInBlock={moveStepInBlock}
           />
-          <aside className="border-l bg-white p-5">
+          <aside inert={saving} aria-busy={saving} className="border-l bg-white p-5">
             {selected ? (
               <StepProperties
                 selected={selected} steps={steps} blocks={blocks} stepTypes={stepTypes}
                 sources={{ users, departments, positions, fetchMedia }}
-                setSelected={setSelected} saving={saveStep.isPending}
-                save={() => saveStep.mutate()}
+                setSelected={setSelected} saving={saving}
+                save={() => saveStep.mutate({ selected, insertAt })}
                 remove={() => {
                   if (selected.id) setPendingDeletion({ kind: "step", id: selected.id, name: selected.step_name });
                 }}
@@ -988,7 +760,7 @@ export default function ConfigureWorkflowPage() {
             ) : selectedBlock ? (
               <BlockProperties
                 selectedBlock={selectedBlock} setBlockDraft={setBlockDraft}
-                saving={saveBlock.isPending} save={() => saveBlock.mutate(selectedBlock)}
+                saving={saving} save={() => saveBlock.mutate(selectedBlock)}
                 close={() => { setSelectedBlockId(null); setBlockDraft(null); }}
                 remove={() => setPendingDeletion({ kind: "block", id: selectedBlock.id, name: selectedBlock.name })}
               />
@@ -1175,8 +947,7 @@ export default function ConfigureWorkflowPage() {
           if (!open) setPendingDeletion(null);
         }}
         onConfirm={() => {
-          if (pendingDeletion?.kind === "step") void removeStep(pendingDeletion.id);
-          if (pendingDeletion?.kind === "block") void removeBlock(pendingDeletion.id);
+          if (pendingDeletion && !remove.isPending) remove.mutate(pendingDeletion);
         }}
         title={pendingDeletion?.kind === "block" ? "Xóa khối xử lý?" : "Xóa bước xử lý?"}
         description={pendingDeletion?.kind === "block"
@@ -1191,7 +962,7 @@ export default function ConfigureWorkflowPage() {
       <ConfirmDialog
         open={activationOpen}
         onOpenChange={setActivationOpen}
-        onConfirm={() => activate.mutate()}
+        onConfirm={() => { if (activationConfirmed && allValid && !dirty && !activate.isPending) activate.mutate(); }}
         title="Kích hoạt quy trình?"
         description="Quy trình sẽ sẵn sàng được sử dụng để tạo Runtime V2 mới."
         confirmText="Kích hoạt"
