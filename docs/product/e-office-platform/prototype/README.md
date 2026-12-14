@@ -5,3 +5,6 @@ Run from frontend: npx playwright test --config=playwright.prototype-review.conf
 
 ## V2 visual direction selected by owner
 Dashboard, shell, timeline, calendar, notifications, favorite apps and assistant rebuilt from the selected image. See [design reference and component breakdown](../../../ux/e-office-ui-v2-reference.md). 23 existing mock screen concepts preserved. Calendar/AI/search local simulation only; planned Contract/Report routes show a notice. New browser tests capture desktop/mobile screenshots; exact SHA evidence pending.
+
+## Inner-screen refinement — Workspace
+All seven non-home Workspace screens have purpose-built V2 layouts: task list/filter, app selection, request editor, approval, signing preview, record timeline and document library. Search/filter, local draft fields/comments and preview zoom are local simulations. Payment form remains representative; real business schemas and backend operations are not implemented. Home is unchanged.
