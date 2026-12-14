@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
-  CircleUserRound,
   FileText,
   Focus,
   MoreVertical,
@@ -18,7 +17,6 @@ import {
   Redo2,
   Save,
   ShieldCheck,
-  Trash2,
   Undo2,
   UsersRound,
   Workflow,
@@ -41,7 +39,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { WorkflowCanvas } from "@/features/workflows/components/WorkflowCanvas";
 import { useCanvasViewport } from "@/features/workflows/components/useCanvasViewport";
 import { typeTheme } from "@/features/workflows/components/stepTheme";
-import { WorkflowUserCombobox } from "@/features/workflows/components/WorkflowUserCombobox";
+import { StepProperties } from "@/features/workflows/components/StepProperties";
+import { BlockProperties } from "@/features/workflows/components/BlockProperties";
 import {
   emptyAssignment,
   validBlockPolicy,
@@ -61,7 +60,6 @@ import {
 import { cn } from "@/lib/utils";
 import {
   WORKFLOW_STEP_UX,
-  type WorkflowAssignment,
   type WorkflowRuntimeStepType,
 } from "@/lib/workflow-runtime-ux";
 
@@ -71,20 +69,6 @@ const stepTypes: WorkflowRuntimeStepType[] = [
   "USB_TOKEN_SIGN",
   "EXTERNAL_SIGN",
 ];
-const assignmentTypes = [
-  "USER",
-  "MANAGER",
-  "DEPARTMENT",
-  "POSITION",
-  "EXTERNAL_PLACEHOLDER",
-] as const;
-const assignmentLabels = {
-  USER: "Người dùng cụ thể",
-  MANAGER: "Quản lý trực tiếp",
-  DEPARTMENT: "Trưởng phòng ban",
-  POSITION: "Chức danh",
-  EXTERNAL_PLACEHOLDER: "Người ký bên ngoài",
-} as const;
 export default function ConfigureWorkflowPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -469,9 +453,6 @@ export default function ConfigureWorkflowPage() {
     setSelectedBlockId(null);
     setBlockDraft(null);
     await refresh();
-  }
-  function setAssignment(assignment: WorkflowAssignment) {
-    if (selected) setSelected({ ...selected, assignments: [assignment] });
   }
   function getActorDetails(step: Step) {
     const assignment = step.assignments[0];
@@ -998,414 +979,22 @@ export default function ConfigureWorkflowPage() {
           />
           <aside className="border-l bg-white p-5">
             {selected ? (
-              <div>
-                <div className="flex items-center justify-between border-b pb-4">
-                  <h2 className="font-semibold">Thuộc tính bước</h2>
-                  <button
-                    onClick={() => setSelected(null)}
-                    className="text-slate-400"
-                  >
-                    ×
-                  </button>
-                </div>
-                <div className="mt-5 flex items-center gap-3">
-                  <span
-                    className={`rounded-lg border p-3 ${typeTheme(selected.step_type).box}`}
-                  >
-                    <CircleUserRound className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <b className="text-sm">
-                      Bước {steps.findIndex((s) => s.id === selected.id) + 1}:{" "}
-                      {selected.step_name}
-                    </b>
-                    <p className="text-xs text-slate-500">
-                      {WORKFLOW_STEP_UX[selected.step_type].label}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-6 space-y-5">
-                  <div className="space-y-2">
-                    <Label>Tên bước *</Label>
-                    <Input
-                      maxLength={100}
-                      value={selected.step_name}
-                      onChange={(e) =>
-                        setSelected({ ...selected, step_name: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Loại bước</Label>
-                    <Select
-                      value={selected.step_type}
-                      onValueChange={(value) => {
-                        const type = value as WorkflowRuntimeStepType;
-                        setSelected({
-                          ...selected,
-                          step_type: type,
-                          assignments: [emptyAssignment(type)],
-                        });
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {stepTypes.map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {WORKFLOW_STEP_UX[type].label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <p className="text-xs leading-5 text-slate-500">
-                      Loại bước quyết định hành động trên trình ký. Chọn người
-                      chỉ thay đổi người thực hiện; muốn ký lên tài liệu hãy
-                      chọn Ký điện tử, USB Token hoặc Ký ngoài hệ thống.
-                    </p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Khối xử lý</Label>
-                    <Select
-                      value={
-                        selected.workflow_block_id
-                          ? String(selected.workflow_block_id)
-                          : "new"
-                      }
-                      onValueChange={(value) =>
-                        setSelected({
-                          ...selected,
-                          workflow_block_id:
-                            value === "new" ? undefined : Number(value),
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {!selected.id && (
-                          <SelectItem value="new">
-                            Tạo khối tuần tự mới
-                          </SelectItem>
-                        )}
-                        {blocks.map((block, index) => (
-                          <SelectItem key={block.id} value={String(block.id)}>
-                            Khối {index + 1}: {block.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Hoàn tất bước khi</Label>
-                    <Select
-                      value={selected.completion_mode || "ALL"}
-                      onValueChange={(value) =>
-                        setSelected({
-                          ...selected,
-                          completion_mode: value as CompletionMode,
-                          minimum_required:
-                            value === "MINIMUM_N"
-                              ? selected.minimum_required || 1
-                              : null,
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ALL">
-                          Tất cả người được gán
-                        </SelectItem>
-                        <SelectItem value="ANY">Một người bất kỳ</SelectItem>
-                        <SelectItem value="MINIMUM_N">
-                          Tối thiểu N người
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {selected.completion_mode === "MINIMUM_N" && (
-                       <Input
-                         type="number"
-                        min={1}
-                        value={selected.minimum_required || 1}
-                        onChange={(event) =>
-                          setSelected({
-                            ...selected,
-                            minimum_required: Number(event.target.value),
-                          })
-                        }
-                        aria-label="Số người tối thiểu"
-                      />
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Người/Phòng ban/Chức vụ xử lý *</Label>
-                    <Select
-                      value={selected.assignments[0]?.assignment_type}
-                      onValueChange={(value) =>
-                        setAssignment({
-                          assignment_type:
-                            value as WorkflowAssignment["assignment_type"],
-                          quantity:
-                            value === "EXTERNAL_PLACEHOLDER" ? 1 : undefined,
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {assignmentTypes.map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {assignmentLabels[type]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {selected.assignments[0]?.assignment_type === "USER" && (
-                      <WorkflowUserCombobox
-                        users={users}
-                        value={selected.assignments[0].user_id}
-                        onChange={(userId) =>
-                          setAssignment({
-                            assignment_type: "USER",
-                            user_id: userId,
-                          })
-                        }
-                        fetchMedia={fetchMedia}
-                      />
-                    )}
-                    {selected.assignments[0]?.assignment_type ===
-                      "DEPARTMENT" && (
-                      <Select
-                        value={String(
-                          selected.assignments[0].department_id || "",
-                        )}
-                        onValueChange={(value) =>
-                          setAssignment({
-                            assignment_type: "DEPARTMENT",
-                            department_id: Number(value),
-                          })
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Chọn phòng ban" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {departments.map((x: any) => (
-                            <SelectItem key={x.id} value={String(x.id)}>
-                              {x.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                    {selected.assignments[0]?.assignment_type ===
-                      "POSITION" && (
-                      <Select
-                        value={String(
-                          selected.assignments[0].position_id || "",
-                        )}
-                        onValueChange={(value) =>
-                          setAssignment({
-                            assignment_type: "POSITION",
-                            position_id: Number(value),
-                          })
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Chọn chức danh" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {positions.map((x: any) => (
-                            <SelectItem key={x.id} value={String(x.id)}>
-                              {x.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  </div>
-                  <div className="space-y-2">
-                    <Label>SLA (ngày)</Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      value={selected.due_in_days || 3}
-                      onChange={(e) =>
-                        setSelected({
-                          ...selected,
-                          due_in_days: Number(e.target.value),
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Mô tả</Label>
-                    <Textarea
-                      rows={3}
-                      maxLength={255}
-                      value={selected.description || ""}
-                      onChange={(e) =>
-                        setSelected({
-                          ...selected,
-                          description: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={selected.is_required !== false}
-                      onChange={(e) =>
-                        setSelected({
-                          ...selected,
-                          is_required: e.target.checked,
-                        })
-                      }
-                    />
-                    Bước bắt buộc
-                  </label>
-                  <Button
-                    className="w-full"
-                    onClick={() => saveStep.mutate()}
-                    disabled={saveStep.isPending}
-                  >
-                    Lưu bước
-                  </Button>
-                  {selected.id && (
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start text-red-600"
-                      onClick={() => setPendingDeletion({
-                        kind: "step",
-                        id: selected.id!,
-                        name: selected.step_name,
-                      })}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Xóa bước
-                    </Button>
-                  )}
-                </div>
-              </div>
+              <StepProperties
+                selected={selected} steps={steps} blocks={blocks} stepTypes={stepTypes}
+                sources={{ users, departments, positions, fetchMedia }}
+                setSelected={setSelected} saving={saveStep.isPending}
+                save={() => saveStep.mutate()}
+                remove={() => {
+                  if (selected.id) setPendingDeletion({ kind: "step", id: selected.id, name: selected.step_name });
+                }}
+              />
             ) : selectedBlock ? (
-              <div>
-                <div className="flex items-center justify-between border-b pb-4">
-                  <div>
-                    <h2 className="font-semibold">Thuộc tính khối</h2>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {selectedBlock.steps.length} bước chạy song song
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setSelectedBlockId(null);
-                      setBlockDraft(null);
-                    }}
-                    className="text-slate-400"
-                    aria-label="Đóng thuộc tính khối"
-                  >
-                    ×
-                  </button>
-                </div>
-                <div className="mt-6 space-y-5">
-                  <div className="space-y-2">
-                    <Label>Tên khối</Label>
-                    <Input
-                      value={selectedBlock.name}
-                      onChange={(event) =>
-                        setBlockDraft({
-                          ...selectedBlock,
-                          name: event.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Hoàn tất khối khi</Label>
-                    <Select
-                      value={selectedBlock.completion_mode}
-                      onValueChange={(value) =>
-                        setBlockDraft({
-                          ...selectedBlock,
-                          completion_mode: value as CompletionMode,
-                          minimum_required:
-                            value === "MINIMUM_N"
-                              ? selectedBlock.minimum_required || 1
-                              : null,
-                        })
-                      }
-                    >
-                      <SelectTrigger aria-label="Chính sách hoàn tất khối">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ALL">
-                          Tất cả nhánh hoàn tất
-                        </SelectItem>
-                        <SelectItem value="ANY">
-                          Một nhánh bất kỳ hoàn tất
-                        </SelectItem>
-                        <SelectItem value="MINIMUM_N">
-                          Tối thiểu N nhánh hoàn tất
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {selectedBlock.completion_mode === "MINIMUM_N" && (
-                    <div className="space-y-2">
-                      <Label>Số nhánh tối thiểu</Label>
-                      <Input
-                        type="number"
-                        aria-label="Số nhánh tối thiểu"
-                        min={1}
-                        max={Math.max(1, selectedBlock.steps.length)}
-                        value={selectedBlock.minimum_required || 1}
-                        onChange={(event) =>
-                          setBlockDraft({
-                            ...selectedBlock,
-                            minimum_required: Number(event.target.value),
-                          })
-                        }
-                      />
-                    </div>
-                  )}
-                  {selectedBlock.completion_mode !== "ALL" && (
-                    <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                      Khi đủ điều kiện, các nhánh chưa hoàn tất sẽ dừng và
-                      chuyển sang Bỏ qua.
-                    </p>
-                  )}
-                  <Button
-                    className="w-full"
-                    onClick={() => saveBlock.mutate(selectedBlock)}
-                    disabled={
-                      saveBlock.isPending ||
-                      !selectedBlock.name.trim() ||
-                      selectedBlock.steps.length === 0 ||
-                      !validBlockPolicy(selectedBlock)
-                    }
-                  >
-                    Lưu chính sách khối
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    className="w-full justify-start text-red-600"
-                    onClick={() => setPendingDeletion({
-                      kind: "block",
-                      id: selectedBlock.id,
-                      name: selectedBlock.name,
-                    })}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Xóa khối
-                  </Button>
-                </div>
-              </div>
+              <BlockProperties
+                selectedBlock={selectedBlock} setBlockDraft={setBlockDraft}
+                saving={saveBlock.isPending} save={() => saveBlock.mutate(selectedBlock)}
+                close={() => { setSelectedBlockId(null); setBlockDraft(null); }}
+                remove={() => setPendingDeletion({ kind: "block", id: selectedBlock.id, name: selectedBlock.name })}
+              />
             ) : (
               <div className="flex h-full items-center justify-center text-center text-sm text-slate-500">
                 Chọn một node hoặc thêm bước

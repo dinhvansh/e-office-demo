@@ -43,3 +43,13 @@ test("ALL and ANY do not require a numeric threshold", () => {
     expect(validBlockPolicy({ ...block, completion_mode })).toBe(true);
   }
 });
+
+test("every assignment must match the step and have its own target", () => {
+  expect(validStep({ ...step, due_in_days: 0 })).toBe(false);
+  expect(validStep({ ...step, assignments: [{ assignment_type: "USER", user_id: -1 }] })).toBe(false);
+  expect(validStep({ ...step, assignments: [...step.assignments, { assignment_type: "POSITION" }] })).toBe(false);
+  expect(validStep({ ...step, assignments: [{ assignment_type: "DEPARTMENT", user_id: 4 }] })).toBe(false);
+  expect(validStep({ ...step, assignments: [emptyAssignment("EXTERNAL_SIGN")] })).toBe(false);
+  expect(validStep({ ...step, step_type: "EXTERNAL_SIGN" })).toBe(false);
+  expect(validStep({ ...step, assignments: [{ assignment_type: "POSITION", position_id: 2 }] })).toBe(true);
+});

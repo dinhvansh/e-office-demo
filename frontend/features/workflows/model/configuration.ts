@@ -71,16 +71,24 @@ export function emptyAssignment(type: WorkflowRuntimeStepType): WorkflowAssignme
     ? { assignment_type: "EXTERNAL_PLACEHOLDER", quantity: 1 }
     : { assignment_type: "USER" };
 }
+function isPositiveInteger(value: number | undefined | null) {
+  return Number.isInteger(value) && Number(value) > 0;
+}
+
 export function validStep(step: Step) {
-  const a = step.assignments[0];
+  const assigned = step.assignments.length > 0 && step.assignments.every((assignment) => {
+    if (step.step_type === "EXTERNAL_SIGN") return assignment.assignment_type === "EXTERNAL_PLACEHOLDER";
+    switch (assignment.assignment_type) {
+      case "USER": return isPositiveInteger(assignment.user_id);
+      case "DEPARTMENT": return isPositiveInteger(assignment.department_id);
+      case "POSITION": return isPositiveInteger(assignment.position_id);
+      case "MANAGER": return true;
+      default: return false;
+    }
+  });
   return Boolean(
-    step.step_name.trim() &&
-    a &&
-    (a.assignment_type === "MANAGER" ||
-      a.assignment_type === "EXTERNAL_PLACEHOLDER" ||
-      a.user_id ||
-      a.department_id ||
-      a.position_id) &&
+    step.step_name.trim() && assigned &&
+    (step.due_in_days == null || isPositiveInteger(step.due_in_days)) &&
     (step.completion_mode !== "MINIMUM_N" ||
       (Number.isInteger(step.minimum_required) &&
         Number(step.minimum_required) >= 1 &&
