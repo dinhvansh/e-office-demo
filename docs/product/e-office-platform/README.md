@@ -43,3 +43,6 @@ The master milestones now include all K01-K20 gap packages alongside 133 origina
 - [Threat model and QA plan](16-threat-model-and-qa.md)
 - [Compliance and commercial workbook](17-compliance-commercial-workbook.md)
 - [Decision and blocker log](18-implementation-decision-log.md)
+
+## Interactive UI concept
+[Prototype instructions](prototype/README.md) · [Self-contained HTML](prototype/index.html). 23 representative screens and local mock journeys; owner approval and actual UI acceptance pending.

@@ -59,3 +59,17 @@ for (const form of example.forms) {
   for (const section of form.sections) for (const field of section.fields) assert.ok(entities.get(form.entity).fields.some(f=>f.key===field));
 }
 console.log('PASS: planning register, permission snapshot, disabled access seeds and sample cross-references. Not runtime security, full JSON Schema or OpenAPI validation.');
+
+const workCards = json(product + 'feature-specs/feature-spec-matrix.json');
+assert.deepEqual(workCards.items.map(x=>x.id).sort(), [...ids].sort(), 'Work card IDs must match roadmap');
+assert.ok(workCards.items.every(x=>x.actor && x.surface && x.behavior && x.policy && x.acceptance && x.status==='draft-not-approved'), 'Incomplete draft work card');
+const routeParts = [json(access + 'route-inventory.part1.json'),json(access + 'route-inventory.part2.json')];
+const routeFiles = routeParts.flatMap(x=>x.files.map(f=>f.file));
+assert.equal(new Set(routeFiles).size, 26);
+for (const part of routeParts) {
+  assert.equal(part.matchedRoutes,part.routes.length);
+  assert.ok(part.routes.every(x=>x.mountedPath && x.externalExposure==='not-approved'));
+}
+const routeKeys = routeParts.flatMap(x=>x.routes.map(r=>r.method+' '+r.mountedPath));
+assert.equal(routeKeys.length,270);
+console.log('PASS: 153 draft feature work cards and 270 static route registrations accounted for; not runtime verification.');

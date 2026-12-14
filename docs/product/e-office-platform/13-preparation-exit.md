@@ -24,3 +24,6 @@ Planning is sufficient for a scoped task only when PRD, source evidence, UX/stat
 
 ## Automated planning consistency
 Run node scripts/validate-platform-plan.mjs from repo root. This checks register IDs/parents, exact permission catalog snapshot, disabled adapter seeds and sample references. Not full JSON Schema/OpenAPI validation, not proof of implementation or security.
+
+## Expanded preparation artifacts
+All 153 backlog IDs have draft work cards (actor, function, policy, acceptance); 270 static route registrations in 26 source files have inventory records. Physical data design, 24 target operations, threat model/QA, decision log and commercial workbook added. Prototype has 23 representative concepts; current authenticated screenshots and owner approval still pending. Existing route DTO/guard audit, migration rehearsal and runtime acceptance are not complete. Planning consistency gate checks feature and route inventories, not full contracts.
