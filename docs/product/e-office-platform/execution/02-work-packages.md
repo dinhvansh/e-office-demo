@@ -4,7 +4,7 @@ Proposed, 153 feature IDs covered exactly once; not one PR per package. A predec
 | Package | Prerequisites | Feature IDs | Scope | Exit |
 |---|---|---|---|---|
 | EX00 | None | Checkpoint | Review current draft PR #3, exact SHA gates, owner decision on refactor pilot; no merge without approval. | CI all applicable checks PASS, review and explicit approval. Current prototype test candidate fix must pass. |
-| EX01 | EX00 | M0.01, M0.06 | Read-only dependency and transport inventory; verify 270 route hints against middleware/controller/service; map test consumers. | Inventory evidence and baseline commands; no semantic changes. |
+| EX01 | EX00 | M0.01, M0.06 | Read-only dependency and transport inventory; verify 286 route hints against middleware/controller/service; map test consumers. | Inventory evidence and baseline commands; no semantic changes. |
 | EX02 | EX00 | M0.02, M0.03, M0.04, M0.05 | Small structural PRs: characterization tests, Form C0-C8, Workflow D0-D7, dead code by proven consumers. | Same payloads, URLs, flags, runtime and visuals; no rewrite. |
 | EX03 | EX00 | M0.07, M0.08 | Maintain rules, planning contract, CI and evidence workflow; baseline existing suites. | Exact SHA CI and test reports; no weakened assertion. |
 | EX04 | EX01 | M1.01, M1.02, M1.03, M1.04, M1.05, M1.10 | Security track: tenant/object guard inventory, reproduction, grant ceiling, scoped credentials, audit, revocation. | Separate security PRs; HTTP/DB negative tests; independent review before exposure. |

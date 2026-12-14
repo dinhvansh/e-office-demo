@@ -1,7 +1,7 @@
 # 06 — REST surface inventory and audit queue
-Baseline route source 28e6e7a. Two static inventories cover 26 route source files and 270 literal registrations. Public sign mounted separately under /public/sign, internal provisioning under /api/v1/internal/provisioning. These are source hints, not full OpenAPI or authorization verification. No route exposure approved.
+Rechecked at 7b9d90b. The original scan missed 16 calls sharing lines with router declarations in integrationAdmin.routes.ts. Two static inventories cover 26 route source files and 286 literal registrations. Public sign mounted separately under /public/sign, internal provisioning under /api/v1/internal/provisioning. These are source hints, not full OpenAPI or authorization verification. No route exposure approved.
 
-- [Part 1: identity, docs, forms and integrations](route-inventory.part1.json) — 137 registrations, 13 source files.
+- [Part 1: identity, docs, forms and integrations](route-inventory.part1.json) — 153 registrations, 13 source files.
 - [Part 2: signing, users, roles, workflows and other modules](route-inventory.part2.json) — 133 registrations, 13 source files.
 
 ## Audit per route

@@ -1,8 +1,8 @@
 {
   "status": "literal route registration inventory part 1; static heuristic; not security proof",
-  "baseline": "28e6e7a060baf21c05f1e195faf74eae132734cf",
+  "baseline": "7b9d90ba35db4cfbca9ed57af3fba573293b19f3",
   "sourceFiles": 13,
-  "matchedRoutes": 137,
+  "matchedRoutes": 153,
   "files": [
     {
       "file": "backend/src/modules/approvals/approvals.routes.ts",
@@ -258,8 +258,13 @@
         "integrationOperationsRouter",
         "documentIntegrationRouter"
       ],
-      "matchedRoutes": 0,
-      "routerMiddleware": []
+      "matchedRoutes": 16,
+      "routerMiddleware": [
+        "integrationConnectionsRouter.use(authGuard);",
+        "integrationMappingsRouter.use(authGuard);",
+        "integrationOperationsRouter.use(authGuard);",
+        "documentIntegrationRouter.use(authGuard);"
+      ]
     },
     {
       "file": "backend/src/modules/external-orgs/external-orgs.routes.ts",
@@ -2058,6 +2063,236 @@
         "documents:create"
       ],
       "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 2,
+      "router": "integrationConnectionsRouter",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/integration-connections",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 2,
+      "router": "integrationConnectionsRouter",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/integration-connections",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 2,
+      "router": "integrationConnectionsRouter",
+      "method": "GET",
+      "localPath": "/:id/reference-data/status",
+      "mountedPath": "/api/v1/integration-connections/:id/reference-data/status",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 2,
+      "router": "integrationConnectionsRouter",
+      "method": "POST",
+      "localPath": "/:id/reference-data/:sourceKey/sync",
+      "mountedPath": "/api/v1/integration-connections/:id/reference-data/:sourceKey/sync",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 2,
+      "router": "integrationConnectionsRouter",
+      "method": "PUT",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/integration-connections/:id",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 3,
+      "router": "integrationMappingsRouter",
+      "method": "GET",
+      "localPath": "/",
+      "mountedPath": "/api/v1/integration-mapping-versions",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 3,
+      "router": "integrationMappingsRouter",
+      "method": "POST",
+      "localPath": "/",
+      "mountedPath": "/api/v1/integration-mapping-versions",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 3,
+      "router": "integrationMappingsRouter",
+      "method": "GET",
+      "localPath": "/:id",
+      "mountedPath": "/api/v1/integration-mapping-versions/:id",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 3,
+      "router": "integrationMappingsRouter",
+      "method": "POST",
+      "localPath": "/:id/validate",
+      "mountedPath": "/api/v1/integration-mapping-versions/:id/validate",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 3,
+      "router": "integrationMappingsRouter",
+      "method": "POST",
+      "localPath": "/:id/test-response-mapping",
+      "mountedPath": "/api/v1/integration-mapping-versions/:id/test-response-mapping",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 4,
+      "router": "integrationOperationsRouter",
+      "method": "GET",
+      "localPath": "/diagnostics",
+      "mountedPath": "/api/v1/integration-sync-records/diagnostics",
+      "permissionHints": [
+        "integration_reference:read_all"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 4,
+      "router": "integrationOperationsRouter",
+      "method": "POST",
+      "localPath": "/:id/retry",
+      "mountedPath": "/api/v1/integration-sync-records/:id/retry",
+      "permissionHints": [
+        "integration_operation:retry"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 4,
+      "router": "integrationOperationsRouter",
+      "method": "POST",
+      "localPath": "/:id/reconcile",
+      "mountedPath": "/api/v1/integration-sync-records/:id/reconcile",
+      "permissionHints": [
+        "integration_operation:reconcile"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 5,
+      "router": "documentIntegrationRouter",
+      "method": "GET",
+      "localPath": "/:id/form-context",
+      "mountedPath": "/api/v1/documents/:id/form-context",
+      "permissionHints": [
+        "documents:read"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 5,
+      "router": "documentIntegrationRouter",
+      "method": "GET",
+      "localPath": "/:id/integration-status",
+      "mountedPath": "/api/v1/documents/:id/integration-status",
+      "permissionHints": [
+        "integration_reference:read_all"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 5,
+      "router": "documentIntegrationRouter",
+      "method": "GET",
+      "localPath": "/:id/external-references",
+      "mountedPath": "/api/v1/documents/:id/external-references",
+      "permissionHints": [
+        "integration_reference:read_all"
+      ],
+      "documentAccessHints": [
+        "read"
+      ],
       "status": "controller/service review pending",
       "externalExposure": "not-approved"
     },

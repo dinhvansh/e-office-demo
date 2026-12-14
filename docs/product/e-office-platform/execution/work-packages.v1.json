@@ -19,7 +19,7 @@
         "M0.01",
         "M0.06"
       ],
-      "scope": "Read-only dependency and transport inventory; verify 270 route hints against middleware/controller/service; map test consumers.",
+      "scope": "Read-only dependency and transport inventory; verify 286 route hints against middleware/controller/service; map test consumers.",
       "exitGate": "Inventory evidence and baseline commands; no semantic changes.",
       "status": "planned"
     },
