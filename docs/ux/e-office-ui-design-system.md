@@ -11,6 +11,15 @@
 
 Tài liệu này không đề xuất một phong cách mới. Nó chuẩn hóa ngôn ngữ UI đã tồn tại để AI/developer mở rộng sản phẩm mà không làm giao diện rời rạc.
 
+<a id="hybrid-v2"></a>
+## Quy tắc kết hợp giao diện V2 · 14/12/2026
+
+Khi có khác biệt với prototype, giữ màu icon theo từng module trong `constants/sidebarItems.ts`, Tab Holder và Tab Header trong `components/ui/tabs.tsx`, Filter Tabs, Page Header và DashboardHeaderPortal. Đối chiếu màn hình đang chạy trước khi thay đổi. Áp dụng bố cục V2 theo từng màn hình đã được duyệt, ưu tiên công việc, tìm kiếm và thao tác nhanh.
+
+Trên điện thoại, ưu tiên MobileBottomNav với đích đến trực tiếp. Dùng danh sách, form một cột và sheet khi phù hợp. Studio chuyển giữa canvas, bảng thành phần, thuộc tính và xem trước mà vẫn giữ bản nháp. Kiểm tra vùng an toàn, bàn phím ảo và nút chính khi cuộn.
+
+Dùng [control dùng chung](e-office-ui-v2-controls.md), gồm Radix và combobox có tìm kiếm cho danh sách lớn. Kiểm tra menu, lịch và dialog khi mở, phím Escape, trả focus, cảm ứng và giới hạn viewport. Chụp màn hình Next.js thực ở các kích thước bên dưới, cả sáng và tối nếu hỗ trợ. Ghi rõ dữ liệu giả lập và các trạng thái chưa kiểm thử.
+
 ## 1. Bài toán business được bảo vệ
 
 UI phải giúp người dùng cảm nhận Dynamic Form/DOCX/Condition/ERP là phần mở rộng tự nhiên của E-Office, không phải một sản phẩm khác được nhúng vào.
@@ -220,9 +229,12 @@ Rules:
 Các viewport bắt buộc kiểm tra:
 
 ```text
+360 × 800
 390 × 844
-768 × 1024 hoặc 1024 × 768
+430 × 932
+768 × 1024
 1366 × 768
+1648 × 928
 1920 × 1080
 ```
 

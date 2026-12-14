@@ -77,3 +77,24 @@ test('picker is usable at mobile width', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Mở Dynamic Form' }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('published picker stays usable when the viewport changes', async ({ page }) => {
+  const writes = await fixture(page);
+  await page.goto('/requests/create');
+  const actions = page.getByRole('button', { name: 'Mở Dynamic Form' });
+  await expect(actions).toHaveCount(2);
+  for (const [width, height] of [
+    [360, 800], [390, 844], [430, 932], [768, 1024],
+    [1366, 768], [1648, 928], [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.getByText(payment.name, { exact: true })).toBeVisible();
+    for (const action of await actions.all()) {
+      await action.click({ trial: true });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), String(width)).toBeLessThanOrEqual(width);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: 'test-results/request-picker-' + width + 'x' + height + '.png', animations: 'disabled' });
+  }
+  expect(writes).toHaveLength(0);
+});

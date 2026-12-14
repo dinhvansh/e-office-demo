@@ -37,3 +37,13 @@ test('reject policy drift in a single card', () => {
   copy.items[0].policy += ' changed';
   assert.throws(() => checkCards(register, copy, read), /Work card drift/);
 });
+
+test('reject a Markdown card claiming acceptance without approval', () => {
+  const changed = file => read(file).replace('Status: draft, not accepted.', 'Status: accepted.');
+  assert.throws(() => checkCards(register, matrix, changed), /Work card drift M0\.01/);
+});
+
+test('reject changed deferred priority on a linked gap', () => {
+  const changed = file => read(file).replace('Linked to M11.10; P3/deferred;', 'Linked to M11.10; P1;');
+  assert.throws(() => checkCards(register, matrix, changed), /Work card drift K20/);
+});

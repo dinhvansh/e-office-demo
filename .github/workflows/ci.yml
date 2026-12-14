@@ -174,6 +174,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Request picker behavior
         run: npx playwright test --config=playwright.request-picker.config.ts
+      - name: Upload request picker viewport evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: request-picker-viewports
+          path: frontend/test-results/request-picker-*.png
+          if-no-files-found: warn
+          retention-days: 7
       - name: Prototype concept navigation
         run: npx playwright test --config=playwright.prototype-review.config.ts
       - name: Upload dashboard concept screenshots

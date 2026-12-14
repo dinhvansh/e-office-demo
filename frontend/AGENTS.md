@@ -38,7 +38,7 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 ## Accessibility and responsive gates
 
 - Icon-only controls need accessible names; fields need labels; status/error text needs semantic roles; focus must remain visible; dialogs must trap/restore focus; drag/reorder needs a keyboard/button fallback.
-- Verify 390×844, tablet, 1366×768, and 1920×1080. No clipped CTA, hidden validation, accidental page overflow, or mobile bottom-nav overlap.
+- Verify 360×800, 390×844, 430×932, 768×1024, 1366×768, 1648×928 and 1920×1080. No clipped CTA, hidden validation, accidental page overflow, or mobile bottom-nav overlap.
 - Studio layouts collapse to tabs/drawers/ordered sections on mobile; do not squeeze three columns into a narrow viewport.
 
 ## Verification
@@ -53,6 +53,10 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 - New/migrated code follows feature-first layering and rule IDs FE/UX/SEC-R/DEV. Existing UI fidelity contract above remains in force; proposed V2 visual designs do not supersede it until owner approval.
 - Keep API/DB/authorization/workflow/signing contracts unchanged in structural PRs. Update CSS scanning and source-based test paths when moving files. Do not remove tests to satisfy refactor.
 - Record exact SHA, lint/typecheck/build/focused browser results and known limitations before marking done; report NOT RUN explicitly. Do not merge/deploy draft work.
+
+## Hybrid V2 scope
+- Retain colored module icons, Tab Holder, Tab Header, Filter Tabs, Page Header and DashboardHeaderPortal. Apply V2 task-first layouts only within approved routes. Compare the existing route first and follow the [hybrid UI contract](../docs/ux/e-office-ui-design-system.md#hybrid-v2).
+- Use mobile navigation with direct destinations. Preserve data through viewport changes and check safe areas, touch, keyboard and open overlays. Record real route evidence separately from prototype captures.
 
 ## Selected V2 dashboard direction
 - Owner selected [V2 dashboard reference](../docs/ux/e-office-ui-v2-reference.md) on 2026-12-14 for prototype recreation and future scoped redesign. Use its tokens and component anatomy for approved V2 dashboard work; do not apply a blanket restyle or change current runtime contracts. Current production design contract remains binding until migration PR approval and visual/regression evidence.

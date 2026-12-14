@@ -51,11 +51,15 @@ export function checkCards(register, matrix, read) {
     assert.equal(c.spec, 'feature-specs/' + r.milestone + '.md', r.id);
     assert.equal(section.spec, c.spec, r.id);
     assert.equal(section.heading, r.id + ' — ' + r.title, r.id);
-    assert.deepEqual(section.lines.slice(0, 4), [
+    const delivery = r.id.startsWith('K')
+      ? 'Linked to ' + r.parents.join(', ') + '; ' + r.priority + '; no automatic scope expansion.'
+      : 'Implement within ' + r.milestone + ' exit gate; follow existing module contracts.';
+    assert.deepEqual(section.lines, [
       '- Actor / surface: ' + c.actor + ' / ' + c.surface + '.',
       '- Functional contract: ' + c.behavior + '.',
       '- Authorization and invariant: ' + c.policy + '.',
       '- Acceptance: ' + c.acceptance + '.',
+      '- Delivery: ' + delivery + ' Status: draft, not accepted.',
     ], 'Work card drift ' + r.id);
   }
 }

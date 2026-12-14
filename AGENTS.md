@@ -48,3 +48,6 @@ These rules describe current source. Re-verify implementation and generated maps
 
 ## Execution flow
 - For each implementation task read [execution handbook](docs/product/e-office-platform/execution/README.md), resolve feature ID and work package dependencies, and complete an execution record. No implied approval to merge/deploy or activate privileged features. Failed/missing gates remain BLOCKED, not accepted; exact SHA evidence required.
+
+## Hybrid workspace UI
+- Follow the [hybrid UI contract](docs/ux/e-office-ui-design-system.md#hybrid-v2) for scoped V2 work. Preserve module colors, shared tabs and headers. Verify the running Next.js route across all seven viewports. Prototype evidence alone cannot close a product UI gate.
