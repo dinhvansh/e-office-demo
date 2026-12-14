@@ -109,6 +109,8 @@ test('palette keeps Vietnamese search and keyboard destination across all viewpo
     if (width < 1280) await page.getByRole('button', { name: 'Thành phần', exact: true }).click();
     await expect(add).toBeVisible();
     await expect(search).toHaveValue('  CẤP   nha cung  ');
+    // Radix closes an open Select on resize. Let the new viewport paint before opening it.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await destination.press('Enter');
     const menu = page.getByRole('listbox');
     await expect(menu).toBeVisible();
@@ -126,4 +128,73 @@ test('palette keeps Vietnamese search and keyboard destination across all viewpo
   }
   await add.press('Enter');
   await expect(page.locator('#studio-field-label')).toHaveValue('Dữ liệu tham chiếu');
+});
+
+test('canvas preserves the selected field across keyboard reorder, copy, delete and undo', async ({ page }) => {
+  const saved = await openBuilder(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Thêm Số tiền').click();
+  await button('Thêm Phòng ban').click();
+  await expect.poll(() => saved.at(-1)).toEqual(['form.so_tien', 'form.phong_ban']);
+  await button('Đưa Số tiền xuống').press('Enter');
+  await expect.poll(() => saved.at(-1)).toEqual(['form.phong_ban', 'form.so_tien']);
+  const label = page.locator('#studio-field-label');
+  await expect(label).toHaveValue('Phòng ban');
+  await expect(button('Cấu hình Phòng ban')).toContainText('Phòng ban');
+  await expect(button('Cấu hình Số tiền')).toContainText('Số tiền');
+  await button('Sao chép Phòng ban').press('Space');
+  await expect(label).toHaveValue('Phòng ban (bản sao)');
+  const keys = ['form.phong_ban', 'form.phong_ban_copy_1', 'form.so_tien'];
+  await expect.poll(() => saved.at(-1)).toEqual(keys);
+  await button('Xóa Phòng ban').click();
+  await expect.poll(() => saved.at(-1)).toEqual(keys.slice(1));
+  await expect(button('Cấu hình Số tiền')).toContainText('Số tiền');
+  await button('Hoàn tác').click();
+  await expect.poll(() => saved.at(-1)).toEqual(keys);
+  await label.fill('Đơn vị nhận');
+  await expect(button('Cấu hình Đơn vị nhận')).toContainText('Đơn vị nhận');
+  await expect(button('Cấu hình Số tiền')).toContainText('Số tiền');
+  await expect(button('Cấu hình Phòng ban')).toContainText('Phòng ban');
+});
+
+test('canvas keeps section identities distinct after deleting a middle section', async ({ page }) => {
+  await openBuilder(page);
+  const add = page.getByRole('button', { name: 'Thêm phần', exact: true });
+  await add.click();
+  await add.click();
+  await page.getByLabel('Xóa phần Phần 2', { exact: true }).click();
+  await add.click();
+  await expect(page.getByLabel('Tên phần Phần 3', { exact: true })).toHaveCount(1);
+  await expect(page.getByLabel('Tên phần Phần 4', { exact: true })).toHaveCount(1);
+});
+
+test('canvas keeps the selected field and its controls in view at seven widths', async ({ page }) => {
+  await openBuilder(page);
+  await page.getByRole('button', { name: 'Thêm Số tiền', exact: true }).click();
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    if (width === 360) {
+      await page.getByRole('button', { name: 'Thành phần', exact: true }).locator('..')
+        .getByRole('button', { name: 'Thiết kế', exact: true }).click();
+    }
+    const field = page.getByRole('button', { name: 'Cấu hình Số tiền', exact: true });
+    await field.scrollIntoViewIfNeeded();
+    await expect(field).toBeVisible();
+    await expect(field.getByRole('button', { name: 'Sao chép Số tiền' })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: 'test-results/form-canvas-' + width + '.png', animations: 'disabled' });
+  }
+});
+
+test('canvas rejects undo if a new field has reused the deleted key', async ({ page }) => {
+  const saved = await openBuilder(page);
+  const add = page.getByRole('button', { name: 'Thêm Số tiền', exact: true });
+  await add.click();
+  await expect.poll(() => saved.at(-1)).toEqual(['form.so_tien']);
+  await page.getByRole('button', { name: 'Xóa Số tiền', exact: true }).click();
+  await expect.poll(() => saved.at(-1)).toEqual([]);
+  await add.click();
+  await page.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
+  await expect(page.getByText('Không thể hoàn tác vì phần hoặc mã trường đã thay đổi.')).toBeVisible();
+  await expect.poll(() => saved.at(-1)).toEqual(['form.so_tien']);
 });
