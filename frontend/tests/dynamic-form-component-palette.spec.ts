@@ -88,3 +88,42 @@ test('table columns keep their keys, order and text limits across a mobile resiz
     ],
   });
 });
+
+test('palette keeps Vietnamese search and keyboard destination across all viewport changes', async ({ page }) => {
+  await openBuilder(page);
+  const search = page.getByLabel('Tìm thành phần');
+  const destination = page.getByRole('combobox', { name: 'Phần nhận thành phần' });
+  await page.getByRole('button', { name: 'Thêm phần', exact: true }).click();
+  await destination.focus();
+  await destination.press('Enter');
+  await expect(page.getByRole('option', { name: 'Phần 2' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('option', { name: 'Thông tin chung' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(destination).toHaveText('Thông tin chung');
+  await expect(destination).toBeFocused();
+  await search.fill('  CẤP   nha cung  ');
+  const add = page.getByRole('button', { name: 'Thêm Dữ liệu tham chiếu', exact: true });
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    if (width < 1280) await page.getByRole('button', { name: 'Thành phần', exact: true }).click();
+    await expect(add).toBeVisible();
+    await expect(search).toHaveValue('  CẤP   nha cung  ');
+    await destination.press('Enter');
+    const menu = page.getByRole('listbox');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole('option')).toHaveCount(2);
+    await expect(menu.getByRole('option', { name: 'Thông tin chung' })).toBeFocused();
+    const box = await menu.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+    await page.screenshot({ path: 'test-results/palette-open-' + width + '.png', animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(destination).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await add.press('Enter');
+  await expect(page.locator('#studio-field-label')).toHaveValue('Dữ liệu tham chiếu');
+});
