@@ -283,3 +283,69 @@ test('table rename preserves unique column keys after a deletion and a new colum
     [1, 3, 4].map(n => 'form.chi_phi[].column_' + n),
   );
 });
+
+
+test('a failed autosave pauses until manual retry and a stale lock never replays', async ({ page }) => {
+  await openBuilder(page);
+  const locks: number[] = [];
+  await page.route('**/form-definition-versions/11', async route => {
+    locks.push(route.request().postDataJSON().expected_lock_version);
+    await route.fulfill({ status: locks.length === 1 ? 500 : 409, json: { success: false, error: { message: 'Save rejected' } } });
+  });
+  await page.getByRole('button', { name: 'Thêm Số tiền', exact: true }).click();
+  await expect(page.getByText(/Không thể tự lưu/)).toBeVisible();
+  await page.waitForTimeout(1800);
+  expect(locks).toEqual([0]);
+  const save = page.getByRole('button', { name: 'Lưu ngay' });
+  await save.click();
+  await expect(page.getByText(/Đã dừng tự lưu/)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Tải bản mới' }).click();
+  await page.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(page.locator('#studio-field-label')).toHaveValue('Số tiền');
+  await page.waitForTimeout(1800);
+  expect(locks).toEqual([0, 0]);
+});
+
+test('edits during a pending write use its returned lock and compile consumes the saved hash', async ({ page }) => {
+  await openBuilder(page);
+  const locks: number[] = [];
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/form-definition-versions/11', async route => {
+    locks.push(route.request().postDataJSON().expected_lock_version);
+    if (locks.length === 1) await hold;
+    await route.fallback();
+  });
+  const add = page.getByRole('button', { name: 'Thêm Số tiền', exact: true });
+  await add.click();
+  const save = page.getByRole('button', { name: 'Lưu ngay' });
+  await save.click();
+  await expect.poll(() => locks.length).toBe(1);
+  const compile = page.getByRole('button', { name: 'Kiểm tra form', exact: true });
+  await expect(compile).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Xem như người dùng' })).toBeDisabled();
+  await add.click();
+  release();
+  await expect.poll(() => locks).toEqual([0, 1]);
+  await expect(save).toBeDisabled();
+  let payload: unknown;
+  await page.route('**/form-definition-versions/11/compile', async route => {
+    payload = route.request().postDataJSON();
+    await route.fulfill({ status: 422, json: { success: false, error: { message: 'Invalid schema' } } });
+  });
+  await compile.click();
+  await expect.poll(() => payload).toEqual({ expected_lock_version: 3, expected_definition_hash: 'palette-fixture' });
+  await expect(page.getByText('Invalid schema')).toBeVisible();
+  await add.click();
+  await save.click();
+  await expect.poll(() => locks).toEqual([0, 1, 2, 3]);
+});
+
+test('leaving the studio cancels a pending debounce', async ({ page }) => {
+  const saved = await openBuilder(page);
+  await page.getByRole('button', { name: 'Thêm Số tiền', exact: true }).click();
+  await page.goto('about:blank');
+  await page.waitForTimeout(1800);
+  expect(saved).toEqual([]);
+});

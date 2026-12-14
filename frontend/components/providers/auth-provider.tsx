@@ -316,7 +316,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const errorMessage = typeof envelope.error === 'string'
             ? envelope.error
             : envelope.error?.message ?? `Request failed with status ${res.status}`;
-          throw new Error(errorMessage);
+          throw Object.assign(new Error(errorMessage), { status: res.status });
         }
 
         if (envelope.data !== undefined) {
