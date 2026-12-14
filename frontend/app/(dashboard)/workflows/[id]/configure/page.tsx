@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -12,7 +11,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronsUpDown,
   CircleUserRound,
   FileCheck2,
   FileText,
@@ -47,18 +45,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { WorkflowUserCombobox } from "@/features/workflows/components/WorkflowUserCombobox";
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  emptyAssignment,
+  validBlockPolicy,
+  validStep,
+  type Step,
+  type CompletionMode,
+  type FlowLayoutMode,
+  type WorkflowBlock,
+  type Flow,
+  type WizardStep,
+  type DocumentType,
+  type WorkflowMetadata,
+  type WorkflowUser,
+  type WorkflowDepartment,
+  type WorkflowPosition,
+} from "@/features/workflows/model/configuration";
 import { cn } from "@/lib/utils";
 import {
   WORKFLOW_STEP_UX,
@@ -66,72 +69,6 @@ import {
   type WorkflowAssignment,
   type WorkflowRuntimeStepType,
 } from "@/lib/workflow-runtime-ux";
-
-type Step = {
-  id?: number;
-  step_name: string;
-  step_order?: number;
-  step_type: WorkflowRuntimeStepType;
-  assignments: WorkflowAssignment[];
-  due_in_days?: number;
-  description?: string | null;
-  is_required?: boolean;
-  approver_name?: string;
-  approver_email?: string;
-  workflow_block_id?: number;
-  order_in_block?: number;
-  completion_mode?: CompletionMode;
-  minimum_required?: number | null;
-};
-type CompletionMode = "ALL" | "ANY" | "MINIMUM_N";
-type FlowLayoutMode = "SEQUENTIAL" | "PARALLEL" | "HYBRID";
-type WorkflowBlock = {
-  id: number;
-  block_order: number;
-  name: string;
-  completion_mode: CompletionMode;
-  minimum_required?: number | null;
-  steps: Step[];
-};
-type Flow = {
-  id: number;
-  name: string;
-  description?: string | null;
-  document_type_id?: number | null;
-  document_type?: { id?: number; name: string; code?: string | null } | null;
-  allow_workflow_override?: boolean;
-  is_active: boolean;
-  steps: Step[];
-  blocks?: WorkflowBlock[];
-  created_at?: string;
-  updated_at?: string;
-};
-type WizardStep = 1 | 2 | 3;
-type DocumentType = {
-  id: number;
-  name: string;
-  default_workflow_id?: number | null;
-  allow_workflow_override?: boolean;
-};
-type WorkflowMetadata = {
-  name: string;
-  description: string;
-  document_type_id?: number | null;
-  allow_workflow_override: boolean;
-};
-type WorkflowUser = {
-  id: number;
-  email: string;
-  full_name?: string | null;
-  avatar_url?: string | null;
-  position?: { id: number; name: string; code?: string | null } | null;
-};
-type WorkflowDepartment = {
-  id: number;
-  name: string;
-  manager?: { full_name?: string | null; email?: string | null } | null;
-};
-type WorkflowPosition = { id: number; name: string };
 
 const stepTypes: WorkflowRuntimeStepType[] = [
   "APPROVAL",
@@ -159,34 +96,6 @@ const completionLabels: Record<CompletionMode, string> = {
   MINIMUM_N: "Tối thiểu N",
 };
 
-function emptyAssignment(type: WorkflowRuntimeStepType): WorkflowAssignment {
-  return type === "EXTERNAL_SIGN"
-    ? { assignment_type: "EXTERNAL_PLACEHOLDER", quantity: 1 }
-    : { assignment_type: "USER" };
-}
-function validStep(step: Step) {
-  const a = step.assignments[0];
-  return Boolean(
-    step.step_name.trim() &&
-    a &&
-    (a.assignment_type === "MANAGER" ||
-      a.assignment_type === "EXTERNAL_PLACEHOLDER" ||
-      a.user_id ||
-      a.department_id ||
-      a.position_id) &&
-    (step.completion_mode !== "MINIMUM_N" ||
-      (Number.isInteger(step.minimum_required) &&
-        Number(step.minimum_required) >= 1 &&
-        Number(step.minimum_required) <= step.assignments.length)),
-  );
-}
-function validBlockPolicy(block: WorkflowBlock) {
-  return block.completion_mode !== "MINIMUM_N" || (
-    Number.isInteger(block.minimum_required) &&
-    Number(block.minimum_required) >= 1 &&
-    Number(block.minimum_required) <= block.steps.length
-  );
-}
 function typeTheme(type: WorkflowRuntimeStepType) {
   if (type === "APPROVAL")
     return {
@@ -211,147 +120,6 @@ function typeTheme(type: WorkflowRuntimeStepType) {
     box: "border-orange-200 bg-orange-50 text-orange-700",
     line: "bg-orange-500",
   };
-}
-
-function userInitials(user: WorkflowUser) {
-  return (user.full_name || user.email || "?")
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
-
-function WorkflowUserAvatar({
-  user,
-  fetchMedia,
-}: {
-  user: WorkflowUser;
-  fetchMedia: (path: string) => Promise<Blob>;
-}) {
-  const [source, setSource] = useState<string | null>(null);
-  useEffect(() => {
-    if (!user.avatar_url) return;
-    let active = true;
-    let objectUrl: string | null = null;
-    void fetchMedia(`/users/${user.id}/avatar`)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setSource(objectUrl);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [fetchMedia, user.avatar_url, user.id]);
-  return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-xs font-bold text-blue-700">
-      {source ? (
-        <Image
-          src={source}
-          alt=""
-          width={36}
-          height={36}
-          unoptimized
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        userInitials(user)
-      )}
-    </span>
-  );
-}
-
-function WorkflowUserCombobox({
-  users,
-  value,
-  onChange,
-  fetchMedia,
-}: {
-  users: WorkflowUser[];
-  value?: number | null;
-  onChange: (userId: number) => void;
-  fetchMedia: (path: string) => Promise<Blob>;
-}) {
-  const [open, setOpen] = useState(false);
-  const selectedUser = users.find((user) => user.id === value);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          aria-label="Chọn người dùng"
-          className="h-auto min-h-12 w-full justify-between px-3 py-2 font-normal"
-        >
-          {selectedUser ? (
-            <span className="flex min-w-0 items-center gap-3 text-left">
-              <WorkflowUserAvatar user={selectedUser} fetchMedia={fetchMedia} />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-900">
-                  {selectedUser.full_name || selectedUser.email}
-                </span>
-                <span className="block truncate text-xs text-slate-500">
-                  {selectedUser.email}
-                  {selectedUser.position?.name
-                    ? ` · ${selectedUser.position.name}`
-                    : ""}
-                </span>
-              </span>
-            </span>
-          ) : (
-            <span className="text-slate-500">Chọn người dùng</span>
-          )}
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-slate-400" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        portalled={false}
-        className="w-[var(--radix-popover-trigger-width)] min-w-[350px] p-0"
-      >
-        <Command>
-          <CommandInput placeholder="Tìm theo tên hoặc email..." />
-          <CommandEmpty>Không tìm thấy người dùng phù hợp.</CommandEmpty>
-          <CommandGroup className="max-h-72 overflow-y-auto p-1">
-            {users.map((user) => (
-              <CommandItem
-                key={user.id}
-                value={`${user.full_name || ""} ${user.email} ${user.position?.name || ""}`}
-                onSelect={() => {
-                  onChange(user.id);
-                  setOpen(false);
-                }}
-                className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2.5"
-              >
-                <WorkflowUserAvatar user={user} fetchMedia={fetchMedia} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-slate-900">
-                    {user.full_name || user.email}
-                  </span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {user.email}
-                  </span>
-                  <span className="block truncate text-xs text-slate-400">
-                    {user.position?.name || "Chưa có chức danh"}
-                  </span>
-                </span>
-                <Check
-                  className={cn(
-                    "h-4 w-4 shrink-0 text-blue-600",
-                    value === user.id ? "opacity-100" : "opacity-0",
-                  )}
-                />
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
 }
 
 export default function ConfigureWorkflowPage() {

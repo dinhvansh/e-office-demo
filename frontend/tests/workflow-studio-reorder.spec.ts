@@ -78,7 +78,16 @@ test('Workflow Studio kéo node để lưu thứ tự Runtime V2 mới', async (
   await page.locator('[data-block-id="900"][data-branch-index="0"]').click();
   const userPicker = page.getByRole('combobox', { name: 'Chọn người dùng' });
   await userPicker.click();
-  await page.getByPlaceholder('Tìm theo tên hoặc email...').fill('finance@example.test');
+  const search = page.getByPlaceholder('Tìm theo tên hoặc email...');
+  await expect(search).toBeFocused();
+  await search.fill('missing@example.invalid');
+  await expect(page.getByText('Không tìm thấy người dùng phù hợp.')).toBeVisible();
+  await search.press('Escape');
+  await expect(userPicker).toBeFocused();
+  await expect(userPicker).toContainText('Admin User');
+  await userPicker.press('Enter');
+  await expect(search).toBeFocused();
+  await search.fill('finance@example.test');
   const financeOption = page.getByRole('option').filter({ hasText: 'Phạm Thị Tài Chính' });
   await expect(financeOption).toContainText('finance@example.test');
   await expect(financeOption).toContainText('Chuyên viên tài chính');
