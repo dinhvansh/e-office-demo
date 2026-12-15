@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useWorkflowData, useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowData";
+import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
 import { WorkflowWizardNav } from "@/features/workflows/components/WorkflowWizardNav";
 import {
   ArrowLeft,
@@ -68,7 +69,10 @@ const stepTypes: WorkflowRuntimeStepType[] = [
 export default function ConfigureWorkflowPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
-  const releaseContextId = Number(searchParams.get("releaseId"));
+  const requestedReleaseId = Number(searchParams.get("releaseId"));
+  const { capabilities } = useDynamicFormCapabilities(Number.isInteger(requestedReleaseId) && requestedReleaseId > 0);
+  const releaseContextId = capabilities.dynamic_forms && capabilities.form_workflow_conditions
+    ? requestedReleaseId : 0;
   const workflowId = Number(id);
   const router = useRouter();
   const { fetchMedia, user } = useAuth();
@@ -407,7 +411,8 @@ export default function ConfigureWorkflowPage() {
         </div>
       </header>
 
-      <WorkflowWizardNav stage={stage} canOpen={canOpenStage} onSelect={(nextStage) => { if (nextStage === 3 && stage !== 3) void openPreview();
+      <WorkflowWizardNav stage={stage} canOpen={canOpenStage} onSelect={(nextStage) => {
+        if (nextStage === 3 && stage !== 3) void openPreview();
         else if (nextStage === 2 && stage === 1 && metadata) void continueToNextStage();
         else setStage(nextStage); }} />
       {flow.document_type_id && activeRelease && (

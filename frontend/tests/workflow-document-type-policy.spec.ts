@@ -81,6 +81,9 @@ test('dirty workflow stays editable on cancel and wizard navigation saves before
       }
       return route.fulfill({ json: { workflow } });
     }
+    if (path.endsWith('/dynamic-form-capabilities')) return route.fulfill({ json: {
+      dynamic_forms: true, form_workflow_conditions: true,
+    } });
     if (path.endsWith('/releases')) return route.fulfill({ json: [
       { id: 91, status: 'DRAFT', base_workflow_id: 78, form_schema_version_id: 5 },
       { id: 92, status: 'DRAFT', base_workflow_id: 77, form_schema_version_id: 5 },
@@ -99,3 +102,36 @@ test('dirty workflow stays editable on cancel and wizard navigation saves before
   expect(saved).toEqual([expect.objectContaining({ name: 'Quy trình mới', document_type_id: 3 })]);
   await expect(page.getByText(/Release context/)).toHaveCount(0);
 });
+
+
+for (const enabled of [true, false]) {
+  test('only the requested draft can load a workflow plan, conditions enabled = ' + enabled, async ({ page }) => {
+    await page.addInitScript(value => localStorage.setItem('esign.auth', JSON.stringify(value)), session);
+    const reads: string[] = [];
+    const draft = { id: 91, version_no: 2, status: 'DRAFT', base_workflow_id: 77, form_schema_version_id: 5 };
+    await page.route('**/api/v1/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      let data: unknown = [];
+      if (path.endsWith('/dynamic-form-capabilities')) data = { dynamic_forms: true, form_workflow_conditions: enabled };
+      if (path.endsWith('/workflows/77')) data = { workflow: {
+        id: 77, name: 'Đúng ngữ cảnh', document_type_id: 3, steps: [], blocks: [],
+      } };
+      if (path.includes('/releases')) reads.push(path);
+      if (path.endsWith('/releases')) data = [{ ...draft, id: 90 }, draft];
+      if (path.endsWith('/releases/91')) data = draft;
+      if (path.endsWith('/form-definition-versions/5')) data = { id: 5, compiled_schema_json: { field_catalog: [] } };
+      return route.fulfill({ json: { success: true, data } });
+    });
+    await page.goto('/workflows/77/configure?releaseId=91');
+    await expect(page.getByLabel('Tên quy trình *')).toHaveValue('Đúng ngữ cảnh');
+    const summary = page.getByText(/Release context #91/);
+    if (enabled) {
+      await expect(summary).toBeVisible();
+      await expect.poll(() => reads).toContain('/api/v1/document-types/3/releases/91');
+      expect(reads.some(path => path.endsWith('/90'))).toBe(false);
+    } else {
+      await expect(summary).toHaveCount(0);
+      expect(reads).toEqual([]);
+    }
+  });
+}
