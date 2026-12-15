@@ -92,10 +92,21 @@ export async function renderWatermarkedPreview(sourceDocx: Buffer, canonicalSnap
   return { bytes, ...verification };
 }
 
+function activeLease(tenantId: number, runId: number, owner: string) {
+  return {
+    id: runId, tenant_id: tenantId, lease_owner: owner,
+    status: DocumentGenerationStatus.PROCESSING, lease_expires_at: { gt: new Date() },
+  };
+}
+
+function requireLease(result: { count: number }) {
+  if (result.count !== 1) throw new DeliveryError("Generation lease no longer active", true);
+}
+
 export const documentGenerationWorker = {
   async process(eventTenantId: number | null, payload: GenerationEvent) {
     if (eventTenantId === null || payload.tenant_id !== eventTenantId || !payload.generation_run_id || !payload.form_instance_id || !payload.template_version_id) throw new DeliveryError("Invalid document generation event", false);
-    const workerId = `${os.hostname()}:${process.pid}`;
+    const workerId = crypto.randomUUID();
     const now = new Date();
     const claimed = await prisma.document_generation_runs.updateMany({
       where: {
@@ -113,17 +124,18 @@ export const documentGenerationWorker = {
       throw new DeliveryError("Generation run is not claimable", true);
     }
     const run = await prisma.document_generation_runs.findFirst({
-      where: { id: payload.generation_run_id, tenant_id: eventTenantId },
+      where: activeLease(eventTenantId, payload.generation_run_id, workerId),
       include: { form_instance: true, template_version: true },
     });
-    if (!run || run.form_instance_id !== payload.form_instance_id || run.template_version_id !== payload.template_version_id
+    if (!run) throw new DeliveryError("Generation lease no longer active", true);
+    if (run.form_instance_id !== payload.form_instance_id || run.template_version_id !== payload.template_version_id
       || run.input_canonical_hash !== payload.expected_canonical_data_hash || run.template_hash !== payload.expected_template_hash
       || run.converter_profile_hash !== payload.expected_converter_profile_hash || run.purpose !== payload.purpose) {
-      await this.fail(eventTenantId, payload.generation_run_id, "GENERATION_EVENT_MISMATCH", "Generation event does not match the pinned run", false);
+      await this.fail(eventTenantId, workerId, payload.generation_run_id, "GENERATION_EVENT_MISMATCH", "Generation event does not match the pinned run", false);
       throw new DeliveryError("Generation event does not match the pinned run", false);
     }
     if (run.form_instance.data_hash !== run.input_canonical_hash) {
-      await prisma.document_generation_runs.updateMany({ where: { id: run.id, tenant_id: eventTenantId, lease_owner: workerId }, data: { status: DocumentGenerationStatus.SUPERSEDED, lease_owner: null, lease_expires_at: null, completed_at: new Date() } });
+      requireLease(await prisma.document_generation_runs.updateMany({ where: activeLease(eventTenantId, run.id, workerId), data: { status: DocumentGenerationStatus.SUPERSEDED, lease_owner: null, lease_expires_at: null, completed_at: new Date() } }));
       return;
     }
     const attemptSegment = `attempt-${run.attempt_count}-${run.started_at?.getTime() ?? now.getTime()}`;
@@ -131,7 +143,7 @@ export const documentGenerationWorker = {
     const outputKey = `storage/${eventTenantId}/document-generation/${run.generation_key}/${attemptSegment}/${run.purpose.toLowerCase()}.pdf`;
     const previousKeys = [run.source_docx_key, run.output_pdf_key].filter((key): key is string => Boolean(key) && key !== sourceKey && key !== outputKey);
     await prisma.$transaction(async (tx) => {
-      const planned = await tx.document_generation_runs.updateMany({ where: { id: run.id, tenant_id: eventTenantId, lease_owner: workerId, status: DocumentGenerationStatus.PROCESSING }, data: { source_docx_key: sourceKey, output_pdf_key: outputKey, output_pdf_sha256: null, output_size: null, output_mime_type: null, output_page_count: null } });
+      const planned = await tx.document_generation_runs.updateMany({ where: activeLease(eventTenantId, run.id, workerId), data: { source_docx_key: sourceKey, output_pdf_key: outputKey, output_pdf_sha256: null, output_size: null, output_mime_type: null, output_page_count: null } });
       if (planned.count !== 1) throw new DeliveryError("Generation lease changed before storage planning", true);
       const staleCleanup = documentGenerationCleanupService.cleanupEvent(run, "STALE_ATTEMPT_REPLACED", previousKeys);
       if (staleCleanup) await tx.outbox_events.createMany({ data: [staleCleanup], skipDuplicates: true });
@@ -152,30 +164,31 @@ export const documentGenerationWorker = {
       await prisma.$transaction(async (tx) => {
         const current = await tx.form_instances.findFirst({ where: { id: run.form_instance_id, tenant_id: eventTenantId }, select: { data_hash: true } });
         if (!current || current.data_hash !== run.input_canonical_hash) {
-          await tx.document_generation_runs.update({ where: { id: run.id }, data: { status: DocumentGenerationStatus.SUPERSEDED, lease_owner: null, lease_expires_at: null, completed_at: new Date() } });
+          requireLease(await tx.document_generation_runs.updateMany({ where: activeLease(eventTenantId, run.id, workerId), data: { status: DocumentGenerationStatus.SUPERSEDED, lease_owner: null, lease_expires_at: null, completed_at: new Date() } }));
           const cleanup = documentGenerationCleanupService.cleanupEvent(run, "SUPERSEDED_AFTER_CONVERSION", createdStorageKeys);
           if (cleanup) await tx.outbox_events.createMany({ data: [cleanup], skipDuplicates: true });
           return;
         }
-        await tx.document_generation_runs.update({ where: { id: run.id }, data: { status: DocumentGenerationStatus.READY, source_docx_key: sourceKey, output_pdf_key: outputKey, output_pdf_sha256: verification.sha256, output_size: output.length, output_mime_type: "application/pdf", output_page_count: verification.pageCount, watermark_applied: run.purpose === DocumentGenerationPurpose.PREVIEW, lease_owner: null, lease_expires_at: null, completed_at: new Date() } });
+        requireLease(await tx.document_generation_runs.updateMany({ where: activeLease(eventTenantId, run.id, workerId), data: { status: DocumentGenerationStatus.READY, source_docx_key: sourceKey, output_pdf_key: outputKey, output_pdf_sha256: verification.sha256, output_size: output.length, output_mime_type: "application/pdf", output_page_count: verification.pageCount, watermark_applied: run.purpose === DocumentGenerationPurpose.PREVIEW, lease_owner: null, lease_expires_at: null, completed_at: new Date() } }));
         if (run.purpose === DocumentGenerationPurpose.OFFICIAL) await tx.form_instances.updateMany({ where: { id: run.form_instance_id, tenant_id: eventTenantId, status: { in: [FormInstanceStatus.GENERATION_PENDING, FormInstanceStatus.GENERATING] }, data_hash: run.input_canonical_hash }, data: { status: FormInstanceStatus.READY } });
         await dynamicFormAuditService.record(tx, { tenantId: eventTenantId, aggregateType: "document_generation_run", aggregateId: run.id, event: "document.generation_completed", afterHash: verification.sha256, metadata: { purpose: run.purpose, page_count: verification.pageCount, size_bytes: output.length } });
         await tx.outbox_events.createMany({ data: [{ tenant_id: eventTenantId, aggregate_type: "document_generation_run", aggregate_id: String(run.id), event_type: "DOCUMENT_GENERATED", payload: { form_instance_id: run.form_instance_id, generation_run_id: run.id, purpose: run.purpose, output_sha256: verification.sha256, page_count: verification.pageCount, size_bytes: output.length }, deduplication_key: `document-generated:${run.id}:${verification.sha256}` }], skipDuplicates: true });
       });
     } catch (error) {
       const retryable = error instanceof DeliveryError ? error.retryable : true;
-      await this.fail(eventTenantId, run.id, retryable ? "GENERATION_RETRYABLE_FAILED" : "GENERATION_PERMANENT_FAILED", error instanceof Error ? error.message : "Generation failed", retryable, createdStorageKeys);
+      await this.fail(eventTenantId, workerId, run.id, retryable ? "GENERATION_RETRYABLE_FAILED" : "GENERATION_PERMANENT_FAILED", "Document generation failed", retryable, createdStorageKeys);
       throw error instanceof DeliveryError ? error : new DeliveryError("Document generation failed", true);
     }
   },
 
-  async fail(tenantId: number, runId: number, code: string, message: string, retryable: boolean, cleanupKeys: string[] = []) {
-    const run = await prisma.document_generation_runs.findFirst({ where: { id: runId, tenant_id: tenantId }, select: { id: true, tenant_id: true, generation_key: true, attempt_count: true, purpose: true, form_instance_id: true, source_docx_key: true, output_pdf_key: true, form_instance: { select: { owner_id: true } } } });
+  async fail(tenantId: number, workerId: string, runId: number, code: string, message: string, retryable: boolean, cleanupKeys: string[] = []) {
+    const run = await prisma.document_generation_runs.findFirst({ where: activeLease(tenantId, runId, workerId), select: { input_canonical_hash: true, id: true, tenant_id: true, generation_key: true, attempt_count: true, purpose: true, form_instance_id: true, source_docx_key: true, output_pdf_key: true, form_instance: { select: { owner_id: true } } } });
     if (!run) return;
     const permanent = !retryable || run.attempt_count >= 5;
     await prisma.$transaction(async (tx) => {
-      await tx.document_generation_runs.updateMany({ where: { id: runId, tenant_id: tenantId }, data: { status: permanent ? DocumentGenerationStatus.PERMANENT_FAILED : DocumentGenerationStatus.RETRYABLE_FAILED, lease_owner: null, lease_expires_at: null, last_error_code: code, last_error_message_sanitized: message.replace(/[\r\n\t]+/g, " ").slice(0, 500) } });
-      if (permanent && run.purpose === DocumentGenerationPurpose.OFFICIAL) await tx.form_instances.updateMany({ where: { id: run.form_instance_id, tenant_id: tenantId, status: { in: [FormInstanceStatus.GENERATION_PENDING, FormInstanceStatus.GENERATING] } }, data: { status: FormInstanceStatus.GENERATION_FAILED } });
+      const failed = await tx.document_generation_runs.updateMany({ where: activeLease(tenantId, runId, workerId), data: { status: permanent ? DocumentGenerationStatus.PERMANENT_FAILED : DocumentGenerationStatus.RETRYABLE_FAILED, lease_owner: null, lease_expires_at: null, last_error_code: code, last_error_message_sanitized: message.replace(/[\r\n\t]+/g, " ").slice(0, 500) } });
+      if (failed.count !== 1) return;
+      if (permanent && run.purpose === DocumentGenerationPurpose.OFFICIAL) await tx.form_instances.updateMany({ where: { id: run.form_instance_id, tenant_id: tenantId, data_hash: run.input_canonical_hash, status: { in: [FormInstanceStatus.GENERATION_PENDING, FormInstanceStatus.GENERATING] } }, data: { status: FormInstanceStatus.GENERATION_FAILED } });
       const cleanup = documentGenerationCleanupService.cleanupEvent(run, permanent ? "GENERATION_PERMANENT_FAILED" : "GENERATION_RETRYABLE_FAILED", cleanupKeys.length ? cleanupKeys : undefined);
       if (cleanup) await tx.outbox_events.createMany({ data: [cleanup], skipDuplicates: true });
       await dynamicFormAuditService.record(tx, { tenantId, aggregateType: "document_generation_run", aggregateId: runId, event: "document.generation_failed", metadata: { error_code: code, retryable: !permanent } });

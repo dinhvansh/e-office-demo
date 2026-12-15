@@ -1,3 +1,4 @@
+import { documentGenerationWorker } from "../src/modules/dynamicForms/documentGeneration.worker";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../src/config/prisma";
@@ -37,6 +38,20 @@ test("Generation reconciler recovers READY state, requeues stale leases and clea
     await prisma.document_generation_runs.create({ data: { tenant_id: tenant.id, form_instance_id: instance.id, template_version_id: templateVersion.id, purpose: "OFFICIAL", input_canonical_hash: dataHash, template_hash: templateVersion.source_sha256, converter_profile_hash: "f".repeat(64), generation_key: "d".repeat(64), status: "READY", attempt_count: 1, source_docx_key: officialSourceKey, output_pdf_key: officialKey, output_pdf_sha256: "1".repeat(64), output_size: 8, output_mime_type: "application/pdf", output_page_count: 1, completed_at: new Date() } });
     const preview = await prisma.document_generation_runs.create({ data: { tenant_id: tenant.id, form_instance_id: instance.id, template_version_id: templateVersion.id, purpose: "PREVIEW", input_canonical_hash: dataHash, template_hash: templateVersion.source_sha256, converter_profile_hash: "f".repeat(64), generation_key: "e".repeat(64), status: "READY", attempt_count: 1, source_docx_key: previewSourceKey, output_pdf_key: previewOutputKey, output_pdf_sha256: "2".repeat(64), output_size: 7, output_mime_type: "application/pdf", output_page_count: 1, watermark_applied: true, expires_at: new Date(Date.now() - 60_000), completed_at: new Date() } });
     const stale = await prisma.document_generation_runs.create({ data: { tenant_id: tenant.id, form_instance_id: instance.id, template_version_id: templateVersion.id, purpose: "PREVIEW", input_canonical_hash: dataHash, template_hash: templateVersion.source_sha256, converter_profile_hash: "f".repeat(64), generation_key: "3".repeat(64), status: "PROCESSING", attempt_count: 1, lease_owner: "dead-worker", lease_expires_at: new Date(Date.now() - 60_000), expires_at: new Date(Date.now() + 60_000) } });
+
+    // A delayed failure cannot reset a reclaimed run or emit cleanup for its successor.
+    const lateFailure = (owner: string) => documentGenerationWorker.fail(tenant.id, owner, stale.id, "STALE", "stale", false);
+    await lateFailure("dead-worker");
+    const staleWhere = { id: stale.id, tenant_id: tenant.id };
+    const unchanged = await prisma.document_generation_runs.findFirstOrThrow({ where: staleWhere });
+    assert.equal(unchanged.status, "PROCESSING");
+    await prisma.document_generation_runs.updateMany({ where: staleWhere, data: {
+      lease_owner: "replacement", lease_expires_at: new Date(Date.now() + 60000),
+    } });
+    await lateFailure("dead-worker");
+    assert.equal((await prisma.document_generation_runs.findFirstOrThrow({ where: staleWhere })).lease_owner, "replacement");
+    assert.equal(await prisma.outbox_events.count({ where: { tenant_id: tenant.id, aggregate_id: String(stale.id) } }), 0);
+    await prisma.document_generation_runs.updateMany({ where: staleWhere, data: { lease_expires_at: stale.lease_expires_at } });
 
     const refreshSnapshot = canonicalFormSnapshot({ userInput: {}, computed: {}, references: {}, systemContext: {} });
     const refreshInstance = await prisma.form_instances.create({ data: { tenant_id: tenant.id, document_type_id: documentType.id, document_type_release_id: release.id, form_schema_version_id: formVersion.id, template_version_id: templateVersion.id, owner_id: actor.id, user_input_json: {}, computed_json: {}, references_json: {}, system_context_json: {}, canonical_data_json: refreshSnapshot.canonical, data_hash: refreshSnapshot.hash, status: "DRAFT" } });
@@ -79,6 +94,16 @@ test("Generation reconciler recovers READY state, requeues stale leases and clea
     const cleaned = await prisma.document_generation_runs.findUniqueOrThrow({ where: { id: preview.id } });
     assert.equal(cleaned.status, "CANCELLED");
     assert.equal(cleaned.output_pdf_key, null);
+
+    await prisma.document_generation_runs.updateMany({ where: staleWhere, data: {
+      status: "PROCESSING", lease_owner: "final-attempt", lease_expires_at: new Date(Date.now() + 60000),
+    } });
+    await lateFailure("final-attempt");
+    await lateFailure("final-attempt");
+    assert.equal((await prisma.document_generation_runs.findFirstOrThrow({ where: staleWhere })).status, "PERMANENT_FAILED");
+    assert.equal(await prisma.outbox_events.count({ where: {
+      tenant_id: tenant.id, aggregate_id: String(stale.id), event_type: "DOCUMENT_GENERATION_FAILED",
+    } }), 1);
   } finally {
     await storageService.delete(officialKey);
     await storageService.delete(officialSourceKey);
