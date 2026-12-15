@@ -43,6 +43,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.string().default("4000"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  SCOPED_API_TOKEN_AUDIENCE: z.string().regex(/^[a-zA-Z0-9._-]{1,80}$/).optional(),
   JWT_SECRET: strongSecret("JWT_SECRET"),
   REFRESH_TOKEN_SECRET: strongSecret("REFRESH_TOKEN_SECRET"),
   TOKEN_EXPIRES_IN: z.string().default("15m"),

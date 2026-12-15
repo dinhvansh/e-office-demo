@@ -5,7 +5,7 @@ import { authService } from "./auth.service";
 import { getAuthStatusError } from "./auth-status.policy";
 import { apiTokensService } from "../webhooks/apiTokens.service";
 
-export const authGuard = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+const guard = (allowTenantProfile: boolean) => async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
   try {
     // Only accept bearer token from Authorization header to avoid token leakage in URLs/logs
     let token: string | undefined;
@@ -31,6 +31,9 @@ export const authGuard = async (req: Request, _res: Response, next: NextFunction
       role = payload.role ?? null;
     } catch {
       const apiToken = await apiTokensService.authenticate(token);
+      if (apiToken?.scope && (!allowTenantProfile || req.method !== "GET" || apiToken.scope !== "tenant.profile.read")) {
+        throw ApiError.forbidden("API token scope denied", "TOKEN_SCOPE_DENIED");
+      }
       if (apiToken) {
         user = await authRepository.findById(apiToken.created_by_user_id);
         tenantId = apiToken.tenant_id;
@@ -64,3 +67,6 @@ export const authGuard = async (req: Request, _res: Response, next: NextFunction
     next(error);
   }
 };
+
+export const authGuard = guard(false);
+export const tenantProfileGuard = guard(true);

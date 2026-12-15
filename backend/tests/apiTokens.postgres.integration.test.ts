@@ -1,5 +1,11 @@
+import { env } from "../src/config/env";
+import { tenantsRouter } from "../src/modules/tenants/tenants.routes";
+import { webhooksRouter } from "../src/modules/webhooks/webhooks.routes";
+import { settingsService } from "../src/modules/settings/settings.service";
+import { errorHandler } from "../src/core/middlewares/errorHandler";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import jwt from "jsonwebtoken";
+import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import test, { type TestContext } from "node:test";
 import express, { type ErrorRequestHandler } from "express";
@@ -15,6 +21,7 @@ async function fixture(t: TestContext) {
   const tenantId = tenant.id;
   t.after(async () => {
     await prisma.users.deleteMany({ where: { tenant_id: tenantId } });
+    await prisma.roles.deleteMany({ where: { tenant_id: tenantId } });
     await prisma.tenants.delete({ where: { id: tenantId } });
   });
   const user = await prisma.users.create({
@@ -114,4 +121,77 @@ test("inconsistent tenant metadata cannot authenticate or appear in a tenant lis
   });
   assert.deepEqual(await tokens.listForTenant(b.tenantId), []);
   assert.equal(Boolean(await tokens.authenticate(issued.token)), false);
+});
+
+test("AT34 machine token is audience-bound, expiring and limited to tenant profile GET", options, async t => {
+  const { tenantId, userId } = await fixture(t);
+  const original = env.SCOPED_API_TOKEN_AUDIENCE;
+  t.after(() => { env.SCOPED_API_TOKEN_AUDIENCE = original; });
+  env.SCOPED_API_TOKEN_AUDIENCE = undefined;
+  const legacy = await tokens.createForTenant(tenantId, userId, "legacy");
+  env.SCOPED_API_TOKEN_AUDIENCE = "fixture";
+  const issued = await tokens.createForTenant(tenantId, userId, "scoped");
+  assert.equal(issued.metadata.scope, "tenant.profile.read");
+  assert.equal(Date.parse(issued.metadata.expires_at!) - Date.parse(issued.metadata.created_at), 3600_000);
+  assert.ok(!("api_tokens" in await settingsService.getAllSettings(tenantId)));
+  const app = express();
+  app.use(express.json());
+  app.use("/tenants", tenantsRouter);
+  app.use("/webhooks", webhooksRouter);
+  app.use(errorHandler);
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => { server.close(); });
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const call = (path = "/tenants/me", method = "GET", bearer = issued.token) =>
+    fetch("http://127.0.0.1:" + address.port + path, { method, headers: { Authorization: "Bearer " + bearer } });
+  const permission = await prisma.permissions.upsert({
+    where: { resource_action: { resource: "webhooks", action: "create" } },
+    create: { resource: "webhooks", action: "create" }, update: {},
+  });
+  await prisma.roles.create({ data: { tenant_id: tenantId, name: "Issuer",
+    user_roles: { create: { user_id: userId } }, role_permissions: { create: { permission_id: permission.id } } } });
+  const session = jwt.sign({ sub: userId, tenantId }, env.JWT_SECRET, { expiresIn: "2m" });
+  const issue = (body: unknown) => fetch("http://127.0.0.1:" + address.port + "/webhooks/api-tokens", {
+    method: "POST", headers: { Authorization: "Bearer " + session, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  assert.equal((await issue({ name: "profile" })).status, 400);
+  assert.equal((await issue({ name: "profile", scope: "tenant.profile.read", tenant_id: tenantId })).status, 400);
+  const result = await issue({ name: "profile", scope: "tenant.profile.read" });
+  assert.equal(result.status, 201);
+  const payload = (await result.json()).data;
+  assert.ok(!("token_hash" in payload.metadata));
+  assert.equal((await call(undefined, "GET", legacy.token)).status, 401);
+  for (const [path, method] of [["/tenants/me", "PUT"], ["/tenants/me/stats", "GET"],
+    ["/webhooks/api-tokens", "POST"], ["/webhooks/api-tokens", "GET"], ["/tenants/me", "HEAD"]]) {
+    const response = await call(path, method);
+    assert.equal(response.status, 403);
+    if (method !== "HEAD") assert.equal((await response.json()).error.code, "TOKEN_SCOPE_DENIED");
+  }
+  assert.ok((await tokens.listForTenant(tenantId)).every(row => !row.last_used_at));
+  const response = await call();
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).data.tenant.id, tenantId);
+  await t.waitFor(async () => assert.ok((await tokens.listForTenant(tenantId)).some(row => row.last_used_at)));
+  env.SCOPED_API_TOKEN_AUDIENCE = "different";
+  assert.equal((await call()).status, 401);
+  env.SCOPED_API_TOKEN_AUDIENCE = undefined;
+  assert.equal((await call()).status, 401);
+  env.SCOPED_API_TOKEN_AUDIENCE = "fixture";
+  const where = { tenant_id: tenantId, setting_key: "api_tokens" };
+  const data = (await prisma.tenant_settings.findFirstOrThrow({ where })).setting_value as Record<string, string>[];
+  const stored = data.find(row => row.id === issued.metadata.id);
+  assert.equal(stored?.token_hash, "v2:" + createHash("sha256").update(issued.token).digest("hex"));
+  for (const changes of [{ expires_at: new Date(0).toISOString() }, { expires_at: "invalid" },
+    { scope: "other" }, { tenant_id: tenantId + 1 }, { expires_at: new Date(Date.now() + 7200_000).toISOString() }]) {
+    await prisma.tenant_settings.updateMany({ where, data: {
+      setting_value: data.map(row => row.id === issued.metadata.id ? { ...row, ...changes } : row),
+    } });
+    assert.equal((await call()).status, 401);
+  }
+  await prisma.tenant_settings.updateMany({ where, data: { setting_value: data } });
+  await tokens.revokeForTenant(tenantId, issued.metadata.id, userId);
+  assert.equal((await call()).status, 401);
 });
