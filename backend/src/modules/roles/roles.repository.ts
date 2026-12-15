@@ -25,7 +25,7 @@ export const rolesRepository = {
           },
         },
         _count: {
-          select: { user_roles: true },
+          select: { user_roles: { where: { user: { tenant_id: tenantId } } } },
         },
       },
       orderBy: { id: 'desc' }, // Newest first
@@ -42,6 +42,7 @@ export const rolesRepository = {
           },
         },
         user_roles: {
+          where: { user: { tenant_id: tenantId } },
           include: {
             user: {
               select: { id: true, email: true, full_name: true },
@@ -102,8 +103,12 @@ export const rolesRepository = {
   },
 
   async getUserPermissions(userId: number) {
+    const member = await prisma.users.findUnique({
+      where: { id: userId }, select: { tenant_id: true },
+    });
+    if (!member) return [];
     const userRoles = await prisma.user_roles.findMany({
-      where: { user_id: userId },
+      where: { user_id: userId, user: { tenant_id: member.tenant_id }, role: { tenant_id: member.tenant_id } },
       include: {
         role: {
           include: {
@@ -156,20 +161,26 @@ export const rolesRepository = {
     const userRoles = await prisma.user_roles.findMany({
       where: {
         role_id: roleId,
+        role: { tenant_id: tenantId },
         user: {
           tenant_id: tenantId,
         },
       },
       include: {
         user: {
-          include: {
-            department: true,
-            position: true,
+          select: {
+            id: true, full_name: true, email: true, status: true,
+            department: { select: { tenant_id: true, name: true } },
+            position: { select: { tenant_id: true, name: true } },
           },
         },
       },
     });
 
-    return userRoles.map(ur => ur.user);
+    return userRoles.map(({ user: { department, position, ...account } }) => ({
+      ...account,
+      department: department?.tenant_id === tenantId ? { name: department.name } : null,
+      position: position?.tenant_id === tenantId ? { name: position.name } : null,
+    }));
   },
 };

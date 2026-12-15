@@ -99,6 +99,14 @@ test('AT17 the next HTTP request rechecks revoked RBAC permission in the same se
     await response.text();
     return response.status;
   };
+  const response = await fetch('http://127.0.0.1:' + address.port + '/roles/' + role.id + '/users', {
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json() as { data: { users: unknown[] } };
+  assert.deepEqual(body.data.users, [{
+    id: user.id, email: user.email, full_name: null, status: 'active', department: null, position: null,
+  }]);
   assert.equal(await read(), 200);
   await rolesService.updateRole(role.id, id, { permission_ids: [] });
   assert.equal(await read(), 403);
@@ -106,4 +114,18 @@ test('AT17 the next HTTP request rechecks revoked RBAC permission in the same se
   assert.equal(await read(), 200);
   await rolesService.removePermission(role.id, permission.id, id);
   assert.equal(await read(), 403);
+});
+
+test('legacy mismatched bindings confer no permissions and do not expose foreign accounts', options, async t => {
+  const first = await fixture(t);
+  const second = await fixture(t);
+  const role = await first.create('local', first.ids);
+  const member = await prisma.users.create({ data: {
+    tenant_id: second.id, email: randomUUID() + '@example.test', password_hash: 'fixture',
+  } });
+  await prisma.user_roles.create({ data: { role_id: role.id, user_id: member.id } });
+  assert.deepEqual(await rolesService.getUserPermissions(member.id), []);
+  assert.deepEqual((await rolesService.getRoleById(role.id, first.id)).user_roles, []);
+  assert.equal((await rolesService.getRoles(first.id))[0]._count.user_roles, 0);
+  assert.deepEqual(await rolesService.getRoleUsers(role.id, first.id), []);
 });
