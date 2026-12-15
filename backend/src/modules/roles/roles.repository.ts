@@ -1,5 +1,5 @@
 import { prisma } from '../../config/prisma';
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 
 type RoleData = Pick<Prisma.rolesCreateInput, 'name' | 'description' | 'is_system'> & {
   tenant_id: number;
@@ -44,40 +44,51 @@ export const rolesRepository = {
     });
   },
 
-  async create(data: RoleData) {
+  async create(data: RoleData, permissionIds: number[] = []) {
     return prisma.roles.create({
-      data,
+      data: {
+        tenant_id: data.tenant_id,
+        name: data.name,
+        description: data.description,
+        is_system: false,
+        role_permissions: { create: permissionIds.map(permission_id => ({ permission_id })) },
+      },
     });
   },
 
-  async update(id: number, tenantId: number, data: Prisma.rolesUpdateInput) {
-    const updated = await prisma.roles.updateMany({
-      where: { id, tenant_id: tenantId },
-      data,
+  async update(
+    id: number, tenantId: number,
+    data: { name?: string; description?: string }, permissionIds?: number[],
+  ) {
+    return prisma.$transaction(async tx => {
+      // Lock the parent even for permission-only replacements.
+      const [role] = await tx.$queryRaw<Array<{ id: number }>>`
+        SELECT id FROM roles
+        WHERE id = ${id} AND tenant_id = ${tenantId} AND is_system = false FOR UPDATE
+      `;
+      if (!role) throw new Error('Role not found or protected');
+      if (data.name !== undefined || data.description !== undefined) {
+        await tx.roles.update({
+          where: { id, tenant_id: tenantId, is_system: false },
+          data: { name: data.name, description: data.description },
+        });
+      }
+      if (permissionIds !== undefined) {
+        await tx.role_permissions.deleteMany({ where: { role_id: id } });
+        if (permissionIds.length) {
+          await tx.role_permissions.createMany({
+            data: permissionIds.map(permission_id => ({ role_id: id, permission_id })),
+          });
+        }
+      }
     });
-    if (updated.count !== 1) throw new Error('Role not found');
   },
 
   async delete(id: number, tenantId: number) {
-    const deleted = await prisma.roles.deleteMany({ where: { id, tenant_id: tenantId } });
-    if (deleted.count !== 1) throw new Error('Role not found');
-  },
-
-  async assignPermissions(roleId: number, tenantId: number, permissionIds: number[]) {
-    // Delete existing permissions
-    await prisma.role_permissions.deleteMany({
-      where: { role_id: roleId, role: { tenant_id: tenantId } },
+    const deleted = await prisma.roles.deleteMany({
+      where: { id, tenant_id: tenantId, is_system: false, user_roles: { none: {} } },
     });
-
-    // Create new permissions
-    if (permissionIds.length > 0) {
-      await prisma.role_permissions.createMany({
-        data: permissionIds.map(permissionId => ({
-          role_id: roleId,
-          permission_id: permissionId,
-        })),
-      });
-    }
+    if (deleted.count !== 1) throw new Error('Role not found or still assigned');
   },
 
   async getAllPermissions() {
@@ -133,7 +144,7 @@ export const rolesRepository = {
       where: {
         role_id: roleId,
         permission_id: permissionId,
-        role: { tenant_id: tenantId },
+        role: { tenant_id: tenantId, is_system: false },
       },
     });
   },
