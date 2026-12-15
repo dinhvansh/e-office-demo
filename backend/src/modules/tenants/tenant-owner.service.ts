@@ -1,3 +1,5 @@
+import bcrypt from "bcryptjs";
+import { isPublicDemoEmail } from "../auth/demo-access";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
@@ -75,4 +77,36 @@ export async function assertUnboundAccount(tx: Tx, tenantId: number, userId: num
     where: { tenant_id_user_id: { tenant_id: tenantId, user_id: userId } },
   });
   if (owner) throw ApiError.conflict("Transfer or remove ownership first", "OWNER_TRANSFER_REQUIRED");
+}
+
+export async function transferOwner(tenantId: number, actor: number, successor: number, password: string) {
+  const denied = () => ApiError.forbidden("Owner confirmation failed", "OWNER_CONFIRMATION_FAILED");
+  const source = await prisma.users.findFirst({
+    where: { id: actor, tenant_id: tenantId, status: "active" },
+    select: { password_hash: true, email: true },
+  });
+  if (!source || isPublicDemoEmail(source.email) || !await bcrypt.compare(password, source.password_hash)) {
+    throw denied();
+  }
+  if (actor === successor) throw ApiError.badRequest("Choose a different member", "OWNER_SELF_TRANSFER");
+  await prisma.$transaction(async tx => {
+    await lockOwnerSet(tx, tenantId);
+    const users = await tx.$queryRaw<{ id: number; email: string; password_hash: string }[]>
+      `SELECT id, email, password_hash FROM users WHERE tenant_id = ${tenantId}
+       AND id IN (${actor}, ${successor}) AND status = 'active' ORDER BY id FOR UPDATE`;
+    const sender = users.find(row => row.id === actor);
+    const recipient = users.find(row => row.id === successor);
+    const oldKey = { tenant_id: tenantId, user_id: actor };
+    const newKey = { tenant_id: tenantId, user_id: successor };
+    if (!sender || sender.password_hash !== source.password_hash || isPublicDemoEmail(sender.email)
+      || !await tx.tenant_owners.findUnique({ where: { tenant_id_user_id: oldKey } })) throw denied();
+    if (!recipient || isPublicDemoEmail(recipient.email)
+      || await tx.tenant_owners.findUnique({ where: { tenant_id_user_id: newKey } })) {
+      throw ApiError.conflict("Choose an eligible tenant member", "OWNER_MEMBER_REQUIRED");
+    }
+    await tx.tenant_owners.create({ data: newKey });
+    await record(tx, tenantId, successor, actor, "assign");
+    await tx.tenant_owners.delete({ where: { tenant_id_user_id: oldKey } });
+    await record(tx, tenantId, actor, actor, "remove");
+  });
 }

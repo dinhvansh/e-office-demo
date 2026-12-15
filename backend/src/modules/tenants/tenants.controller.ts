@@ -1,6 +1,9 @@
 import { Request, Response } from "express";
 import { ok } from "../../core/utils/response";
 import { tenantsService } from "./tenants.service";
+import { env } from "../../config/env";
+import { ApiError } from "../../core/errors/api-error";
+import { transferOwner } from "./tenant-owner.service";
 import { z } from "zod";
 
 const updateTenantSchema = z.object({
@@ -9,6 +12,18 @@ const updateTenantSchema = z.object({
 });
 
 export class TenantsController {
+  transferOwner = async (req: Request, res: Response): Promise<void> => {
+    if (env.TENANT_OWNER_TRANSFER_ENABLED !== "true") throw ApiError.notFound("Not found");
+    const auth = req.auth!;
+    if (auth.credential !== "session") throw ApiError.forbidden("Session required", "SESSION_REQUIRED");
+    const input = z.object({
+      successor_user_id: z.number().int().positive().max(2147483647),
+      current_password: z.string().min(1).max(256),
+    }).strict().parse(req.body);
+    await transferOwner(auth.tenantId, auth.userId, input.successor_user_id, input.current_password);
+    res.json(ok({ transferred: true }));
+  };
+
   me = async (req: Request, res: Response): Promise<void> => {
     const tenant = await tenantsService.getTenantProfile(req.auth!.tenantId);
     res.json(

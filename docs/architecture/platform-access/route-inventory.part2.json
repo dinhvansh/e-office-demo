@@ -2,7 +2,7 @@
   "status": "literal route registration inventory part 2; static heuristic; not security proof",
   "baseline": "a89382b6396040e7026ac9fb4d9f6eb6c486d7f0",
   "sourceFiles": 13,
-  "matchedRoutes": 133,
+  "matchedRoutes": 134,
   "files": [
     {
       "file": "backend/src/modules/numbering/numbering.routes.ts",
@@ -163,7 +163,7 @@
       "routerAliases": [
         "tenantsRouter"
       ],
-      "matchedRoutes": 4,
+      "matchedRoutes": 5,
       "routerMiddleware": []
     },
     {
@@ -1267,7 +1267,7 @@
     },
     {
       "file": "backend/src/modules/tenants/tenants.routes.ts",
-      "line": 13,
+      "line": 14,
       "router": "tenantsRouter",
       "method": "GET",
       "localPath": "/me",
@@ -1279,7 +1279,7 @@
     },
     {
       "file": "backend/src/modules/tenants/tenants.routes.ts",
-      "line": 14,
+      "line": 15,
       "router": "tenantsRouter",
       "method": "GET",
       "localPath": "/me/stats",
@@ -1291,7 +1291,7 @@
     },
     {
       "file": "backend/src/modules/tenants/tenants.routes.ts",
-      "line": 15,
+      "line": 16,
       "router": "tenantsRouter",
       "method": "PUT",
       "localPath": "/me",
@@ -1305,7 +1305,19 @@
     },
     {
       "file": "backend/src/modules/tenants/tenants.routes.ts",
-      "line": 18,
+      "line": 23,
+      "router": "tenantsRouter",
+      "method": "POST",
+      "localPath": "/me/owner-transfer",
+      "mountedPath": "/api/v1/tenants/me/owner-transfer",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/tenants/tenants.routes.ts",
+      "line": 26,
       "router": "tenantsRouter",
       "method": "POST",
       "localPath": "/create-with-admin",

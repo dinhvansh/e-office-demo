@@ -53,6 +53,7 @@ export const authGuard = async (req: Request, _res: Response, next: NextFunction
       });
     }
     req.auth = {
+      credential: apiTokenId ? "api_token" : "session",
       userId: user.id,
       tenantId: user.tenant_id,
       role,
