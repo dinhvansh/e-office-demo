@@ -144,6 +144,14 @@ jobs:
         if: failure()
         run: cat /tmp/backend.log
 
+      - name: Verify outbox ownership on isolated PostgreSQL
+        env:
+          RUN_POSTGRES_INTEGRATION: "1"
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/eoffice_test?schema=outbox_ci
+        run: |
+          npx prisma migrate deploy
+          node --test .test-dist/tests/outboxClaims.postgres.integration.test.js
+
   build:
     name: Build (${{ matrix.service.name }})
     runs-on: ubuntu-latest
