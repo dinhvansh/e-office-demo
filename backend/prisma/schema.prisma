@@ -140,6 +140,7 @@ model tenants {
   owner_events                   tenant_owner_events[]
   users                          users[]
   documents                      documents[]
+  grant_events                   grant_events[]
   sign_requests                  sign_requests[]
   sign_request_comments          sign_request_comments[]
   departments                    departments[]
@@ -200,6 +201,7 @@ model users {
   position                             positions?                       @relation("user_position", fields: [position_id], references: [id])
   documents                            documents[]                      @relation("documents_owner")
   audit_logs                           audit_logs[]
+  grant_authorities                    grant_authorities[]
   user_roles                           user_roles[]
   managed_departments                  departments[]                    @relation("department_manager")
   supported_departments                department_support_managers[]
@@ -476,7 +478,37 @@ model permissions {
   description      String?
   role_permissions role_permissions[]
 
+  grant_authorities grant_authorities[]
+
   @@unique([resource, action])
+}
+
+// Delegation only. These rows never confer use rights.
+model grant_authorities {
+  tenant_id     Int
+  user_id       Int
+  permission_id Int
+  expires_at    DateTime
+  user          users       @relation(fields: [user_id, tenant_id], references: [id, tenant_id], onDelete: Cascade, onUpdate: Restrict)
+  permission    permissions @relation(fields: [permission_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenant_id, user_id, permission_id])
+}
+
+model grant_events {
+  id            Int      @id @default(autoincrement())
+  tenant_id     Int
+  actor_user_id Int
+  operation     String
+  target_id     Int?
+  before_ids    Int[]
+  after_ids     Int[]
+  outcome       String
+  reason        String
+  created_at    DateTime @default(now())
+  tenant        tenants  @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenant_id, id])
 }
 
 model role_permissions {
