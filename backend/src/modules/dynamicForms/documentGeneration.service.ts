@@ -17,6 +17,7 @@ const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 export function converterProfile() {
   const profile = canonicalizeJson({
     engine: "libreoffice-writer",
+    ...(env.DOCX_CONVERTER_SOCKET ? { isolation: "socket-v1" } : {}),
     profile_version: env.DOCX_CONVERTER_PROFILE_VERSION,
     output: "pdf",
     preview_watermark: "E-OFFICE PREVIEW",

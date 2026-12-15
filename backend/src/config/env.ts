@@ -97,6 +97,7 @@ const envSchema = z.object({
   ERP_CONNECTION_BINDINGS: z.string().default("[]"),
   GRANT_CEILING_ENABLED: z.enum(["true", "false"]).default("false"),
   ERP_INTEGRATION_ENABLED: z.enum(["true", "false"]).default("false"),
+  DOCX_CONVERTER_SOCKET: z.literal("/app/converter/worker.sock").optional(),
   LIBREOFFICE_BIN: z.string().default(process.platform === "win32" ? "soffice.exe" : "libreoffice"),
   DOCX_CONVERTER_PROFILE_VERSION: z.string().min(1).default("libreoffice-writer-v1"),
   RATE_LIMIT_BYPASS_EMAILS: z.string().optional(),

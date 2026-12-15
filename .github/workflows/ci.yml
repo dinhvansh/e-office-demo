@@ -126,6 +126,11 @@ jobs:
           npm run build
           nohup npm run start > /tmp/backend.log 2>&1 &
 
+      - name: Verify private converter transport
+        run: |
+          node --test .test-dist/tests/converterIsolation.test.js .test-dist/tests/documentGeneration.contract.test.js
+          docker compose --env-file ../.env.compose.example -f ../docker-compose.yml -f ../docker-compose.converter.yml config --quiet
+
       - name: Verify grant ceiling on isolated PostgreSQL
         env:
           RUN_POSTGRES_INTEGRATION: "1"
