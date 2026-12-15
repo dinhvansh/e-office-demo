@@ -105,10 +105,11 @@ export function parsePlaceholderManifest(buffer: Buffer): PlaceholderManifest {
   };
 }
 
-export async function inspectDocx(buffer: Buffer) {
+export async function inspectOfficePackage(buffer: Buffer, kind: "docx" | "xlsx") {
   if (buffer.length === 0 || buffer.length > MAX_DOCX_BYTES) throw ApiError.badRequest("DOCX size is outside the allowed range", "DOCX_SIZE_INVALID");
   if (buffer[0] !== 0x50 || buffer[1] !== 0x4b) throw ApiError.badRequest("File is not a DOCX ZIP", "DOCX_MAGIC_INVALID");
   const zip = await openZip(buffer).catch(() => { throw ApiError.badRequest("DOCX ZIP is invalid", "DOCX_ZIP_INVALID"); });
+  let mainPart = false;
   let count = 0; let total = 0; let hasContentTypes = false; const relationshipEntries: Array<{ entry: ZipEntry; name: string }> = [];
   try {
     await new Promise<void>((resolve, reject) => {
@@ -118,6 +119,8 @@ export async function inspectDocx(buffer: Buffer) {
           const name = safeEntryName(entry.fileName); if (entry.generalPurposeBitFlag & 0x1) throw ApiError.badRequest("Encrypted DOCX entries are not supported", "DOCX_ENCRYPTED_REJECTED");
           total += entry.uncompressedSize; if (total > MAX_UNCOMPRESSED_BYTES) throw ApiError.badRequest("DOCX expands beyond the allowed size", "DOCX_ZIP_BOMB_REJECTED");
           if (entry.compressedSize > 0 && entry.uncompressedSize / entry.compressedSize > MAX_COMPRESSION_RATIO) throw ApiError.badRequest("DOCX compression ratio is unsafe", "DOCX_ZIP_BOMB_REJECTED");
+          if (name === (kind === "docx" ? "word/document.xml" : "xl/workbook.xml")) mainPart = true;
+          if (/^xl\/(embeddings|activex|externallinks)\//i.test(name)) throw ApiError.badRequest("Active workbook content", "UPLOAD_INVALID");
           if (name === "[Content_Types].xml") hasContentTypes = true;
           if (name.endsWith(".rels")) relationshipEntries.push({ entry, name });
           zip.readEntry();
@@ -125,6 +128,7 @@ export async function inspectDocx(buffer: Buffer) {
       });
       zip.on("end", resolve); zip.on("error", (error) => reject(ApiError.badRequest(error.message, "DOCX_ZIP_INVALID"))); zip.readEntry();
     });
+    if (!mainPart) throw ApiError.badRequest("Missing Office document part", "DOCX_DOCUMENT_XML_REQUIRED");
     if (!hasContentTypes) throw ApiError.badRequest("DOCX content types are missing", "DOCX_CONTENT_TYPES_REQUIRED");
   } finally { zip.close(); }
 
@@ -145,5 +149,9 @@ export async function inspectDocx(buffer: Buffer) {
       relationshipZip.on("end", resolve); relationshipZip.on("error", (error) => reject(ApiError.badRequest(error.message, "DOCX_ZIP_INVALID"))); relationshipZip.readEntry();
     });
   } finally { relationshipZip.close(); }
-  return { entryCount: count, totalUncompressedBytes: total, placeholderManifest: parsePlaceholderManifest(buffer) };
+  return { entryCount: count, totalUncompressedBytes: total };
+}
+
+export async function inspectDocx(buffer: Buffer) {
+  return { ...await inspectOfficePackage(buffer, "docx"), placeholderManifest: parsePlaceholderManifest(buffer) };
 }

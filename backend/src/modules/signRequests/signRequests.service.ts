@@ -1,3 +1,4 @@
+import { inspectAttachments } from "../documents/uploadPolicy";
 import { Prisma, WorkflowStepType } from "@prisma/client";
 import * as crypto from "crypto";
 import { prisma } from "../../config/prisma";
@@ -180,6 +181,11 @@ class SignRequestsService {
       throw ApiError.forbidden("Completed sign requests are read-only", "SIGN_REQUEST_READ_ONLY");
     }
 
+    if (attachments.length) {
+      const capabilities = await documentsService.getAttachmentCapabilities(signRequest.document_id, tenantId, userId);
+      if (!capabilities.can_upload) throw ApiError.forbidden("Attachment upload denied", "DOCUMENT_ATTACHMENT_DENIED");
+      await inspectAttachments(attachments);
+    }
     const comment = await prisma.sign_request_comments.create({
       data: {
         tenant_id: tenantId,

@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import path from "node:path";
 import crypto from "crypto";
 import { ApiError } from "../../core/errors/api-error";
+import { inspectUpload } from "./uploadPolicy";
 import { saveBase64Document } from "../../core/utils/fileStorage";
 import { readStoredFile } from "../../core/storage/fileStorage";
 import { storageService } from "../../core/storage/storage.service";
@@ -361,14 +362,8 @@ class DocumentsService {
       throw ApiError.forbidden("You do not have permission to add attachments", "DOCUMENT_ATTACHMENT_DENIED");
     }
 
+    const mediaType = await inspectUpload(input.file_name, input.file_base64, true);
     const buffer = Buffer.from(input.file_base64, "base64");
-    if (buffer.length === 0) {
-      throw ApiError.badRequest("Attachment file is empty", "ATTACHMENT_EMPTY");
-    }
-    if (buffer.length > 10 * 1024 * 1024) {
-      throw ApiError.badRequest("Attachment must be 10MB or less", "ATTACHMENT_TOO_LARGE");
-    }
-
     const attachmentPath = await saveBase64Document(tenantId, input.file_name, input.file_base64);
     const attachment = await prisma.document_attachments.create({
       data: {
@@ -376,7 +371,7 @@ class DocumentsService {
         file_name: input.file_name,
         file_path: attachmentPath,
         file_size: BigInt(buffer.length),
-        file_type: input.file_type || null,
+        file_type: mediaType,
         attachment_kind: input.attachment_kind || "SUPPLEMENTAL",
         uploaded_by: userId,
         comment_id: input.comment_id || null,
@@ -490,10 +485,10 @@ class DocumentsService {
     });
   }
 
-  async getAttachmentFile(attachmentId: number, tenantId: number, userId: number) {
+  async getAttachmentFile(attachmentId: number, documentId: number, tenantId: number, userId: number) {
     const attachment = await prisma.document_attachments.findFirst({
       where: {
-        id: attachmentId,
+        id: attachmentId, document_id: documentId,
         document: { tenant_id: tenantId },
       },
       include: { document: { select: { id: true } } },
@@ -556,7 +551,7 @@ class DocumentsService {
     }];
     const manifestAttachments: Array<Record<string, unknown>> = [];
     for (const attachment of activeAttachments) {
-      const file = await this.getAttachmentFile(attachment.id, tenantId, userId);
+      const file = await this.getAttachmentFile(attachment.id, documentId, tenantId, userId);
       const archiveName = `attachments/${String(attachment.id).padStart(4, "0")}-${attachment.file_name}`;
       files.push({ name: archiveName, content: file.fileBytes });
       manifestAttachments.push({ id: attachment.id, name: attachment.file_name, archive_path: archiveName, kind: attachment.attachment_kind, comment_id: attachment.comment_id, uploaded_at: attachment.uploaded_at, size: attachment.file_size?.toString() ?? null, uploaded_by: attachment.uploader ? { id: attachment.uploader.id, name: attachment.uploader.full_name, email: attachment.uploader.email } : null });

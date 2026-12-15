@@ -5,6 +5,7 @@ import { emailService } from '../common/email.service';
 import { notificationsService } from '../notifications/notifications.service';
 import { NotificationType } from '../notifications/notifications.types';
 import { authorizationService } from '../authorization/authorization.service';
+import { inspectAttachments } from "../documents/uploadPolicy";
 import { Prisma, type documents } from '@prisma/client';
 
 type CombinedTask = {
@@ -200,6 +201,11 @@ class ApprovalsService {
       throw ApiError.badRequest('This approval document does not have a signing discussion thread', 'DISCUSSION_NOT_AVAILABLE');
     }
 
+    if (attachments.length) {
+      const capabilities = await documentsService.getAttachmentCapabilities(approval.document_id, tenantId, userId);
+      if (!capabilities.can_upload) throw ApiError.forbidden("Attachment upload denied", "DOCUMENT_ATTACHMENT_DENIED");
+      await inspectAttachments(attachments);
+    }
     const comment = await prisma.sign_request_comments.create({
       data: {
         tenant_id: tenantId,
