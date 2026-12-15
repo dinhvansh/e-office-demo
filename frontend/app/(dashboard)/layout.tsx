@@ -436,7 +436,7 @@ export default function DashboardLayout({
                 ? "p-0 pb-0 space-y-0 md:space-y-4 2xl:space-y-6"
                 : "p-3 pb-20 space-y-3 md:space-y-4 2xl:space-y-6",
               !isInternalSigningWorkspace && !isDynamicFormDraft && !isDocumentTypeConfiguration &&
-                "max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] max-md:scroll-pb-20",
+                "max-md:pb-[calc(6rem+env(safe-area-inset-bottom))] max-md:scroll-pb-[calc(6rem+env(safe-area-inset-bottom))]",
             )}
           >
             {children}
