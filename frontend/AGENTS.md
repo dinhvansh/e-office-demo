@@ -58,6 +58,8 @@ These rules apply to all files under `frontend/`. More specific nested `AGENTS.m
 - Retain colored module icons, Tab Holder, Tab Header, Filter Tabs, Page Header and DashboardHeaderPortal. Apply V2 task-first layouts only within approved routes. Compare the existing route first and follow the [hybrid UI contract](../docs/ux/e-office-ui-design-system.md#hybrid-v2).
 - Use mobile navigation with direct destinations. Preserve data through viewport changes and check safe areas, touch, keyboard and open overlays. Record real route evidence separately from prototype captures.
 
+- For scrollable tab lists, verify Home, End and arrow keys keep the focused label visible inside the list. For chained dialogs, verify focus moves into the next dialog and returns to the original opener on final dismissal. Check short mobile viewports with the footer in reach.
+
 ## Selected V2 dashboard direction
 - Owner selected [V2 dashboard reference](../docs/ux/e-office-ui-v2-reference.md) on 2026-12-14 for prototype recreation and future scoped redesign. Use its tokens and component anatomy for approved V2 dashboard work; do not apply a blanket restyle or change current runtime contracts. Current production design contract remains binding until migration PR approval and visual/regression evidence.
 
