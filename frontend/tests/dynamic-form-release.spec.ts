@@ -58,3 +58,17 @@ test('read-only users cannot publish', async ({ page }) => {
   const { button } = await studio(page, false, false, false);
   await expect(button).toBeDisabled();
 });
+
+test('mobile configuration keeps keyboard-selected tabs in view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await studio(page, false, true);
+  const first = page.getByRole('tab', { name: 'Tổng quan' });
+  const last = page.getByRole('tab', { name: 'Versions' });
+  await first.focus();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.95 });
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport({ ratio: 0.95 });
+});

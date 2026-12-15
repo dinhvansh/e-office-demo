@@ -226,3 +226,26 @@ test("language switch updates flow labels and mobile layout does not overflow", 
   await expect(flow).toContainText("Tuần tự");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
+
+test("mobile creation dialog scrolls and restores keyboard focus after both exit paths", async ({ page }) => {
+  await prepare(page, []);
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto("/workflows");
+  const add = page.getByRole("button", { name: "Tạo quy trình mới" });
+  await add.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCSS("overflow-y", "auto");
+  await dialog.getByRole("button", { name: "Đóng", exact: true }).scrollIntoViewIfNeeded();
+  await expect(dialog.getByRole("button", { name: "Đóng", exact: true })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: /Dùng mẫu có sẵn/ }).click();
+  const search = page.getByLabel("Tìm quy trình nguồn");
+  await expect(search).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+});

@@ -20,6 +20,12 @@ Trên điện thoại, ưu tiên MobileBottomNav với đích đến trực ti�
 
 Dùng [control dùng chung](e-office-ui-v2-controls.md), gồm Radix và combobox có tìm kiếm cho danh sách lớn. Kiểm tra menu, lịch và dialog khi mở, phím Escape, trả focus, cảm ứng và giới hạn viewport. Chụp màn hình Next.js thực ở các kích thước bên dưới, cả sáng và tối nếu hỗ trợ. Ghi rõ dữ liệu giả lập và các trạng thái chưa kiểm thử.
 
+### EX06 · Kiểm tra vùng cuộn và bàn phím
+
+- Đo riêng chiều rộng trang và vùng cuộn của từng tab, bảng, canvas. Ở 390 px, trang cấu hình có thể vừa màn hình trong khi nhãn cuối chỉ hiện một phần. Kiểm tra Home, End và phím mũi tên. Tab nhận focus phải cuộn vào tầm nhìn.
+- Thử hộp thoại tạo quy trình ở 390 × 640. Cuộn tới lựa chọn thứ ba và nút Đóng. Kiểm tra Escape trả focus về nút đã mở. Khi chuyển sang chọn mẫu, focus vào ô tìm kiếm và chỉ trả về nút mở khi đóng hộp thoại cuối.
+- Đối chiếu ảnh trang đã đăng nhập với prototype riêng. Trên màn hình nhỏ, kiểm tra nút nổi có che tên, trạng thái hoặc thao tác của dòng cuối sau khi cuộn hay không.
+
 ## 1. Bài toán business được bảo vệ
 
 UI phải giúp người dùng cảm nhận Dynamic Form/DOCX/Condition/ERP là phần mở rộng tự nhiên của E-Office, không phải một sản phẩm khác được nhúng vào.

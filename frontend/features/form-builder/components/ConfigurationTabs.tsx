@@ -40,6 +40,7 @@ export function ConfigurationTabs({ children, documentTypeId, capabilities, rele
             <TabsTrigger
               key={value}
               value={value}
+              onFocus={(event) => event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
               className="whitespace-nowrap"
             >
               {label}

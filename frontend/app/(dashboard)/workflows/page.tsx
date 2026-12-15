@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -44,6 +44,11 @@ export default function WorkflowsPage() {
   const [documentType, setDocumentType] = useState('all');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [page, setPage] = useState(1);
+  const dialogOpener = useRef<HTMLButtonElement | null>(null);
+  const restoreOpener = (event: Event) => {
+    event.preventDefault();
+    dialogOpener.current?.focus();
+  };
   const [createOpen, setCreateOpen] = useState(false);
   const [sourceMode, setSourceMode] = useState<'template' | 'clone' | null>(null);
   const [sourceSearch, setSourceSearch] = useState('');
@@ -122,7 +127,7 @@ export default function WorkflowsPage() {
     <DashboardHeaderPortal icon={Workflow} title="Workflow" description="Quản lý quy trình phê duyệt" iconColor="text-blue-600" />
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div><h1 className="text-3xl font-bold tracking-tight text-slate-950">Quy trình phê duyệt</h1><p className="mt-1 text-slate-500">Quản lý và cấu hình các quy trình phê duyệt trong hệ thống</p></div>
-      <div className="flex gap-3"><Button variant="outline" disabled title="Import sẽ được triển khai khi có contract backend"><Upload className="mr-2 h-4 w-4" />Nhập quy trình</Button>{canCreate && <Button onClick={() => setCreateOpen(true)} className="bg-blue-600 hover:bg-blue-700"><Plus className="mr-2 h-4 w-4" />Tạo quy trình mới</Button>}</div>
+      <div className="flex gap-3"><Button variant="outline" disabled title="Import sẽ được triển khai khi có contract backend"><Upload className="mr-2 h-4 w-4" />Nhập quy trình</Button>{canCreate && <Button onClick={(event) => { dialogOpener.current = event.currentTarget; setCreateOpen(true); }} className="bg-blue-600 hover:bg-blue-700"><Plus className="mr-2 h-4 w-4" />Tạo quy trình mới</Button>}</div>
     </div>
 
     <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
@@ -169,7 +174,7 @@ export default function WorkflowsPage() {
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" aria-label={`Xem ${workflow.name}`} onClick={() => setPreview(workflow)}><Eye className="h-4 w-4" /></Button>
                         {canUpdate && <Button variant="ghost" size="icon" aria-label={`Sửa ${workflow.name}`} onClick={() => router.push(`/workflows/${workflow.id}/configure`)}><Edit3 className="h-4 w-4" /></Button>}
-                        {canCreate && <Button variant="ghost" size="icon" aria-label={`Nhân bản ${workflow.name}`} onClick={() => { setSourceMode('clone'); clone.mutate(workflow); }}><Copy className="h-4 w-4" /></Button>}
+                        {canCreate && <Button variant="ghost" size="icon" aria-label={`Nhân bản ${workflow.name}`} onClick={(event) => { dialogOpener.current = event.currentTarget; setSourceMode('clone'); clone.mutate(workflow); }}><Copy className="h-4 w-4" /></Button>}
                         <DropdownMenu modal={false}>
                           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Thêm thao tác cho ${workflow.name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
@@ -191,9 +196,16 @@ export default function WorkflowsPage() {
       <div className="flex flex-col justify-between gap-4 border-t px-5 py-4 text-sm text-slate-500 sm:flex-row sm:items-center"><span>Hiển thị {filtered.length ? (safePage-1)*PAGE_SIZE+1 : 0}–{Math.min(safePage*PAGE_SIZE,filtered.length)} của {filtered.length} kết quả</span><div className="flex items-center gap-2"><Button variant="outline" size="icon" disabled={safePage<=1} onClick={() => setPage(safePage-1)}><ChevronLeft className="h-4 w-4" /></Button><span className="rounded-md bg-blue-600 px-3 py-2 text-white">{safePage}</span><span>/ {totalPages}</span><Button variant="outline" size="icon" disabled={safePage>=totalPages} onClick={() => setPage(safePage+1)}><ChevronRight className="h-4 w-4" /></Button></div></div>
     </section>
 
-    <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent className="max-w-[920px] overflow-hidden rounded-2xl p-0"><DialogHeader className="border-b px-7 py-6"><DialogTitle className="text-2xl">Tạo quy trình mới</DialogTitle><p className="pt-1 text-slate-500">Chọn cách bắt đầu phù hợp với nhu cầu của bạn.</p></DialogHeader><div className="grid gap-4 p-7 md:grid-cols-3"><CreateCard color="blue" icon={Plus} title="Tạo từ đầu" description="Tự thiết lập từng bước phê duyệt" onClick={() => createDraft.mutate()} /><CreateCard color="violet" icon={FileText} title="Dùng mẫu có sẵn" description="Chọn quy trình mẫu và tùy chỉnh" onClick={() => openSource('template')} /><CreateCard color="emerald" icon={Copy} title="Nhân bản quy trình" description="Sao chép từ flow đang sử dụng" onClick={() => openSource('clone')} /></div><DialogFooter className="border-t px-7 py-5"><Button variant="outline" onClick={() => setCreateOpen(false)}>Đóng</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent
+      onCloseAutoFocus={(event) => {
+        // The source picker takes focus when replacing the creation dialog.
+        if (sourceMode) event.preventDefault();
+        else restoreOpener(event);
+      }}
+      className="max-w-[920px] overflow-y-auto rounded-2xl p-0"
+    ><DialogHeader className="border-b px-7 py-6"><DialogTitle className="text-2xl">Tạo quy trình mới</DialogTitle><p className="pt-1 text-slate-500">Chọn cách bắt đầu phù hợp với nhu cầu của bạn.</p></DialogHeader><div className="grid gap-4 p-7 md:grid-cols-3"><CreateCard color="blue" icon={Plus} title="Tạo từ đầu" description="Tự thiết lập từng bước phê duyệt" onClick={() => createDraft.mutate()} /><CreateCard color="violet" icon={FileText} title="Dùng mẫu có sẵn" description="Chọn quy trình mẫu và tùy chỉnh" onClick={() => openSource('template')} /><CreateCard color="emerald" icon={Copy} title="Nhân bản quy trình" description="Sao chép từ flow đang sử dụng" onClick={() => openSource('clone')} /></div><DialogFooter className="border-t px-7 py-5"><Button variant="outline" onClick={() => setCreateOpen(false)}>Đóng</Button></DialogFooter></DialogContent></Dialog>
 
-    <Dialog open={Boolean(sourceMode)} onOpenChange={(open) => { if (!open) setSourceMode(null); }}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>{sourceMode === 'template' ? 'Chọn mẫu quy trình' : 'Chọn quy trình để nhân bản'}</DialogTitle><p className="text-sm text-slate-500">Bản mới là draft độc lập; không sao chép runtime, task hoặc lịch sử.</p></DialogHeader><Input aria-label="Tìm quy trình nguồn" placeholder="Tìm theo tên hoặc mô tả..." value={sourceSearch} onChange={(event) => setSourceSearch(event.target.value)} /><div className="max-h-[55vh] space-y-2 overflow-y-auto">{sourceRows.map((workflow) => <button key={workflow.id} disabled={clone.isPending} onClick={() => clone.mutate(workflow)} className="flex w-full items-center justify-between rounded-lg border p-4 text-left hover:border-blue-300 hover:bg-blue-50"><span><b>{workflow.name}</b><small className="mt-1 block text-slate-500">{workflow.steps.length} bước · {workflow.steps.slice(0,3).map((step)=>WORKFLOW_STEP_UX[step.step_type].shortLabel).join(' → ') || 'Chưa cấu hình'}</small></span><ChevronRight className="h-4 w-4" /></button>)}</div></DialogContent></Dialog>
+    <Dialog open={Boolean(sourceMode)} onOpenChange={(open) => { if (!open) setSourceMode(null); }}><DialogContent onCloseAutoFocus={restoreOpener} className="max-w-xl"><DialogHeader><DialogTitle>{sourceMode === 'template' ? 'Chọn mẫu quy trình' : 'Chọn quy trình để nhân bản'}</DialogTitle><p className="text-sm text-slate-500">Bản mới là draft độc lập; không sao chép runtime, task hoặc lịch sử.</p></DialogHeader><Input aria-label="Tìm quy trình nguồn" placeholder="Tìm theo tên hoặc mô tả..." value={sourceSearch} onChange={(event) => setSourceSearch(event.target.value)} /><div className="max-h-[55vh] space-y-2 overflow-y-auto">{sourceRows.map((workflow) => <button key={workflow.id} disabled={clone.isPending} onClick={() => clone.mutate(workflow)} className="flex w-full items-center justify-between rounded-lg border p-4 text-left hover:border-blue-300 hover:bg-blue-50"><span><b>{workflow.name}</b><small className="mt-1 block text-slate-500">{workflow.steps.length} bước · {workflow.steps.slice(0,3).map((step)=>WORKFLOW_STEP_UX[step.step_type].shortLabel).join(' → ') || 'Chưa cấu hình'}</small></span><ChevronRight className="h-4 w-4" /></button>)}</div></DialogContent></Dialog>
 
     <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreview(null); }}>
       <DialogContent className="max-h-[94vh] w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-[calc(100vw-3rem)] xl:max-w-7xl">
