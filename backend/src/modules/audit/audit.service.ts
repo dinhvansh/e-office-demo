@@ -1,5 +1,6 @@
 import { audit_logs, Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
+import { currentRequestId } from "../../core/middlewares/requestContext";
 import { ApiError } from "../../core/errors/api-error";
 
 export interface AuditLogPayload {
@@ -51,6 +52,7 @@ export class AuditService {
     if (!document) {
       throw ApiError.notFound("Document not found for audit logging", "DOCUMENT_NOT_FOUND");
     }
+    const requestId = currentRequestId();
     return prisma.audit_logs.create({
       data: {
         document_id: payload.documentId,
@@ -58,6 +60,7 @@ export class AuditService {
         user_id: payload.userId,
         ip: payload.ip,
         ua: payload.ua,
+        ...(requestId ? { metadata: { requestId } } : {}),
       },
     });
   }
