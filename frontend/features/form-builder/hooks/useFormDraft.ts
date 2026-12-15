@@ -138,22 +138,6 @@ export function useFormDraft(documentTypeId: number, paused: boolean, onPreview:
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const createRelease = useMutation({
-    mutationFn: () =>
-      fetchJson(`/document-types/${documentTypeId}/releases`, {
-        method: "POST",
-        body: JSON.stringify({ creation_mode: "UPLOAD_ONLY" }),
-      }),
-    onSuccess: async () => {
-      toast.success("Đã tạo Release draft");
-      await queryClient.invalidateQueries({
-        queryKey: ["document-type-releases", documentTypeId],
-      });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-
   const hasUnsavedChanges = Boolean(baseline && definition !== baseline.definition_json &&
     JSON.stringify(definition) !== JSON.stringify(baseline.definition_json));
   // The edit token belongs to the loaded snapshot, never to a background refetch.
@@ -251,7 +235,7 @@ export function useFormDraft(documentTypeId: number, paused: boolean, onPreview:
   return {
     configurationQuery, releasesQuery, formQuery, dependenciesQuery, form, draftVersion, latestVersion,
     definition, setDefinition, selectedSectionId, setSelectedSectionId, lastSavedAt, hasUnsavedChanges,
-    createForm, createRelease, pending, failed: failure === "failed", conflict, submit,
+    createForm, pending, failed: failure === "failed", conflict, submit,
     previewPending: isPending && variables?.action.kind === "preview",
   };
 }

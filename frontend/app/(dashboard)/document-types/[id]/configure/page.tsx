@@ -102,7 +102,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
   const {
     configurationQuery, releasesQuery, formQuery, dependenciesQuery, form, draftVersion, latestVersion,
     definition, setDefinition, selectedSectionId, setSelectedSectionId, lastSavedAt, hasUnsavedChanges,
-    createForm, createRelease, pending, failed, conflict, submit, previewPending,
+    createForm, pending, failed, conflict, submit, previewPending,
   } = useFormDraft(documentTypeId, fieldDialog?.value.type === "ARRAY", (result) => {
     setPreviewResult(result);
     setPreviewInput(result.user_input);

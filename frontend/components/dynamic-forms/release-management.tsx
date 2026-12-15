@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-type Release = { id: number; version_no: number; status: 'DRAFT' | 'PUBLISHED' | 'RETIRED'; creation_mode: 'UPLOAD_ONLY' | 'FORM_ONLY' | 'UPLOAD_OR_FORM'; lock_version: number; base_workflow_id?: number | null; form_schema_version_id?: number | null; template_version_id?: number | null; form_workflow_plan_version_id?: number | null; integration_mapping_version_id?: number | null; release_hash?: string | null };
+import type { Release } from '@/features/form-builder/hooks/useFormDraft';
 type FormVersion = { id: number; version_no: number; status: string; compiled_schema_json?: unknown };
 type FormDefinition = { versions: FormVersion[] };
 type TemplateVersion = { id: number; version_no: number; status: string; binding_config_json?: unknown };
@@ -31,7 +31,7 @@ export function ReleaseManagement({ documentTypeId, releases, blocked, docxEnabl
   const workflowQuery = useQuery({ queryKey: ['workflows', 'release', documentTypeId], queryFn: async () => unwrapWorkflows(await fetchJson<unknown>('/workflows')) });
   const configurationQuery = useQuery({ queryKey: ['document-type-configuration', documentTypeId], queryFn: () => fetchJson<Configuration>(`/document-types/${documentTypeId}/configuration`) });
   const formVersions = formQuery.data?.versions.filter((version) => Boolean(version.compiled_schema_json)) ?? [];
-  const templateVersions = templateQuery.data?.versions.filter((version) => Boolean(version.binding_config_json)) ?? [];
+  const templateVersions = docxEnabled ? templateQuery.data?.versions.filter((version) => Boolean(version.binding_config_json)) ?? [] : [];
   const workflows = (workflowQuery.data ?? []).filter((workflow) => workflow.is_active && workflow.document_type_id === documentTypeId);
 
   if (formQuery.isLoading || templateQuery.isLoading || workflowQuery.isLoading || configurationQuery.isLoading) return <Card><CardContent className="p-8 text-sm text-slate-500">Đang tải dependency release…</CardContent></Card>;

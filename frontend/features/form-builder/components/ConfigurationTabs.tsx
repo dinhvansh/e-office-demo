@@ -114,7 +114,7 @@ export function ConfigurationTabs({ children, documentTypeId, capabilities, rele
                   <Badge variant="outline">{version.status}</Badge>
                 </div>
               ))}
-              {(releases).map((release) => (
+              {releases.map((release) => (
                 <div
                   key={`release-${release.id}`}
                   className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
