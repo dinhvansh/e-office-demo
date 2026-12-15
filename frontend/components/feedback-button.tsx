@@ -3,11 +3,13 @@
 import { ClipboardEvent, useMemo, useState } from "react";
 import { Bug, Copy, ImagePlus, Mail, MessageSquareText, X } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogTrigger,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -26,7 +28,8 @@ type PastedImage = {
   dataUrl: string;
 };
 
-export function FeedbackButton({ elevatedOnMobile = false, hiddenOnMobile = false }: { elevatedOnMobile?: boolean; hiddenOnMobile?: boolean }) {
+export function FeedbackButton({ inHeader = false }: { inHeader?: boolean }) {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<"feedback" | "bug">("feedback");
@@ -117,18 +120,30 @@ export function FeedbackButton({ elevatedOnMobile = false, hiddenOnMobile = fals
   };
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={`fixed right-4 z-40 items-center gap-2 rounded-full bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 md:bottom-6 md:right-6 ${hiddenOnMobile ? "hidden sm:inline-flex" : "inline-flex"} ${elevatedOnMobile ? "bottom-[13.5rem]" : "bottom-20"}`}
-        aria-label="Gửi phản hồi hoặc báo lỗi"
-      >
-        <MessageSquareText className="h-5 w-5" />
-        <span className="hidden sm:inline">Phản hồi / Báo lỗi</span>
-      </button>
-
-      <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {inHeader ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("home.feedback")}
+            title={t("home.feedback")}
+            className="h-9 w-9 text-slate-600"
+          >
+            <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        ) : (
+          <button
+            type="button"
+            className={`fixed right-4 z-40 items-center gap-2 rounded-full bg-violet-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-600/30 transition hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 md:bottom-6 md:right-6 inline-flex bottom-20`}
+            aria-label="Gửi phản hồi hoặc báo lỗi"
+          >
+            <MessageSquareText className="h-5 w-5" />
+            <span className="hidden sm:inline">Phản hồi / Báo lỗi</span>
+          </button>
+        )}
+      </DialogTrigger>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Gửi phản hồi / Báo lỗi</DialogTitle>
@@ -209,7 +224,6 @@ export function FeedbackButton({ elevatedOnMobile = false, hiddenOnMobile = fals
             </Button>
           </DialogFooter>
         </DialogContent>
-      </Dialog>
-    </>
+    </Dialog>
   );
 }

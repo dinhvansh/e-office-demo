@@ -1,7 +1,11 @@
 "use client";
 
+import { WorkspaceHome } from "@/features/workspace/WorkspaceHome";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { useQuery } from "@tanstack/react-query";
 import dayjs from "dayjs";
+import "dayjs/locale/vi";
+import { getDocumentStatusMeta } from "@/lib/status-localization";
 import relativeTime from "dayjs/plugin/relativeTime";
 import {
   FileText,
@@ -37,6 +41,18 @@ import { AsyncErrorState, AsyncStatus } from "@/components/ui/async-state";
 dayjs.extend(relativeTime);
 
 export default function DashboardPage() {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-4 2xl:space-y-6">
+      <PageHeader icon={TrendingUp} title={t("navigation.dashboard.label")} description={t("navigation.dashboard.caption")} iconColor="text-blue-600" />
+      <WorkspaceHome />
+      <ActivityOverview />
+    </div>
+  );
+}
+
+function ActivityOverview() {
+  const { t, locale } = useI18n();
   const { fetchJson, hasPermission } = useAuth();
 
   const canReadDocuments = hasPermission("documents:read");
@@ -66,13 +82,21 @@ export default function DashboardPage() {
   const approvalsQuery = useQuery({
     queryKey: ["dashboard-approvals"],
     enabled: canReadApprovals,
-    queryFn: () => fetchJson<Array<{ action?: string | null }>>("/approvals"),
+    queryFn: async () => {
+      const rows = await fetchJson<Array<{ action?: string | null }>>("/approvals");
+      if (!Array.isArray(rows)) throw new Error("Invalid approvals response");
+      return rows;
+    },
   });
 
   const signRequestsQuery = useQuery({
     queryKey: ["dashboard-sign-requests"],
     enabled: canReadSignRequests,
-    queryFn: () => fetchJson<{ sign_requests: Array<{ id: number }> }>("/sign-requests"),
+    queryFn: async () => {
+      const data = await fetchJson<{ sign_requests: Array<{ id: number }> }>("/sign-requests");
+      if (!Array.isArray(data?.sign_requests)) throw new Error("Invalid signing response");
+      return data;
+    },
   });
 
   const usersStatsQuery = useQuery({
@@ -118,17 +142,11 @@ export default function DashboardPage() {
   ];
 
   if (isDocumentsError || isTenantError || isStatsError) {
-    return <div className="space-y-3 p-3 md:space-y-6 md:p-6"><PageHeader icon={TrendingUp} title="Tổng quan" description="Số liệu hệ thống" iconColor="text-blue-600" /><AsyncErrorState message="Không thể tải tổng quan. Vui lòng thử lại." onRetry={() => { if (canReadDocuments) void refetchDocuments(); void refetchTenant(); if (canReadApprovals) void approvalsQuery.refetch(); if (canReadSignRequests) void signRequestsQuery.refetch(); if (canReadUsers) void usersStatsQuery.refetch(); }} /></div>;
+    return <div><AsyncErrorState message="Không thể tải tổng quan. Vui lòng thử lại." onRetry={() => { if (canReadDocuments) void refetchDocuments(); void refetchTenant(); if (canReadApprovals) void approvalsQuery.refetch(); if (canReadSignRequests) void signRequestsQuery.refetch(); if (canReadUsers) void usersStatsQuery.refetch(); }} /></div>;
   }
 
   return (
-    <div className="space-y-3 p-3 md:space-y-6 md:p-6">
-      <PageHeader
-        icon={TrendingUp}
-        title="Tổng quan"
-        description="Số liệu hệ thống và hoạt động gần đây theo quyền hiện có"
-        iconColor="text-blue-600"
-      />
+    <div className="space-y-4 2xl:space-y-6">
       <AsyncStatus message={isLoadingDocs || isLoadingStats || isLoadingTenant ? 'Đang tải tổng quan...' : isDocumentsError || isTenantError || isStatsError ? 'Không thể tải tổng quan.' : 'Tổng quan đã tải.'} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 md:gap-4">
@@ -291,13 +309,13 @@ export default function DashboardPage() {
                           {doc.original_file_name || doc.title || `Document #${doc.id}`}
                         </p>
                         <p className="text-[10px] text-muted-foreground md:text-xs">
-                          {dayjs(doc.created_at).fromNow()}
+                          {dayjs(doc.created_at).locale(locale).fromNow()}
                         </p>
                       </div>
                     </div>
                     <div className="flex flex-shrink-0 items-center gap-2 md:gap-3">
                       <Badge variant="outline" className="text-[10px] md:text-xs">
-                        {doc.status ?? "draft"}
+                        {getDocumentStatusMeta(doc.status, t).label}
                       </Badge>
                       <span className="hidden text-[10px] text-muted-foreground sm:inline md:text-xs">
                         v{doc.version}
@@ -339,7 +357,7 @@ export default function DashboardPage() {
                       <span className="text-xs md:text-sm">Người dùng</span>
                     </div>
                     <Badge variant="secondary" className="text-xs">
-                      {canReadUsers ? stats.totalUsers : "—"} users
+                      {canReadUsers ? stats.totalUsers : "—"}
                     </Badge>
                   </div>
                   <div className="flex items-center justify-between rounded-lg bg-muted/50 p-2 md:p-3">
@@ -347,8 +365,8 @@ export default function DashboardPage() {
                       <Shield className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground md:h-4 md:w-4" />
                       <span className="text-xs md:text-sm">Trạng thái</span>
                     </div>
-                    <Badge variant="default" className="text-xs capitalize">
-                      {tenantProfile?.status ?? "active"}
+                    <Badge variant="default" className="text-xs">
+                      {tenantProfile?.status === "active" ? t("documents.status.active") : tenantProfile?.status ?? "—"}
                     </Badge>
                   </div>
                 </>
