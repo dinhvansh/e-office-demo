@@ -206,3 +206,80 @@ test('all prototype dropdowns use the shared V2 component, including regenerated
   await page.getByRole('option',{name:'vendor',exact:true}).click();
   await expect(page.getByRole('combobox',{name:'Ánh xạ purpose'})).toContainText('vendor');
 });
+
+test('EX06 directory covers eight groups, deep links and all responsive layouts', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  await page.locator('#nav [data-go="directory"]').click();
+  await expect(page.locator('#hub-results section')).toHaveCount(8);
+  const ids = await page.locator('#hub-results [data-go]').evaluateAll(rows => rows.map(row => row.getAttribute('data-go')!));
+  expect(new Set(ids).size).toBe(78);
+  await page.getByLabel('Tìm màn hình', { exact: true }).fill('hop dong');
+  await page.locator('#hub-results [data-go="contracts"]').click();
+  await expect(page).toHaveURL(/#contracts$/);
+  await page.goBack();
+  await expect(page.locator('#hub-query')).toHaveValue('hop dong');
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Nhóm chức năng' }).click();
+  await page.getByRole('option', { name: 'Văn phòng & hợp đồng' }).click();
+  await expect(page.locator('#hub-results section')).toHaveCount(1);
+  for (const [width,height] of [[390,844],[768,1024],[1366,768],[1920,1080]]) {
+    await page.setViewportSize({width,height});
+    for (const id of ['directory', ...ids]) {
+      const result = await page.evaluate(key => {
+        (window as unknown as {go:(id:string)=>void}).go(key);
+        return Boolean(document.querySelector('#view h1')?.textContent) &&
+          location.hash === '#'+key && document.documentElement.scrollWidth <= innerWidth &&
+          !document.querySelector('select:not([hidden])');
+      },id);
+      expect(result, id+' at '+width).toBe(true);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test('EX06 electronic signing requires two fields and two explicit decisions', async ({ page }) => {
+  await page.goto(url+'#newsign');
+  const view = page.locator('#view');
+  const click = (name: string) => view.getByRole('button', {name,exact:true}).click();
+  await page.getByLabel('Tiêu đề văn bản').fill('Quy chế mẫu A');
+  await click('Đặt vị trí ký');
+  await click('Gửi mô phỏng');
+  await expect(page.getByRole('status')).toContainText('đủ hai ô ký');
+  await click('Đặt ô ký 1');
+  await click('Đặt ô ký 2');
+  await click('Gửi mô phỏng');
+  await expect(view).toContainText('Quy chế mẫu A');
+  await click('Mở hồ sơ');
+  await click('Mở bản xem trước');
+  await click('Xem lại và ký');
+  await click('Quay lại');
+  await expect(view).toContainText('Lượt ký 1/2');
+  for (const step of [1,2]) {
+    await expect(view).toContainText('Lượt ký '+step+'/2');
+    await click('Xem lại và ký');
+    await click('Xác nhận ký mẫu');
+  }
+  await expect(view).toContainText('Hoàn tất bản mẫu');
+  await expect(view.locator('.x-sign')).toHaveCount(2);
+});
+
+test('EX06 filters, local changes, workflow thresholds and denial state', async ({ page }) => {
+  await page.goto(url+'#users');
+  const view = page.locator('#view');
+  await view.getByLabel('Tìm trong danh sách').fill('thu ha');
+  await expect(view.locator('.x-row:visible')).toHaveCount(1);
+  await view.locator('.x-row:visible').click();
+  await view.getByRole('button', {name:'Tạm khóa mẫu'}).click();
+  await expect(view).toContainText('Đã tạm khóa');
+  await page.getByRole('combobox', {name:'Trạng thái màn hình'}).click();
+  await page.getByRole('option', {name:'Không có quyền'}).click();
+  await expect(view).not.toContainText('Trần Thu Hà');
+  await page.goto(url+'#simulate');
+  await view.getByRole('button', {name:'100 triệu',exact:true}).click();
+  await expect(view).not.toContainText('Giám đốc');
+  await view.getByRole('button', {name:'100 triệu + 1'}).click();
+  await expect(view).toContainText('Giám đốc');
+});
