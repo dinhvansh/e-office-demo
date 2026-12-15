@@ -13,7 +13,7 @@ const createSchema = z.object({
 
 const signSchema = z.object({
   otp: z.string().min(4),
-  signature_data: z.record(z.unknown()).optional(),
+  signature_data: z.record(z.string(), z.unknown()).optional(),
 });
 
 const idSchema = z.coerce.number().int().positive();

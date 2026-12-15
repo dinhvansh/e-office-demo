@@ -15,7 +15,7 @@ const signerSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
   role: z.string().optional(),
-  position_data: z.record(z.unknown()).optional(),
+  position_data: z.record(z.string(), z.unknown()).optional(),
 });
 
 const createSchema = z.object({
@@ -548,7 +548,7 @@ export class SignRequestsController {
     // Support both old format (signature_data) and new format (field_signatures)
     const signatureSchema = z.object({
       signature_data: z.string().min(1).optional(),
-      field_signatures: z.record(z.string()).optional(),
+      field_signatures: z.record(z.string(), z.string()).optional(),
       signature_type: z.enum(['drawn', 'uploaded', 'typed']),
       appearance: signatureAppearanceSchema,
     }).strict().refine(data => data.signature_data || data.field_signatures, {

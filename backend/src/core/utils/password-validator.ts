@@ -98,6 +98,6 @@ export function validatePassword(password: string, strict = false): {
 
   return {
     valid: false,
-    errors: result.error.errors.map((e) => e.message),
+    errors: result.error.issues.map((e) => e.message),
   };
 }

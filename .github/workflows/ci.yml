@@ -77,7 +77,7 @@ jobs:
         run: |
           npx prisma migrate deploy
           npx tsc -p tsconfig.tests.json --lib ES2022,DOM
-          node --test .test-dist/tests/tenantOwner.postgres.integration.test.js
+          node --test .test-dist/tests/tenantOwner.postgres.integration.test.js .test-dist/tests/runtimeDependencies.test.js
 
       - name: Prepare database
         run: |
@@ -201,6 +201,9 @@ jobs:
           else
             npm install
           fi
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --package-lock-only --ignore-scripts --audit-level=high
 
       - name: Generate Prisma client
         if: matrix.service.name == 'backend'

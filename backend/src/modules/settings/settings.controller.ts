@@ -44,8 +44,8 @@ const advancedPolicySchema = z.object({
   name: z.string().min(1),
   priority: z.coerce.number().int(),
   effect: z.enum(['ALLOW', 'DENY']),
-  condition_json: z.record(z.any()),
-  permission_json: z.record(z.any()),
+  condition_json: z.record(z.string(), z.any()),
+  permission_json: z.record(z.string(), z.any()),
   is_active: z.boolean(),
 });
 
