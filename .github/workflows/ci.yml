@@ -83,6 +83,15 @@ jobs:
           npm run build
           nohup npm run start > /tmp/backend.log 2>&1 &
 
+      - name: Verify grant ceiling on isolated PostgreSQL
+        env:
+          RUN_POSTGRES_INTEGRATION: "1"
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/eoffice_test?schema=grant_ci
+        run: |
+          npx prisma migrate deploy
+          npx tsc -p tsconfig.tests.json --lib ES2022,DOM
+          node --test .test-dist/tests/grantCeiling.postgres.integration.test.js
+
       - name: Wait for backend health
         run: |
           for _ in {1..30}; do
