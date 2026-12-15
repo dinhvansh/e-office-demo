@@ -1,0 +1,5 @@
+# EX05 M1.14 - Document generation leases
+
+Impact before implementation. Internal worker only. Reuse lease_owner with a random ID per attempt. Scope every final write to tenant, run, active status, unexpired lease and attempt owner. Reject late success, supersession and failure before mutating forms, audit or outbox. Existing per-attempt storage paths and reconciliation remain in use. No schema, public API, UI, signing, template or workflow contract changes. Exercise expiry, takeover and delayed failure in PostgreSQL. Drain old workers before rollout or rollback. No deployment.
+
+PostgreSQL 16 on disposable eoffice_test/outbox_ci with serial outboxClaims, documentGenerationReconciler and documentGeneration.contract tests passed 14/14. An earlier run used fence34 and correctly stopped at the outbox suite database guard. Repeated the full group in its required schema. Verified expired attempts and prior owners cannot fail a run, and an active attempt emits a single terminal event. Real rendering and storage fault injection remain separate UAT. Reconciliation is still needed for orphaned late storage writes.
