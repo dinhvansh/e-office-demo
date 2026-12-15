@@ -1719,6 +1719,7 @@ model tenant_owner_events {
   actor_user_id Int?
   user_id       Int
   action        String
+  recovery      Json?
   created_at    DateTime @default(now())
 
   @@index([tenant_id, id])

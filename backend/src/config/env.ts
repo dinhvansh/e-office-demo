@@ -96,6 +96,10 @@ const envSchema = z.object({
   DOCX_CONVERTER_PROFILE_VERSION: z.string().min(1).default("libreoffice-writer-v1"),
   RATE_LIMIT_BYPASS_EMAILS: z.string().optional(),
   RATE_LIMIT_STRICT_MAX: z.coerce.number().int().positive().default(10),
+  OWNER_RECOVERY_TENANT_ID: optionalNonEmptyString(),
+  OWNER_RECOVERY_AUDIENCE: optionalNonEmptyString(),
+  OWNER_RECOVERY_MAKER_KEY: optionalNonEmptyString(),
+  OWNER_RECOVERY_CHECKER_KEY: optionalNonEmptyString(),
   INTERNAL_PROVISIONING_KEY: optionalNonEmptyString(),
   // OPTIONAL keeps USB-token PAdES-B-B signing operational when LT services are absent.
   // PADES_TARGET_LEVEL remains for deployments created before this mode existed.

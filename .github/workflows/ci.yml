@@ -70,6 +70,15 @@ jobs:
       - name: Generate Prisma client
         run: npx prisma generate
 
+      - name: Rehearse controlled owner recovery
+        env:
+          RUN_POSTGRES_INTEGRATION: "1"
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/eoffice_test?schema=owner_ci
+        run: |
+          npx prisma migrate deploy
+          npx tsc -p tsconfig.tests.json --lib ES2022,DOM
+          node --test .test-dist/tests/ownerRecovery.postgres.integration.test.js
+
       - name: Verify explicit Tenant Owner lifecycle
         env:
           RUN_POSTGRES_INTEGRATION: "1"
