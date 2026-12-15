@@ -59,6 +59,7 @@ const clearRefreshCookie = (res: Response) => {
 };
 
 const respondWithCookieAuth = (res: Response, result: Awaited<ReturnType<typeof authService.login>>): void => {
+  res.setHeader("Cache-Control", "no-store");
   setRefreshCookie(res, result.tokens.refreshToken);
   // The refresh token is intentionally cookie-only. Returning it in the body
   // defeats the HttpOnly storage boundary and makes it easy to persist in JS.
@@ -105,6 +106,7 @@ export class AuthController {
     if (refreshToken) {
       await authService.logout(refreshToken);
     }
+    res.setHeader("Cache-Control", "no-store");
     clearRefreshCookie(res);
     res.json(ok({ logged_out: true }));
   };

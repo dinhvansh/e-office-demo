@@ -97,6 +97,14 @@ jobs:
           node scripts/seed-demo-internal-users.js
           node scripts/seed-workflows-simple.js
 
+      - name: Verify HTTPS session and cookie lifecycle
+        env:
+          RUN_HTTPS_SESSION_TEST: "1"
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/eoffice_test?schema=tls29_ci
+        run: |
+          npx prisma migrate deploy
+          node --test .test-dist/tests/httpsConfig.test.js .test-dist/tests/httpsSession.postgres.integration.test.js .test-dist/tests/auth.controller.test.js .test-dist/tests/auth.refresh-session.test.js
+
       - name: Verify transactional role writes and revocation
         env:
           RUN_POSTGRES_INTEGRATION: "1"
