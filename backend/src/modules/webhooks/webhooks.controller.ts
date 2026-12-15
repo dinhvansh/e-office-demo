@@ -37,7 +37,7 @@ const createApiTokenSchema = z.object({
   name: z.string().trim().min(3, "Token name must be at least 3 characters").max(100, "Token name is too long"),
 });
 
-const parseOrBadRequest = <T>(result: z.SafeParseReturnType<unknown, T>, message: string): T => {
+const parseOrBadRequest = <T>(result: z.ZodSafeParseResult<T>, message: string): T => {
   if (!result.success) {
     throw ApiError.badRequest(message, "VALIDATION_ERROR", result.error.flatten());
   }

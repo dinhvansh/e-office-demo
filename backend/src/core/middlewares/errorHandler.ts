@@ -35,9 +35,11 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
         message: "Invalid request data",
         code: "VALIDATION_ERROR",
         details: err.issues.map((issue) => ({
-          code: issue.code,
+          // Keep the existing API contract across the Zod 4 format rename.
+          code: issue.code === "invalid_format" ? "invalid_string" : issue.code,
           path: issue.path,
-          message: issue.message,
+          message: issue.code === "invalid_format" && issue.format === "email" && issue.message === "Invalid email address"
+            ? "Invalid email" : issue.message,
         })),
         requestId: req.context?.requestId,
       },

@@ -52,7 +52,7 @@ test('user creation validates tenant roles and falls back to the system User rol
   const service = read('src/modules/users/users.service.ts');
   assert.match(service, /tenant_id: tenantId, id: \{ in: requestedRoleIds \}/);
   assert.match(service, /name: \{ equals: 'User', mode: 'insensitive' \}/);
-  assert.match(service, /assignRoles\(user\.id, effectiveRoleIds\)/);
+  assert.match(service, /assignRoles\(created\.id, effectiveRoleIds, tx\)/);
 });
 
 test('organization screen exposes permission-gated department and position deletion', () => {

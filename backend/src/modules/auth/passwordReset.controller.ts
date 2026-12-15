@@ -25,7 +25,7 @@ export class PasswordResetController {
       res.json(result);
     } catch (error: unknown) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: 'Validation error', details: error.errors });
+        return res.status(400).json({ error: 'Validation error', details: error.issues });
       }
 
       if (errorMessage(error).includes('Too many reset requests')) {
@@ -65,7 +65,7 @@ export class PasswordResetController {
       res.json(result);
     } catch (error: unknown) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: 'Validation error', details: error.errors });
+        return res.status(400).json({ error: 'Validation error', details: error.issues });
       }
 
       if (errorMessage(error).includes('Invalid or expired')) {
