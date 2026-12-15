@@ -8,8 +8,7 @@ async function seedWorkflows() {
     // Demo workflows must never attach to an arbitrary SaaS tenant.
     const tenant = await prisma.tenants.findFirst({ where: { domain: 'acme.local' } });
     if (!tenant) {
-      console.log('❌ No tenant found! Run main seed first.');
-      return;
+      throw new Error('No demo tenant found. Run main seed first.');
     }
     console.log('✅ Using tenant:', tenant.name);
 
@@ -191,6 +190,7 @@ async function seedWorkflows() {
     console.log('  - Ready to test at /workflows page');
 
   } catch (error) {
+    process.exitCode = 1;
     console.error('❌ Error:', error.message);
     console.error(error);
   } finally {

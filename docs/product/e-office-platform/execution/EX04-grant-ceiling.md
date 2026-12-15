@@ -15,3 +15,5 @@ Two empty additive tables, no inferred delegations, no data backfill. Composite 
 ## Remaining gates
 
 Independent approval for schema, protected role policy, delegation issuance and revocation, approval of privileged grants, scoped permissions, denial rate limits, audit retention and recovery. Cut over all writers together including create-user, individual removal, role metadata and existing controllers. Require HTTP negatives and UAT before exposure. This draft alone does not enforce AT15 on existing routes.
+
+The authorization job now provisions synthetic approvers before seeding workflows. Missing demo tenant or approvers previously logged errors with a successful exit. The seed now fails the job. Local regression used a fresh database schema, successful demo seeds and all 28 authorization matrix checks. This exercises existing HTTP policy only.

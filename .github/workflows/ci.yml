@@ -76,6 +76,7 @@ jobs:
           node scripts/seed.js
           node scripts/seed-rbac.js
           node scripts/seed-document-types.js
+          node scripts/seed-demo-internal-users.js
           node scripts/seed-workflows-simple.js
 
       - name: Start backend
