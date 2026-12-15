@@ -140,6 +140,9 @@ test("AT15 delegated authority", { skip: process.env.RUN_POSTGRES_INTEGRATION !=
     await call("PUT", "/users/" + actor, 403, { role_ids: [created.id] });
     const outside = await prisma.roles.create({ data: { tenant_id: a, name: "Outside",
       role_permissions: { create: { permission_id: read } } } });
+    await call("PUT", "/roles/" + outside.id, 403, { name: "Misleading" });
+    await call("PUT", "/roles/" + outside.id, 403, { description: "changed", permission_ids: [read] });
+    assert.equal((await rolesService.getRoleById(outside.id, a)).name, "Outside");
     await call("DELETE", "/roles/" + outside.id + "/permissions/" + read, 403);
     await call("DELETE", "/roles/" + outside.id, 403);
     const department = await prisma.departments.create({ data: { tenant_id: a, name: "Team" } });
@@ -153,6 +156,11 @@ test("AT15 delegated authority", { skip: process.env.RUN_POSTGRES_INTEGRATION !=
     await call("PUT", "/users/" + added.id, 403, { full_name: "rolled back", role_ids: [outside.id] });
     assert.equal((await prisma.users.findUniqueOrThrow({ where: { id: added.id } })).full_name, null);
     await call("DELETE", path, 403);
+    await call("PUT", "/users/" + added.id, 200, { status: "inactive" });
+    await call("PUT", "/users/" + added.id, 200, { role_ids: [] });
+    await call("PUT", "/users/" + added.id, 403, { role_ids: [created.id] });
+    await call("PUT", "/users/" + added.id, 200, { status: "active" });
+    await call("PUT", "/users/" + added.id, 200, { role_ids: [created.id] });
     await call("DELETE", path + "/permissions/" + write, 200);
     await call("PUT", "/users/" + added.id, 200, { role_ids: [] });
     assert.deepEqual(await permissions(created.id), []);

@@ -87,10 +87,13 @@ export async function applyGrantInTransaction(tx: Tx, tenant: number, actor: num
   let required = after;
   if (change.operation === "membership") {
     if (target === actor) return finish("self_assignment");
-    const [recipient] = await tx.$queryRaw<{ id: number }[]>
-      `SELECT id FROM users WHERE id = ${target} AND tenant_id = ${tenant} AND status = 'active' FOR UPDATE`;
+    const [recipient] = await tx.$queryRaw<{ status: string }[]>
+      `SELECT status FROM users WHERE id = ${target} AND tenant_id = ${tenant} FOR UPDATE`;
     if (!recipient) return finish("invalid_recipient");
     before = ordered((await tx.user_roles.findMany({ where: { user_id: target } })).map(r => r.role_id));
+    if (recipient.status !== "active" && after.some(id => !before.includes(id))) {
+      return finish("invalid_recipient");
+    }
     const all = ordered([...before, ...after]);
     if (all.length) await tx.$queryRaw`SELECT id FROM roles WHERE tenant_id = ${tenant}
       AND id = ANY(${all}::int[]) ORDER BY id FOR UPDATE`;
@@ -122,7 +125,9 @@ export async function applyGrantInTransaction(tx: Tx, tenant: number, actor: num
     }
     if (preserve) after = before;
     if (change.operation === "remove") after = before.filter(id => id !== change.ids[0]);
-    required = ordered([...before, ...after].filter(id => before.includes(id) !== after.includes(id)));
+    const editsMetadata = change.operation === "permissions" &&
+      (change.name !== undefined || change.description !== undefined);
+    required = ordered([...before, ...after].filter(id => editsMetadata || before.includes(id) !== after.includes(id)));
   } else if (typeof change.name !== "string" || !change.name.trim() ||
     protectedName.test(change.name.trim())) {
     return finish("invalid_name");
