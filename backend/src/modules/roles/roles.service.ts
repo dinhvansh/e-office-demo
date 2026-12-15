@@ -6,6 +6,14 @@ function rejectRemovedManagerRole(name: string | undefined) {
   }
 }
 
+function permissionIds(value: number[] | undefined) {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some(id => !Number.isSafeInteger(id) || id <= 0)) {
+    throw new Error('Invalid permission IDs');
+  }
+  return [...new Set(value)];
+}
+
 export const rolesService = {
   async getRoles(tenantId: number) {
     return rolesRepository.findByTenant(tenantId);
@@ -25,17 +33,12 @@ export const rolesService = {
     permission_ids?: number[];
   }) {
     rejectRemovedManagerRole(data.name);
-    const { permission_ids, ...roleData } = data;
-
     const role = await rolesRepository.create({
-      ...roleData,
+      name: data.name,
+      description: data.description,
       tenant_id: tenantId,
       is_system: false,
-    });
-
-    if (permission_ids && permission_ids.length > 0) {
-      await rolesRepository.assignPermissions(role.id, tenantId, permission_ids);
-    }
+    }, permissionIds(data.permission_ids));
 
     return rolesRepository.findById(role.id, tenantId);
   },
@@ -56,15 +59,10 @@ export const rolesService = {
 
     rejectRemovedManagerRole(data.name);
 
-    const { permission_ids, ...roleData } = data;
-
-    if (Object.keys(roleData).length > 0) {
-      await rolesRepository.update(id, tenantId, roleData);
-    }
-
-    if (permission_ids !== undefined) {
-      await rolesRepository.assignPermissions(id, tenantId, permission_ids);
-    }
+    await rolesRepository.update(id, tenantId, {
+      name: data.name,
+      description: data.description,
+    }, permissionIds(data.permission_ids));
 
     return rolesRepository.findById(id, tenantId);
   },
