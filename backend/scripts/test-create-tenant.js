@@ -18,6 +18,7 @@ async function createTenant() {
       
       // Admin user info
       admin_email: 'admin@acme.com',
+      owner_email: 'admin@acme.com',
       admin_password: 'Admin@123',
       admin_full_name: 'John Doe'
     });

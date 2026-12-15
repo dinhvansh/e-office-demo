@@ -137,6 +137,7 @@ model tenants {
   plan                           String?
   status                         String?
   created_at                     DateTime                         @default(now())
+  owner_events                   tenant_owner_events[]
   users                          users[]
   documents                      documents[]
   sign_requests                  sign_requests[]
@@ -219,6 +220,8 @@ model users {
   published_document_template_versions document_template_versions[]     @relation("document_template_version_publisher")
   dynamic_form_audit_events            dynamic_form_audit_events[]      @relation("dynamic_form_audit_actor")
   form_instance_attachments            form_instance_attachments[]      @relation("form_instance_attachment_creator")
+
+  owner_bindings                       tenant_owners[]
 
   @@unique([id, tenant_id], map: "users_id_tenant_key")
 }
@@ -1665,4 +1668,26 @@ model usb_token_signing_sessions {
   @@index([agent_token_expires_at])
   @@index([expires_at])
   @@index([result_sha256])
+}
+
+// Protected Tenant Owner role. Ordinary RBAC replacement never edits this binding.
+model tenant_owners {
+  tenant_id   Int
+  user_id     Int
+  assigned_at DateTime @default(now())
+  user        users    @relation(fields: [user_id, tenant_id], references: [id, tenant_id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenant_id, user_id])
+}
+
+model tenant_owner_events {
+  id            Int      @id @default(autoincrement())
+  tenant_id     Int
+  tenant        tenants  @relation(fields: [tenant_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor_user_id Int?
+  user_id       Int
+  action        String
+  created_at    DateTime @default(now())
+
+  @@index([tenant_id, id])
 }

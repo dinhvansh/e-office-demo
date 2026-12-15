@@ -128,21 +128,15 @@ export const usersRepository = {
     });
   },
 
-  async delete(id: number) {
-    return prisma.users.delete({
-      where: { id },
-    });
-  },
-
-  async assignRoles(userId: number, roleIds: number[]) {
+  async assignRoles(userId: number, roleIds: number[], tx: Prisma.TransactionClient = prisma) {
     // Delete existing roles
-    await prisma.user_roles.deleteMany({
+    await tx.user_roles.deleteMany({
       where: { user_id: userId },
     });
 
     // Assign new roles
     if (roleIds.length > 0) {
-      await prisma.user_roles.createMany({
+      await tx.user_roles.createMany({
         data: roleIds.map(roleId => ({
           user_id: userId,
           role_id: roleId,

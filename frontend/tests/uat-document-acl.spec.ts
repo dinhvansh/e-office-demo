@@ -49,7 +49,7 @@ test("UAT ACL: tenant admin cannot modify a foreign document ACL", async ({ page
     [`ACL Other ${suffix}`, `acl-other-${suffix}.example.test`, otherAdminEmail],
   ]) {
     const created = await page.request.post(`${apiBase}/tenants/create-with-admin`, {
-      data: { tenant_name: name, tenant_domain: domain, admin_email: email, admin_password: password, admin_full_name: "ACL UAT Admin" },
+      data: { tenant_name: name, tenant_domain: domain, admin_email: email, owner_email: email, admin_password: password, admin_full_name: "ACL UAT Admin" },
     });
     expect(created.status()).toBe(201);
   }
