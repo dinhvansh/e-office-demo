@@ -1,3 +1,4 @@
+import { sharedLoginQuota } from "../../middleware/sharedQuotas";
 import { Router } from "express";
 import { asyncHandler } from "../../core/utils/asyncHandler";
 import { AuthController } from "./auth.controller";
@@ -11,7 +12,7 @@ export const authRouter = Router();
 
 // Apply rate limiting to auth endpoints
 authRouter.get("/demo-access", asyncHandler(controller.demoAccess));
-authRouter.post("/login", authLoginLimiter, asyncHandler(controller.login));
+authRouter.post("/login", sharedLoginQuota, authLoginLimiter, asyncHandler(controller.login));
 authRouter.post("/refresh", authRefreshLimiter, asyncHandler(controller.refresh));
 authRouter.post("/logout", asyncHandler(controller.logout));
 authRouter.get("/me", authGuard, asyncHandler(controller.me));

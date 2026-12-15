@@ -48,6 +48,7 @@ const envSchema = z.object({
   REFRESH_TOKEN_SECRET: strongSecret("REFRESH_TOKEN_SECRET"),
   TOKEN_EXPIRES_IN: z.string().default("15m"),
   REFRESH_TOKEN_EXPIRES_IN: z.string().default("7d"),
+  SHARED_QUOTAS_ENABLED: z.enum(["true", "false"]).default("false"),
   REDIS_URL: z.string().default("redis://localhost:6379"),
   LICENSE_SERVER_URL: z.string().default("http://license-server:5000"),
   CORS_ORIGIN: z.string().optional(),

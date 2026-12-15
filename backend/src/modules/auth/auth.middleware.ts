@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import { ApiError } from "../../core/errors/api-error";
+import { allowPrincipal } from "../../middleware/sharedQuotas";
 import { authRepository } from "./auth.repository";
 import { authService } from "./auth.service";
 import { getAuthStatusError } from "./auth-status.policy";
@@ -49,6 +50,7 @@ const guard = (allowTenantProfile: boolean) => async (req: Request, _res: Respon
     if (statusError) {
       throw ApiError.forbidden(statusError.message, statusError.code);
     }
+    if (!await allowPrincipal(req, _res, user.tenant_id, user.id, apiTokenId)) return;
     if (apiTokenId) {
       // Usage metadata is best effort. Do not log token material or DB errors.
       void apiTokensService.touchLastUsed(user.tenant_id, apiTokenId).catch(() => {
