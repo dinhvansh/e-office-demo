@@ -8,7 +8,10 @@ const nextConfig = {
     NEXT_PUBLIC_FEEDBACK_EMAIL: process.env.NEXT_PUBLIC_FEEDBACK_EMAIL,
     NEXT_PUBLIC_AGENT_DOWNLOAD_URL: process.env.NEXT_PUBLIC_AGENT_DOWNLOAD_URL,
   },
-  webpack: (config) => {
+  webpack: (config, { dev }) => {
+    // The unminified PDF.js bundle shadows the Webpack runtime in dev eval chunks.
+    // Match only the package entry so the local worker URL stays untouched.
+    if (dev) config.resolve.alias["pdfjs-dist$"] = "pdfjs-dist/build/pdf.min.mjs";
     config.resolve.alias.canvas = false;
     config.resolve.alias.encoding = false;
     return config;

@@ -67,7 +67,22 @@ class InternalSigningCommandService {
         }
       }
       const allSignedInTransaction = (await tx.signers.findMany({ where: { sign_request_id: signRequestId } })).every((item) => signingProgressService.isSignerStatusComplete(item.status));
-      await workflowStateService.transitionSigningPair(tx, { tenantId, documentId: signRequest.document_id, signRequestId, documentStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress", signRequestStatus: allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress" });
+      const target = allSignedInTransaction && !runtimeBound ? "generating_artifact" : "in_progress";
+      // The active task is locked above. A subsequent signer advances that task,
+      // while the document and request can already be in the signing phase.
+      const continuing = target === "in_progress" && await tx.sign_requests.findFirst({
+        where: {
+          id: signRequestId, tenant_id: tenantId, document_id: signRequest.document_id, status: "in_progress",
+          document: { tenant_id: tenantId, status: "in_progress" },
+        },
+        select: { id: true },
+      });
+      if (!continuing) {
+        await workflowStateService.transitionSigningPair(tx, {
+          tenantId, documentId: signRequest.document_id, signRequestId,
+          documentStatus: target, signRequestStatus: target,
+        });
+      }
       await tx.audit_logs.create({ data: { document_id: signRequest.document_id, event: "sign.internal_signed", user_id: userId, ip: ipAddress, ua: userAgent } });
       await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNATURE_SUBMITTED", payload: { sign_request_id: signRequestId, signer_id: signer.id, is_internal: true }, deduplication_key: `signature-submitted:${signRequestId}:${signer.id}` } });
       if (allSignedInTransaction && !runtimeBound) await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "sign_request", aggregate_id: String(signRequestId), event_type: "SIGNED_ARTIFACT_REQUESTED", payload: { sign_request_id: signRequestId, document_id: signRequest.document_id }, deduplication_key: `signed-artifact:${signRequestId}` } });

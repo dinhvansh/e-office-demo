@@ -691,16 +691,10 @@ class WorkflowRuntimeService {
           hash: document.hash,
           artifactMetadata,
         });
-      } else {
-        await workflowStateService.transitionSigningPair(tx, {
-          tenantId,
-          documentId,
-          signRequestId: document.sign_request_id,
-          documentStatus: "completed",
-          signRequestStatus: "completed",
-        });
+        return;
       }
-      return;
+      // A progressive electronic PDF has a path and hash too. Only the final
+      // artifact worker can publish a PDF containing the last signature.
     }
     await tx.documents.updateMany({ where: { id: documentId, tenant_id: tenantId }, data: { status: "generating_artifact" } });
     await tx.sign_requests.updateMany({ where: { id: document.sign_request_id, tenant_id: tenantId, document_id: documentId }, data: { status: "generating_artifact" } });
