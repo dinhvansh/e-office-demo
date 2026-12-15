@@ -344,6 +344,7 @@ export default function DashboardLayout({
               aria-live="polite"
             />
             <div className="flex items-center gap-2 md:gap-3">
+              <FeedbackButton inHeader />
               <NotificationBell />
               <div className="h-6 w-px bg-slate-200" />
 
@@ -434,6 +435,8 @@ export default function DashboardLayout({
               isInternalSigningWorkspace
                 ? "p-0 pb-0 space-y-0 md:space-y-4 2xl:space-y-6"
                 : "p-3 pb-20 space-y-3 md:space-y-4 2xl:space-y-6",
+              !isInternalSigningWorkspace && !isDynamicFormDraft && !isDocumentTypeConfiguration &&
+                "max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] max-md:scroll-pb-20",
             )}
           >
             {children}
@@ -447,10 +450,6 @@ export default function DashboardLayout({
         !isDocumentTypeConfiguration && (
         <MobileBottomNav groups={filteredSidebar} />
       )}
-      <FeedbackButton
-        elevatedOnMobile={isInternalSigningWorkspace}
-        hiddenOnMobile={isDynamicFormDraft || isDocumentTypeConfiguration}
-      />
     </div>
   );
 }
