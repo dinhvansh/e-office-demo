@@ -19,6 +19,7 @@ export const authGuard = async (req: Request, _res: Response, next: NextFunction
       throw ApiError.unauthorized("Missing token", "TOKEN_REQUIRED");
     }
 
+    let apiTokenId: string | undefined;
     let user = null;
     let tenantId: number | null = null;
     let role: string | null | undefined = null;
@@ -34,7 +35,7 @@ export const authGuard = async (req: Request, _res: Response, next: NextFunction
         user = await authRepository.findById(apiToken.created_by_user_id);
         tenantId = apiToken.tenant_id;
         role = user?.role ?? null;
-        void apiTokensService.touchLastUsed(apiToken.tenant_id, apiToken.id);
+        apiTokenId = apiToken.id;
       }
     }
 
@@ -44,6 +45,12 @@ export const authGuard = async (req: Request, _res: Response, next: NextFunction
     const statusError = getAuthStatusError(user.status, user.tenant?.status);
     if (statusError) {
       throw ApiError.forbidden(statusError.message, statusError.code);
+    }
+    if (apiTokenId) {
+      // Usage metadata is best effort. Do not log token material or DB errors.
+      void apiTokensService.touchLastUsed(user.tenant_id, apiTokenId).catch(() => {
+        console.warn("API token usage metadata update failed");
+      });
     }
     req.auth = {
       userId: user.id,
