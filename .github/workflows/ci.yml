@@ -88,6 +88,12 @@ jobs:
           npx tsc -p tsconfig.tests.json --lib ES2022,DOM
           node --test .test-dist/tests/tenantOwner.postgres.integration.test.js .test-dist/tests/runtimeDependencies.test.js
 
+      - name: Verify HTTP log redaction
+        env:
+          RUN_POSTGRES_INTEGRATION: "1"
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/eoffice_test?schema=owner_ci
+        run: node --test .test-dist/tests/httpRedaction.test.js .test-dist/tests/error-handler.test.js
+
       - name: Prepare database
         run: |
           npx prisma migrate deploy

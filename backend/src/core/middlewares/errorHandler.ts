@@ -57,6 +57,6 @@ export const errorHandler = (err: unknown, req: Request, res: Response, _next: N
     },
   };
   // eslint-disable-next-line no-console
-  console.error(err);
+  console.error(JSON.stringify({ event: "http.internal_error", requestId: req.context?.requestId }));
   res.status(500).json(payload);
 };

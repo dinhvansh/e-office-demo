@@ -6,7 +6,7 @@ import { env } from "./config/env";
 import { prisma } from "./config/prisma";
 import { redis } from "./config/redis";
 import { errorHandler } from "./core/middlewares/errorHandler";
-import { requestContext } from "./core/middlewares/requestContext";
+import { accessRecord, requestContext } from "./core/middlewares/requestContext";
 import { v1Router } from "./router/v1";
 import { publicSignRouter } from "./modules/public/publicSign.routes";
 
@@ -17,6 +17,9 @@ if (process.env.TRUST_PROXY === "true") {
   // from the proxy-managed X-Forwarded-For chain instead of arbitrary headers.
   app.set("trust proxy", "loopback, linklocal, uniquelocal");
 }
+
+app.use(requestContext);
+app.use(morgan<express.Request, express.Response>((_tokens, req, res) => accessRecord(req, res)));
 
 // Security headers
 app.use(
@@ -66,8 +69,7 @@ app.use(
   })
 );
 app.use(express.json({ limit: "25mb" }));
-app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
-app.use(requestContext);
+
 
 app.get("/health", async (_req, res) => {
   try {

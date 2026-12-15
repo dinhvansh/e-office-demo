@@ -32,7 +32,7 @@ export class PasswordResetController {
         return res.status(429).json({ error: errorMessage(error) });
       }
 
-      console.error('Forgot password error:', error);
+      console.error('Forgot password error:', req.context?.requestId);
       res.status(500).json({ error: 'Failed to process password reset request' });
     }
   }
@@ -50,7 +50,7 @@ export class PasswordResetController {
 
       res.json(result);
     } catch (error: unknown) {
-      console.error('Verify token error:', error);
+      console.error('Verify token error:', req.context?.requestId);
       res.status(500).json({ error: 'Failed to verify token' });
     }
   }
@@ -76,7 +76,7 @@ export class PasswordResetController {
         return res.status(400).json({ error: errorMessage(error) });
       }
 
-      console.error('Reset password error:', error);
+      console.error('Reset password error:', req.context?.requestId);
       res.status(500).json({ error: 'Failed to reset password' });
     }
   }
