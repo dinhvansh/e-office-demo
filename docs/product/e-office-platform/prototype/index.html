@@ -41,7 +41,99 @@ main{grid-column:2;grid-row:2;align-self:start;max-width:none;margin:0;padding:2
 .v2-select{position:relative;display:block;min-width:0;width:100%;margin-top:5px}.v2-select-source{display:none!important}.v2-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;min-height:39px;padding:9px 11px;border:1px solid #dce3ef;border-radius:8px;background:#fff;color:var(--ink);text-align:left;font:500 13px/1.4 Inter,system-ui,sans-serif;transition:border-color .12s,box-shadow .12s}.v2-select-trigger:hover:not(:disabled){border-color:#a6baf0}.v2-select-trigger:focus-visible,.v2-select-trigger[aria-expanded=true]{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #245cf41a}.v2-select-trigger:disabled{opacity:.55;cursor:not-allowed;background:#f4f6fa}.v2-select-value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.v2-select-trigger .ico{width:16px;height:16px;color:#76849b;transition:transform .12s}.v2-select-trigger[aria-expanded=true] .ico{transform:rotate(180deg);color:var(--blue)}.v2-select-menu{position:fixed;z-index:1000;background:white;border:1px solid #dce5f2;border-radius:11px;padding:5px;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 12px 32px #253d6326,0 2px 6px #253d630a;font:500 13px/1.4 Inter,system-ui,sans-serif;max-width:calc(100vw - 16px);box-sizing:border-box}.v2-option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;padding:8px 10px;border-radius:7px;color:#34435b;cursor:pointer;overflow-wrap:anywhere}.v2-option[aria-selected=true]{color:#245cf4;font-weight:650;background:#f1f5ff}.v2-option[data-active=true]{background:#e5edff;color:#204fc9}.v2-option[aria-disabled=true]{opacity:.45;cursor:not-allowed}.v2-option .ico{width:16px;height:16px;color:var(--blue)}.v2-option-indicator{display:inline-flex;flex-shrink:0;width:16px}.review-bar .v2-select{width:auto;min-width:180px;margin:0}.review-bar .v2-select-trigger{min-height:34px;font-size:12px}.mapping-row .v2-select{margin:0}.catalog-filters .v2-select{min-width:115px}.mobile-nav.v2-select{display:none}
 @media(max-width:640px){.mobile-nav.v2-select{display:block;margin:0;width:100%;flex-basis:100%;order:3}.review-bar .v2-select{min-width:0;max-width:100%;flex:1}.v2-select-menu .v2-option{min-height:42px}.mapping-row .v2-select-trigger{padding:8px;gap:4px}.catalog-filters .v2-select{width:100%}}
 @media(prefers-reduced-motion:reduce){.v2-select-trigger,.v2-select-trigger .ico{transition:none}}
-</style></head>
+</style><style>
+.x-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.x-grid button,.x-row{display:flex;text-align:left;align-items:center;gap:12px;padding:15px;border:1px solid #e1e7f1;border-radius:12px;background:white;color:#111827;min-width:0;width:100%;font-size:14px}
+.x-grid button:hover,.x-row:hover,.x-row[aria-pressed=true]{border-color:#97b6ff;background:#f3f7ff}
+.x-grid button>span:nth-child(2),.x-row>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.x-grid small,.x-row small,.x-note{display:block;color:#64748b;margin-top:5px;line-height:1.5;font-size:12px}
+.x-grid button>.ico,.x-row>.ico{color:#69758b;width:16px;flex-shrink:0}
+.x-split{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,1fr);gap:16px;align-items:start}
+.x-stack{display:grid;gap:12px;min-width:0}.x-stack>*{min-width:0}.x-stack p{line-height:1.6;margin:0;overflow-wrap:anywhere}
+.x-stack input,.x-stack textarea,.x-query{display:block;width:100%;font:inherit;background:#fff;border-radius:9px;border:1px solid #d8dfed;padding:11px;color:#111827;min-width:0}
+.x-stack label{display:grid;gap:6px;font-size:13px;font-weight:600}
+.x-stack textarea{resize:vertical;min-height:160px;font-weight:400;line-height:1.75}
+.x-pair{display:flex;justify-content:space-between;gap:15px;align-items:baseline;border-bottom:1px solid #e9eef6;padding:10px 0;overflow-wrap:anywhere}
+.x-pair span{color:#64748b}.x-pair strong{text-align:right}
+.x-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.x-tools input{flex:1 1 225px}
+.x-sheet{border:1px solid #dfe6f2;border-radius:10px;padding:clamp(18px,4vw,48px);background:white;box-shadow:0 6px 22px #243f7209;line-height:1.75}
+.x-sheet h2{text-align:center;margin:24px 0}.x-sheet .x-tools{justify-content:flex-end;margin-top:38px}
+.x-bar{height:10px;background:#eef3fa;border-radius:9px;overflow:hidden}.x-bar i{display:block;height:100%;background:#245cf4;border-radius:9px}
+.x-lead{background:linear-gradient(120deg,#ecf3ff,#f3f2ff);padding:20px;border-radius:14px;color:#18396d}
+.x-lead h2{margin:0 0 8px;font-size:19px}.x-lead p{font-size:14px;line-height:1.55}
+.x-sections{display:grid;gap:20px}.x-sections h2{margin:0 0 10px;font-size:16px}
+.x-stack [hidden],.x-sections [hidden]{display:none!important}
+.x-stack .primary,.x-stack .secondary{white-space:normal;height:auto;min-height:38px}
+.x-dir{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.x-dir .x-query{flex:1 1 220px}.x-dir button{white-space:normal}
+.x-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.x-board>section{background:#eaf0fa;padding:14px;border-radius:14px}
+.x-board h2{font-size:15px;margin:0 0 12px}.x-board button{margin-bottom:10px}
+@media(max-width:950px){.x-split,.x-board{grid-template-columns:minmax(0,1fr)}.x-stack .actions{flex-wrap:wrap}.x-row{padding:12px}.x-tools button{max-width:100%}}
+
+@media(min-width:900px){.x-dir{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,28%) auto;gap:10px}.x-dir .v2-select{min-width:0}}
+.x-row,.x-grid button{transition:background .14s,border-color .14s}.x-sheet h2,.x-lead h2{overflow-wrap:anywhere}
+.x-row:focus-visible,.x-grid button:focus-visible{outline:3px solid #245cf4;outline-offset:2px}
+.x-stack input,.x-stack textarea{font-weight:400}.x-stack .x-pair{font-size:13px}
+.x-sections h2{color:#334155}.x-sections .x-row{height:100%}
+.x-rail{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.x-rail button{font-size:13px}
+.x-split>section{scroll-margin-top:215px}
+.x-sheet .x-sign{font-family:Georgia,serif;color:#245cf4;font-style:italic;font-size:20px;margin-top:24px;text-align:right}
+
+
+</style><style>
+/* Offline ordered workflow designer */
+.wf-shell{display:grid;gap:12px;min-width:0}
+.wf-board{min-width:0;background:#fff;border:1px solid #dce5f3;border-radius:14px;overflow:hidden}
+.wf-palette,.wf-controls,.wf-summary,.wf-toolbar,.wf-actions,.wf-stephead,.wf-bottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wf-toolbar,.wf-bottom{padding:12px 16px;justify-content:space-between;border-bottom:1px solid #e1e7f1}
+.wf-palette button,.wf-controls button,.wf-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #dfe6f2;background:white;border-radius:8px;padding:8px 11px;min-height:36px;color:#34435b;font:inherit;font-size:13px}
+.wf-palette button:hover,.wf-controls button:hover,.wf-actions button:hover{background:#edf3ff;color:#245cf4;border-color:#afc7ff}
+.wf-palette .ico,.wf-controls .ico{width:16px;height:16px;color:#245cf4}
+.wf-palette b{font-size:13px;margin-right:4px}.wf-palette button span{color:#245cf4;font-size:17px;line-height:1}
+.wf-viewport{position:relative;overflow:hidden;height:clamp(280px,36vh,420px);background-color:#f7faff;background-image:radial-gradient(#ccd9ef 1.1px,transparent 1.2px);background-size:18px 18px;touch-action:none;cursor:grab;user-select:none;isolation:isolate}
+.wf-viewport.dragging,.wf-viewport.dragging *{cursor:grabbing}
+.wf-world{position:absolute;left:0;top:0;transform-origin:0 0;width:0;height:0}
+.wf-lines{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.wf-world .flow-node-v2{position:absolute;width:204px;height:120px;display:grid;grid-template-rows:22px 1fr 22px;gap:5px;padding:12px 14px;text-align:left;background:white;border:1.5px solid #cfdaea;color:#111827;border-radius:13px;box-shadow:0 4px 12px #173a720c;cursor:grab;overflow:visible}
+.wf-world .flow-node-v2:hover{border-color:#87aaff}
+.wf-world .flow-node-v2[aria-pressed=true]{border-color:#245cf4;box-shadow:0 0 0 3px #245cf41a,0 5px 12px #245cf416;background:#fff}
+.wf-stephead,.wf-meta{justify-content:space-between;display:flex;align-items:center;gap:5px;font-size:12px;color:#64748b}
+.wf-world .flow-node-v2 strong{font-size:15px;line-height:19px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wf-kind{display:inline-flex;gap:5px;align-items:center;font-weight:600;color:#245cf4}
+.wf-kind .ico{width:16px;height:16px}.wf-kind:not(.APPROVAL){color:#7355c1}
+.wf-meta span:last-child{font-size:10px;font-weight:700;letter-spacing:.04em;border-radius:5px;padding:3px 6px;background:#f0f4fb;color:#40557a}
+.wf-terminal{position:absolute;display:flex;align-items:center;justify-content:center;gap:7px;width:112px;height:44px;background:#fff;border:1px solid #b6ddcf;color:#147753;border-radius:30px;font-size:14px;font-weight:650}
+.wf-terminal .ico{width:15px;height:15px}.wf-terminal:last-child{color:#495b79;border-color:#c7d4e9}
+.wf-port{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #7796c6;top:50%;margin-top:-5px}
+.wf-port.left{left:-6px}.wf-port.right{right:-6px}
+[aria-pressed=true]>.wf-port{border-color:#245cf4;background:#245cf4}
+.wf-bottom{border-top:1px solid #e1e7f1;border-bottom:0;padding:9px 14px;color:#61728d;font-size:12px}
+.wf-controls button{min-height:33px;padding:6px 10px;font-weight:600}.wf-controls [data-camera="actual"]{min-width:64px;font-variant-numeric:tabular-nums}
+.wf-fields{display:grid;grid-template-columns:minmax(160px,1.5fr) minmax(130px,1fr) minmax(130px,1fr) auto;gap:14px;align-items:end}
+.wf-fields label{margin:0;font-size:13px;min-width:0;display:grid;gap:7px}
+.wf-fields input,.wf-fields .v2-select,.wf-fields .v2-select-trigger{margin:0;min-width:0;width:100%;height:40px}
+.wf-fields button.primary{min-height:40px;margin:0}
+.wf-shell button:focus-visible,.wf-viewport:focus-visible{outline:3px solid #5988fa;outline-offset:-3px}
+.wf-jump{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wf-jump button{border:1px solid #dce5f3;color:#34435b;padding:5px 9px;border-radius:7px;background:white;font-size:12px}
+.wf-jump button[aria-current=step]{background:#e8efff;border-color:#acc3ff;color:#245cf4;font-weight:650}
+.wf-shell button:disabled{opacity:.42;cursor:default}
+.wf-summary{font-size:12px;color:#64748b}.wf-summary strong{color:#24395e}
+.wf-shell .panel-title{flex-wrap:wrap;gap:8px}
+@media(max-width:1180px){.wf-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.wf-viewport{height:250px}.wf-palette{display:grid;grid-template-columns:1fr 1fr;flex:1}.wf-palette b{grid-column:1/-1}.wf-palette button{padding:8px 6px;font-size:12px}.wf-toolbar,.wf-bottom{padding:10px}.wf-fields{grid-template-columns:minmax(0,1fr)}.wf-controls{gap:5px}.wf-controls button{padding:7px 9px}.wf-bottom{gap:10px}.wf-jump button{min-height:34px}.wf-shell .panel-title{align-items:flex-start}.wf-actions button{min-height:32px;font-size:12px}.wf-summary{width:100%;justify-content:space-between}.wf-summary button{min-height:36px}}
+.condition-grid,.advanced-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.condition-grid.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}.condition-preview{display:grid;gap:6px;margin-top:14px;padding:12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:8px}.condition-preview span{font-size:13px}.advanced-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.advanced-grid select:disabled{background:#f8fafc;color:#64748b}@media(max-width:760px){.condition-grid,.advanced-grid,.condition-grid.two{grid-template-columns:1fr}}
+
+.decision,.branch{position:absolute;display:grid;place-items:center;text-align:center;padding:8px;border-radius:12px;font-size:14px;font-weight:650;line-height:1.3;overflow:hidden;overflow-wrap:anywhere}
+.decision{width:152px;height:76px;background:#f5f3ff;border:1.5px solid #a78bfa;color:#6234b7}
+.branch{width:172px;height:60px;background:white;border:1px solid #cbd5e1;color:#53637b}
+.branch.active{background:#ecfdf5;color:#047857;border-color:#10b981}
+.wf-world:has(#branch-yes.active) .edge-yes,.wf-world:has(#branch-no.active) .edge-no{stroke:#059669;stroke-width:3}
+.condition-grid{grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));align-items:end;margin-bottom:12px}
+.condition-grid label,.advanced-grid label{margin:0;min-width:0}.condition-preview{overflow-wrap:anywhere}.advanced-grid{margin-bottom:14px}
+#ruleEditor{scroll-margin-top:80px;min-width:0}.wf-shell{grid-template-columns:minmax(0,1fr)}
+input[type=file],#conversation,.x-sheet{min-width:0;max-width:100%;overflow-wrap:anywhere}</style></head>
 <body><div class="layout"><aside><div class="brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 34 11 18 20 2 11 18 2Z" fill="#2260ed"/><path d="m4 18 14 8 14-8M4 25l14 8 14-8" stroke="#2260ed" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>E-Office <span class="version">V2</span></div><div class="side-label" id="zoneLabel">Workspace</div><nav id="nav" aria-label="Điều hướng"></nav><button class="tenant-box" data-popup="tenant"><span id="tenantIcon"></span><span><strong>Tập đoàn E-Office</strong><small>Pháp nhân chính</small></span><span style="margin-left:auto">⌄</span></button></aside><header><span class="mobile-brand" style="display:none">E-Office V2</span><div class="search-wrap"><span id="searchIcon"></span><input id="globalSearch" aria-label="Tìm công việc, văn bản, hồ sơ" placeholder="Tìm công việc, văn bản, hồ sơ…" autocomplete="off"><kbd>⌘ K</kbd></div><div class="header-actions"><button class="icon-btn" data-popup="notifications" aria-label="Thông báo"><span id="bellIcon"></span><span class="unread-dot"></span></button><button class="icon-btn" data-popup="help" aria-label="Trợ giúp"><span id="helpIcon"></span></button><button class="icon-btn" data-popup="apps" aria-label="Menu ứng dụng"><span id="appsIcon"></span></button><button class="profile" data-popup="profile" aria-label="Tài khoản"><span class="avatar">NM</span><span><strong>Nguyễn Văn Minh</strong><small>Văn phòng tập đoàn</small></span><span>⌄</span></button></div><select class="mobile-nav" id="mobileNav" aria-label="Màn hình"></select><div class="mobile-zones" style="display:none"><button data-zone="workspace" aria-label="Workspace mobile">Workspace</button><button data-zone="studio" aria-label="Studio mobile">Studio</button><button data-zone="admin" aria-label="Admin mobile">Quản trị</button></div><div id="topPopup" class="top-popup" hidden></div></header><main><div id="feedback" role="status" aria-live="polite"></div><div id="view"></div><div class="review-bar"><span class="small muted">Xem trạng thái thiết kế:</span><select id="screenState" aria-label="Trạng thái màn hình"><option value="normal">Bình thường</option><option value="loading">Đang tải</option><option value="empty">Trống</option><option value="error">Lỗi / thử lại</option><option value="denied">Không có quyền</option><option value="pending">Đang xử lý</option><option value="stale">Xung đột phiên bản</option></select><span class="demo-note small muted">Prototype · dữ liệu giả lập · không gọi API, AI, ký hoặc publish thật</span></div></main></div>
 <script>
 'use strict';
@@ -99,18 +191,18 @@ let homeTab='needs', calDate=new Date(2026,11,14), calDay=14;
 const taskData={needs:[['file','violet','Phê duyệt đề xuất mua sắm thiết bị','YC-2026-0319 · Phòng CNTT','Khẩn','urgent','Hôm nay','approval'],['upload','sky','Ký ban hành Quy chế quản lý tài liệu','VB-2026-0087 · Văn phòng','Quan trọng','important','16/12/2026','sign'],['users','mint','Phê duyệt hợp đồng dịch vụ CNTT','HD-2026-0042 · Phòng Mua sắm','Bình thường','','18/12/2026','approval'],['file','violet','Xem và cho ý kiến dự thảo báo cáo quý IV','YC-2026-0311 · Khối Tài chính','Bình thường','','21/12/2026','approval']],assigned:[['flow','sky','Đề nghị thanh toán nhà cung cấp','PR-2026-001 · Finance','Bình thường','','16/12/2026','track'],['file','violet','Đề nghị mua hàng','PR-2026-002 · Procurement','Quan trọng','important','18/12/2026','track']],following:[['check','mint','Theo dõi đề nghị thanh toán','PR-2026-001 · Finance','Bình thường','','18/12/2026','track']]};
 function taskRows(){return taskData[homeTab].map(x=>'<div class="task-row">'+tile(x[0],x[1])+'<div class="task-info"><div class="task-name">'+esc(x[2])+'</div><div class="task-meta">'+esc(x[3])+'</div></div><div class="task-deadline"><span class="task-priority '+x[5]+'">'+esc(x[4])+'</span><div class="task-due">Hạn: '+esc(x[6])+'</div></div><button class="outline-action" data-go="'+x[7]+'" aria-label="Xử lý '+esc(x[2])+'">Xử lý</button></div>').join('')}
 function timelineCard(){const steps=[['done','Đã tạo yêu cầu','Nguyễn Thị Lan · 14/12 09:14'],['done','Trưởng phòng phê duyệt','Trần Quốc Huy · 14/12 10:02'],['current','Giám đốc phê duyệt','Đang chờ bạn xử lý'],['','Phòng Mua sắm thực hiện',''],['','Hoàn thành','']];return '<section class="dash-card"><div class="dash-title"><h2>Tiến trình yêu cầu</h2><button class="icon-btn" data-go="track" aria-label="Xem tiến trình">'+icon('right')+'</button></div><div class="timeline-id">YC-2026-0319</div><p class="timeline-desc">Đề xuất mua sắm thiết bị văn phòng</p><div class="timeline">'+steps.map(x=>'<div class="time-step '+x[0]+'"><span class="time-dot">'+(x[0]==='done'?'✓':'')+'</span><div class="time-copy"><strong>'+esc(x[1])+'</strong><small>'+esc(x[2])+'</small></div></div>').join('')+'</div></section>'}
-function calendarCard(){const year=calDate.getFullYear(),month=calDate.getMonth(),start=(new Date(year,month,1).getDay()+6)%7,max=new Date(year,month+1,0).getDate(),days=Array.from({length:start},()=>'<span></span>').concat(Array.from({length:max},(_,i)=>'<button class="cal-day '+(i+1===calDay?'active ':'')+([14,16,18].includes(i+1)?'event':'')+'" data-day="'+(i+1)+'" aria-label="Ngày '+(i+1)+' tháng '+(month+1)+'" aria-pressed="'+(i+1===calDay)+'">'+(i+1)+'</button>'));const sample=year===2026&&month===11&&calDay===14;return '<section class="dash-card"><div class="dash-title"><h2>Lịch làm việc</h2><button class="text-link" data-planned="Lịch đầy đủ thuộc M11; lịch mẫu bên dưới có thể chọn ngày.">Xem lịch '+icon('arrow')+'</button></div><div class="cal-head"><button class="icon-btn" data-month="-1" aria-label="Tháng trước">'+icon('left')+'</button><span>Tháng '+(month+1)+', '+year+'</span><button class="icon-btn" data-month="1" aria-label="Tháng sau">'+icon('right')+'</button></div><div class="cal-grid">'+['T2','T3','T4','T5','T6','T7','CN'].map(x=>'<span class="dow">'+x+'</span>').join('')+days.join('')+'</div><div class="schedule">'+(sample?'<div class="schedule-item"><i></i><strong>09:00</strong><span>Họp giao ban Khối Văn phòng</span></div><div class="schedule-item"><i></i><strong>10:30</strong><span>Review tiến độ dự án E-Office V2</span></div>':'<p class="small muted">Không có lịch mẫu ngày '+calDay+'/'+(month+1)+'.</p>')+'</div></section>'}
+function calendarCard(){const year=calDate.getFullYear(),month=calDate.getMonth(),start=(new Date(year,month,1).getDay()+6)%7,max=new Date(year,month+1,0).getDate(),days=Array.from({length:start},()=>'<span></span>').concat(Array.from({length:max},(_,i)=>'<button class="cal-day '+(i+1===calDay?'active ':'')+([14,16,18].includes(i+1)?'event':'')+'" data-day="'+(i+1)+'" aria-label="Ngày '+(i+1)+' tháng '+(month+1)+'" aria-pressed="'+(i+1===calDay)+'">'+(i+1)+'</button>'));const sample=year===2026&&month===11&&calDay===14;return '<section class="dash-card"><div class="dash-title"><h2>Lịch làm việc</h2><button class="text-link" data-go="calendar">Xem lịch '+icon('arrow')+'</button></div><div class="cal-head"><button class="icon-btn" data-month="-1" aria-label="Tháng trước">'+icon('left')+'</button><span>Tháng '+(month+1)+', '+year+'</span><button class="icon-btn" data-month="1" aria-label="Tháng sau">'+icon('right')+'</button></div><div class="cal-grid">'+['T2','T3','T4','T5','T6','T7','CN'].map(x=>'<span class="dow">'+x+'</span>').join('')+days.join('')+'</div><div class="schedule">'+(sample?'<div class="schedule-item"><i></i><strong>09:00</strong><span>Họp giao ban Khối Văn phòng</span></div><div class="schedule-item"><i></i><strong>10:30</strong><span>Review tiến độ dự án E-Office V2</span></div>':'<p class="small muted">Không có lịch mẫu ngày '+calDay+'/'+(month+1)+'.</p>')+'</div></section>'}
 function notices(){return [['check','mint','Yêu cầu YC-2026-0307 đã hoàn thành','5 phút trước','track'],['file','violet','Có văn bản mới: VB-2026-0089','15 phút trước','documents'],['users','sky','Bạn được giao 3 công việc mới','30 phút trước','inbox']].map(x=>'<button class="notice-row" data-go="'+x[4]+'">'+tile(x[0],x[1])+'<span><strong>'+esc(x[2])+'</strong><small>'+esc(x[3])+'</small></span></button>').join('')}
 const citySvg='<svg class="city" viewBox="0 0 460 130" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path d="M0 130 Q140 18 250 99 Q340 -28 460 29V130" fill="#e5efff"/><path d="M118 130 Q223 65 308 130Z" fill="#d6e6ff"/><g fill="#b8d1fa"><path d="M240 130V65l45-12v77"/><path d="M359 130V48l46 9v73"/><path d="M407 130V75h38v55"/></g><path d="M287 130V31l65-24v123" fill="#82b2f7"/><path d="m352 7 32 18v105h-32" fill="#639bf0"/><g fill="#c9dfff"><path d="m299 40 40-14v9l-40 14z"/><path d="m299 57 40-14v9l-40 14z"/><path d="m299 74 40-14v9l-40 14z"/><path d="m299 91 40-14v9l-40 14z"/></g><path d="M193 130v-16a11 11 0 1 1 22 0v16m183 0v-20a15 15 0 1 1 30 0v20m-24 0v-12a12 12 0 1 1 24 0v12" fill="#a4cee0"/><path d="M178 130v-15a9 9 0 1 1 18 0v15m235 0v-13a14 14 0 1 1 28 0v13" fill="#90bfda"/></svg>';
-function dashboard(){return '<div class="home-grid"><div class="home-main"><section class="welcome"><div class="welcome-copy"><h1 tabindex="-1">Chào anh Minh 👋</h1><p>Hôm nay bạn có <strong>12</strong> công việc cần xử lý, <strong>3</strong> yêu cầu mới và <strong>1</strong> văn bản chờ ký.</p></div>'+citySvg+'</section><div class="quick-grid">'+quick('Tạo yêu cầu','plus','sky','create')+quick('Soạn văn bản','file','sky','template')+quick('Ký số','pen','violet','sign')+quick('Khởi tạo quy trình','flow','mint','flow')+quick('Tạo ứng dụng','grid','violet','apps')+'</div><div class="home-middle"><section class="dash-card"><div class="dash-title"><h2>Công việc của tôi</h2>'+link('Xem tất cả','inbox')+'</div><div class="task-tabs" aria-label="Lọc công việc">'+[['needs','Cần xử lý (12)'],['assigned','Đã giao (5)'],['following','Theo dõi (8)']].map(x=>'<button data-task-tab="'+x[0]+'" aria-pressed="'+(homeTab===x[0])+'">'+x[1]+'</button>').join('')+'</div><div>'+taskRows()+'</div></section>'+timelineCard()+'</div></div><div class="home-rail">'+calendarCard()+'<section class="dash-card"><div class="dash-title"><h2>Thông báo</h2><button class="text-link" data-popup="notifications">Xem tất cả '+icon('arrow')+'</button></div>'+notices()+'</section></div></div><div class="home-bottom"><section class="dash-card"><div class="dash-title"><h2>Ứng dụng thường dùng</h2></div><div class="app-shortcuts">'+shortcut('Quản lý công văn','folder','sky','documents')+shortcut('Quy trình phê duyệt','flow','violet','inbox')+shortcut('Quản lý hợp đồng','users','mint','','Quản lý vòng đời hợp đồng thuộc M10; chưa có trong prototype.')+shortcut('Đăng ký công tác','calendar','rose','create')+shortcut('Xem thêm','more','','apps')+'</div></section><section class="dash-card"><div class="dash-title"><div class="ai-title">'+icon('spark')+'<h2>AI Assistant</h2></div></div><p class="ai-subtitle">Hỏi, tìm kiếm và tạo nội dung với AI</p><form id="aiQuick" class="ai-input">'+icon('spark')+'<input id="aiQuickInput" aria-label="Hỏi AI" placeholder="Hỏi AI về văn bản, quy trình, dữ liệu…"><button type="submit" aria-label="Gửi yêu cầu AI">'+icon('send')+'</button></form><div id="aiQuickResult" aria-live="polite"></div></section></div>'}
+function dashboard(){return '<div class="home-grid"><div class="home-main"><section class="welcome"><div class="welcome-copy"><h1 tabindex="-1">Chào anh Minh 👋</h1><p>Hôm nay bạn có <strong>12</strong> công việc cần xử lý, <strong>3</strong> yêu cầu mới và <strong>1</strong> văn bản chờ ký.</p></div>'+citySvg+'</section><div class="quick-grid">'+quick('Tạo yêu cầu','plus','sky','create')+quick('Soạn văn bản','file','sky','editor')+quick('Ký số','pen','violet','newsign')+quick('Khởi tạo quy trình','flow','mint','flow')+quick('Tạo ứng dụng','grid','violet','apps')+'</div><div class="home-middle"><section class="dash-card"><div class="dash-title"><h2>Công việc của tôi</h2>'+link('Xem tất cả','inbox')+'</div><div class="task-tabs" aria-label="Lọc công việc">'+[['needs','Cần xử lý (12)'],['assigned','Đã giao (5)'],['following','Theo dõi (8)']].map(x=>'<button data-task-tab="'+x[0]+'" aria-pressed="'+(homeTab===x[0])+'">'+x[1]+'</button>').join('')+'</div><div>'+taskRows()+'</div></section>'+timelineCard()+'</div></div><div class="home-rail">'+calendarCard()+'<section class="dash-card"><div class="dash-title"><h2>Thông báo</h2><button class="text-link" data-go="notifications">Xem tất cả '+icon('arrow')+'</button></div>'+notices()+'</section></div></div><div class="home-bottom"><section class="dash-card"><div class="dash-title"><h2>Ứng dụng thường dùng</h2></div><div class="app-shortcuts">'+shortcut('Quản lý công văn','folder','sky','documents')+shortcut('Quy trình phê duyệt','flow','violet','inbox')+shortcut('Quản lý hợp đồng','users','mint','contracts')+shortcut('Đăng ký công tác','calendar','rose','create')+shortcut('Xem thêm','more','','directory')+'</div></section><section class="dash-card"><div class="dash-title"><div class="ai-title">'+icon('spark')+'<h2>AI Assistant</h2></div></div><p class="ai-subtitle">Hỏi, tìm kiếm và tạo nội dung với AI</p><form id="aiQuick" class="ai-input">'+icon('spark')+'<input id="aiQuickInput" aria-label="Hỏi AI" placeholder="Hỏi AI về văn bản, quy trình, dữ liệu…"><button type="submit" aria-label="Gửi yêu cầu AI">'+icon('send')+'</button></form><div id="aiQuickResult" aria-live="polite"></div></section></div>'}
 const navIcons={home:'home',inbox:'tasks',create:'file',draft:'file',approval:'tasks',sign:'pen',track:'flow',documents:'folder',apps:'grid',form:'file',flow:'flow',data:'grid',template:'file',integration:'settings',ai:'spark',release:'check',org:'building',roles:'users',fields:'lock',access:'lock',tokens:'lock',audit:'file',catalog:'grid'};
 function navButton(id,label,sub=false){return '<button class="'+(sub?'subnav':'')+'" data-go="'+id+'"'+(s.page===id?' aria-current="page"':'')+'>'+icon(navIcons[id]||'file')+'<span class="nav-label">'+esc(label)+'</span>'+(id==='inbox'?'<span class="nav-badge">12</span>':'')+'</button>'}
 function plannedNav(label,i,msg){return '<button data-planned="'+esc(msg)+'">'+icon(i)+'<span class="nav-label">'+esc(label)+'</span></button>'}
 function zoneButton(z,label,i){return '<button class="zone-toggle" data-zone="'+z+'" aria-label="'+(z==='admin'?'Admin':z==='studio'?'Studio':'Workspace')+'" aria-pressed="'+(s.zone===z)+'">'+icon(i)+'<span class="nav-label">'+label+'</span>'+icon('down')+'</button>'}
-function sidebar(){let markup=navButton('home','Trang chủ')+navButton('inbox','Công việc')+navButton('create','Yêu cầu')+navButton('documents','Văn bản – Hồ sơ')+navButton('sign','Ký số')+plannedNav('Hợp đồng','contract','Contract Lifecycle nằm trong M10; chưa có màn hình thật.')+navButton('apps','Ứng dụng')+plannedNav('Báo cáo','chart','Report Builder nằm trong M6; chưa có dữ liệu thật.')+navButton('ai','AI Assistant')+'<div class="nav-divider"></div>'+zoneButton('studio','Studio','settings');
+function sidebar(){let markup=navButton('home','Trang chủ')+navButton('directory','Tất cả màn hình')+navButton('inbox','Công việc')+navButton('create','Yêu cầu')+navButton('documents','Văn bản – Hồ sơ')+navButton('signlist','Ký số')+navButton('contracts','Hợp đồng')+navButton('apps','Ứng dụng')+navButton('reports','Báo cáo')+navButton('ai','AI Assistant')+'<div class="nav-divider"></div>'+zoneButton('studio','Studio','settings');
 markup+=s.zone==='studio'?navs.studio.map(([id,label])=>navButton(id,label,true)).join(''):navButton('form','Biểu mẫu',true)+navButton('flow','Quy trình',true)+navButton('apps','Ứng dụng',true);
 markup+='<div class="nav-divider"></div>'+zoneButton('admin','Quản trị','settings');if(s.zone==='admin')markup+=navs.admin.map(([id,label])=>navButton(id,label,true)).join('');return markup}
-function showPopup(kind){const el=byId('topPopup');el.classList.remove('search-popup');el.hidden=false;const options={notifications:'<h2>Thông báo</h2>'+notices(),help:'<h2>Trợ giúp prototype</h2><p>Đây là concept UI V2 dùng dữ liệu mẫu. Chọn công việc, Studio hoặc Quản trị để xem luồng.</p>',apps:'<h2>Không gian làm việc</h2><div class="popup-list"><button data-zone="workspace">Workspace</button><button data-zone="studio">Studio</button><button data-zone="admin">Admin</button></div>',profile:'<h2>Nguyễn Văn Minh</h2><p class="muted">Tài khoản minh họa, không đăng nhập thật.</p>',tenant:'<h2>Tập đoàn E-Office</h2><p>Pháp nhân chính · Tenant demo. Không chuyển tenant thật.</p>'};el.innerHTML=options[kind]||''}
+function showPopup(kind){const el=byId('topPopup');el.classList.remove('search-popup');el.hidden=false;const options={notifications:'<h2>Thông báo</h2>'+notices(),help:'<h2>Trợ giúp prototype</h2><p>Đây là concept UI V2 dùng dữ liệu mẫu. Chọn công việc, Studio hoặc Quản trị để xem luồng.</p>',apps:'<h2>Không gian làm việc</h2><div class="popup-list"><button data-zone="workspace">Workspace</button><button data-zone="studio">Studio</button><button data-zone="admin">Admin</button></div>',profile:'<h2>Nguyễn Văn Minh</h2><p class="muted">Tài khoản minh họa, không đăng nhập thật.</p>',tenant:'<h2>Tập đoàn E-Office</h2><p>Pháp nhân chính · Tenant demo. Không chuyển tenant thật.</p>'};el.innerHTML=(options[kind]||'')+({notifications:btn('Mở thông báo','notifications'),profile:btn('Hồ sơ cá nhân','profile'),apps:btn('Tất cả màn hình','directory'),tenant:btn('Thông tin công ty','tenant'),help:btn('Mở hướng dẫn','apihelp')}[kind]||'')}
 function searchResults(){const q=byId('globalSearch').value.trim().toLocaleLowerCase('vi');const el=byId('topPopup');if(!q){el.hidden=true;return}const result=Object.values(navs).flat().filter(x=>x[1].toLocaleLowerCase('vi').includes(q)).slice(0,8);el.classList.add('search-popup');el.hidden=false;el.innerHTML='<h2>Tìm màn hình mẫu</h2><div class="popup-list">'+(result.length?result.map(x=>'<button data-go="'+x[0]+'">'+esc(x[1])+'</button>').join(''):'<p class="muted">Không có kết quả mẫu.</p>')+'</div>'}
 
 const screens={home:()=>dashboard()};
@@ -131,7 +223,7 @@ const filterWrap=(id,content)=>'<div id="'+id+'">'+content+'<div class="empty-in
 const note=(title,body,i='help')=>'<div class="section-note">'+icon(i)+'<div><strong>'+esc(title)+'</strong>'+esc(body)+'</div></div>';
 const kv=(data)=>'<div class="kv-grid">'+data.map(([a,b])=>'<div class="kv"><span>'+esc(a)+'</span><strong>'+esc(b)+'</strong></div>').join('')+'</div>';
 const person=(name,dept,initials)=>'<div class="person-line"><span class="avatar-sm">'+esc(initials)+'</span><span><strong>'+esc(name)+'</strong><small>'+esc(dept)+'</small></span></div>';
-const fileCard=(name,meta)=>'<div class="file-card">'+tile('file','violet')+'<div class="nav-label"><strong>'+esc(name)+'</strong><small>'+esc(meta)+'</small></div><button class="text-link" data-planned="Tệp minh họa; không có file thật trong prototype.">Xem</button></div>';
+const fileCard=(name,meta)=>'<div class="file-card">'+tile('file','violet')+'<div class="nav-label"><strong>'+esc(name)+'</strong><small>'+esc(meta)+'</small></div><button class="text-link" data-demo="file" data-arg="'+esc(name)+'">Xem</button></div>';
 const footer=(buttons)=>'<div class="editor-footer">'+buttons+'</div>';
 const stepper=(labels,index)=>'<div class="stepper">'+labels.map((x,i)=>(i?'<span class="stepper-line"></span>':'')+'<span class="stepper-item '+(i<index?'done':i===index?'active':'')+'"><b>'+(i<index?'✓':i+1)+'</b>'+esc(x)+'</span>').join('')+'</div>';
 const routeMini=()=>'<div class="flow-mini">'+[['check','mint','Người yêu cầu','Khởi tạo hồ sơ'],['users','sky','Trưởng phòng','Phê duyệt'],['tasks','violet','Finance','Kiểm tra chứng từ'],...(Number(s.amount)>100000000?[['users','sky','CEO · Phê duyệt theo điều kiện','Trên 100 triệu VND']]:[]),['check','mint','Hoàn tất','Ghi nhận kết quả']].map(x=>'<div class="flow-mini-step">'+tile(x[0],x[1])+'<div><strong>'+esc(x[2])+'</strong><small>'+esc(x[3])+'</small></div></div>').join('')+'</div>';
@@ -153,7 +245,7 @@ Object.assign(screens,workspaceV2);
 
 
 /* Studio V2: explicit app context, dedicated canvases and inspectors, local draft edits. */
-Object.assign(ui,{fieldRequired:{},fieldReadonly:{},flowSteps:[{name:'Trưởng phòng phê duyệt',type:'APPROVAL',who:'Manager',policy:'ALL'},{name:'Finance kiểm tra',type:'APPROVAL',who:'Department',policy:'ALL'}],entityFields:{payment_request:[['purpose','TEXT','Có','Không'],['amount','MONEY','Có','Không'],['vendor','REFERENCE','Có','Không'],['bank_account','TEXT','Không','Có']],vendor:[['name','TEXT','Có','Không'],['code','TEXT','Có','Không']]},mapping:{purpose:'purpose',amount:'amount',vendor:'vendor'},aiBrief:'Tạo đề nghị thanh toán với nội dung, số tiền, nhà cung cấp; trưởng phòng và Finance duyệt, trên 100 triệu cần CEO duyệt.',aiApplied:false});
+Object.assign(ui,{fieldRequired:{},fieldReadonly:{},flowSteps:[{name:'Trưởng phòng phê duyệt',type:'APPROVAL',who:'Manager',policy:'ALL'},{name:'Tài chính kiểm tra',type:'APPROVAL',who:'Department',policy:'ALL'}],entityFields:{payment_request:[['purpose','TEXT','Có','Không'],['amount','MONEY','Có','Không'],['vendor','REFERENCE','Có','Không'],['bank_account','TEXT','Không','Có']],vendor:[['name','TEXT','Có','Không'],['code','TEXT','Có','Không']]},mapping:{purpose:'purpose',amount:'amount',vendor:'vendor'},aiBrief:'Tạo đề nghị thanh toán với nội dung, số tiền, nhà cung cấp; trưởng phòng và Finance duyệt, trên 100 triệu cần CEO duyệt.',aiApplied:false});
 const studioContext=(active)=>'<div class="studio-context"><div class="context-left">'+tile('grid','sky')+'<strong>Payment Request</strong>'+chip('DEV · Draft','amber')+'</div><div class="context-tabs">'+[['form','Biểu mẫu'],['flow','Quy trình'],['data','Dữ liệu'],['template','Tài liệu'],['integration','Tích hợp'],['release','Phát hành']].map(x=>'<button data-go="'+x[0]+'"'+(active===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>').join('')+'</div></div>';
 const studioTitle=(name,subtitle,i,actions='')=>titleV2(name,subtitle,i,actions,'Studio');
 const invalidateDraft=()=>{s.releaseValidated=false;s.releaseReviewed=false;};
@@ -161,14 +253,266 @@ const optionList=(values,selected)=>values.map(x=>'<option'+(x===selected?' sele
 const fieldKinds=['Văn bản','Số tiền','Ngày','Tham chiếu','Bảng lặp'];
 const fieldIcon=['file','chart','calendar','users','grid'];
 const flowTypes=[['APPROVAL','Phê duyệt','tasks'],['INTERNAL_ELECTRONIC_SIGN','Ký điện tử','pen'],['USB_TOKEN_SIGN','USB Token','lock'],['EXTERNAL_SIGN','Ký bên ngoài','users']];
-const flowCard=(x,i)=>'<button class="flow-node-v2" data-flow-select="'+i+'" aria-pressed="'+(ui.flowIndex===i)+'">'+tile(flowTypes.find(t=>t[0]===x.type)?.[2]||'flow',i%2?'violet':'sky')+'<span><strong>'+esc(x.name)+'</strong><small>'+esc(x.type)+' · '+esc(x.who)+' · '+esc(x.policy)+'</small></span></button>';
+// The array is the business order. Dragging changes only the diagram's layout.
+const wf={points:[],count:0,zoom:1,x:0,y:0,width:0,focus:false};
+const wfWho={Manager:'Quản lý',User:'Cá nhân',Department:'Phòng ban',Position:'Chức danh',External:'Đối tác'};
+const wfPoint=i=>({x:168+i*264,y:0});
+const wfClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const wfPort=side=>'<span aria-hidden="true" class="wf-port '+side+'"></span>';
+function wfNode(step,index){
+ const type=flowTypes.find(x=>x[0]===step.type);
+ return '<button type="button" class="flow-node-v2" data-flow-select="'+index+'" aria-pressed="'+(ui.flowIndex===index)+'" title="'+esc(step.name)+'">'+
+ wfPort('left')+'<span class="wf-stephead"><span class="wf-kind '+step.type+'">'+icon(type[2])+esc(type[1])+'</span><span>'+String(index+1).padStart(2,'0')+'</span></span>'+
+ '<strong>'+esc(step.name)+'</strong><span class="wf-meta"><span>'+esc(wfWho[step.who]||step.who)+'</span><span>'+esc(step.policy)+'</span></span>'+wfPort('right')+'</button>';
+}
+
+const ruleFields={
+ amount:['Số tiền',['>','>=','=','!=','<','<=','BETWEEN'],'100000000'],
+ department:['Phòng ban',['=','IN'],'Tài chính'],
+ vendor:['Nhà cung cấp',['=','!=','IN'],'An Bình'],
+ date:['Ngày',['=','>','<','BETWEEN'],'2026-12-15']
+};
+const branches={director:'Giám đốc duyệt',legal:'Pháp chế kiểm tra',skip:'Không thêm bước'};
+const newRule=field=>({field,op:ruleFields[field][1][0],value:ruleFields[field][2],end:''});
+const plan={rows:[newRule('amount')],join:'AND',yes:'director',no:'skip',assignment:'LOCKED',sla:'24 giờ'};
+const sample={amount:'15000000',department:'Tài chính',vendor:'An Bình',date:'2026-12-15'};
+function evaluatePlan(){
+ const results=[],labels=[];
+ for(const {field,op,value,end} of plan.rows){
+  const money=field==='amount',raw=sample[field].trim(),low=value.trim();
+  const values=op==='IN'?low.split(',').map(v=>v.trim()):op==='BETWEEN'?[low,end.trim()]:[low];
+  const valid=v=>v!==''&&(!money||(/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))));
+  if(![raw,...values].every(valid)||(money&&Number(raw)<=0))return {error:'Kiểm tra giá trị và dữ liệu thử ở dòng '+(results.length+1)+'.'};
+  const [x,a,b]=[raw,...values].map(v=>money?Number(v):v);
+  if(op==='BETWEEN'&&a>b)return {error:'Cận dưới phải nhỏ hơn hoặc bằng cận trên.'};
+  results.push({'=':x===a,'!=':x!==a,'>':x>a,'>=':x>=a,'<':x<a,'<=':x<=a,IN:values.includes(x),BETWEEN:x>=a&&x<=b}[op]);
+  labels.push(ruleFields[field][0]+' '+({BETWEEN:'từ',IN:'thuộc'}[op]||op)+' '+values.map(v=>money?Number(v).toLocaleString('vi-VN'):v).join(op==='IN'?', ':' đến '));
+ }
+ const yes=plan.join==='AND'?results.every(Boolean):results.some(Boolean);
+ return {yes,action:yes?plan.yes:plan.no,label:labels.join(plan.join==='AND'?' và ':' hoặc ')};
+}
+function ruleSelect(label,key,items,value){
+ return '<label>'+label+'<select aria-label="'+label+'" data-rule="'+key+'">'+Object.entries(items).map(([id,name])=>'<option value="'+esc(id)+'"'+(id===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
+}
+function ruleInput(label,key,value,field){
+ return '<label>'+label+'<input data-rule="'+key+'" type="'+(field==='date'?'date':'text')+'" '+(field==='amount'?'inputmode="numeric" ':'')+'value="'+esc(value)+'"></label>';
+}
+const sampleFields=()=>'<div class="condition-grid">'+[...new Set(plan.rows.map(r=>r.field))].map(f=>ruleInput(ruleFields[f][0]+' thử','sample.'+f,sample[f],f)).join('')+'</div>';
+function conditionPanel(){
+ const choices=Object.fromEntries(Object.entries(ruleFields).map(([k,v])=>[k,v[0]]));
+ const rows=plan.rows.map((r,i)=>{
+  const suffix=' '+(i+1),ops=Object.fromEntries(ruleFields[r.field][1].map(v=>[v,({IN:'Thuộc danh sách',BETWEEN:'Trong khoảng'}[v]||v)]));
+  return '<div class="condition-grid">'+ruleSelect('Trường'+suffix,i+'.field',choices,r.field)+ruleSelect('Toán tử'+suffix,i+'.op',ops,r.op)+
+   ruleInput((r.op==='IN'?'Danh sách, cách bằng dấu phẩy':r.op==='BETWEEN'?'Từ':'Giá trị')+suffix,i+'.value',r.value,r.field)+
+   (r.op==='BETWEEN'?ruleInput('Đến'+suffix,i+'.end',r.end,r.field):'')+
+   (plan.rows.length>1?'<button class="secondary" data-remove-rule="'+i+'">Xóa dòng'+suffix+'</button>':'')+'</div>';
+ }).join('');
+ return '<div id="ruleEditor">'+surface('Điều kiện trước khi gửi','Thay đổi chỉ giữ trong tab này.',
+ ruleSelect('Nhóm điều kiện','join',{AND:'Tất cả điều kiện (AND)',OR:'Một trong các điều kiện (OR)'},plan.join)+rows+
+ '<button class="secondary" id="addRule">+ Thêm điều kiện</button><div class="condition-grid two">'+ruleSelect('Nếu đúng','yes',branches,plan.yes)+ruleSelect('Nếu sai','no',branches,plan.no)+'</div>'+
+ '<div class="paper-rule"></div><h3>Dữ liệu chạy thử</h3>'+sampleFields()+'<div id="ruleResult" class="condition-preview" aria-live="polite"></div>',btn('Xem lộ trình','simulate'))+'</div>';
+}
+function advancedWorkflowPanel(){
+ return surface('Tùy chọn nâng cao','Mô phỏng cấu hình. Không tự giao việc hoặc gửi thông báo.',
+ '<div class="advanced-grid">'+ruleSelect('Phân công','assignment',{LOCKED:'Cố định người xử lý',SELECT_BEFORE_SUBMIT:'Chọn trước khi gửi'},plan.assignment)+
+ ruleSelect('Thời hạn mẫu (SLA)','sla',{'24 giờ':'24 giờ','48 giờ':'48 giờ','Không giới hạn':'Không giới hạn'},plan.sla)+
+ '<label>Kích hoạt<select aria-label="Kích hoạt" disabled><option>Thủ công</option></select></label></div>'+
+ '<div class="actions">'+['Hẹn giờ','Sự kiện','Nhắc quá hạn','Ủy quyền','Quy trình con','Thử lại'].map(x=>chip(x+' · Chưa bật','gray')).join('')+'</div>');
+}
+function showDecision(){
+ const result=evaluatePlan();
+ byId('ruleResult').textContent=result.error||result.label+' → '+(result.yes?'Đúng':'Sai')+' · '+branches[result.action];
+ const node=byId('ruleNode');
+ node.title=result.error||result.label;
+ node.textContent=result.error?'Kiểm tra dữ liệu':plan.rows.length>1?plan.rows.length+' điều kiện · '+plan.join:result.label.length>34?result.label.slice(0,32)+'…':result.label;
+ for(const key of ['yes','no']){
+  const item=byId('branch-'+key);
+  item.textContent=(key==='yes'?'Đúng':'Sai')+' · '+branches[plan[key]];
+  item.classList.toggle('active',!result.error&&result.yes===(key==='yes'));
+ }
+}
+function refreshRules(){
+ byId('ruleEditor').outerHTML=conditionPanel();
+ enhanceV2Selects();showDecision();
+}
+document.addEventListener('input',e=>{
+ const key=e.target.dataset.rule;
+ if(!key)return;
+ const [part,prop]=key.split('.'),v=e.target.value;
+ if(part==='sample'){sample[prop]=v;if(evaluatePlan().error)invalidateDraft()}
+ else{
+  invalidateDraft();
+  if(!prop)plan[part]=v;
+  else if(prop==='field')plan.rows[part]=newRule(v);
+  else plan.rows[part][prop]=v;
+ }
+ if(s.page==='simulate'){
+  const output=byId('view').querySelector('.x-split .studio-panel:last-child .panel-body');
+  if(output)output.textContent='Dữ liệu đã thay đổi. Chọn Chạy thử để xem kết quả.';
+  return;
+ }
+ if(s.page!=='flow')return;
+ if(prop==='field'||prop==='op')refreshRules();
+ else showDecision();
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.id==='addRule')plan.rows.push(newRule('department'));
+ else if(b.dataset.removeRule!==undefined)plan.rows.splice(Number(b.dataset.removeRule),1);
+ else return;
+ invalidateDraft();refreshRules();
+});
+function wfView(){
+ const current=ui.flowSteps[ui.flowIndex],size=ui.flowSteps.length;
+ const palette='<div class="wf-palette"><b>Thêm bước</b>'+flowTypes.map(t=>'<button data-add-step="'+t[0]+'">'+icon(t[2])+esc(t[1])+'<span aria-hidden="true">+</span></button>').join('')+'</div>';
+ const nav='<div class="wf-jump" aria-label="Chọn bước">'+ui.flowSteps.map((step,i)=>'<button data-wf-jump="'+i+'" '+(ui.flowIndex===i?'aria-current="step"':'')+' title="'+esc(step.name)+'" aria-label="Bước '+(i+1)+' · '+esc(step.name)+'">'+(i+1)+'</button>').join('')+'</div>';
+ const camera='<div class="wf-controls">'+[['less','−','Thu nhỏ sơ đồ'],['actual','100%','Đặt thu phóng 100%'],['more','+','Phóng to sơ đồ'],['fit','Vừa khung','Vừa khung'],['align','Căn hàng','Căn lại hàng ngang']].map(([a,b,c])=>'<button data-camera="'+a+'" aria-label="'+c+'" title="'+c+'">'+b+'</button>').join('')+'</div>';
+ const graph='<div id="wf-viewport" class="wf-viewport" tabindex="0" role="region" aria-label="Sơ đồ quy trình từ trái sang phải. Dùng phím mũi tên để di chuyển, cộng hoặc trừ để thu phóng.">'+
+ '<div id="wf-world" class="wf-world"><svg class="wf-lines" width="1" height="1" aria-hidden="true"></svg>'+
+ '<div class="wf-terminal">▶ Bắt đầu'+wfPort('right')+'</div>'+ui.flowSteps.map(wfNode).join('')+
+ '<button class="decision" id="ruleNode" aria-label="Chỉnh điều kiện"></button><div class="branch" id="branch-yes"></div><div class="branch" id="branch-no"></div>'+
+ '<div class="wf-terminal">'+wfPort('left')+icon('check')+'Kết thúc</div></div></div>';
+ const board='<section class="wf-board"><div class="wf-toolbar">'+palette+'<div class="wf-summary"><strong>'+size+' bước</strong><button class="text-link" id="editRule">◇ Điều kiện</button></div></div>'+graph+
+ '<div class="wf-bottom">'+camera+nav+'<span>Kéo nền để di chuyển · Kéo thẻ để bố trí</span></div></section>';
+ const move='<div class="wf-actions"><button data-wf-move="-1" '+(ui.flowIndex===0?'disabled':'')+'>← Đưa lên trước</button><button data-wf-move="1" '+(ui.flowIndex===size-1?'disabled':'')+'>Đưa ra sau →</button></div>';
+ const fields='<div class="wf-fields">'+field('Tên bước','stepName',current.name)+
+ '<label>Người xử lý<select id="stepWho" aria-label="Người xử lý">'+Object.entries(wfWho).map(([value,label])=>'<option value="'+value+'"'+(current.who===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+ '<label>Quy tắc hoàn thành<select id="stepPolicy" aria-label="Completion policy">'+optionList(['ALL','ANY','MINIMUM_N'],current.policy)+'</select></label>'+
+ '<button class="primary" data-v2="save-step">Lưu cấu hình bước</button></div>';
+ return inner(studioTitle('Workflow Builder','Chọn bước để chỉnh sửa hoặc chọn điều kiện để thử hai nhánh trước khi gửi.','flow',btn('Mô phỏng','simulate')+btn('Kiểm tra phát hành','release',true)),studioContext('flow')+
+ '<div class="wf-shell">'+board+panel('Bước '+(ui.flowIndex+1)+' · '+flowTypes.find(t=>t[0]===current.type)[1],fields,move)+conditionPanel()+advancedWorkflowPanel()+ '<p class="small muted">Kéo thẻ chỉ thay đổi vị trí hiển thị. Dùng nút đổi thứ tự để thay đổi trình tự xử lý mẫu.</p><div class="wf-actions">'+btn('Cấu hình quy trình','wizard')+btn('Kích hoạt tự động','trigger')+'</div></div>');
+}
+let wfObserver;
+function wfMount(){
+ wfObserver?.disconnect();
+ const box=byId('wf-viewport');
+ if(!box)return;
+ const world=byId('wf-world'),lines=world.querySelector('svg.wf-lines');
+ const cards=Array.from(world.querySelectorAll('.flow-node-v2'));
+ const count=cards.length,changed=wf.count!==count;
+ wf.count=count;
+ wf.points=cards.map((_,i)=>wf.points[i]||wfPoint(i));
+ for(let i=1;i<count;i++)wf.points[i].x=Math.max(wf.points[i].x,wf.points[i-1].x+244);
+ const fork=()=>Math.max(168+count*264,wf.points[count-1].x+262);
+ const finish=()=>fork()+404;
+ showDecision();
+ byId('editRule').onclick=byId('ruleNode').onclick=()=>byId('ruleEditor').scrollIntoView({block:'center'});
+ function draw(){
+  const nodes=[{x:0,y:38,w:112,h:44},...wf.points.map(p=>({...p,w:204,h:120})),{x:finish(),y:38,w:112,h:44}];
+  let path='';
+  const elements=world.querySelectorAll('.wf-terminal,.flow-node-v2');
+  nodes.forEach((node,i)=>{
+   elements[i].style.left=node.x+'px';elements[i].style.top=node.y+'px';
+   if(!i||i===nodes.length-1)return;
+   const prev=nodes[i-1],x=prev.x+prev.w+5,y=prev.y+prev.h/2,dx=node.x-7,dy=node.y+node.h/2;
+   const mid=(x+dx)/2,col=i===ui.flowIndex+1?'#245cf4':'#859ab9';
+   path+='<path fill="none" stroke="'+col+'" stroke-width="2" d="M '+x+' '+y+' C '+mid+' '+y+' '+mid+' '+dy+' '+(dx-6)+' '+dy+'"/><path fill="'+col+'" d="M '+dx+' '+dy+' l -8 -5 v 10 Z"/>';
+  });
+  const f=fork(),last=wf.points[count-1];
+  function place(id,x,y){Object.assign(byId(id).style,{left:x+'px',top:y+'px'})}
+  place('ruleNode',f,22);
+  path+='<path fill="none" stroke="#859ab9" stroke-width="2" d="M '+(last.x+209)+' '+(last.y+60)+' C '+(f-24)+' '+(last.y+60)+' '+(f-24)+' 60 '+f+' 60"/>';
+  for(const [key,y] of [['yes',4],['no',116]]){
+   place('branch-'+key,f+192,y-30);
+   path+='<path class="edge-'+key+'" fill="none" stroke="#97aac6" stroke-width="2" d="M '+(f+152)+' 60 q 20 0 20 '+((y-60)/2)+' T '+(f+192)+' '+y+' M '+(f+364)+' '+y+' q 20 0 20 '+((60-y)/2)+' T '+finish()+' 60"/>';
+  }
+  lines.innerHTML=path;
+ }
+ function paint(){
+  world.style.transform='translate('+wf.x+'px,'+wf.y+'px) scale('+wf.zoom+')';
+  box.style.backgroundPosition=wf.x+'px '+wf.y+'px';
+  box.style.backgroundSize=18*wf.zoom+'px '+18*wf.zoom+'px';
+  byId('view').querySelector('[data-camera="actual"]').textContent=Math.round(wf.zoom*100)+'%';
+ }
+ function center(i){
+  const p=wf.points[i];
+  wf.x=box.clientWidth/2-(p.x+102)*wf.zoom;wf.y=box.clientHeight/2-(p.y+60)*wf.zoom;paint();
+ }
+ function fit(auto=false){
+  const top=Math.min(-26,...wf.points.map(p=>p.y)),bottom=Math.max(146,...wf.points.map(p=>p.y+120));
+  wf.zoom=Math.min(1.14,(box.clientWidth-48)/(finish()+112),(box.clientHeight-54)/(bottom-top));
+  if(auto&&wf.zoom<0.56){wf.zoom=0.94;center(ui.flowIndex);return}
+  wf.x=(box.clientWidth-(finish()+112)*wf.zoom)/2;
+  wf.y=box.clientHeight/2-(bottom+top)*wf.zoom/2;paint();
+ }
+ function zoom(z,x=box.clientWidth/2,y=box.clientHeight/2){
+  const next=wfClamp(z,Math.min(0.2,wf.zoom),2);
+  wf.x=x-(x-wf.x)*next/wf.zoom;wf.y=y-(y-wf.y)*next/wf.zoom;wf.zoom=next;paint();
+ }
+ function camera(action){
+  if(action==='align'){wf.points=cards.map((_,i)=>wfPoint(i));draw();fit()}
+  else if(action==='fit')fit();
+  else zoom(action==='actual'?1:wf.zoom*(action==='less'?0.8:1.25));
+ }
+ draw();
+ if(changed||wf.width!==box.clientWidth)fit(true);
+ else if(wf.focus)center(ui.flowIndex);
+ else paint();
+ wf.focus=false;wf.width=box.clientWidth;
+ wfObserver=new ResizeObserver(()=>{if(wf.width!==box.clientWidth){wf.width=box.clientWidth;fit(true)}});
+ wfObserver.observe(box);
+ const shell=box.closest('.wf-shell');
+ shell.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>camera(b.dataset.camera));
+ shell.querySelectorAll('[data-wf-jump]').forEach(b=>b.onclick=()=>{
+  ui.flowIndex=Number(b.dataset.wfJump);wf.focus=true;render();
+  byId('wf-world').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+ });
+ shell.querySelectorAll('[data-wf-move]').forEach(b=>b.onclick=()=>{
+  const from=ui.flowIndex,to=from+Number(b.dataset.wfMove);
+  if(to<0||to>=count)return;
+  [ui.flowSteps[from],ui.flowSteps[to]]=[ui.flowSteps[to],ui.flowSteps[from]];
+  ui.flowIndex=to;wf.focus=true;invalidateDraft();render();feedback('Đã đổi thứ tự bước trong bản mẫu.');
+ });
+ box.addEventListener('keydown',e=>{
+  const dir={ArrowLeft:[45,0],ArrowRight:[-45,0],ArrowUp:[0,45],ArrowDown:[0,-45]}[e.key];
+  if(dir){wf.x+=dir[0];wf.y+=dir[1];paint()}
+  else if(['+','=','-','0'].includes(e.key))camera(e.key==='0'?'fit':e.key==='-'?'less':'more');
+  else return;
+  e.preventDefault();
+ });
+ box.addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();const rect=box.getBoundingClientRect();
+  zoom(wf.zoom*Math.exp(-e.deltaY*0.003),e.clientX-rect.left,e.clientY-rect.top);
+ },{passive:false});
+ let drag=null,suppress=false;
+ box.addEventListener('pointerdown',e=>{
+  if(e.button!==0||drag)return;
+  const card=e.target.closest('[data-flow-select]'),index=card?Number(card.dataset.flowSelect):-1;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,origin:{...(wf.points[index]||{x:wf.x,y:wf.y})},index};
+  suppress=false;
+ });
+ box.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!suppress&&Math.hypot(dx,dy)<5)return;
+  if(!suppress){box.setPointerCapture(e.pointerId);box.classList.add('dragging');suppress=true}
+  if(drag.index<0){wf.x=drag.origin.x+dx;wf.y=drag.origin.y+dy;paint()}
+  else{
+   const lo=drag.index?wf.points[drag.index-1].x+244:152;
+   const hi=drag.index===count-1?wfPoint(drag.index).x+850:wf.points[drag.index+1].x-244;
+   wf.points[drag.index]={x:wfClamp(drag.origin.x+dx/wf.zoom,lo,hi),y:wfClamp(drag.origin.y+dy/wf.zoom,-300,300)};
+   draw();
+  }
+ });
+ function end(e){if(drag?.id===e.pointerId){drag=null;box.classList.remove('dragging')}}
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])box.addEventListener(event,end);
+ box.addEventListener('pointerleave',e=>{if(!suppress)end(e)});
+ box.addEventListener('click',e=>{if(suppress&&e.detail){e.stopPropagation();suppress=false}},true);
+ cards.forEach((card,i)=>card.addEventListener('focus',()=>{
+  if(drag)return;
+  const rect=card.getBoundingClientRect(),bounds=box.getBoundingClientRect();
+  if(rect.left<bounds.left||rect.right>bounds.right||rect.top<bounds.top||rect.bottom>bounds.bottom)center(i);
+ }));
+}
 const entityCard=(name,rows)=>'<div class="entity-card"><h3>'+icon('grid')+' '+esc(name)+'</h3>'+rows.map(x=>'<div class="entity-row"><span>'+esc(x[0])+'</span><span class="key-badge">'+esc(x[1])+'</span></div>').join('')+'</div>';
 const resultTile=(i,t,title,sub,go)=>'<div class="result-tile">'+tile(i,t)+'<div class="nav-label"><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></div>'+btn('Mở',go)+'</div>';
 const checkLine=(title,sub,ok)=>'<div class="checkline '+(ok?'':'wait')+'">'+icon(ok?'check':'lock')+'<div class="nav-label"><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></div>'+chip(ok?'Đạt mô phỏng':'Chưa kiểm tra',ok?'green':'gray')+'</div>';
 const studioV2={
 apps:()=>inner(studioTitle('Ứng dụng','Quản lý ứng dụng, bản nháp, môi trường và phiên bản phát hành.','grid',btn('AI Builder','ai',true)),metricGrid([['Ứng dụng mẫu','3','grid','sky'],['Bản nháp','3','file','violet'],['Môi trường','3','building','mint'],['Chờ kiểm thử','1','check','rose']])+surface('Danh mục ứng dụng','Chọn ứng dụng để mở Studio · Payment Request là mẫu có thao tác',toolbar('<div class="pill-tabs"><button aria-pressed="true" type="button">Ứng dụng mẫu</button></div>',searchBox('studioAppSearch','Tìm ứng dụng Studio','studioAppsV2'))+'<div id="studioAppsV2" class="application-grid">'+appCards.map((x,i)=>'<article class="app-card"><div class="app-card-top">'+tile(i===0?'file':x[0],x[1])+chip(i===0?'DEV · Draft':'Concept','gray')+'</div><div><h2>'+['Payment Request','Travel Expense','Purchase Request'][i]+'</h2><small>'+x[3]+' · '+x[2]+'</small></div><p>'+x[4]+'</p><div class="actions">'+tag('Form')+tag('Flow')+tag('Data')+'</div><div class="app-card-bottom"><small>Phiên bản nháp v1</small>'+(i===0?btn('Cấu hình','form',true):'<button class="secondary" data-planned="Ứng dụng này là concept; schema và Studio riêng thuộc M4–M6.">Xem phạm vi</button>')+'</div></article>').join('')+'<div class="empty-inline" data-empty hidden>Không có ứng dụng phù hợp.</div></div>')+note('Thiết kế một lần, phát hành có kiểm soát','Bản nháp, kiểm thử và phát hành là các trạng thái độc lập. Không phát hành thật từ prototype.','check')),
 form:()=>{const idx=Math.min(ui.fieldIndex,s.fields.length-1),label=s.fields[idx]||'';return inner(studioTitle('Form Builder','Thiết kế biểu mẫu Low-code theo cấu trúc và kiểu dữ liệu.','file',btn('Kiểm thử & phát hành','release',true)),studioContext('form')+'<div class="studio-shell">'+panel('Thư viện trường','<p class="panel-group">Trường cơ bản</p>'+fieldKinds.slice(0,3).map((x,i)=>'<button class="palette-item" data-add-field="'+i+'" aria-label="Thêm '+x+'">'+icon(fieldIcon[i])+'<span>'+x+'</span><small>+</small></button>').join('')+'<p class="panel-group">Dữ liệu nghiệp vụ</p>'+fieldKinds.slice(3).map((x,i)=>'<button class="palette-item" data-add-field="'+(i+3)+'" aria-label="Thêm '+x+'">'+icon(fieldIcon[i+3])+'<span>'+x+'</span><small>+</small></button>').join('')+note('Thêm trường','Chọn loại trường để thêm vào bản nháp.'))+'<section class="canvas-v2"><div class="canvas-toolbar"><strong>Canvas · Form nháp</strong><div class="actions"><button class="preview-toggle" data-v2="desktop-preview" aria-pressed="'+!ui.mobilePreview+'">Desktop</button><button class="preview-toggle" data-v2="mobile-preview" aria-pressed="'+ui.mobilePreview+'">Mobile</button></div></div><div class="canvas-body"><div class="form-sheet '+(ui.mobilePreview?'mobile-preview':'')+'"><h2>Đề nghị thanh toán</h2><p class="small muted">Thông tin nghiệp vụ · '+s.fields.length+' trường</p><div class="paper-rule"></div><h3>Thông tin chung</h3>'+s.fields.map((x,i)=>'<button class="designer-field" data-field-select="'+i+'" aria-pressed="'+(i===idx)+'"><strong>'+esc(x)+(ui.fieldRequired[i]!==false?' *':'')+'</strong><div class="field-ghost">'+(ui.fieldReadonly[i]?'Chỉ đọc':'Nhập '+esc(x.toLowerCase()))+'</div></button>').join('')+'<div class="small muted">Preview mẫu · không ghi dữ liệu nghiệp vụ</div></div></div></section>'+panel('Thuộc tính trường','<div class="selected-info">'+icon('file')+' '+esc(label)+'</div>'+field('Nhãn trường','fieldLabel',label)+'<label><input type="checkbox" id="fieldRequired" '+(ui.fieldRequired[idx]!==false?'checked':'')+'> Bắt buộc</label><label><input type="checkbox" id="fieldReadonly" '+(ui.fieldReadonly[idx]?'checked':'')+'> Chỉ đọc</label><div class="panel-group">Thứ tự hiển thị</div><div class="actions"><button class="secondary" data-v2="field-up" '+(idx===0?'disabled':'')+'>↑ Lên</button><button class="secondary" data-v2="field-down" '+(idx===s.fields.length-1?'disabled':'')+'>↓ Xuống</button></div>'+footer(act('Áp dụng nhãn','fieldLabel',true))+'<div class="paper-rule"></div><p class="small muted">Visibility và công thức thật cần compiler xác minh. Quyền đọc/ghi không được quyết định bởi checkbox UI.</p>')+'</div>')},
-flow:()=>{const x=ui.flowSteps[ui.flowIndex]||ui.flowSteps[0];return inner(studioTitle('Workflow Builder','Runtime V2 · thiết kế block tuần tự và cấu hình người xử lý.','flow',btn('Kiểm tra phát hành','release',true)),studioContext('flow')+'<div class="studio-shell">'+panel('Thành phần quy trình','<p class="panel-group">Loại bước hỗ trợ</p>'+flowTypes.map(t=>'<button class="palette-item" data-add-step="'+t[0]+'">'+icon(t[2])+'<span>'+t[1]+'</span><small>+</small></button>').join('')+note('Điều kiện trước submit','Điều kiện được resolve từ dữ liệu chuẩn trước khi runtime bắt đầu. Không phải nhánh tùy ý khi đang chạy.'))+'<section class="canvas-v2"><div class="canvas-toolbar"><strong>Canvas · Ordered blocks</strong>'+chip(ui.flowSteps.length+' bước mẫu')+'</div><div class="canvas-body flow-canvas"><div class="flow-start">Bắt đầu</div><div class="connector-line"></div>'+ui.flowSteps.map((x,i)=>flowCard(x,i)+'<div class="connector-line"></div>').join('')+'<div class="flow-start">Kết thúc</div></div></section>'+panel('Cấu hình bước','<div class="selected-info">'+esc(x.name)+'</div>'+field('Tên bước','stepName',x.name)+'<label>Loại bước<span class="key-badge" style="display:block;margin-top:6px">'+esc(x.type)+'</span></label><label>Người xử lý<select id="stepWho" aria-label="Người xử lý">'+optionList(['Manager','User','Department','Position','External'],x.who)+'</select></label><label>Completion policy<select id="stepPolicy" aria-label="Completion policy">'+optionList(['ALL','ANY','MINIMUM_N'],x.policy)+'</select></label>'+footer('<button class="primary" data-v2="save-step">Lưu cấu hình bước</button>')+'<div class="paper-rule"></div><p class="small muted">Canvas mô phỏng mỗi bước như một block. Parallel steps và MINIMUM_N thật cần cấu hình và compiler của Runtime V2.</p>')+'</div>')},
+flow:wfView,
 data:()=>inner(studioTitle('Data Builder','Thiết kế entity, field, kiểu dữ liệu và quan hệ.','grid',btn('Kiểm thử & phát hành','release',true)),studioContext('data')+'<div class="studio-shell">'+panel('Danh sách Entity','<div class="choice-list">'+Object.keys(ui.entityFields).map(x=>'<button data-entity="'+x+'" aria-pressed="'+(ui.entity===x)+'">'+icon('grid')+'<span class="nav-label">'+x+'</span><small>'+ui.entityFields[x].length+'</small></button>').join('')+'</div><div class="paper-rule"></div><p class="small muted">Entity mẫu thuộc Payment Request.</p>')+'<div class="stack">'+surface(ui.entity,'Schema nháp · stable field keys',table(['Field key','Kiểu','Bắt buộc','Nhạy cảm'],ui.entityFields[ui.entity].map(x=>['<span class="key-badge">'+esc(x[0])+'</span>',chip(x[1],'gray'),esc(x[2]),chip(x[3],x[3]==='Có'?'amber':'gray')]))+footer('<div class="inline-input"><input id="newEntityField" aria-label="Tên field mới" placeholder="field_key"><button class="secondary" data-v2="add-entity-field">+ Thêm TEXT</button></div>'))+surface('Quan hệ dữ liệu','Many-to-one · reference cùng tenant/environment','<div class="relation-canvas">'+entityCard('payment_request',ui.entityFields.payment_request.slice(0,4))+'<div class="relation-line"><span>N : 1</span></div>'+entityCard('vendor',ui.entityFields.vendor)+'</div>')+'</div>'+panel('Chính sách dữ liệu',note('Schema ≠ quyền dữ liệu','Builder có quyền thiết kế không mặc định được xem dữ liệu Finance thật.','lock')+'<div class="paper-rule"></div>'+list([['Storage',tag('Typed metadata')],['Record values',tag('JSONB candidate')],['Scope',tag('App / DEV')]])+footer(btn('Quyền dữ liệu','fields')))+'</div>'),
 template:()=>inner(studioTitle('Document Builder','Mẫu tài liệu, ánh xạ trường và bản xem trước.','file',btn('Kiểm thử & phát hành','release',true)),studioContext('template')+'<div class="detail-grid">'+paper()+'<div class="stack">'+surface('Mẫu tài liệu','Payment Request · DOCX template v1',fileCard('payment-request.docx','Mẫu giả lập · Không upload file thật'))+surface('Ánh xạ dữ liệu','Placeholder → field key',Object.keys(ui.mapping).map(x=>'<div class="mapping-row"><span class="mapping-key">'+esc(x)+'</span>'+icon('arrow')+'<select aria-label="Ánh xạ '+x+'" data-mapping="'+x+'">'+optionList(['purpose','amount','vendor'],ui.mapping[x])+'</select></div>').join('')+footer('<button class="primary" data-v2="save-mapping">Lưu ánh xạ mẫu</button>'))+surface('Vị trí chữ ký','Semantic anchor · Bản xem trước',kv([['Anchor','signature_requester'],['Trang','1'],['Trạng thái','Mẫu minh họa'],['Phiên bản','v1']])+note('Tài liệu chỉ là lớp trình bày','Công thức nghiệp vụ nằm ở Form/Data Engine. Tài liệu đã ký phải bất biến.','lock'))+'</div></div>'),
 integration:()=>inner(studioTitle('Tích hợp','Quản lý kết nối và mapping nghiệp vụ trong sandbox.','settings',chip('Sandbox only','amber')),studioContext('integration')+metricGrid([['Kết nối mẫu','1','building','sky'],['Mapping','1','flow','violet'],['Đồng bộ thật','0','check','mint'],['Credential thật','0','lock','rose']])+'<div class="detail-grid"><div class="stack">'+surface('ERP connection','Kết nối tham chiếu · Không có endpoint thật',rowMain('building','ERP Sandbox','Connection ID: fixture-erp','sky')+'<div class="paper-rule"></div>'+kv([['Environment','TEST'],['Secret binding','Masked · Không có secret'],['Endpoint','Chưa kết nối thật'],['Egress policy','Cần xác minh']])+footer(act('Mô phỏng kiểm tra kết nối','connection',true)))+surface('Mapping nghiệp vụ','Payment Request → ERP payload',table(['Nguồn','Đích mẫu','Kiểu'],[['purpose','Description',chip('TEXT','gray')],['amount','Amount',chip('DECIMAL','gray')],['vendor','VendorRef',chip('REFERENCE','gray')]]))+'</div><div class="stack">'+surface('Trạng thái tích hợp','Thiết kế retry và reconciliation',list([['Mapping version',tag('v1')],['Retry policy',tag('Bounded')],['Unknown commit',chip('Reconcile','amber')],['Production flag',chip('Disabled','gray')]]))+note('Không ghi vào ERP thật','Mọi kết nối phải vượt qua tenant secret, egress và idempotency gates.','lock')+'</div></div>'),
@@ -209,21 +553,21 @@ catalog:()=>inner(adminTitle('Danh mục yêu cầu','153 work card · M0–M11 
 Object.assign(screens,adminV2);
 
 function featureTable(m){return table(['ID','Màn hình / công việc','Actor','Quyền và nghiệm thu'],featureRows.filter(x=>!m||x.m===m).map(x=>[esc(x.id),esc(x.title),esc(x.actor),esc(x.policy)+'<br><span class="muted">'+esc(x.acceptance)+'</span>']))}
-function render(){closeV2Select();document.querySelectorAll('[data-zone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.zone===s.zone)));byId('zoneLabel').textContent=s.zone;byId('nav').innerHTML=sidebar();byId('mobileNav').innerHTML=navs[s.zone].map(([id,label])=>'<option value="'+id+'"'+(id===s.page?' selected':'')+'>'+esc(label)+'</option>').join('');const state=byId('screenState').value;if(state!=='normal'){const msg={loading:'Đang tải…',empty:'Chưa có dữ liệu',error:'Không thể tải dữ liệu. Vui lòng thử lại.',denied:'Bạn không có quyền thực hiện thao tác này.',pending:'Đang xử lý, không gửi lại yêu cầu.',stale:'Dữ liệu đã thay đổi. Tải lại để kiểm tra phiên bản.'}[state];byId('view').innerHTML=head(navs[s.zone].find(x=>x[0]===s.page)[1],'Trạng thái mô phỏng')+card('Trạng thái','<p>'+esc(msg)+'</p>'+act('Về trạng thái bình thường','resetState'));enhanceV2Selects();return}byId('view').innerHTML=screens[s.page]();enhanceV2Selects();}
-function go(page){byId('topPopup').hidden=true;byId('globalSearch').value='';const zone=Object.keys(navs).find(z=>navs[z].some(([id])=>id===page));if(!zone)return;s.zone=zone;s.page=page;byId('screenState').value='normal';byId('feedback').textContent='';render();byId('view').querySelector('h1')?.focus()}
+function render(){wfObserver?.disconnect();closeV2Select();document.querySelectorAll('[data-zone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.zone===s.zone)));byId('zoneLabel').textContent=s.zone;byId('nav').innerHTML=sidebar();byId('mobileNav').innerHTML=[['directory','Tất cả màn hình'],...navs[s.zone].filter(x=>x[0]!=='directory')].map(([id,label])=>'<option value="'+id+'"'+(id===s.page?' selected':'')+'>'+esc(label)+'</option>').join('');const state=byId('screenState').value;if(state!=='normal'){const msg={loading:'Đang tải…',empty:'Chưa có dữ liệu',error:'Không thể tải dữ liệu. Vui lòng thử lại.',denied:'Bạn không có quyền thực hiện thao tác này.',pending:'Đang xử lý, không gửi lại yêu cầu.',stale:'Dữ liệu đã thay đổi. Tải lại để kiểm tra phiên bản.'}[state];byId('view').innerHTML=head(navs[s.zone].find(x=>x[0]===s.page)[1],'Trạng thái mô phỏng')+card('Trạng thái','<p>'+esc(msg)+'</p>'+act('Về trạng thái bình thường','resetState'));enhanceV2Selects();return}byId('view').innerHTML=screens[s.page]();addRelated();enhanceV2Selects();if(s.page==='flow')wfMount();}
+function go(page){byId('topPopup').hidden=true;byId('globalSearch').value='';const zone=Object.keys(navs).find(z=>navs[z].some(([id])=>id===page));if(!zone)return;if(location.hash.slice(1)!==page)location.hash=page;s.zone=zone;s.page=page;byId('screenState').value='normal';byId('feedback').textContent='';render();byId('view').querySelector('h1')?.focus();window.scrollTo(0,0);byId('view').closest('main')?.scrollTo(0,0)}
 function feedback(msg,err=false){byId('feedback').className=err?'error':'notice';byId('feedback').textContent=msg}
 function captureDraft(){s.purpose=byId('purpose').value;s.amount=byId('amount').value;s.vendor=byId('vendor').value;s.draftNote=byId('draftNote')?.value||'';}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(!e.target.closest('#topPopup')&&!e.target.closest('.search-wrap'))byId('topPopup').hidden=true;return}if(b.dataset.popup){showPopup(b.dataset.popup);return}if(b.dataset.planned){feedback(b.dataset.planned);return}if(b.dataset.taskTab){homeTab=b.dataset.taskTab;render();return}if(b.dataset.month){calDate=new Date(calDate.getFullYear(),calDate.getMonth()+Number(b.dataset.month),1);calDay=1;render();return}if(b.dataset.day){calDay=Number(b.dataset.day);render();return}if(b.dataset.zone){go(navs[b.dataset.zone][0][0]);return}if(b.dataset.go){go(b.dataset.go);return}if(b.dataset.app!==undefined){s.app=['Đề nghị thanh toán','Chi phí công tác','Đề nghị mua hàng'][Number(b.dataset.app)];s.status='Bản nháp';go('draft');return}if(b.dataset.addField!==undefined){s.fields.push(['Văn bản','Số tiền','Ngày','Tham chiếu','Bảng lặp'][Number(b.dataset.addField)]+' '+(s.fields.length+1));ui.fieldIndex=s.fields.length-1;invalidateDraft();render();return}
 switch(b.dataset.action){
 case 'save':captureDraft();feedback('Đã lưu bản nháp mô phỏng.');break;
-case 'submit':captureDraft();if(!s.purpose.trim()||!s.vendor.trim()||!(Number(s.amount)>0)){feedback('Nhập nội dung, nhà cung cấp và số tiền lớn hơn 0.',true);return}s.status='Chờ phê duyệt';go('approval');feedback('Đã gửi yêu cầu mô phỏng.');break;
+case 'submit':captureDraft();if(!s.purpose.trim()||!s.vendor.trim()||!(Number(s.amount)>0)){feedback('Nhập nội dung, nhà cung cấp và số tiền lớn hơn 0.',true);return}discussions.approval=[];s.status='Chờ phê duyệt';go('approval');feedback('Đã gửi yêu cầu mô phỏng.');break;
 case 'approve':if(byId('comment')?.value.trim())ui.notes.push(byId('comment').value.trim());s.status='Đã phê duyệt';go('track');feedback('Đã ghi quyết định mô phỏng.');break;
 case 'reject':if(byId('comment')?.value.trim())ui.notes.push(byId('comment').value.trim());s.status='Từ chối';go('track');feedback('Đã ghi từ chối mô phỏng.');break;
 case 'sign':s.status='Hoàn thành ký mô phỏng';go('track');feedback('Không có chữ ký thật được tạo.');break;
 case 'fieldLabel':if(byId('fieldLabel').value.trim()){s.fields[ui.fieldIndex]=byId('fieldLabel').value.trim();ui.fieldRequired[ui.fieldIndex]=byId('fieldRequired').checked;ui.fieldReadonly[ui.fieldIndex]=byId('fieldReadonly').checked;invalidateDraft();render();feedback('Đã cập nhật trường mô phỏng.');}break;
 case 'connection':feedback('Kết nối sandbox mô phỏng; không gọi endpoint.');break;
 case 'generate':if(!byId('brief').value.trim()){feedback('Nhập mô tả nghiệp vụ.',true);return}ui.aiBrief=byId('brief').value;s.aiGenerated=true;invalidateDraft();render();feedback('Đề xuất cố định minh họa, không gọi AI thật.');break;
-case 'validate':s.releaseValidated=true;s.releaseReviewed=false;render();feedback('Validate mô phỏng.');break;
+case 'validate':if(evaluatePlan().error){feedback('Kiểm tra lại điều kiện và dữ liệu thử.',true);break}s.releaseValidated=true;s.releaseReviewed=false;render();feedback('Validate mô phỏng.');break;
 case 'review':if(s.releaseValidated)s.releaseReviewed=true;render();feedback('Review mô phỏng.');break;
 case 'publish':if(s.releaseReviewed)feedback('Mô phỏng publish; không phát hành ứng dụng thật.');break;
 case 'saveRole':s.roleRead=byId('roleRead').checked;s.rolePublish=byId('rolePublish').checked;ui.roleExtras.validate=byId('roleValidate').checked;ui.roleExtras.data=byId('roleData').checked;feedback('Đề xuất đã lưu trong bộ nhớ trang, không cấp quyền thật.');break;
@@ -350,5 +694,311 @@ byId('searchIcon').innerHTML=icon('search');byId('bellIcon').innerHTML=icon('bel
 byId('globalSearch').addEventListener('input',searchResults);
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();byId('globalSearch').focus()}if(e.key==='Escape')byId('topPopup').hidden=true});
 document.addEventListener('submit',e=>{if(e.target.id!=='aiQuick')return;e.preventDefault();const input=byId('aiQuickInput');if(!input.value.trim())return;byId('aiQuickResult').innerHTML='<p class="ai-response">Đây là trợ lý mô phỏng. Có thể mở AI Builder để thử luồng tạo bản nháp; chưa kết nối mô hình AI.</p>';input.value=''});
-render();
+// EX06. All fixtures live only in this tab. No credentials or network requests.
+const hubGroups = {
+  work:['Công việc & hồ sơ','tasks','sky','workspace'],
+  signing:['Trình ký & bằng chứng','pen','violet','workspace'],
+  office:['Văn phòng & hợp đồng','building','mint','workspace'],
+  builder:['Thiết kế ứng dụng','grid','violet','studio'],
+  admin:['Tổ chức & phân quyền','users','sky','admin'],
+  ops:['Cấu hình & vận hành','settings','mint','admin'],
+  personal:['Tài khoản & trợ giúp','lock','violet','workspace'],
+  advanced:['Nghiệp vụ mở rộng','chart','sky','workspace']
+};
+const hubMap={work:'home inbox create draft approval track documents',signing:'sign',builder:'apps form flow data template integration ai release',admin:'org roles fields access',ops:'tokens audit catalog'};
+const hubItems=Object.entries(hubMap).flatMap(([group,ids])=>ids.split(' ').map(id=>({group,id,label:Object.values(navs).flat().find(n=>n[0]===id)[1]})));
+const demo={selected:{},marks:{},values:{},query:'',group:'all',period:0,placed:[],step:0,stage:0};
+const xStack=(...parts)=>'<div class="x-stack">'+parts.join('')+'</div>';
+const xTools=(...parts)=>'<div class="x-tools">'+parts.join('')+'</div>';
+const xPair=(k,v)=>'<div class="x-pair"><span>'+esc(k)+'</span><strong>'+esc(v)+'</strong></div>';
+const xDo=(action,label,primary=false,value='')=>'<button class="'+(primary?'primary':'secondary')+'" data-demo="'+action+'" data-arg="'+esc(value)+'">'+esc(label)+'</button>';
+const xSplit=(a,b)=>'<div class="x-split">'+a+b+'</div>';
+const xText=(key,label,value='',multi=false)=>'<label>'+esc(label)+(multi?'<textarea data-draft="'+key+'">'+esc(demo.values[key]??value)+'</textarea>':'<input autocomplete="off" data-draft="'+key+'" value="'+esc(demo.values[key]??value)+'">')+'</label>';
+const xRow=(name,meta,i,attrs,tone='sky')=>'<button class="x-row" '+attrs+'>'+tile(i,tone)+'<span><strong>'+esc(name)+'</strong><small>'+esc(meta)+'</small></span>'+icon('right')+'</button>';
+const foldText=v=>v.toLocaleLowerCase('vi').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
+function addDemo(id,group,label,desc,draw,i){
+  const [,glyph,,zone]=hubGroups[group];
+  navs[zone].push([id,label]);navIcons[id]=i||glyph;
+  hubItems.push({id,group,label,desc});
+  screens[id]=()=>inner(titleV2(label,desc,i||glyph,btn('Tất cả màn hình','directory'),zone==='admin'?'Admin':zone==='studio'?'Studio':'Workspace'),draw());
+}
+navs.workspace.push(['directory','Tất cả màn hình']);navIcons.directory='grid';
+function hubResults(){
+ const allowed=hubItems.filter(x=>(demo.group==='all'||demo.group===x.group)&&foldText(x.label+' '+(x.desc||'')).includes(foldText(demo.query.trim())));
+ return '<div class="x-sections">'+Object.entries(hubGroups).map(([key,[title,i,tone]])=>{
+  const items=allowed.filter(x=>x.group===key);
+  return items.length?'<section><h2>'+title+' · '+items.length+'</h2><div class="x-grid">'+items.map(x=>xRow(x.label,x.desc||'Mở '+x.label.toLocaleLowerCase('vi'),navIcons[x.id]||i,'data-go="'+x.id+'"',tone)).join('')+'</div></section>':'';
+ }).join('')+(!allowed.length?'<p>Không có màn hình phù hợp.</p>'+xDo('clear','Xóa bộ lọc'):'')+'</div>';
+}
+screens.directory=()=>inner(titleV2('Tất cả màn hình',hubItems.length+' màn hình trong 8 nhóm · Dữ liệu mô phỏng','grid',btn('Trang chủ','home')), '<div class="x-dir"><input id="hub-query" class="x-query" aria-label="Tìm màn hình" placeholder="Tìm theo tên hoặc chức năng…" value="'+esc(demo.query)+'"><select id="hub-group" aria-label="Nhóm chức năng">'+[['all',['Tất cả nhóm']],...Object.entries(hubGroups)].map(([key,[label]])=>'<option value="'+key+'" '+(key===demo.group?'selected':'')+'>'+label+'</option>').join('')+'</select>'+xDo('clear','Xóa bộ lọc')+'</div><div id="hub-results">'+hubResults()+'</div>');
+function registerList(id,group,label,desc,rows,detailTitle,action,done,next,nextText,i){
+ addDemo(id,group,label,desc,()=>{
+  const selected=demo.selected[id]||0, key=id+'-'+selected, current=rows[selected];
+  const list=rows.map(([name,meta,status],n)=>xRow(name,meta+' · '+(demo.marks[id+'-'+n]?done:status),i||hubGroups[group][1],'data-demo="select" data-arg="'+n+'" aria-pressed="'+(selected===n)+'"',n%2?'violet':'sky')).join('');
+  return xSplit(panel(label+' · '+rows.length,xStack('<input class="x-query" id="demo-filter" placeholder="Tìm trong danh sách…" aria-label="Tìm trong danh sách">','<div class="x-stack" id="demo-rows">'+list+'</div><p id="demo-empty" hidden>Không có mục phù hợp.</p>')),
+  panel(detailTitle,xStack('<div class="x-lead"><h2>'+esc(current[0])+'</h2><p>'+esc(current[3])+'</p></div>',xPair('Thông tin',current[1]),xPair('Trạng thái',demo.marks[key]?done:current[2]),xTools(action?xDo('mark',demo.marks[key]?'Hoàn tác':action,!next,key):'',next?btn(nextText,next,true):''))));
+ },i);
+}
+registerList('approvals','work','Chờ phê duyệt','Hồ sơ đang chờ bạn quyết định.',[
+ ['Thanh toán nhà cung cấp','TT-0319 · Tài chính','Chờ duyệt','15.000.000 ₫ · Hóa đơn và biên bản nghiệm thu đã đính kèm.'],
+ ['Đi công tác Đà Nẵng','CT-0241 · Kinh doanh','Đến hạn hôm nay','Hai nhân viên, ba ngày làm việc. Dự toán 8.400.000 ₫.'],
+ ['Mua màn hình văn phòng','MS-0188 · CNTT','Cần xem xét','Ba báo giá cho 6 màn hình. Ngân sách 27.000.000 ₫.']
+],'Tóm tắt đề nghị','Đánh dấu ưu tiên','Đã ưu tiên','approval','Mở phiếu duyệt');
+registerList('records','work','Hồ sơ của tôi','Theo dõi các yêu cầu đã tạo và lưu mục quan trọng.',[
+ ['Thanh toán nhà cung cấp','TT-0319 · 15/12','Đang duyệt','Đang chờ phòng Tài chính kiểm tra hóa đơn.'],
+ ['Đăng ký công tác','CT-0241 · 14/12','Bản nháp','Còn thiếu lịch trình và dự toán chi phí.'],
+ ['Biên bản nghiệm thu','BB-0154 · 10/12','Hoàn tất','Các bên đã xác nhận biên bản.']
+],'Chi tiết hồ sơ','Ghim hồ sơ','Đã ghim','track','Xem tiến trình','folder');
+registerList('notifications','work','Thông báo','Cập nhật từ người duyệt và hệ thống.',[
+ ['Đến lượt phê duyệt','5 phút trước','Chưa đọc','Hồ sơ TT-0319 đang chờ bạn xác nhận.'],
+ ['Đã bổ sung chứng từ','08:40','Chưa đọc','Phòng Tài chính đã thêm biên bản nghiệm thu.'],
+ ['Hồ sơ được tiếp nhận','Hôm qua','Đã đọc','Yêu cầu đã chuyển đến trưởng bộ phận.']
+],'Nội dung thông báo','Đánh dấu đã đọc','Đã đọc','records','Xem hồ sơ','bell');
+registerList('archive','work','Kho lưu trữ','Tra cứu hồ sơ đã đóng theo thời hạn bảo quản.',[
+ ['Biên bản bàn giao','BB-0058 · 2024','Lưu 5 năm','Hồ sơ giấy tại tủ A, ngăn 03. Hạn lưu đến 31/12/2029.'],
+ ['Quy chế công tác','QC-0014 · 2023','Lưu lâu dài','Bản thay thế có hiệu lực từ tháng 10/2026.']
+],'Thông tin lưu trữ','Đề nghị khôi phục','Chờ xác nhận','evidence','Xem lịch sử','folder');
+registerList('signlist','signing','Danh sách trình ký','Tra cứu theo số văn bản hoặc người gửi.',[
+ ['Quy chế công tác','VB-0087 · Văn phòng','Chờ bạn ký','Bản 03 · 2 trang · 2 người ký tuần tự.'],
+ ['Biên bản bàn giao','BB-0058 · Kế toán','Chờ đối tác','Thư mời đã được gửi trong kịch bản mẫu.'],
+ ['Đề nghị thanh toán','TT-0319 · Tài chính','Đã ký','Hồ sơ đã hoàn tất và có bằng chứng xử lý.']
+],'Yêu cầu ký','Theo dõi','Đang theo dõi','signdetail','Chi tiết trình ký','pen');
+registerList('evidence','signing','Nhật ký hồ sơ','Chuỗi sự kiện của VB-0087, từ khởi tạo đến ký.',[
+ ['Đã gửi trình ký','15/12 · 09:25','Thành công','Nguyễn Văn Minh gửi bản 03 đến hai người ký.'],
+ ['Đặt vị trí ký','15/12 · 09:18','Đã lưu','Hai ô ký trên trang đầu tiên.'],
+ ['Tạo hồ sơ','15/12 · 09:10','Đã lưu','Văn phòng tạo hồ sơ từ bản mẫu quy chế.']
+],'Bằng chứng xử lý','Đánh dấu rà soát','Đã rà soát','verify','Kiểm tra tài liệu','file');
+
+// Signing workspace
+const signTitle=()=>demo.values.subject||'Quy chế công tác';
+const signPeople=['Nguyễn Văn Minh','Trần Thu Hà'];
+const discussions={approval:[],sign:[],esign:[]};
+function discussion(){
+ const entries=discussions[s.page];
+ return surface('Thảo luận · '+entries.length,'Trao đổi trong phiên mẫu. Gửi ý kiến không thay đổi quyết định ký duyệt.',
+ '<div aria-live="polite" id="conversation">'+entries.map(([actor,body])=>xPair(actor,body)).join('')+'</div>'+
+ '<label>Ý kiến trao đổi<textarea id="reply" maxlength="2000" placeholder="Nhập câu hỏi hoặc thông tin bổ sung"></textarea></label>'+
+ '<button class="secondary" id="postReply">Gửi ý kiến</button>');
+}
+function selectDocument(name){
+ demo.fileName=name;demo.placed=[];demo.stage=0;demo.confirmSign=false;discussions.esign=[];
+ render();
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='sourceFile')return;
+ const file=e.target.files[0];
+ if(!file)return;
+ if(!/\.(docx?|pdf)$/i.test(file.name)||!file.size){
+  e.target.value='';feedback('Chọn tệp DOC, DOCX hoặc PDF có nội dung.',true);return;
+ }
+ byId('feedback').textContent='';selectDocument(file.name);
+});
+document.addEventListener('click',e=>{
+ if(e.target.id==='useTemplate'){byId('feedback').textContent='';selectDocument('')}
+ if(e.target.id!=='postReply')return;
+ const input=byId('reply'),value=input.value.trim();
+ if(!value){input.focus();return}
+ discussions[s.page].push([s.page==='esign'?signPeople[demo.stage]||'Người xem':'Bạn',value]);
+ byId('conversation').closest('.surface').outerHTML=discussion();
+ byId('reply').focus({preventScroll:true});
+});
+const documentSource=()=>xStack(xPair('Tài liệu',demo.fileName||'Quy-che-cong-tac.pdf · Từ mẫu'),
+ '<label>Chọn tệp có sẵn<input id="sourceFile" type="file" accept=".doc,.docx,.pdf"></label><small>DOC, DOCX hoặc PDF · Chỉ dùng tên tệp, không tải lên máy chủ.</small>',
+ demo.fileName?'<button class="secondary" id="useTemplate">Dùng lại tài liệu mẫu</button>':'');
+const signSheet=()=>'<div class="x-sheet"><small>VĂN PHÒNG TẬP ĐOÀN · VB-0087</small><h2>'+esc(signTitle())+'</h2>'+(demo.fileName?'<p>'+esc(demo.fileName)+'</p><p>Trang minh họa vị trí ký. Nội dung tệp chưa được đọc hoặc chuyển đổi.</p>':'<p><strong>Điều 1. Phạm vi áp dụng</strong></p><p>Quy định việc lập kế hoạch, phê duyệt và thanh toán chi phí công tác của các phòng ban.</p><p><strong>Điều 2. Hồ sơ thanh toán</strong></p><p>Hồ sơ cần có đề nghị đã duyệt và chứng từ đi kèm.</p>')+'<div class="x-tools">'+signPeople.map((n,k)=>xDo('place',demo.placed.includes(k)?'✓ '+n:'Đặt ô ký '+(k+1),false,k)).join('')+'</div></div>';
+addDemo('newsign','signing','Tạo trình ký','Chọn tài liệu và kiểm tra thứ tự ký.',()=>xSplit(panel('1. Thông tin văn bản',xStack(xText('subject','Tiêu đề văn bản','Quy chế công tác'),documentSource(),xText('message','Lời nhắn','Anh chị kiểm tra quy chế trước khi ký.'))),panel('2. Ký tuần tự',xStack(...signPeople.map((n,k)=>xPair('Lượt '+(k+1),n)),btn('Đặt vị trí ký','positionsign',true)))));
+addDemo('positionsign','signing','Đặt vị trí ký','Chọn từng ô dưới văn bản để đặt hoặc bỏ chữ ký mẫu.',()=>xSplit(signSheet(),panel('Người ký · '+demo.placed.length+'/2',xStack(...signPeople.map((n,k)=>xPair(n,demo.placed.includes(k)?'Đã đặt':'Chưa đặt')),xTools(btn('Chỉnh hồ sơ','newsign'),xDo('sendSign','Gửi mô phỏng',true))))));
+addDemo('signdetail','signing','Chi tiết trình ký','Kiểm tra người tham gia và nhật ký.',()=>{
+ const entry=[signTitle(),'Biên bản bàn giao','Đề nghị thanh toán'][demo.selected.signlist||0];
+ return xSplit(panel(entry,xStack(xPair('Đơn vị','Văn phòng'),xPair('Phương thức','Ký điện tử tuần tự'),xPair('Trạng thái',[['Chờ bạn ký','Chờ lượt thứ hai','Đã ký'][demo.stage],'Chờ đối tác','Đã ký'][demo.selected.signlist||0]),xTools(btn('Nhật ký','evidence'),btn('Mở hồ sơ','signentry',true)))),panel('Thứ tự tham gia',xStack(...signPeople.map((n,k)=>xPair('Lượt '+(k+1),n)),btn('Tạo trình ký mới','newsign'))));
+});
+addDemo('signentry','signing','Kiểm tra trước khi ký','Xác nhận đúng người, đúng tài liệu và phương thức.',()=>panel('Điều kiện ký',xStack(xPair('Người đang xem',signPeople[demo.stage]||'Nguyễn Văn Minh'),xPair('Phương thức','Ký điện tử nội bộ'),(demo.selected.signlist||demo.stage===2)?'<p>Không có lượt ký đang hoạt động dành cho bạn.</p>'+btn('Quay lại danh sách','signlist'):xTools(btn('Xem lịch sử','evidence'),btn('Mở bản xem trước','esign',true)))));
+addDemo('invite','signing','Lời mời ký bên ngoài','Bản mẫu không nhận mã OTP hay thông tin đăng nhập.',()=>panel('Thư mời từ Văn phòng',xStack(xPair('Người nhận','Đối tác mẫu A'),xPair('Tài liệu','Biên bản bàn giao'),xPair('Hiệu lực','Đến 17/12/2026'),demo.marks.invite?xTools(chip('Đã xác minh mẫu'),xDo('previewInvite','Xem bản mẫu',true)):xDo('mark','Mô phỏng xác minh',true,'invite'))));
+addDemo('verify','signing','Kiểm tra tài liệu','Kết quả minh họa, không chứng nhận chữ ký thật.',()=>panel('Quy-che-cong-tac.pdf',xStack(xPair('Phiên bản','03 · 2 trang'),xPair('Dấu vết xử lý','2 lượt ký'),demo.marks.verify?xStack(xPair('Đối chiếu tệp mẫu','Khớp'),xPair('Chứng thư thật','Chưa kiểm tra'),btn('Nhật ký','evidence')):xDo('mark','Đối chiếu bản mẫu',true,'verify'))));
+// Read-only fixtures with independent per-row local decisions.
+const samples=[
+['contracts','office','Hợp đồng','Quản lý bên ký và thời hạn hợp đồng.','Điều khoản chính','Ghim hợp đồng','Đã ghim','renew','Theo dõi nghĩa vụ','contract',[
+ ['Dịch vụ vận chuyển','HĐ-024 · An Bình','Đang hiệu lực','240 triệu ₫ mỗi năm. Thanh toán theo quý, báo trước 30 ngày khi gia hạn.'],
+ ['Bảo trì thiết bị','HĐ-018 · Sao Việt','Sắp hết hạn','Thời hạn đến 31/12/2026. Phòng mua hàng đang rà soát phụ lục.'],
+ ['Thuê kho miền Nam','HĐ-031 · Đại Phát','Đàm phán','Đối tác đề nghị điều chỉnh thời hạn thanh toán từ 15 lên 30 ngày.']]],
+['renew','office','Nghĩa vụ và gia hạn','Theo dõi hạn xử lý và người phụ trách.','Lịch nhắc','Bật nhắc trước 7 ngày','Đã bật nhắc','contracts','Xem hợp đồng','calendar',[
+ ['Rà soát phụ lục','18/12 · Thu Hà','Còn 3 ngày','Đối chiếu giá bảo trì với bảng chào giá mới.'],
+ ['Thanh toán quý IV','25/12 · Minh Anh','Còn 10 ngày','Cần biên bản nghiệm thu và hóa đơn.']]],
+['calendar','office','Lịch và phòng họp','Xem lịch ngày 15/12 và giữ chỗ họp thử.','Thông tin phòng','Giữ chỗ mẫu','Đã giữ chỗ','projects','Xem công việc','calendar',[
+ ['09:00 – 09:45','Phòng Sen · 8 chỗ','Còn trống','Tầng 3 · Có màn hình trình chiếu và camera họp trực tuyến.'],
+ ['13:30 – 14:30','Phòng Trúc · 12 chỗ','Còn trống','Tầng 5 · Kết nối họp trực tuyến.'],
+ ['16:00 – 17:00','Phòng Mai · 6 chỗ','Còn trống','Tầng 2 · Bảng viết và máy chiếu.']]],
+['news','office','Tin tức và tri thức','Tra cứu thông báo nội bộ và quy định.','Bài viết','Xác nhận đã đọc','Đã đọc','assistant','Hỏi về quy định','file',[
+ ['Chính sách công tác','Nhân sự · 14/12','Quy định','Nộp hồ sơ trong 5 ngày làm việc sau chuyến đi. Kèm hóa đơn và phê duyệt công tác.'],
+ ['Lịch nghỉ đầu năm','Văn phòng · 12/12','Thông báo','Đăng ký trực với trưởng phòng trước ngày 22/12.']]],
+['attendance','office','Chấm công','Kiểm tra giờ làm và đề nghị điều chỉnh.','Chi tiết ca làm','Gửi đề nghị mẫu','Chờ rà soát','records','Hồ sơ của tôi','calendar',[
+ ['Thứ hai · 14/12','08:03 – 17:15','Đủ công','Ca hành chính tại văn phòng, nghỉ trưa 60 phút.'],
+ ['Thứ sáu · 11/12','08:05 – thiếu giờ ra','Cần bổ sung','Đính kèm xác nhận của quản lý nếu làm việc ngoài văn phòng.']]],
+['mail','office','Sổ công văn','Đăng ký và luân chuyển công văn đến, đi.','Nơi nhận','Đánh dấu đã chuyển','Đã chuyển','documents','Mở kho văn bản','folder',[
+ ['Kế hoạch kiểm kê','Đến 031 · 15/12','Mới nhận','Văn thư chuyển phòng Tài chính, hạn phản hồi 20/12.'],
+ ['Thư xác nhận lịch giao','Đi 128 · 14/12','Chờ phát hành','Đối tác An Bình · Kênh tiếp nhận qua văn thư.']]],
+['types','builder','Loại văn bản','Quản lý đánh số, phiên bản và quy trình.','Thiết lập hiện tại','Đánh dấu rà soát','Cần rà soát','typeconfig','Cấu hình loại','file',[
+ ['Đề nghị thanh toán','TT · v3','Đang dùng','Đánh số tự động theo năm. Luồng duyệt phụ thuộc số tiền.'],
+ ['Đề nghị mua hàng','MS · v2','Bản nháp','Có bảng chi tiết sản phẩm và yêu cầu báo giá.']]],
+['flows','builder','Danh sách quy trình','Kiểm tra bước và phiên bản đang áp dụng.','Thành phần','Ghim quy trình','Đã ghim','wizard','Cấu hình quy trình','flow',[
+ ['Duyệt thanh toán','QT-09 · v3','Đã phát hành','Trưởng phòng → Tài chính → Giám đốc theo hạn mức.'],
+ ['Duyệt công tác','QT-05 · v2','Đang sửa','Trưởng phòng → Nhân sự.']]],
+['departments','admin','Phòng ban','Xem cây đơn vị và người quản lý.','Thông tin đơn vị','Ghim đơn vị','Đã ghim','users','Xem nhân sự','building',[
+ ['Tài chính – Kế toán','Khối vận hành · 12 người','Hoạt động','Trưởng phòng Trần Thu Hà. Gồm tổ công nợ và kế toán tổng hợp.'],
+ ['Công nghệ thông tin','Khối vận hành · 8 người','Hoạt động','Quản lý hạ tầng, ứng dụng và hỗ trợ nội bộ.']]],
+['positions','admin','Chức danh','Quản lý chức danh độc lập với quyền truy cập.','Mô tả chức danh','Đánh dấu cập nhật','Chờ rà soát','roles','Xem vai trò','users',[
+ ['Trưởng phòng','Cấp 3 · 6 người','Đang dùng','Quản lý kế hoạch phòng ban. Thẩm quyền duyệt tùy quy trình.'],
+ ['Chuyên viên','Cấp 2 · 37 người','Đang dùng','Xử lý hồ sơ được giao trong phạm vi đơn vị.']]],
+['partners','admin','Tổ chức bên ngoài','Danh bạ đối tác và phạm vi cộng tác.','Phạm vi chia sẻ','Yêu cầu rà soát','Chờ rà soát','invite','Xem lời mời mẫu','building',[
+ ['An Bình','Vận chuyển · 2 liên hệ','Đang hợp tác','Chỉ xem tài liệu được mời ký, không truy cập danh bạ nội bộ.'],
+ ['Sao Việt','Bảo trì · 1 liên hệ','Chờ xác minh','Chưa chia sẻ hồ sơ với đơn vị này.']]],
+['users','admin','Người dùng','Xem đơn vị, thành viên và trạng thái tài khoản.','Hồ sơ thành viên','Tạm khóa mẫu','Đã tạm khóa','access','Kiểm tra quyền','users',[
+ ['Nguyễn Văn Minh','Văn phòng · NV-015','Hoạt động','Chuyên viên · Được tạo và theo dõi hồ sơ trong phạm vi cá nhân.'],
+ ['Trần Thu Hà','Tài chính · NV-032','Hoạt động','Quản lý phòng · Phê duyệt theo nhiệm vụ được giao.'],
+ ['Phạm Văn An','CNTT · NV-048','Hoạt động','Chuyên viên hỗ trợ nội bộ. Không có quyền ký thay.']]],
+['webhooks','ops','Webhook và lịch sử gửi','Theo dõi sự kiện, lần gửi và kết quả.','Lần gửi gần nhất','Tạm dừng mẫu','Đã tạm dừng','apihelp','Tài liệu API','flow',[
+ ['Hoàn tất hồ sơ','ERP mẫu · 10:18','Đã nhận','HTTP 200 · Lần gửi thứ nhất. Dữ liệu mẫu đã được ẩn.'],
+ ['Từ chối yêu cầu','Hệ thống thông báo · 09:32','Chờ gửi lại','HTTP 503 · Cần kiểm tra trạng thái tiếp nhận trước khi gửi lại.']]],
+['connections','ops','Kết nối và bí mật','Xem liên kết đã được duyệt theo công ty.','Phạm vi sử dụng','Đề nghị xoay khóa','Đang chờ duyệt','integration','Mở ánh xạ','lock',[
+ ['ERP thử nghiệm','Sandbox · Công ty A','Đã tắt','Chỉ có tham chiếu khóa đã che. Không gửi dữ liệu ra ngoài.'],
+ ['Thư giao dịch','SMTP · Văn phòng','Đã cấu hình','Chỉ dùng cho thông báo nghiệp vụ. Không đọc được mật khẩu.']]],
+['channels','ops','Truy cập CLI và MCP','Kiểm tra kênh truy cập và giới hạn thao tác.','Quyền được đề xuất','Gửi yêu cầu mẫu','Chờ duyệt','tokens','Tài khoản dịch vụ','lock',[
+ ['CLI nội bộ','Chỉ đọc · 60 phút','Chưa cấp','Xem hồ sơ công ty trong phạm vi cho phép. Không được ký.'],
+ ['Trợ lý MCP','Chỉ đọc · 15 phút','Đã tắt','Không được tạo, phát hành hoặc phê duyệt hồ sơ.']]],
+['risks','advanced','Rủi ro và kiểm soát','Theo dõi phát hiện, bằng chứng và biện pháp xử lý.','Hành động khắc phục','Nhận xử lý','Đang xử lý','audit','Xem nhật ký','lock',[
+ ['Phân quyền quá hạn','KS-04 · CNTT','Ưu tiên cao','Đối chiếu danh sách nhân viên chuyển đơn vị với quyền còn hiệu lực.'],
+ ['Chứng từ còn thiếu','KS-08 · Kế toán','Cần bổ sung','Kiểm tra biên bản nghiệm thu trong tháng.']]],
+['loans','advanced','Hồ sơ tín dụng','Minh họa tiếp nhận và đối chiếu tài liệu.','Hồ sơ cần bổ sung','Yêu cầu bổ sung mẫu','Đã ghi nhận','kyc','Xem xác minh','folder',[
+ ['Hồ sơ doanh nghiệp A','HS-028 · 14/12','Chờ đối chiếu','Thiếu xác nhận thông tin doanh nghiệp. Không có quyết định tín dụng thật.'],
+ ['Hồ sơ doanh nghiệp B','HS-030 · 15/12','Mới nhận','Cần rà soát giấy ủy quyền và tài liệu định danh.']]],
+['kyc','advanced','Xác minh định danh','Theo dõi đồng ý, nhà cung cấp và thời hạn lưu.','Bằng chứng mẫu','Yêu cầu rà soát','Chờ rà soát','evidence','Nhật ký mẫu','lock',[
+ ['Đối tác A','XM-024 · 14/12','Đã đồng ý','Chờ phản hồi đơn vị xác minh. Không lưu ảnh giấy tờ thật.'],
+ ['Đối tác B','XM-025 · 15/12','Chưa đồng ý','Tạm dừng quy trình cho đến khi có sự đồng ý.']]]
+];
+for(const [id,g,name,desc,title,action,done,next,cta,i,rows] of samples) registerList(id,g,name,desc,rows,title,action,done,next,cta,i);
+
+function xConfig(id,g,name,desc,title,fields,summary,next,cta){
+ addDemo(id,g,name,desc,()=>xSplit(panel(title,xStack(...fields.map(([label,value],index)=>xText(id+index,label,value)),xTools(xDo('save','Lưu bản mẫu',true),xDo('reset','Đặt lại')))),panel('Thông tin áp dụng',xStack(...summary.map(pair=>xPair(...pair)),demo.marks[id]?chip('Đã lưu trong phiên này'):'<p class="x-note">Dữ liệu chỉ tồn tại trong tab này.</p>',btn(cta,next)))));
+}
+xConfig('tenant','ops','Thông tin công ty','Nhận diện và thiết lập không gian làm việc.','Nhận diện doanh nghiệp',[['Tên hiển thị','Tập đoàn E-Office'],['Tên viết tắt','EO'],['Đơn vị liên hệ','Văn phòng tập đoàn']],[['Môi trường','Dùng thử'],['Chủ quản','Nguyễn Văn Minh']],'org','Cơ cấu tổ chức');
+xConfig('system','ops','Cấu hình hệ thống','Thiết lập thư thông báo và dấu nền.','Gửi thư và tài liệu',[['Tên người gửi','Văn phòng E-Office'],['Tiêu đề mặc định','Thông báo xử lý hồ sơ'],['Dấu nền','LƯU HÀNH NỘI BỘ']],[['SMTP mẫu','Chưa kết nối'],['Thông tin xác thực','Đã ẩn']],'connections','Kiểm tra kết nối');
+xConfig('profile','personal','Hồ sơ cá nhân','Thông tin liên hệ và phiên làm việc.','Thông tin hiển thị',[['Họ và tên','Nguyễn Văn Minh'],['Chức danh','Chuyên viên'],['Máy lẻ','108']],[['Thiết bị mẫu','Máy tính văn phòng'],['Phiên gần nhất','Hôm nay · 08:12']],'login','Xem luồng đăng nhập');
+xConfig('trigger','builder','Kích hoạt tự động','Kiểm tra lịch và hành động của quy trình con.','Nhắc hạn thanh toán',[['Điều kiện','Hồ sơ đang chờ duyệt'],['Sau số giờ','24'],['Người nhận','Trưởng bộ phận']],[['Phạm vi','Môi trường thử'],['Thực thi thật','Tắt']],'simulate','Thử điều kiện');
+xConfig('ocr','advanced','Đối chiếu OCR','So sánh dữ liệu nhận dạng với hóa đơn mẫu.','Kết quả trích xuất',[['Số hóa đơn · 98%','AB-0021'],['Nhà cung cấp · 92%','An Bình'],['Tổng cộng · 76%','15.000.000']],[['Nguồn','Hóa đơn mẫu · trang 1'],['Tổng trên ảnh','15.000.000 ₫'],['Cần xác nhận','Số tiền']],'draft','Mở biểu mẫu');
+addDemo('typeconfig','builder','Cấu hình loại văn bản','Kiểm tra các thành phần trước khi phát hành.',()=>panel(['Đề nghị thanh toán','Đề nghị mua hàng'][demo.selected.types||0],xStack(...[['Biểu mẫu','Trường nhập và điều kiện','form'],['Mẫu tài liệu','Ánh xạ dữ liệu và bản in','template'],['Luồng phê duyệt','Người nhận và hạn mức','flow'],['Kết nối ERP','Đang tắt','integration']].map(([a,b,c])=>xRow(a,b,navIcons[c],'data-go="'+c+'"')),btn('Kiểm tra bản phát hành','release',true))));
+addDemo('wizard','builder','Cấu hình quy trình','Thiết lập theo ba bước.',()=>{
+ const steps=['Thông tin chung','Người tham gia','Kiểm tra'];
+ const bodies=[xText('flowName','Tên quy trình',demo.selected.flows?'Duyệt công tác':'Duyệt thanh toán'),xStack(xText('reviewer','Bộ phận tiếp nhận','Tài chính'),btn('Mở sơ đồ','flow')),xStack(xPair('Quy trình',demo.values.flowName||(demo.selected.flows?'Duyệt công tác':'Duyệt thanh toán')),xPair('Người nhận',demo.values.reviewer||'Tài chính'),btn('Mô phỏng','simulate',true))];
+ return xSplit(panel('Các bước',xStack(...steps.map((t,k)=>xDo('step',(k+1)+'. '+t,k===demo.step,k)))),panel(steps[demo.step],xStack(bodies[demo.step],xTools(demo.step?xDo('step','Quay lại',false,demo.step-1):'',demo.step<2?xDo('step','Tiếp theo',true,demo.step+1):''))));
+});
+addDemo('simulate','builder','Mô phỏng quy trình','Thử quy tắc trong Workflow Builder trước khi gửi.',()=>{
+ const r=evaluatePlan();
+ const presets=plan.rows.some(row=>row.field==='amount'&&row.value==='100000000')?xTools(xDo('amount','100 triệu',false,100000000),xDo('amount','100 triệu + 1',false,100000001)):'';
+ return xSplit(panel('Dữ liệu thử',xStack(sampleFields(),presets,xDo('refresh','Chạy thử',true))),panel('Lộ trình minh họa',xStack(r.error?esc(r.error):xStack(
+  xPair('Điều kiện',r.label),xPair('Kết quả',r.yes?'Đúng':'Sai'),...ui.flowSteps.map((step,i)=>xPair('Bước '+(i+1),step.name)),xPair('Sau cùng',branches[r.action]),xPair('Phân công',plan.assignment==='LOCKED'?'Cố định':'Chọn trước khi gửi'),xPair('Thời hạn mẫu',plan.sla)),btn('Sửa quy trình','flow'))));
+});
+addDemo('editor','builder','Soạn thảo trực tuyến','Soạn nội dung và xem trước thay đổi cục bộ.',()=>xSplit(panel('Bản thảo',xStack(xText('docName','Tiêu đề','Quy chế công tác'),xText('docBody','Nội dung','Hồ sơ công tác gồm đề nghị đã duyệt và chứng từ liên quan.',true),xDo('refresh','Cập nhật bản xem',true))),'<div class="x-sheet"><small>BẢN THẢO · CHƯA PHÁT HÀNH</small><h2>'+esc(demo.values.docName??'Quy chế công tác')+'</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(demo.values.docBody??'Hồ sơ công tác gồm đề nghị đã duyệt và chứng từ liên quan.')+'</p></div>'));
+const xBar=(label,n,total)=>xStack(xPair(label,String(n)),'<div class="x-bar"><i style="width:'+Math.round(100*n/total)+'%"></i></div>');
+for(const [id,g,name,desc,sets,labels,cta,target] of [
+ ['reports','work','Báo cáo','Số hồ sơ theo phòng ban trong kỳ.',[[42,31,24,16],[168,146,112,73]],['Tài chính','Văn phòng','Kinh doanh','Nhân sự'],'Thiết kế báo cáo','reportdesign'],
+ ['ioc','advanced','Trung tâm điều hành','Tình hình xử lý hồ sơ · Dữ liệu mẫu lúc 09:00.',[[118,24,8,3],[431,83,43,12]],['Hoàn thành','Đang duyệt','Chờ ký','Quá hạn'],'Rà soát rủi ro','risks'],
+ ['billing','ops','Gói dịch vụ và sử dụng','Dung lượng tiêu thụ trên gói thử nghiệm.',[[42,28,65,17],[78,40,87,31]],['Tài khoản (%)','Lưu trữ (%)','Hồ sơ (%)','Lượt tích hợp (%)'],'Hỗ trợ kỹ thuật','apihelp']
+]){
+ addDemo(id,g,name,desc,()=>{
+ const values=sets[demo.period],total=id==='billing'?100:Math.max(...values);
+ return xSplit(panel(id==='billing'?'Tỷ lệ sử dụng':'Phân bổ trong kỳ',xStack(xTools(xDo('period','Tháng này',!demo.period,0),xDo('period','Quý này',!!demo.period,1)),...labels.map((a,k)=>xBar(a,values[k],total)))),panel('Tổng quan',xStack('<div class="x-lead"><h2>'+(id==='billing'?Math.max(...values)+'% hạn mức cao nhất':values.reduce((a,b)=>a+b,0)+' hồ sơ')+'</h2><p>'+(demo.period?'Quý IV':'Tháng 12')+' · 2026</p></div>',xPair('Phạm vi','Công ty mẫu'),btn(cta,target,true))));
+ },'chart');
+}
+addDemo('reportdesign','builder','Thiết kế báo cáo','Chọn cách nhóm dữ liệu để xem trước biểu đồ.',()=>xSplit(panel('Nguồn dữ liệu',xStack(xPair('Tập dữ liệu','Hồ sơ thanh toán'),xDo('groupBy','Theo phòng ban',!demo.byStatus,0),xDo('groupBy','Theo trạng thái',!!demo.byStatus,1),btn('Xem báo cáo','reports'))),panel('Xem trước',xStack(...(demo.byStatus?[['Đã duyệt',34],['Đang xử lý',12],['Trả lại',4]]:[['Tài chính',21],['Kinh doanh',18],['Văn phòng',11]]).map(([a,b])=>xBar(a,b,50))))));
+const projectTasks=['Kiểm tra hồ sơ','Chốt danh sách','Duyệt kế hoạch','Bàn giao tài liệu'];
+demo.columns=[0,0,1,2];
+addDemo('projects','office','Dự án và công việc','Kế hoạch kiểm kê · Chọn thẻ để chuyển bước, chọn thẻ hoàn tất để mở lại.',()=>'<div class="x-board">'+['Cần làm','Đang làm','Hoàn tất'].map((name,k)=>'<section><h2>'+name+' · '+demo.columns.filter(n=>n===k).length+'</h2>'+projectTasks.map((t,n)=>demo.columns[n]===k?xRow(t,['Minh · 16/12','Hà · 17/12','An · 19/12','Lan · 21/12'][n],'tasks','data-demo="move" data-arg="'+n+'"',['sky','violet','mint'][k]):'').join('')+'</section>').join('')+'</div>');
+addDemo('assistant','advanced','Trợ lý tri thức','Chọn câu hỏi để xem câu trả lời có nguồn mẫu.',()=>xSplit(panel('Câu hỏi thường gặp',xStack(xDo('question','Hạn nộp chứng từ?',!demo.question,0),xDo('question','Cần giấy tờ gì?',!!demo.question,1))),panel('Câu trả lời tham khảo',xStack('<p>'+(demo.question?'Chuẩn bị đề nghị công tác đã duyệt và hóa đơn.':'Nộp hồ sơ trong 5 ngày làm việc sau chuyến đi.')+'</p>',btn('Nguồn · Chính sách công tác','news'),xDo('mark',demo.marks.useful?'✓ Đã ghi nhận':'Hữu ích',false,'useful')))),'spark');
+for(const [id,name,copy,primary,target,other,alt] of [
+ ['login','Đăng nhập','Chọn tài khoản minh họa Nguyễn Văn Minh để vào không gian làm việc.','Vào không gian mẫu','home','Quên mật khẩu','forgot'],
+ ['forgot','Quên mật khẩu','Chọn gửi yêu cầu mẫu để xem bước đặt lại. Không có email thật được gửi.','Gửi yêu cầu mẫu','reset','Quay lại đăng nhập','login'],
+ ['reset','Đặt lại mật khẩu','Liên kết minh họa còn hiệu lực. Không nhập mật khẩu thật vào prototype.','Hoàn thành mô phỏng','login','Yêu cầu liên kết mới','forgot'],
+ ['terms','Điều khoản sử dụng','Nội dung chờ duyệt. Đây là bản bố cục mẫu cho phạm vi sử dụng, trách nhiệm tài khoản và kênh hỗ trợ.','Xem quyền riêng tư','privacy','Đăng nhập','login'],
+ ['privacy','Quyền riêng tư','Bố cục minh họa cho mục đích xử lý, thời hạn lưu và yêu cầu của chủ thể dữ liệu. Chưa phải văn bản pháp lý.','Xem điều khoản','terms','Đăng nhập','login'],
+ ['apihelp','Hướng dẫn tích hợp','Chọn tài khoản dịch vụ, xác định phạm vi rồi kiểm tra nhật ký giao nhận với dữ liệu mẫu.','Xem webhook','webhooks','Quản lý quyền máy','tokens']
+])addDemo(id,id==='apihelp'?'ops':'personal',name,'Bản xem trước độc lập · Không thu thập thông tin.',()=>xSplit(panel(name,xStack('<p>'+copy+'</p>',xTools(btn(primary,target,true),btn(other,alt)))),panel('Liên kết liên quan',xStack(link('Điều khoản sử dụng','terms'),link('Quyền riêng tư','privacy'),link('Hồ sơ cá nhân','profile')))));
+
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.id==='hub-query'){demo.query=el.value;byId('hub-results').innerHTML=hubResults()}
+ if(el.dataset.draft){demo.values[el.dataset.draft]=el.value;demo.marks[s.page]=false}
+ if(el.id==='demo-filter'){
+  const rows=Array.from(byId('demo-rows').children);
+  rows.forEach(row=>row.hidden=!foldText(row.textContent).includes(foldText(el.value.trim())));
+  byId('demo-empty').hidden=rows.some(row=>!row.hidden);
+ }
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='hub-group'){demo.group=e.target.value;byId('hub-results').innerHTML=hubResults()}
+});
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button[data-demo]');
+ if(!button)return;
+ const {demo:action,arg}=button.dataset;
+ const query=byId('demo-filter')?.value;
+ switch(action){
+ case 'reviewSign':demo.confirmSign=true;break;
+ case 'cancelSign':demo.confirmSign=false;break;
+ case 'acceptSign':if(demo.confirmSign&&demo.stage<2)demo.stage++;demo.confirmSign=false;break;
+ case 'againSign':demo.stage=0;demo.confirmSign=false;break;
+ case 'file':case 'previewInvite':
+  demo.file=action==='file'?arg:'Biên bản bàn giao';demo.from=s.page;go('previewfile');return;
+ case 'clear':demo.query='';demo.group='all';break;
+ case 'select':demo.selected[s.page]=+arg;break;
+ case 'mark':demo.marks[arg]=!demo.marks[arg];break;
+ case 'step':demo.step=+arg;break;
+ case 'save':demo.marks[s.page]=true;break;
+ case 'reset':Object.keys(demo.values).filter(k=>k.startsWith(s.page)).forEach(k=>delete demo.values[k]);demo.marks[s.page]=false;break;
+ case 'amount':sample.amount=String(arg);break;
+ case 'period':demo.period=+arg;break;
+ case 'groupBy':demo.byStatus=+arg;break;
+ case 'move':demo.columns[+arg]=(demo.columns[+arg]+1)%3;break;
+ case 'question':demo.question=+arg;break;
+ case 'place':demo.placed=demo.placed.includes(+arg)?demo.placed.filter(k=>k!==+arg):[...demo.placed,+arg];break;
+ case 'sendSign':
+  if(demo.placed.length!==2){feedback('Hãy đặt đủ hai ô ký trước khi gửi.',true);return}
+  demo.stage=0;demo.confirmSign=false;discussions.esign=[];demo.selected.signlist=0;go('signdetail');feedback('Đã tạo yêu cầu ký mẫu. Không gửi thông báo thật.');return;
+ }
+ byId('feedback').textContent='';
+ render();
+ if(query&&byId('demo-filter')){byId('demo-filter').value=query;byId('demo-filter').dispatchEvent(new Event('input',{bubbles:true}))}
+ const current=Array.from(byId('view').querySelectorAll('[data-demo]')).find(b=>b.dataset.demo===action&&b.dataset.arg===arg);
+ (current||byId('view').querySelector('h1'))?.focus({preventScroll:true});
+ if(action==='select'&&innerWidth<=950)byId('view').querySelector('.x-split>section:last-child')?.scrollIntoView({block:'start'});
+});
+
+registerList('entities','admin','Pháp nhân và ủy quyền','Đối chiếu đơn vị, thời hạn và hạn mức phê duyệt.',[
+ ['Công ty chính','Văn phòng · 01/01 – 31/12','Có hiệu lực','Hà phụ trách duyệt nghiệp vụ nội bộ đến 100 triệu ₫ trong công ty chính.'],
+ ['Chi nhánh miền Trung','Đà Nẵng · 01/07 – 31/12','Có hiệu lực','Minh phụ trách công tác phí đến 20 triệu ₫. Quyền không mở rộng sang đơn vị khác.']
+],'Phạm vi ủy quyền','Yêu cầu rà soát','Chờ rà soát','access','Kiểm tra quyền','building');
+addDemo('esign','signing','Ký điện tử tuần tự','Hai lượt ký minh họa trên cùng một văn bản.',()=>{
+ const count=demo.stage;
+ const preview=signSheet().split('<div class="x-tools">')[0]+signPeople.slice(0,count).map(n=>'<div class="x-sign">'+esc(n)+' · Đã ký mẫu</div>').join('')+'</div>';
+ return xSplit(preview,panel(count===2?'Hoàn tất bản mẫu':'Lượt ký '+(count+1)+'/2',xStack(...signPeople.map((n,k)=>xPair(n,k<count?'Đã ký':k===count?'Đến lượt':'Đang chờ')),count<2?xStack('<p class="x-note">Mô phỏng vai trò '+esc(signPeople[count])+'. Không ký lên tệp thật.</p>',demo.confirmSign?xTools(xDo('cancelSign','Quay lại'),xDo('acceptSign','Xác nhận ký mẫu',true)):xDo('reviewSign','Xem lại và ký',true)):xTools(btn('Kiểm tra tài liệu','verify',true),xDo('againSign','Thử lại')))));
+});
+addDemo('appdetail','builder','Tổng quan ứng dụng','Đề nghị thanh toán · Môi trường thử nghiệm.',()=>xStack(metricGrid([['Phiên bản','v3','grid','sky'],['Biểu mẫu','2','file','mint'],['Quy trình','1','flow','violet'],['Lỗi cấu hình','0','check','sky']]),panel('Thành phần ứng dụng','<div class="x-grid">'+['data','form','flow','template','reportdesign','trigger','simulate','release'].map(id=>{const item=hubItems.find(x=>x.id===id);return xRow(item.label,item.desc||'Xem cấu hình',navIcons[id],'data-go="'+id+'"')}).join('')+'</div>')));
+addDemo('previewfile','work','Xem tài liệu','Bản xem thử từ hồ sơ đang chọn.',()=>xSplit(panel(demo.file||'Đề nghị thanh toán',xStack(xPair('Nội dung',s.purpose),xPair('Nhà cung cấp',s.vendor),xPair('Giá trị',money()),'<p class="x-note">Nội dung được dựng từ các trường mẫu trong phiên này.</p>')),panel('Thao tác',xTools(btn('Trở lại',demo.from||'documents',true),btn('Kho hồ sơ','documents')))));
+const quickLinks={create:['newsign'],inbox:['approvals','records','notifications'],documents:['mail','archive','evidence'],apps:['appdetail','types','flows'],org:['departments','positions','users','entities','partners'],integration:['connections','webhooks','apihelp'],signlist:['newsign','invite','sign'],newsign:['signlist'],reports:['ioc','reportdesign'],roles:['users','entities'],tokens:['channels','connections'],catalog:['directory'],profile:['tenant','notifications'],ai:['assistant','ocr'],sign:['signlist','esign'],track:['records','evidence']};
+function addRelated(){
+ if(Object.hasOwn(discussions,s.page)){
+  byId('view').querySelector('.inner-page').insertAdjacentHTML('beforeend',discussion());
+ }
+ const ids=quickLinks[s.page];
+ if(!ids||byId('screenState').value!=='normal')return;
+ const heading=byId('view').querySelector('.inner-page>div:first-child');
+ if(heading)heading.insertAdjacentHTML('afterend','<div class="x-rail">'+ids.map(id=>btn(hubItems.find(x=>x.id===id)?.label||'Tất cả màn hình',id)).join('')+'</div>');
+}
+
+window.addEventListener('hashchange',()=>{
+ const id=location.hash.slice(1)||'home';
+ if(id!==s.page&&Object.hasOwn(screens,id))go(id);
+});
+
+
+if(Object.hasOwn(screens,location.hash.slice(1)))go(location.hash.slice(1));else render();
 </script></body></html>

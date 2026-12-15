@@ -105,6 +105,44 @@ test('V2 form, workflow and data workbenches support local editing and invalidat
   await expect(page.getByRole('button', { name: 'Publish mô phỏng' })).toBeDisabled();
 });
 
+test('workflow conditions route the sample through the same branch in the diagram and simulator', async ({page})=>{
+  await page.goto(url+'#flow');
+  const choose=async(name:string,option:string)=>{
+    await page.getByRole('combobox',{name,exact:true}).click();
+    await page.getByRole('option',{name:option,exact:true}).click();
+  };
+  const active=page.locator('.branch.active');
+  await page.locator('#ruleNode').click();
+  await page.getByLabel('Giá trị 1').fill('200000000');
+  await page.getByLabel('Số tiền thử').fill('200000000');
+  await expect(active).toContainText('Sai');
+  await page.getByLabel('Số tiền thử').fill('200000001');
+  await expect(active).toContainText('Đúng');
+  await page.locator('#addRule').click();
+  await page.getByLabel('Phòng ban thử').fill('IT');
+  await expect(active).toContainText('Sai');
+  await choose('Nhóm điều kiện','Một trong các điều kiện (OR)');
+  await choose('Nếu đúng','Pháp chế kiểm tra');
+  await expect(active).toContainText('Pháp chế');
+  await choose('Phân công','Chọn trước khi gửi');
+  await choose('Thời hạn mẫu (SLA)','48 giờ');
+  await expect(page.getByRole('combobox',{name:'Kích hoạt',exact:true})).toBeDisabled();
+  await page.getByText('Xem lộ trình',{exact:true}).click();
+  await expect(page.locator('#view')).toContainText('Pháp chế kiểm tra');
+  await expect(page.locator('#view')).toContainText('48 giờ');
+  await page.getByText('Sửa quy trình',{exact:true}).click();
+  await choose('Trường 2','Ngày');
+  await choose('Toán tử 2','Trong khoảng');
+  await expect(active).toHaveCount(0);
+  await page.getByLabel('Đến 2').fill('2026-12-16');
+  await expect(active).toHaveCount(1);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('#editRule').click();
+  await page.getByText('Xóa dòng 2').click();
+  await expect(page.locator('#ruleNode')).toContainText('200.000.000');
+});
+
 test('V2 inner list filters and admin profiles are functional local demos', async ({ page }) => {
   await page.goto(url);
   await page.getByRole('button', { name: 'Công việc', exact: false }).first().click();
@@ -205,4 +243,152 @@ test('all prototype dropdowns use the shared V2 component, including regenerated
   await page.getByRole('combobox',{name:'Ánh xạ purpose'}).click();
   await page.getByRole('option',{name:'vendor',exact:true}).click();
   await expect(page.getByRole('combobox',{name:'Ánh xạ purpose'})).toContainText('vendor');
+});
+
+test('EX06 directory covers eight groups, deep links and all responsive layouts', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url);
+  await page.locator('#nav [data-go="directory"]').click();
+  await expect(page.locator('#hub-results section')).toHaveCount(8);
+  const ids = await page.locator('#hub-results [data-go]').evaluateAll(rows => rows.map(row => row.getAttribute('data-go')!));
+  expect(new Set(ids).size).toBe(78);
+  await page.getByLabel('Tìm màn hình', { exact: true }).fill('hop dong');
+  await page.locator('#hub-results [data-go="contracts"]').click();
+  await expect(page).toHaveURL(/#contracts$/);
+  await page.goBack();
+  await expect(page.locator('#hub-query')).toHaveValue('hop dong');
+  await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Nhóm chức năng' }).click();
+  await page.getByRole('option', { name: 'Văn phòng & hợp đồng' }).click();
+  await expect(page.locator('#hub-results section')).toHaveCount(1);
+  for (const [width,height] of [[390,844],[768,1024],[1366,768],[1920,1080]]) {
+    await page.setViewportSize({width,height});
+    for (const id of ['directory', ...ids]) {
+      const result = await page.evaluate(key => {
+        (window as unknown as {go:(id:string)=>void}).go(key);
+        return Boolean(document.querySelector('#view h1')?.textContent) &&
+          location.hash === '#'+key && document.documentElement.scrollWidth <= innerWidth &&
+          !document.querySelector('select:not([hidden])');
+      },id);
+      expect(result, id+' at '+width).toBe(true);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+test('EX06 electronic signing requires two fields and two explicit decisions', async ({ page }) => {
+  await page.goto(url+'#newsign');
+  const view = page.locator('#view');
+  const click = (name: string) => view.getByRole('button', {name,exact:true}).click();
+  await page.getByLabel('Tiêu đề văn bản').fill('Quy chế mẫu A');
+  await click('Đặt vị trí ký');
+  await click('Gửi mô phỏng');
+  await expect(page.getByRole('status')).toContainText('đủ hai ô ký');
+  await click('Đặt ô ký 1');
+  await click('Đặt ô ký 2');
+  await click('Gửi mô phỏng');
+  await expect(view).toContainText('Quy chế mẫu A');
+  await click('Mở hồ sơ');
+  await click('Mở bản xem trước');
+  await click('Xem lại và ký');
+  await click('Quay lại');
+  await expect(view).toContainText('Lượt ký 1/2');
+  for (const step of [1,2]) {
+    await expect(view).toContainText('Lượt ký '+step+'/2');
+    await click('Xem lại và ký');
+    await click('Xác nhận ký mẫu');
+  }
+  await expect(view).toContainText('Hoàn tất bản mẫu');
+  await expect(view.locator('.x-sign')).toHaveCount(2);
+});
+
+test('EX06 filters, local changes, workflow thresholds and denial state', async ({ page }) => {
+  await page.goto(url+'#users');
+  const view = page.locator('#view');
+  await view.getByLabel('Tìm trong danh sách').fill('thu ha');
+  await expect(view.locator('.x-row:visible')).toHaveCount(1);
+  await view.locator('.x-row:visible').click();
+  await view.getByRole('button', {name:'Tạm khóa mẫu'}).click();
+  await expect(view).toContainText('Đã tạm khóa');
+  await page.getByRole('combobox', {name:'Trạng thái màn hình'}).click();
+  await page.getByRole('option', {name:'Không có quyền'}).click();
+  await expect(view).not.toContainText('Trần Thu Hà');
+  await page.goto(url+'#simulate');
+  await view.getByRole('button', {name:'100 triệu',exact:true}).click();
+  await expect(view).not.toContainText('Giám đốc');
+  await view.getByRole('button', {name:'100 triệu + 1'}).click();
+  await expect(view).toContainText('Giám đốc');
+});
+
+test('EX06 horizontal workflow keeps the order while arranging blocks', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(url+'#flow');
+  const board = page.locator('#wf-viewport');
+  const nodes = page.locator('#wf-world .wf-terminal, #wf-world .flow-node-v2');
+  const positions = () => nodes.evaluateAll(elements => elements.map(el => {
+    const {x,y,width,height} = el.getBoundingClientRect();
+    return {x,y,width,mid:y+height/2};
+  }));
+  const before = await positions();
+  expect(before).toHaveLength(4);
+  for (let i=1;i<before.length;i++) {
+    expect(before[i].x).toBeGreaterThan(before[i-1].x+before[i-1].width);
+    expect(Math.abs(before[i].mid-before[0].mid)).toBeLessThan(1);
+  }
+  const drag = async (x:number,y:number,dx:number,dy:number) => {
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+dx,y+dy,{steps:8});
+    await page.mouse.up();
+  };
+  await drag(before[1].x+40,before[1].mid,2,46);
+  expect((await positions())[1].mid).toBeGreaterThan(before[1].mid+30);
+  await board.scrollIntoViewIfNeeded();
+  const bounds = (await board.boundingBox())!;
+  await drag(bounds.x+30,bounds.y+25,-36,0);
+  expect((await positions())[0].x).toBeLessThan(before[0].x-25);
+  await page.locator('[data-camera="align"]').click();
+  await expect(nodes.nth(1)).toContainText('Trưởng phòng');
+  await page.locator('[data-add-step="USB_TOKEN_SIGN"]').click();
+  await page.locator('[data-wf-move="-1"]').click();
+  await expect(nodes.nth(2)).toContainText('USB Token');
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('[data-wf-jump="2"]').click();
+  await expect(nodes.nth(3)).toHaveAttribute('aria-pressed','true');
+  await page.locator('[data-camera="fit"]').click();
+  const mobile = (await board.boundingBox())!;
+  for(const node of await positions()){
+    expect(node.x).toBeGreaterThanOrEqual(mobile.x);
+    expect(node.x+node.width).toBeLessThanOrEqual(mobile.x+mobile.width);
+  }
+  await page.locator('[data-camera="actual"]').click();
+  await expect(page.locator('[data-camera="actual"]')).toHaveText('100%');
+  await board.focus();
+  await page.keyboard.press('-');
+  await expect(page.locator('[data-camera="actual"]')).toHaveText('80%');
+});
+
+test('local document selection and discussion preserve the outstanding decision',async({page})=>{
+  await page.goto(url+'#newsign');
+  await page.locator('#sourceFile').setInputFiles({name:'Hop-dong.docx',mimeType:'application/octet-stream',buffer:Buffer.from('fixture')});
+  await page.locator('#view').getByText('Đặt vị trí ký',{exact:true}).click();
+  await expect(page.locator('.x-sheet')).toContainText('Hop-dong.docx');
+  for (const i of [1,2]) await page.locator('#view').getByText('Đặt ô ký '+i,{exact:true}).click();
+  await page.locator('#view').getByText('Gửi mô phỏng',{exact:true}).click();
+  await page.locator('#view').getByText('Mở hồ sơ',{exact:true}).click();
+  await page.locator('#view').getByText('Mở bản xem trước',{exact:true}).click();
+  await page.locator('#reply').fill('Bổ sung phụ lục A');
+  await page.locator('#postReply').click();
+  await page.locator('#view').getByText('Xem lại và ký',{exact:true}).click();
+  await expect(page.locator('#conversation')).toContainText('Bổ sung phụ lục A');
+  await expect(page.locator('#view')).toContainText('Lượt ký 1/2');
+  await page.goto(url+'#approval');
+  await expect(page.locator('#conversation')).toBeEmpty();
+  await page.locator('#comment').fill('Đang xem xét');
+  await page.locator('#reply').fill('Xin thêm báo giá');
+  await page.locator('#postReply').click();
+  await expect(page.locator('#comment')).toHaveValue('Đang xem xét');
+  await expect(page.locator('#conversation')).toContainText('Xin thêm báo giá');
 });
