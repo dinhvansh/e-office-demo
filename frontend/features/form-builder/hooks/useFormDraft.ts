@@ -16,7 +16,7 @@ type ConfigurationResponse = {
     current_release?: Release | null;
   } | null;
 };
-type Release = {
+export type Release = {
   id: number;
   version_no: number;
   status: "DRAFT" | "PUBLISHED" | "RETIRED";
@@ -39,7 +39,7 @@ type FormVersion = {
   lock_version: number;
   updated_at: string;
 };
-type FormDefinition = {
+export type FormDefinition = {
   id: number;
   code: string;
   name: string;

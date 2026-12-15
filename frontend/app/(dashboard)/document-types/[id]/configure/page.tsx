@@ -6,11 +6,9 @@ import { useFormDraft, type FormPreview } from "@/features/form-builder/hooks/us
 import {
   ArrowLeft,
   Braces,
-  CheckCircle2,
   Eye,
   FileCode2,
   FileText,
-  GitBranch,
   Save,
   Settings2,
 } from "lucide-react";
@@ -23,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -37,14 +34,9 @@ import {
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DocumentTemplateTab } from "@/components/dynamic-forms/document-template-tab";
-import { FormWorkflowPlanEditor } from "@/components/dynamic-forms/form-workflow-plan-editor";
-import { ErpIntegrationTab } from "@/components/dynamic-forms/erp-integration-tab";
-import { ReleaseManagement } from "@/components/dynamic-forms/release-management";
-import {
-  DynamicFormRenderer,
-} from "@/components/dynamic-forms/dynamic-form-renderer";
+import { TabsContent } from "@/components/ui/tabs";
+import { ConfigurationTabs } from "@/features/form-builder/components/ConfigurationTabs";
+import { FormPreviewPanel } from "@/features/form-builder/components/FormPreviewPanel";
 import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
 
 import { ComponentPalette } from "@/features/form-builder/components/ComponentPalette";
@@ -94,7 +86,6 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
   const [arrayChildren, setArrayChildren] = useState<FormField[]>([]);
   const [autoFieldKey, setAutoFieldKey] = useState(false);
   const [customPatternMode, setCustomPatternMode] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [previewResult, setPreviewResult] = useState<FormPreview | null>(null);
   const [previewInput, setPreviewInput] = useState<Record<string, unknown>>({});
   const [studioPane, setStudioPane] = useState<
@@ -115,7 +106,6 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
   } = useFormDraft(documentTypeId, fieldDialog?.value.type === "ARRAY", (result) => {
     setPreviewResult(result);
     setPreviewInput(result.user_input);
-    setPreviewOpen(false);
     setBuilderMode("PREVIEW");
   });
 
@@ -417,6 +407,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
   if (
     capabilityQuery.isLoading ||
     configurationQuery.isLoading ||
+    releasesQuery.isLoading ||
     formQuery.isLoading
   )
     return (
@@ -433,7 +424,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
         description="Tính năng đang tắt theo capability của hệ thống. Luồng upload PDF hiện tại vẫn hoạt động bình thường."
       />
     );
-  if (configurationQuery.isError)
+  if (configurationQuery.isError || formQuery.isError || releasesQuery.isError)
     return (
       <PhaseGate
         icon={Settings2}
@@ -489,51 +480,11 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
         </div>
       </div>
 
-      <Tabs defaultValue="overview" className="space-y-4">
-        <TabsList className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[
-            ["overview", "Tổng quan"],
-            ["form", "Dynamic Form"],
-            ...(capabilityQuery.capabilities.docx_template
-              ? [["template", "DOCX Template"]]
-              : []),
-            ...(capabilityQuery.capabilities.form_workflow_conditions
-              ? [["workflow", "Workflow & Conditions"]]
-              : []),
-            ...(capabilityQuery.capabilities.erp_integration
-              ? [["erp", "ERP Integration"]]
-              : []),
-            ["publish", "Test & Publish"],
-            ["versions", "Versions"],
-          ].map(([value, label]) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              className="whitespace-nowrap"
-            >
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        <TabsContent value="overview" className="space-y-4">
-          {currentRelease && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <div className="flex items-center gap-2 font-semibold text-emerald-800">
-                <CheckCircle2 className="h-5 w-5" />
-                Release v{currentRelease.version_no} đang hiện hành
-              </div>
-              <p className="mt-2 text-sm text-emerald-700">
-                Creation mode: {currentRelease.creation_mode}
-              </p>
-            </div>
-          )}
-          <ReleaseManagement
-            documentTypeId={documentTypeId}
-            releases={releasesQuery.data ?? []}
-          />
-        </TabsContent>
-
+      <ConfigurationTabs
+        documentTypeId={documentTypeId} capabilities={capabilityQuery.capabilities}
+        releases={releasesQuery.data ?? []} currentRelease={currentRelease} form={form}
+        blocked={hasUnsavedChanges || conflict || Boolean(draftVersion && pending)}
+      >
         <TabsContent value="form" className="space-y-4">
           {!form ? (
             <Card>
@@ -688,24 +639,11 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
                 </details>
               )}
               {builderMode === "PREVIEW" && previewResult ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Xem như người dùng</CardTitle>
-                    <CardDescription>
-                      Đây là renderer thật của Form. Dữ liệu thử không được lưu
-                      vào hồ sơ.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <DynamicFormRenderer
-                      definition={previewResult.definition}
-                      userInput={previewInput}
-                      computed={previewResult.computed}
-                      issues={previewResult.issues}
-                      onChange={setPreviewInput}
-                    />
-                  </CardContent>
-                </Card>
+                <FormPreviewPanel
+                  result={previewResult} input={previewInput} onChange={setPreviewInput}
+                  pending={previewPending} disabled={pending || conflict}
+                  onCheck={() => submit({ kind: "preview", sampleData: previewInput, saveSource: false })}
+                />
               ) : (
                 <>
                   <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 xl:hidden">
@@ -785,134 +723,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
             </>
           )}
         </TabsContent>
-        {capabilityQuery.capabilities.docx_template && (
-          <TabsContent value="template">
-            <DocumentTemplateTab documentTypeId={documentTypeId} />
-          </TabsContent>
-        )}
-        {capabilityQuery.capabilities.form_workflow_conditions && (
-          <TabsContent value="workflow">
-            <FormWorkflowPlanEditor
-              documentTypeId={documentTypeId}
-              releases={releasesQuery.data ?? []}
-            />
-          </TabsContent>
-        )}
-        {capabilityQuery.capabilities.erp_integration && (
-          <TabsContent value="erp">
-            <ErpIntegrationTab
-              documentTypeId={documentTypeId}
-              releases={releasesQuery.data ?? []}
-            />
-          </TabsContent>
-        )}
-        <TabsContent value="publish">
-          <ReleaseManagement
-            documentTypeId={documentTypeId}
-            releases={releasesQuery.data ?? []}
-            mode="publish"
-          />
-        </TabsContent>
-        <TabsContent value="versions">
-          <Card>
-            <CardHeader>
-              <CardTitle>Lịch sử version</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {(form?.versions ?? []).map((version) => (
-                <div
-                  key={version.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
-                >
-                  <div>
-                    <p className="font-medium">Form v{version.version_no}</p>
-                    <p className="text-xs text-slate-500">
-                      {version.definition_hash.slice(0, 12)}…
-                    </p>
-                  </div>
-                  <Badge variant="outline">{version.status}</Badge>
-                </div>
-              ))}
-              {(releasesQuery.data ?? []).map((release) => (
-                <div
-                  key={`release-${release.id}`}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
-                >
-                  <div>
-                    <p className="font-medium">Release v{release.version_no}</p>
-                    <p className="text-xs text-slate-500">
-                      {release.creation_mode}
-                    </p>
-                  </div>
-                  <Badge variant="outline">{release.status}</Badge>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
-          <DialogHeader>
-            <DialogTitle>Preview User Form</DialogTitle>
-            <DialogDescription>
-              Preview dùng Form source đã lưu và backend compiler/runtime thật.
-              Hành động này không tạo Form Instance, PDF, Workflow hoặc outbox
-              event.
-            </DialogDescription>
-          </DialogHeader>
-          {previewResult && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-center gap-2">
-                  <Badge
-                    className={
-                      previewResult.valid
-                        ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
-                        : "bg-amber-100 text-amber-700 hover:bg-amber-100"
-                    }
-                  >
-                    {previewResult.valid
-                      ? "Dữ liệu hợp lệ"
-                      : `${previewResult.issues.length} lỗi validation`}
-                  </Badge>
-                  <span className="text-xs text-slate-500">
-                    Compiler {previewResult.compiled_hash.slice(0, 12)}…
-                  </span>
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    submit({ kind: "preview",
-                      sampleData: previewInput,
-                      saveSource: false,
-                    })
-                  }
-                  disabled={pending || conflict}
-                >
-                  {previewPending
-                    ? "Đang kiểm tra…"
-                    : "Kiểm tra dữ liệu mẫu"}
-                </Button>
-              </div>
-              <DynamicFormRenderer
-                definition={previewResult.definition}
-                userInput={previewInput}
-                computed={previewResult.computed}
-                issues={previewResult.issues}
-                onChange={setPreviewInput}
-              />
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPreviewOpen(false)}>
-              Đóng
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
+      </ConfigurationTabs>
     </div>
   );
 }
