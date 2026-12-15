@@ -9,9 +9,9 @@ export class ProvisioningService {
       if (await tx.users.findUnique({ where: { email } })) throw ApiError.conflict("Owner email already exists", "OWNER_EMAIL_EXISTS");
       const tenant = await tx.tenants.create({ data: { name: input.workspace_name.trim(), status: "active" } });
       const owner = await tx.users.create({ data: { tenant_id: tenant.id, email, full_name: input.owner_full_name.trim(), password_hash: input.password_hash, role: "admin", status: "active" } });
+      await tenantBootstrapService.bootstrapInTransaction(tx, tenant.id, owner.id);
       return { tenant, owner };
     });
-    await tenantBootstrapService.bootstrapTenant(created.tenant.id, created.owner.id);
     return { tenant_id: created.tenant.id, owner_user_id: created.owner.id };
   }
 }

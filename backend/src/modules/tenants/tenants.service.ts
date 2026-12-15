@@ -1,3 +1,4 @@
+import { initializeOwner } from "./tenant-owner.service";
 import { ApiError } from "../../core/errors/api-error";
 import { tenantsRepository } from "./tenants.repository";
 import { prisma } from '../../config/prisma';
@@ -69,9 +70,14 @@ class TenantsService {
     
     // Admin user info
     admin_email: string;
+    owner_email: string;
     admin_password: string;
     admin_full_name: string;
   }) {
+    if (typeof data.owner_email !== "string" || typeof data.admin_email !== "string"
+      || !data.owner_email.trim() || data.owner_email.trim().toLowerCase() !== data.admin_email.trim().toLowerCase()) {
+      throw ApiError.badRequest("Explicitly designate the initial account as owner", "OWNER_CONFIRMATION_REQUIRED");
+    }
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(data.admin_email)) {
@@ -138,6 +144,8 @@ class TenantsService {
           role: 'admin'
         }
       });
+
+      await initializeOwner(tx, tenant.id, adminUser.id);
 
       // 4. Create default roles for tenant
       const adminRole = await tx.roles.create({
