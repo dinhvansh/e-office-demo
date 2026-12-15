@@ -1,5 +1,7 @@
+import { applyGrantInTransaction, grantTransaction } from '../roles/grantCeiling.service';
+import { env } from '../../config/env';
 import type { Prisma } from '@prisma/client';
-import { assertUnboundAccount } from '../tenants/tenant-owner.service';
+import { assertUnboundAccount, lockOwnerSet } from '../tenants/tenant-owner.service';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
@@ -275,7 +277,7 @@ export const usersService = {
     manager_id?: number;
     position_id?: number;
     role_ids?: number[];
-  }) {
+  }, actor?: number) {
     this.validateOrganizationalFields(data, true);
     assertValidUserPassword(data.password);
 
@@ -286,6 +288,10 @@ export const usersService = {
     }
 
     const { role_ids, password, email, full_name, phone, department_id, manager_id, position_id } = data;
+    if (role_ids !== undefined && !Array.isArray(role_ids)) throw ApiError.badRequest("Invalid roles");
+    if (env.GRANT_CEILING_ENABLED === "true" && !role_ids?.length) {
+      throw ApiError.badRequest("Explicit custom roles required", "EXPLICIT_ROLE_REQUIRED");
+    }
     const requestedRoleIds = [...new Set(role_ids ?? [])];
     let effectiveRoleIds = requestedRoleIds;
 
@@ -311,13 +317,16 @@ export const usersService = {
     // Hash password
     const password_hash = await bcrypt.hash(password, 10);
 
-    const user = await prisma.$transaction(async tx => {
+    const user = await grantTransaction(async tx => {
+      if (env.GRANT_CEILING_ENABLED === "true") await lockOwnerSet(tx, tenantId);
       await validateRelations(tx, tenantId, data);
       const created = await usersRepository.create({
         email, full_name, phone, department_id, manager_id, position_id,
         password_hash, tenant_id: tenantId, status: 'active', role: 'user',
       }, tx);
-      await usersRepository.assignRoles(created.id, effectiveRoleIds, tx);
+      if (env.GRANT_CEILING_ENABLED === "true") {
+        await applyGrantInTransaction(tx, tenantId, actor, { operation: "membership", target: created.id, ids: effectiveRoleIds });
+      } else await usersRepository.assignRoles(created.id, effectiveRoleIds, tx);
       return created;
     });
     return this.getUserById(user.id, tenantId);
@@ -332,7 +341,7 @@ export const usersService = {
     status?: string;
     role_ids?: number[];
     password?: string;
-  }) {
+  }, actor?: number) {
     this.validateOrganizationalFields(data);
 
     if (data.status !== undefined && !['active', 'inactive'].includes(data.status)) {
@@ -374,8 +383,11 @@ export const usersService = {
     if (password) assertValidUserPassword(password);
     const password_hash = password ? await bcrypt.hash(password, 10) : undefined;
     const scope = existing.tenant_id;
-    await prisma.$transaction(async tx => {
+    await grantTransaction(async tx => {
       await validateRelations(tx, scope, data);
+      if (role_ids !== undefined && env.GRANT_CEILING_ENABLED === "true") {
+        await applyGrantInTransaction(tx, scope, actor, { operation: "membership", target: id, ids: role_ids });
+      }
       if (status === 'inactive' || password_hash) {
         await assertUnboundAccount(tx, scope, id);
       }
@@ -387,7 +399,7 @@ export const usersService = {
         where: { id, tenant_id: scope },
         data: { full_name, phone, department_id, manager_id, position_id, status, password_hash },
       });
-      if (role_ids !== undefined) {
+      if (role_ids !== undefined && env.GRANT_CEILING_ENABLED !== "true") {
         const ids = [...new Set(role_ids)];
         const count = await tx.roles.count({ where: { id: { in: ids }, tenant_id: scope } });
         if (count !== ids.length) throw new Error('One or more roles are invalid for this tenant');
@@ -398,7 +410,7 @@ export const usersService = {
     return this.getUserById(id, tenantId);
   },
 
-  async deleteUser(id: number, tenantId: number) {
+  async deleteUser(id: number, tenantId: number, actor?: number) {
     const existing = await usersRepository.findById(id, tenantId);
     if (!existing) {
       throw new Error('User not found');
@@ -416,8 +428,11 @@ export const usersService = {
       throw new Error('Cannot delete user with signing assignments');
     }
 
-    return prisma.$transaction(async tx => {
+    return grantTransaction(async tx => {
       await assertUnboundAccount(tx, existing.tenant_id, id);
+      if (env.GRANT_CEILING_ENABLED === "true" && await tx.user_roles.count({ where: { user_id: id } })) {
+        await applyGrantInTransaction(tx, tenantId, actor, { operation: "membership", target: id, ids: [] });
+      }
       return tx.users.delete({ where: { id, tenant_id: existing.tenant_id } });
     });
   },

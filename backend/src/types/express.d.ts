@@ -8,6 +8,7 @@ declare global {
         startedAt: number;
       };
       auth?: {
+        credential?: "session" | "api_token";
         userId: number;
         tenantId: number;
         role?: string | null;

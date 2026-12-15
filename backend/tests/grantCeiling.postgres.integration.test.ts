@@ -1,3 +1,11 @@
+import { once } from "node:events";
+import express from "express";
+import jwt from "jsonwebtoken";
+import { env } from "../src/config/env";
+import { errorHandler } from "../src/core/middlewares/errorHandler";
+import rolesRouter from "../src/modules/roles/roles.routes";
+import usersRouter from "../src/modules/users/users.routes";
+import { apiTokensService } from "../src/modules/webhooks/apiTokens.service";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -24,7 +32,8 @@ test("AT15 delegated authority", { skip: process.env.RUN_POSTGRES_INTEGRATION !=
   const editor = await prisma.roles.create({ data: { tenant_id: a, name: "editor",
     user_roles: { create: { user_id: actor } },
     role_permissions: { create: [read, await permission("roles", "create"), await permission("roles", "update"),
-      await permission("users", "manage_roles")].map(permission_id => ({ permission_id })) } } });
+      await permission("roles", "delete"), await permission("users", "create"),
+      await permission("users", "update"), await permission("users", "delete"), await permission("users", "manage_roles")].map(permission_id => ({ permission_id })) } } });
   const delegate = (permission_id: number, expires_at = new Date(Date.now() + 600000)) =>
     prisma.grant_authorities.create({ data: { tenant_id: a, user_id: actor, permission_id, expires_at } });
   const denied = (p: Promise<unknown>) => assert.rejects(p, { code: "GRANT_DENIED" });
@@ -90,6 +99,65 @@ test("AT15 delegated authority", { skip: process.env.RUN_POSTGRES_INTEGRATION !=
     const scoped = { operation: "membership" as const, target: recipient, ids: [role], department_id: 17 };
     await assert.rejects(applyGrantChange(a, actor, scoped), { code: "INVALID_GRANT" });
     assert.equal(await prisma.user_roles.count({ where: { user_id: recipient } }), 0);
+  });
+  await t.test("HTTP writes enforce delegation and roll back account changes", async sub => {
+    const previous = env.GRANT_CEILING_ENABLED;
+    env.GRANT_CEILING_ENABLED = "true";
+    sub.after(() => { env.GRANT_CEILING_ENABLED = previous; });
+    const app = express();
+    app.use(express.json());
+    app.use("/roles", rolesRouter);
+    app.use("/users", usersRouter);
+    app.use(errorHandler);
+    const server = app.listen(0, "127.0.0.1");
+    sub.after(() => { server.close(); });
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const port = address.port;
+    const session = jwt.sign({ sub: actor, tenantId: a, role: "user" }, env.JWT_SECRET, { expiresIn: "2m" });
+    async function call(method: string, path: string, status: number, body?: unknown, token = session) {
+      const response = await fetch(`http://127.0.0.1:${port}` + path, {
+        method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: body && JSON.stringify(body),
+      });
+      const result = await response.json() as { data?: { id: number }; error?: unknown };
+      assert.equal(response.status, status, method + " " + path + " " + JSON.stringify(result.error));
+      return result.data;
+    }
+    const token = await apiTokensService.createForTenant(a, actor, "fixture");
+    await call("POST", "/roles", 403, { name: "machine", permission_ids: [write] }, token.token);
+    await call("POST", "/roles", 403, { name: "blocked", permission_ids: [read] });
+    await call("POST", "/roles", 400, { name: "scope", permission_ids: [write], department_id: 1 });
+    const created = await call("POST", "/roles", 201, { name: "Allowed", permission_ids: [write] });
+    const path = "/roles/" + created.id;
+    await call("PUT", path, 403, { name: "denied", permission_ids: [read] });
+    assert.equal((await rolesService.getRoleById(created.id, a)).name, "Allowed");
+    await call("PUT", path, 200, { name: "renamed", description: "persisted" });
+    assert.deepEqual(await permissions(created.id), [write]);
+    await call("PUT", path, 403, { name: "Admin" });
+    await call("PUT", "/roles/" + editor.id, 403, { permission_ids: [write] });
+    await call("PUT", "/users/" + actor, 403, { role_ids: [created.id] });
+    const outside = await prisma.roles.create({ data: { tenant_id: a, name: "Outside",
+      role_permissions: { create: { permission_id: read } } } });
+    await call("DELETE", "/roles/" + outside.id + "/permissions/" + read, 403);
+    await call("DELETE", "/roles/" + outside.id, 403);
+    const department = await prisma.departments.create({ data: { tenant_id: a, name: "Team" } });
+    const position = await prisma.positions.create({ data: { tenant_id: a, name: "Member", code: "MEM" } });
+    const account = { email: randomUUID() + "@example.test", password: "Fixture9-" + randomUUID(),
+      department_id: department.id, position_id: position.id };
+    await call("POST", "/users", 403, { ...account, role_ids: [outside.id] });
+    assert.equal(await prisma.users.count({ where: { email: account.email } }), 0);
+    assert.equal((await last()).outcome, "deny");
+    const added = await call("POST", "/users", 201, { ...account, role_ids: [created.id] });
+    await call("PUT", "/users/" + added.id, 403, { full_name: "rolled back", role_ids: [outside.id] });
+    assert.equal((await prisma.users.findUniqueOrThrow({ where: { id: added.id } })).full_name, null);
+    await call("DELETE", path, 403);
+    await call("DELETE", path + "/permissions/" + write, 200);
+    await call("PUT", "/users/" + added.id, 200, { role_ids: [] });
+    assert.deepEqual(await permissions(created.id), []);
+    await call("DELETE", path, 200);
+    await call("DELETE", "/users/" + added.id, 200);
   });
   await t.test("a revoked delegation cannot authorize a pending change", async () => {
     let pending: Promise<void>;
