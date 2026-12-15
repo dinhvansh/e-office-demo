@@ -1,0 +1,40 @@
+services:
+  backend:
+    environment:
+      DOCX_CONVERTER_SOCKET: /app/converter/worker.sock
+    volumes:
+      - converter_socket:/app/converter:ro
+    depends_on:
+      document-converter:
+        condition: service_healthy
+  outbox-worker:
+    environment:
+      DOCX_CONVERTER_SOCKET: /app/converter/worker.sock
+    volumes:
+      - converter_socket:/app/converter:ro
+    depends_on:
+      document-converter:
+        condition: service_healthy
+  document-converter:
+    build: ./backend
+    command: ["node", "dist/workers/converter.js"]
+    network_mode: none
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1.0
+    mem_limit: 768m
+    pids_limit: 96
+    tmpfs:
+      - /tmp:size=256m,mode=1777,nosuid,nodev,noexec
+    volumes:
+      - converter_socket:/app/converter
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:net').connect('/app/converter/worker.sock').on('connect',function(){this.end()}).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+    restart: unless-stopped
+volumes:
+  converter_socket:

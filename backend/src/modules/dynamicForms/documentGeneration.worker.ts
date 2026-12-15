@@ -1,9 +1,6 @@
 import crypto from "node:crypto";
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { localConversion, isolatedConversion, MAX_OUTPUT_BYTES } from "./converter";
 import os from "node:os";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
@@ -17,8 +14,6 @@ import { dynamicFormAuditService } from "./dynamicFormAudit.service";
 import { documentGenerationCleanupService } from "./documentGenerationCleanup.service";
 
 const LEASE_MS = 5 * 60 * 1000;
-const CONVERSION_TIMEOUT_MS = 120_000;
-const MAX_OUTPUT_BYTES = 50 * 1024 * 1024;
 
 type GenerationEvent = { tenant_id?: number; form_instance_id?: number; generation_run_id?: number; template_version_id?: number; purpose?: string; expected_canonical_data_hash?: string; expected_template_hash?: string; expected_converter_profile_hash?: string };
 
@@ -67,27 +62,8 @@ export function mergeDocx(source: Buffer, data: Record<string, unknown>) {
 }
 
 async function convertWithLibreOffice(docx: Buffer) {
-  const temp = await mkdtemp(path.join(os.tmpdir(), "eoffice-docx-"));
-  const sourcePath = path.join(temp, "source.docx");
-  const profilePath = path.join(temp, "profile");
-  try {
-    await writeFile(sourcePath, docx, { flag: "wx" });
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(env.LIBREOFFICE_BIN, [
-        "--headless", "--nologo", "--nodefault", "--nolockcheck", "--norestore",
-        `-env:UserInstallation=${pathToFileURL(profilePath).href}`,
-        "--convert-to", "pdf", "--outdir", temp, sourcePath,
-      ], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
-      let stderr = "";
-      child.stderr.on("data", (chunk) => { stderr = `${stderr}${String(chunk)}`.slice(-2_000); });
-      const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new DeliveryError("DOCX conversion timed out", true)); }, CONVERSION_TIMEOUT_MS);
-      child.once("error", (error) => { clearTimeout(timer); reject(new DeliveryError(`DOCX converter unavailable: ${error.message}`, true)); });
-      child.once("exit", (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(new DeliveryError(`DOCX conversion failed (${code}): ${stderr.slice(0, 500)}`, true)); });
-    });
-    return await readFile(path.join(temp, "source.pdf"));
-  } finally {
-    await rm(temp, { recursive: true, force: true });
-  }
+  if (env.DOCX_CONVERTER_SOCKET) return isolatedConversion(docx, env.DOCX_CONVERTER_SOCKET);
+  return localConversion(docx, env.LIBREOFFICE_BIN);
 }
 
 async function watermarkPreview(bytes: Buffer) {
