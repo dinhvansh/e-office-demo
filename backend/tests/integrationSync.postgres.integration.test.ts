@@ -1,3 +1,4 @@
+import { env } from "../src/config/env";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import http from "node:http";
@@ -10,7 +11,7 @@ import { integrationSyncService } from "../src/modules/dynamicForms/integrationS
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 
-test("ERP sync persists required references atomically and uploads the verified Final PDF", { skip: !enabled }, async () => {
+test("ERP sync persists required references atomically and uploads the verified Final PDF", { skip: !enabled }, async t => {
   const prefix = `erp-sync-${process.pid}-${Date.now()}`;
   let createCalls = 0; let uploadCalls = 0; let receivedIdempotency = "";
   const server = http.createServer((request, response) => {
@@ -30,6 +31,10 @@ test("ERP sync persists required references atomically and uploads the verified 
   const template = await prisma.document_templates.create({ data: { tenant_id: tenant.id, document_type_id: documentType.id, code: prefix, name: prefix } });
   const templateVersion = await prisma.document_template_versions.create({ data: { tenant_id: tenant.id, template_id: template.id, version_no: 1, status: "PUBLISHED", source_storage_key: `${prefix}.docx`, source_sha256: "b".repeat(64), source_size: 10 } });
   const connection = await prisma.integration_connections.create({ data: { tenant_id: tenant.id, name: prefix, connector_type: "EPICOR_REST", status: "ACTIVE", base_url: `http://127.0.0.1:${address.port}`, credential_reference: "none", config_json: { operations: { create: { method: "POST", path: "/create", idempotency_header: "Idempotency-Key" }, lookup: { method: "GET", path: "/lookup/{idempotency_key}" }, upload: { method: "POST", path: "/documents/{EPICOR_ID}/attachments", content_mode: "BINARY" } } }, created_by: owner.id } });
+  const priorBindings = env.ERP_CONNECTION_BINDINGS;
+  t.after(() => { env.ERP_CONNECTION_BINDINGS = priorBindings; });
+  env.ERP_CONNECTION_BINDINGS = JSON.stringify([{ tenantId: tenant.id, connectionId: connection.id,
+    origin: connection.base_url, reference: "none" }]);
   const requestMapping = { create: { amount: { from: "user_input.payment.amount" } } }; const responseMapping = { references: [{ key: "EPICOR_ID", source: "$.result.id", required: true, canonical_target: "external_document_id" }, { key: "ERP_DOCUMENT_NUMBER", source: "$.result.documentNumber", canonical_target: "external_document_number" }] }; const compiled = compileIntegrationMapping({ requestMapping, responseMapping, connectorContractVersion: "test-v1" });
   const mapping = await prisma.integration_mapping_versions.create({ data: { tenant_id: tenant.id, document_type_id: documentType.id, integration_connection_id: connection.id, version_no: 1, status: "PUBLISHED", request_mapping_json: requestMapping, response_mapping_json: responseMapping, required_response_references_json: ["EPICOR_ID"], mapping_hash: compiled.mappingHash, connector_contract_version: "test-v1" } });
   const release = await prisma.document_type_releases.create({ data: { tenant_id: tenant.id, document_type_id: documentType.id, version_no: 1, status: "PUBLISHED", creation_mode: "FORM_ONLY", form_schema_version_id: schema.id, template_version_id: templateVersion.id, integration_mapping_version_id: mapping.id, release_hash: "c".repeat(64) } });
