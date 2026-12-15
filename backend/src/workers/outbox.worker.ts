@@ -313,8 +313,8 @@ export async function dispatchOutboxEvent(event: DispatchableOutboxEvent): Promi
 }
 
 export async function processOutboxBatch(limit = 20): Promise<number> {
-  // A process can die after claiming an event. Release only old claims so a
-  // live worker is never stolen by another worker.
+  // Recovery can race with a slow delivery. Only the current claim may
+  // publish an outcome. External deliveries still require idempotency.
   await prisma.outbox_events.updateMany({
     where: { status: "processing", locked_at: { lt: new Date(Date.now() - STALE_LOCK_MS) } },
     data: { status: "pending", locked_at: null },
@@ -332,24 +332,26 @@ export async function processOutboxBatch(limit = 20): Promise<number> {
     });
     if (!event) break;
 
+    const lockedAt = new Date();
     const claim = await prisma.outbox_events.updateMany({
-      where: { id: event.id, status: "pending" },
-      data: { status: "processing", locked_at: new Date() },
+      where: {
+        id: event.id, status: "pending", attempt_count: event.attempt_count,
+        available_at: { lte: lockedAt },
+      },
+      data: { status: "processing", locked_at: lockedAt },
     });
     if (claim.count !== 1) continue;
 
+    const owned = {
+      id: event.id, status: "processing", locked_at: lockedAt, attempt_count: event.attempt_count,
+    };
     try {
       await dispatchOutboxEvent(event);
-      await prisma.outbox_events.update({
-        where: { id: event.id },
-        data: { status: "processed", processed_at: new Date(), last_error: null },
-      });
-      processed += 1;
     } catch (error) {
       const attemptCount = event.attempt_count + 1;
       const permanent = error instanceof DeliveryError && !error.retryable;
-      await prisma.outbox_events.update({
-        where: { id: event.id },
+      await prisma.outbox_events.updateMany({
+        where: owned,
         data: {
           status: permanent || attemptCount >= MAX_ATTEMPTS ? "failed" : "pending",
           attempt_count: attemptCount,
@@ -364,7 +366,16 @@ export async function processOutboxBatch(limit = 20): Promise<number> {
               : "Outbox dispatch failed",
         },
       });
+      continue;
     }
+
+    // A database failure here is not a failed delivery. Leave recovery to
+    // the lease mechanism instead of immediately scheduling another send.
+    const completed = await prisma.outbox_events.updateMany({
+      where: owned,
+      data: { status: "processed", processed_at: new Date(), locked_at: null, last_error: null },
+    });
+    processed += completed.count;
   }
   return processed;
 }

@@ -259,7 +259,11 @@ test("retryable delivery failure returns the event to pending with an attempt", 
   const originalDeliver = service.deliver;
   const updates: Record<string, unknown>[] = [];
   let read = false;
-  outbox.updateMany = async () => ({ count: read ? 1 : 0 });
+  outbox.updateMany = async (args) => {
+    const { data } = args as { data: Record<string, unknown> };
+    if (read && data.status !== "processing") updates.push(data);
+    return { count: read ? 1 : 0 };
+  };
   outbox.findFirst = async () => {
     if (read) return null;
     read = true;
@@ -291,7 +295,11 @@ test("permanent delivery failure is marked failed without retry", async () => {
   const originalDeliver = service.deliver;
   const updates: Record<string, unknown>[] = [];
   let read = false;
-  outbox.updateMany = async () => ({ count: read ? 1 : 0 });
+  outbox.updateMany = async (args) => {
+    const { data } = args as { data: Record<string, unknown> };
+    if (read && data.status !== "processing") updates.push(data);
+    return { count: read ? 1 : 0 };
+  };
   outbox.findFirst = async () => { if (read) return null; read = true; return { id: "event-2", tenant_id: 1, event_type: "EMAIL_DELIVERY_REQUESTED", payload: { template: "sign_completed", data: {} }, attempt_count: 0 }; };
   outbox.update = async ({ data }) => { updates.push(data); return {}; };
   service.deliver = async () => { throw new DeliveryError("Webhook destination rejected the delivery", false); };
@@ -318,7 +326,10 @@ test("queued generation drains with DOCX enabled even when the global Dynamic Fo
   let dispatchedTenant: number | undefined;
   let finalStatus: unknown;
   env.DYNAMIC_FORMS_ENABLED = "false"; env.DOCX_TEMPLATE_ENABLED = "true";
-  outbox.updateMany = async () => ({ count: 1 });
+  outbox.updateMany = async (args) => {
+    finalStatus = (args as { data: { status: string } }).data.status;
+    return { count: 1 };
+  };
   outbox.findFirst = async ({ where }) => where.event_type?.notIn.includes("DOCUMENT_GENERATION_REQUESTED") ? null : { id: "queued-generation", tenant_id: 7, event_type: "DOCUMENT_GENERATION_REQUESTED", payload: { generation_run_id: 11 }, attempt_count: 0 };
   outbox.update = async ({ data }) => { finalStatus = data.status; return {}; };
   documentGenerationWorker.process = async (tenantId) => { dispatchedTenant = tenantId; };
@@ -332,3 +343,43 @@ test("queued generation drains with DOCX enabled even when the global Dynamic Fo
     outbox.updateMany = originals.updateMany; outbox.findFirst = originals.findFirst; outbox.update = originals.update;
   }
 });
+
+for (const outcome of ["success", "retryable", "permanent"] as const) {
+  test("a replaced outbox lease cannot finalize " + outcome, async t => {
+    const event = { id: "lease-test", tenant_id: 1, event_type: "EMAIL_DELIVERY_REQUESTED",
+      payload: { template: "sign_completed", data: {} }, attempt_count: 2 };
+    let claim: Date | undefined;
+    let completion = 0;
+    const outbox = prisma.outbox_events as unknown as {
+      findFirst: () => Promise<unknown>;
+      updateMany: (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => Promise<{ count: number }>;
+    };
+    const original = { findFirst: outbox.findFirst, updateMany: outbox.updateMany };
+    t.after(() => { Object.assign(outbox, original); });
+    outbox.findFirst = async () => event;
+    outbox.updateMany = async ({ where, data }) => {
+      if (!where.id) return { count: 0 };
+      assert.equal(where.id, event.id);
+      assert.equal(where.attempt_count, 2);
+      if (data.status === "processing") {
+        assert.equal(where.status, "pending");
+        assert.ok((where.available_at as { lte: Date }).lte instanceof Date);
+        assert.ok(data.locked_at instanceof Date);
+        claim = data.locked_at;
+        return { count: 1 };
+      }
+      assert.ok(claim instanceof Date);
+      assert.equal(where.status, "processing");
+      assert.equal(where.locked_at, claim);
+      assert.equal(data.locked_at, null);
+      assert.equal(data.status, outcome === "success" ? "processed" : outcome === "permanent" ? "failed" : "pending");
+      completion++;
+      return { count: 0 };
+    };
+    t.mock.method(emailService, "deliver", async () => {
+      if (outcome !== "success") throw new DeliveryError("test", outcome === "retryable");
+    });
+    assert.equal(await processOutboxBatch(1), 0);
+    assert.equal(completion, 1);
+  });
+}
