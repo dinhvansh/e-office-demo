@@ -1,3 +1,4 @@
+import { ApiError } from "../../core/errors/api-error";
 import crypto from "crypto";
 import { prisma } from "../../config/prisma";
 
@@ -75,36 +76,58 @@ class ApiTokensService {
       },
     });
 
-    return sanitizeTokens(setting?.setting_value);
+    return sanitizeTokens(setting?.setting_value).filter((token) => token.tenant_id === tenantId);
   }
 
-  private async saveTenantTokens(tenantId: number, tokens: StoredApiToken[], updatedBy?: number): Promise<void> {
-    const existing = await prisma.tenant_settings.findFirst({
-      where: {
-        tenant_id: tenantId,
-        setting_key: API_TOKENS_SETTING_KEY,
-      },
-      select: { id: true },
-    });
+  // Serialize all writers on the same settings row, including the first two
+  // creates. Never carry a token snapshot from outside this transaction.
+  private async mutateTokens(
+    tenantId: number,
+    change:
+      | { kind: "create"; token: StoredApiToken; actor: number }
+      | { kind: "revoke"; id: string; actor: number }
+      | { kind: "touch"; id: string }
+  ): Promise<PublicApiToken | null> {
+    return prisma.$transaction(async (tx) => {
+      if (change.kind === "create") {
+        await tx.tenant_settings.createMany({
+          data: [{ tenant_id: tenantId, setting_key: API_TOKENS_SETTING_KEY, setting_value: [] }],
+          skipDuplicates: true,
+        });
+      }
 
-    if (existing) {
-      await prisma.tenant_settings.update({
-        where: { id: existing.id },
+      const [setting] = await tx.$queryRaw<Array<{ id: number; setting_value: unknown }>>`
+        SELECT id, setting_value FROM tenant_settings
+        WHERE tenant_id = ${tenantId} AND setting_key = ${API_TOKENS_SETTING_KEY}
+        FOR UPDATE
+      `;
+      if (!setting) return null;
+
+      const tokens = sanitizeTokens(setting.setting_value);
+      if (!Array.isArray(setting.setting_value) || tokens.length !== setting.setting_value.length) {
+        throw ApiError.internal("Invalid token settings");
+      }
+      let token: StoredApiToken;
+      if (change.kind === "create") {
+        token = change.token;
+        tokens.push(token);
+      } else {
+        token = tokens.find((item) => item.id === change.id && item.tenant_id === tenantId);
+        if (!token) return null;
+        if (token.revoked_at) return change.kind === "revoke" ? toPublicToken(token) : null;
+        const now = new Date().toISOString();
+        if (change.kind === "revoke") token.revoked_at = now;
+        else token.last_used_at = now;
+      }
+
+      await tx.tenant_settings.update({
+        where: { id: setting.id, tenant_id: tenantId },
         data: {
           setting_value: tokens,
-          updated_by: updatedBy,
+          updated_by: change.kind === "touch" ? token.created_by_user_id : change.actor,
         },
       });
-      return;
-    }
-
-    await prisma.tenant_settings.create({
-      data: {
-        tenant_id: tenantId,
-        setting_key: API_TOKENS_SETTING_KEY,
-        setting_value: tokens,
-        updated_by: updatedBy,
-      },
+      return toPublicToken(token);
     });
   }
 
@@ -126,6 +149,8 @@ class ApiTokensService {
       },
     });
 
+    if (!creator) throw ApiError.forbidden("Invalid token creator");
+
     const rawToken = `esign_${crypto.randomBytes(24).toString("hex")}${crypto.randomBytes(24).toString("hex")}`;
     const storedToken: StoredApiToken = {
       id: crypto.randomUUID(),
@@ -134,37 +159,19 @@ class ApiTokensService {
       token_hash: hashToken(rawToken),
       tenant_id: tenantId,
       created_by_user_id: userId,
-      created_by_email: creator?.email ?? null,
+      created_by_email: creator.email ?? null,
       created_at: new Date().toISOString(),
       last_used_at: null,
       revoked_at: null,
     };
 
-    const tokens = await this.getTenantTokens(tenantId);
-    tokens.push(storedToken);
-    await this.saveTenantTokens(tenantId, tokens, userId);
-
-    return {
-      token: rawToken,
-      metadata: toPublicToken(storedToken),
-    };
+    const metadata = await this.mutateTokens(tenantId, { kind: "create", token: storedToken, actor: userId });
+    if (!metadata) throw ApiError.internal("Could not persist token");
+    return { token: rawToken, metadata };
   }
 
   async revokeForTenant(tenantId: number, tokenId: string, userId: number): Promise<PublicApiToken | null> {
-    const tokens = await this.getTenantTokens(tenantId);
-    const tokenIndex = tokens.findIndex((item) => item.id === tokenId);
-
-    if (tokenIndex === -1) {
-      return null;
-    }
-
-    tokens[tokenIndex] = {
-      ...tokens[tokenIndex],
-      revoked_at: new Date().toISOString(),
-    };
-
-    await this.saveTenantTokens(tenantId, tokens, userId);
-    return toPublicToken(tokens[tokenIndex]);
+    return this.mutateTokens(tenantId, { kind: "revoke", id: tokenId, actor: userId });
   }
 
   async authenticate(rawToken: string): Promise<StoredApiToken | null> {
@@ -175,6 +182,7 @@ class ApiTokensService {
         setting_key: API_TOKENS_SETTING_KEY,
       },
       select: {
+        tenant_id: true,
         setting_value: true,
       },
     });
@@ -182,7 +190,7 @@ class ApiTokensService {
     for (const setting of settings) {
       const tokens = sanitizeTokens(setting.setting_value);
       const matched = tokens.find(
-        (token) => token.token_hash === tokenHash && !token.revoked_at
+        (token) => token.tenant_id === setting.tenant_id && token.token_hash === tokenHash && !token.revoked_at
       );
 
       if (matched) {
@@ -194,19 +202,7 @@ class ApiTokensService {
   }
 
   async touchLastUsed(tenantId: number, tokenId: string): Promise<void> {
-    const tokens = await this.getTenantTokens(tenantId);
-    const tokenIndex = tokens.findIndex((item) => item.id === tokenId);
-
-    if (tokenIndex === -1) {
-      return;
-    }
-
-    tokens[tokenIndex] = {
-      ...tokens[tokenIndex],
-      last_used_at: new Date().toISOString(),
-    };
-
-    await this.saveTenantTokens(tenantId, tokens, tokens[tokenIndex].created_by_user_id);
+    await this.mutateTokens(tenantId, { kind: "touch", id: tokenId });
   }
 }
 
