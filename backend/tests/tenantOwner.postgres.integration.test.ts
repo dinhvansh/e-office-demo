@@ -1,3 +1,6 @@
+import jwt from "jsonwebtoken";
+import { env } from "../src/config/env";
+import usersRouter from "../src/modules/users/users.routes";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -70,6 +73,54 @@ test("Tenant Owner lifecycle", { skip: process.env.RUN_POSTGRES_INTEGRATION !== 
     assert.equal(owner.status, "active");
     assert.equal(owner.full_name, "Owner");
     assert.equal((await prisma.users.findUniqueOrThrow({ where: { id: b } })).manager_id, a);
+  });
+  await t.test("super_admin account HTTP operations remain in the authenticated tenant", async sub => {
+    const app = express();
+    app.use(express.json());
+    app.use("/users", usersRouter);
+    app.use(errorHandler);
+    const server = app.listen(0, "127.0.0.1");
+    sub.after(() => { server.close(); });
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const token = jwt.sign({ sub: admin, tenantId: tenant, role: "super_admin" }, env.JWT_SECRET, { expiresIn: "2m" });
+    const call = async (path: string, method = "GET", body?: unknown) => {
+      const response = await fetch(`http://127.0.0.1:${address.port}/users${path}`, {
+        method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const raw = await response.text();
+      assert.ok(!raw.includes("password_hash"));
+      return { status: response.status, json: JSON.parse(raw) };
+    };
+    for (const path of ["", "/active"]) {
+      const response = await call(path);
+      assert.equal(response.status, 200);
+      const rows = path ? response.json : response.json.data;
+      assert.ok(rows.length && rows.every((row: { tenant_id: number }) => row.tenant_id === tenant));
+    }
+    assert.equal((await call("/" + foreign, "PUT", { full_name: "changed" })).status, 400);
+    assert.equal((await call("/" + foreign, "DELETE")).status, 400);
+    assert.equal((await prisma.users.findUniqueOrThrow({ where: { id: foreign } })).full_name, null);
+    assert.equal((await call("/" + b, "PUT", { manager_id: foreign })).status, 400);
+    assert.equal((await call("/" + b, "PUT", { full_name: "local" })).status, 200);
+    assert.equal((await call("/" + a, "PUT", { status: "inactive" })).status, 400);
+    assert.equal((await call("/" + a, "DELETE")).status, 400);
+    const department = await prisma.departments.create({ data: { tenant_id: tenant, name: tag } });
+    const position = await prisma.positions.create({ data: { tenant_id: tenant, name: tag, code: tag } });
+    const account = { department_id: department.id, position_id: position.id, email: tag + "-member@example.test", password: "Local9-" + tag };
+    assert.equal((await call("", "POST", { ...account, manager_id: foreign })).status, 400);
+    assert.equal((await call("", "POST", account)).status, 201);
+  });
+  await t.test("inactive tenants cannot change owner membership", async () => {
+    await prisma.tenants.update({ where: { id: tenant }, data: { status: "inactive" } });
+    try {
+      await assert.rejects(changeOwner(tenant, a, b, "assign"), { code: "TENANT_NOT_FOUND" });
+      assert.deepEqual(await members(), [a]);
+    } finally {
+      await prisma.tenants.update({ where: { id: tenant }, data: { status: "active" } });
+    }
   });
   await t.test("two concurrent resignations leave exactly one active owner", async () => {
     await changeOwner(tenant, a, b, "assign");

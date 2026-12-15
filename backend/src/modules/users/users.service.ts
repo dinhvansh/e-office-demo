@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { assertUnboundAccount } from '../tenants/tenant-owner.service';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
@@ -68,6 +69,25 @@ const sanitizeSignatureAsset = async (source: Buffer) => {
     throw ApiError.badRequest('Invalid image data', 'PROFILE_IMAGE_INVALID');
   }
 };
+
+async function validateRelations(tx: Prisma.TransactionClient, tenant_id: number, fields: {
+  manager_id?: number; department_id?: number; position_id?: number;
+}) {
+  const { manager_id, department_id, position_id } = fields;
+  for (const value of [manager_id, department_id, position_id]) {
+    if (value != null && (!Number.isSafeInteger(value) || value <= 0)) throw new Error('Invalid organization reference');
+  }
+  if ((manager_id != null && !await tx.users.count({ where: { id: manager_id, tenant_id } })) ||
+      (department_id != null && !await tx.departments.count({ where: { id: department_id, tenant_id } })) ||
+      (position_id != null && !await tx.positions.count({ where: { id: position_id, tenant_id } }))) {
+    throw new Error('Invalid organization reference');
+  }
+}
+
+function publicAccount<T extends { password_hash: string }>(account: T) {
+  const { password_hash, ...safe } = account;
+  return safe;
+}
 
 export const usersService = {
   async getProfile(userId: number, tenantId: number) {
@@ -214,13 +234,13 @@ export const usersService = {
     }
   },
 
-  async getUsers(tenantId: number | null, filters?: UserFilters) {
-    return usersRepository.findByTenant(tenantId, filters);
+  async getUsers(tenantId: number, filters?: UserFilters) {
+    return (await usersRepository.findByTenant(tenantId, filters)).map(publicAccount);
   },
 
   // ✅ NEW: Get only active users
   async getActiveUsers(tenantId: number) {
-    return usersRepository.findByTenant(tenantId, { status: 'active' });
+    return (await usersRepository.findByTenant(tenantId, { status: 'active' })).map(publicAccount);
   },
 
   async getDirectoryUsers(tenantId: number, search?: string) {
@@ -291,22 +311,19 @@ export const usersService = {
     // Hash password
     const password_hash = await bcrypt.hash(password, 10);
 
-    // Create user
-    const user = await usersRepository.create({
-      email, full_name, phone, department_id, manager_id, position_id,
-      password_hash,
-      tenant_id: tenantId,
-      status: 'active',
-      role: 'user',
+    const user = await prisma.$transaction(async tx => {
+      await validateRelations(tx, tenantId, data);
+      const created = await usersRepository.create({
+        email, full_name, phone, department_id, manager_id, position_id,
+        password_hash, tenant_id: tenantId, status: 'active', role: 'user',
+      }, tx);
+      await usersRepository.assignRoles(created.id, effectiveRoleIds, tx);
+      return created;
     });
-
-    // Assign roles
-    await usersRepository.assignRoles(user.id, effectiveRoleIds);
-
-    return usersRepository.findById(user.id, tenantId);
+    return this.getUserById(user.id, tenantId);
   },
 
-  async updateUser(id: number, tenantId: number | null, data: {
+  async updateUser(id: number, tenantId: number, data: {
     full_name?: string;
     phone?: string;
     department_id?: number;
@@ -358,6 +375,7 @@ export const usersService = {
     const password_hash = password ? await bcrypt.hash(password, 10) : undefined;
     const scope = existing.tenant_id;
     await prisma.$transaction(async tx => {
+      await validateRelations(tx, scope, data);
       if (status === 'inactive' || password_hash) {
         await assertUnboundAccount(tx, scope, id);
       }
@@ -377,10 +395,10 @@ export const usersService = {
       }
     });
 
-    return usersRepository.findById(id, tenantId);
+    return this.getUserById(id, tenantId);
   },
 
-  async deleteUser(id: number, tenantId: number | null) {
+  async deleteUser(id: number, tenantId: number) {
     const existing = await usersRepository.findById(id, tenantId);
     if (!existing) {
       throw new Error('User not found');

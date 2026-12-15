@@ -27,3 +27,7 @@ Rollback requires pausing account and owner writes, preserving both tables and r
 ## Verification
 
 Node 24, PostgreSQL 16 disposable eoffice_test database, owner_ci schema. Run prisma migrate deploy, tsc -p tsconfig.tests.json --lib ES2022,DOM and node --test .test-dist/tests/tenantOwner.postgres.integration.test.js with NODE_ENV=test and RUN_POSTGRES_INTEGRATION=1. Local 7 ownership scenarios plus parent and 7 profile media tests passed. The HTTP fixture mounts the onboarding controller on loopback. It does not cover the full middleware stack. Cases cover rollback, cross-tenant mismatch, inactive accounts, arbitrary labels, ordinary role replacement, competing resignations, bootstrap replay, journaling and account lifecycle. AT15 delegation and independent release acceptance are outside this PR.
+
+## Follow-up review · 2026-12-15
+
+List, update and delete now always use the authenticated tenant, including super_admin. Account lists and mutation responses omit password_hash. Organizational IDs must belong to the same tenant. Account creation and role assignment now commit together. Inactive tenants cannot mutate ownership. Regression on local Node 24 and PostgreSQL 16 passed 17/17 including parent and profile tests. Authenticated HTTP checks use the actual users router with two synthetic tenants. This changes legacy cross-tenant super_admin behavior and requires security review. Existing inconsistent organizational data needs separate reconciliation before rollout.

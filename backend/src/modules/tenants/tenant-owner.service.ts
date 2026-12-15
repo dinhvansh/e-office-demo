@@ -6,7 +6,7 @@ type Tx = Prisma.TransactionClient;
 
 // Serialize membership changes and account lifecycle writes, including an empty owner set.
 export async function lockOwnerSet(tx: Tx, tenantId: number) {
-  const rows = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM tenants WHERE id = ${tenantId} FOR UPDATE`;
+  const rows = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM tenants WHERE id = ${tenantId} AND status = 'active' FOR UPDATE`;
   if (!rows.length) throw ApiError.notFound("Tenant not found", "TENANT_NOT_FOUND");
 }
 

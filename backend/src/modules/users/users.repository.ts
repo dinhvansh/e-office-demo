@@ -2,14 +2,19 @@ import { prisma } from '../../config/prisma';
 import type { Prisma } from '@prisma/client';
 
 
+function assertTenant(tenantId: number) {
+  if (!Number.isSafeInteger(tenantId) || tenantId <= 0) throw new Error('Tenant context required');
+}
+
 export const usersRepository = {
-  async findByTenant(tenantId: number | null, filters?: {
+  async findByTenant(tenantId: number, filters?: {
     department_id?: number;
     role?: string;
     status?: string;
     search?: string;
   }) {
-    const where: Prisma.usersWhereInput = tenantId !== null ? { tenant_id: tenantId } : {};
+    assertTenant(tenantId);
+    const where: Prisma.usersWhereInput = { tenant_id: tenantId };
 
     if (filters?.department_id) {
       where.department_id = filters.department_id;
@@ -57,12 +62,10 @@ export const usersRepository = {
     });
   },
 
-  async findById(id: number, tenantId: number | null) {
+  async findById(id: number, tenantId: number) {
+    assertTenant(tenantId);
     return prisma.users.findFirst({
-      where: { 
-        id, 
-        ...(tenantId !== null && { tenant_id: tenantId })
-      },
+      where: { id, tenant_id: tenantId },
       include: {
         department: true,
         position: true,
@@ -93,8 +96,8 @@ export const usersRepository = {
     });
   },
 
-  async create(data: Prisma.usersUncheckedCreateInput) {
-    return prisma.users.create({
+  async create(data: Prisma.usersUncheckedCreateInput, tx: Prisma.TransactionClient) {
+    return tx.users.create({
       data,
       include: {
         department: true,

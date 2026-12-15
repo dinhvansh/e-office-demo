@@ -22,12 +22,7 @@ function errorMessage(error: unknown): string {
 export const usersController = {
   async getUsers(req: Request, res: Response) {
     try {
-      const user = req.user;
       const tenantId = req.auth!.tenantId;
-      
-      // Check if user is super admin
-      const isSuperAdmin = user?.role === 'super_admin';
-      
       const page = req.query.page ? parseInt(req.query.page as string) : 1;
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
       const filters = {
@@ -37,7 +32,7 @@ export const usersController = {
         search: req.query.search as string,
       };
       
-      const result = await usersService.getUsers(isSuperAdmin ? null : tenantId, { ...filters, page, limit });
+      const result = await usersService.getUsers(tenantId, { ...filters, page, limit });
       res.json({ success: true, data: result });
     } catch (error: unknown) {
       res.status(500).json({ success: false, error: errorMessage(error) });
@@ -89,18 +84,13 @@ export const usersController = {
 
   async updateUser(req: Request, res: Response) {
     try {
-      const user = req.user;
       const tenantId = req.auth!.tenantId;
-      
-      // Check if user is super admin
-      const isSuperAdmin = user?.role === 'super_admin';
-      
       const { id } = req.params;
       const targetUserId = parseInt(id);
       if (targetUserId === req.auth!.userId && req.body?.status && req.body.status !== 'active') {
         return res.status(400).json({ success: false, error: 'Cannot deactivate the currently authenticated user' });
       }
-      const updatedUser = await usersService.updateUser(targetUserId, isSuperAdmin ? null : tenantId, req.body);
+      const updatedUser = await usersService.updateUser(targetUserId, tenantId, req.body);
       res.json({ success: true, data: updatedUser });
     } catch (error: unknown) {
       res.status(400).json({ success: false, error: errorMessage(error) });
@@ -109,18 +99,13 @@ export const usersController = {
 
   async deleteUser(req: Request, res: Response) {
     try {
-      const user = req.user;
       const tenantId = req.auth!.tenantId;
-      
-      // Check if user is super admin (can delete from any tenant)
-      const isSuperAdmin = user?.role === 'super_admin';
-      
       const { id } = req.params;
       const targetUserId = parseInt(id);
       if (targetUserId === req.auth!.userId) {
         return res.status(400).json({ success: false, error: 'Cannot delete the currently authenticated user' });
       }
-      await usersService.deleteUser(targetUserId, isSuperAdmin ? null : tenantId);
+      await usersService.deleteUser(targetUserId, tenantId);
       res.json({ success: true, message: 'User deleted' });
     } catch (error: unknown) {
       res.status(400).json({ success: false, error: errorMessage(error) });
