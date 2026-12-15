@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useWorkflowData, useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowData";
+import { WorkflowWizardNav } from "@/features/workflows/components/WorkflowWizardNav";
 import {
   ArrowLeft,
   ArrowRight,
@@ -72,6 +73,9 @@ export default function ConfigureWorkflowPage() {
   const router = useRouter();
   const { fetchMedia, user } = useAuth();
   const { flow, isLoading, isError, users, departments, positions, documentTypes, releaseContext } = useWorkflowData(workflowId, releaseContextId);
+  const activeRelease = releaseContext.find(release =>
+    release.id === releaseContextId && release.base_workflow_id === workflowId &&
+    release.status === "DRAFT" && Boolean(release.form_schema_version_id));
   const [stage, setStage] = useState<WizardStep>(1);
   const [selected, setSelected] = useState<Step | null>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<number | null>(null);
@@ -81,6 +85,7 @@ export default function ConfigureWorkflowPage() {
   const [insertAt, setInsertAt] = useState<number | null>(null);
   const viewport = useCanvasViewport(stage === 2);
   const [activationConfirmed, setActivationConfirmed] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const [activationOpen, setActivationOpen] = useState(false);
   const [pendingLayoutMode, setPendingLayoutMode] = useState<Exclude<FlowLayoutMode, "HYBRID"> | null>(null);
   const [pendingDeletion, setPendingDeletion] = useState<
@@ -338,7 +343,7 @@ export default function ConfigureWorkflowPage() {
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
       <header className="sticky top-0 z-40 flex min-h-[78px] flex-col justify-between gap-2 border-b bg-white px-3 py-2 shadow-sm lg:flex-row lg:items-center lg:gap-4 lg:px-5 lg:py-0">
         <div className="flex min-w-0 items-center gap-1 sm:gap-4">
-          <Button variant="ghost" className="max-sm:px-1" onClick={() => router.push("/workflows")}>
+          <Button variant="ghost" className="max-sm:px-1" disabled={saving} onClick={() => dirty ? setLeaveOpen(true) : router.push("/workflows")}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Quay lại
           </Button>
@@ -402,44 +407,19 @@ export default function ConfigureWorkflowPage() {
         </div>
       </header>
 
-      <nav className="grid h-[78px] grid-cols-3 items-center border-b bg-white px-2 lg:px-[18%]">
-        {(
-          [
-            { n: 1, label: "Thông tin" },
-            { n: 2, label: "Thiết kế luồng" },
-            { n: 3, label: "Áp dụng & kích hoạt" },
-          ] as const
-        ).map((item, index) => {
-          const enabled = canOpenStage(item.n);
-          return (
-            <button
-              key={item.n}
-              type="button"
-              disabled={!enabled}
-              aria-current={stage === item.n ? "step" : undefined}
-              onClick={() => {
-                if (item.n === 3 && stage !== 3) void openPreview();
-                else setStage(item.n);
-              }}
-              className={`group flex flex-col items-center gap-1 sm:flex-row sm:gap-0 ${enabled ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
-            >
-              <span
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-sm ${stage === item.n ? "border-blue-600 bg-blue-600 text-white" : stage > item.n ? "border-blue-600 text-blue-600" : "border-slate-300 text-slate-500"}`}
-              >
-                {stage > item.n ? <Check className="h-4 w-4" /> : item.n}
-              </span>
-              <span
-                className={`text-xs font-medium sm:ml-3 sm:text-sm ${stage === item.n ? "text-blue-600" : "text-slate-500"}`}
-              >
-                {item.label}
-              </span>
-              {index < 2 && <span className="mx-6 hidden h-px flex-1 bg-slate-200 sm:block" />}
-            </button>
-          );
-        })}
-      </nav>
-
-      {Number.isInteger(releaseContextId) && releaseContextId > 0 && flow.document_type_id ? <details className="border-b bg-slate-50" open><summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">Form Workflow Plan · Release context #{releaseContextId}</summary><div className="mx-auto max-w-[1600px] p-5"><FormWorkflowPlanEditor documentTypeId={flow.document_type_id} releases={releaseContext.filter((release) => release.id === releaseContextId)} /></div></details> : null}
+      <WorkflowWizardNav stage={stage} canOpen={canOpenStage} onSelect={(nextStage) => { if (nextStage === 3 && stage !== 3) void openPreview();
+        else if (nextStage === 2 && stage === 1 && metadata) void continueToNextStage();
+        else setStage(nextStage); }} />
+      {flow.document_type_id && activeRelease && (
+        <details className="border-b bg-slate-50" open>
+          <summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">
+            Form Workflow Plan · Release context #{releaseContextId}
+          </summary>
+          <div className="mx-auto max-w-[1600px] p-5">
+            <FormWorkflowPlanEditor documentTypeId={flow.document_type_id} releases={[activeRelease]} />
+          </div>
+        </details>
+      )}
 
       {stage === 1 && (
         <div className="grid flex-1 grid-cols-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -923,6 +903,12 @@ export default function ConfigureWorkflowPage() {
         </div>
       )}
 
+      <ConfirmDialog
+        open={leaveOpen} onOpenChange={setLeaveOpen}
+        title="Rời quy trình?" description="Các thay đổi chưa lưu sẽ bị mất."
+        confirmText="Bỏ thay đổi" cancelText="Ở lại" variant="warning" icon="warning"
+        onConfirm={() => router.push("/workflows")}
+      />
       <ConfirmDialog
         open={pendingLayoutMode !== null}
         onOpenChange={(open) => {
