@@ -91,6 +91,7 @@ const envSchema = z.object({
   WORKFLOW_CONDITIONS_ENABLED: z.enum(["true", "false"]).default("false"),
   FORM_WORKFLOW_CONDITIONS_ENABLED: z.enum(["true", "false"]).default("false"),
   ERP_CONNECTION_BINDINGS: z.string().default("[]"),
+  GRANT_CEILING_ENABLED: z.enum(["true", "false"]).default("false"),
   ERP_INTEGRATION_ENABLED: z.enum(["true", "false"]).default("false"),
   LIBREOFFICE_BIN: z.string().default(process.platform === "win32" ? "soffice.exe" : "libreoffice"),
   DOCX_CONVERTER_PROFILE_VERSION: z.string().min(1).default("libreoffice-writer-v1"),

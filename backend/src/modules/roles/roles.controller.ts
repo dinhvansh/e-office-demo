@@ -1,3 +1,6 @@
+import { env } from '../../config/env';
+import { ApiError } from '../../core/errors/api-error';
+import { writeRole } from './grantHttp';
 import { Request, Response } from 'express';
 import { rolesService } from './roles.service';
 
@@ -32,10 +35,10 @@ export const rolesController = {
   async createRole(req: Request, res: Response) {
     try {
       const tenantId = authFor(req).tenantId;
-      const role = await rolesService.createRole(tenantId, req.body);
+      const role = env.GRANT_CEILING_ENABLED === "true" ? await writeRole(req, "create") : await rolesService.createRole(tenantId, req.body);
       res.status(201).json({ success: true, data: role });
     } catch (error: unknown) {
-      res.status(400).json({ success: false, error: errorMessage(error) });
+      res.status(error instanceof ApiError ? error.statusCode : 400).json({ success: false, error: errorMessage(error) });
     }
   },
 
@@ -43,10 +46,10 @@ export const rolesController = {
     try {
       const tenantId = authFor(req).tenantId;
       const { id } = req.params;
-      const role = await rolesService.updateRole(parseInt(id), tenantId, req.body);
+      const role = env.GRANT_CEILING_ENABLED === "true" ? await writeRole(req, "permissions") : await rolesService.updateRole(parseInt(id), tenantId, req.body);
       res.json({ success: true, data: role });
     } catch (error: unknown) {
-      res.status(400).json({ success: false, error: errorMessage(error) });
+      res.status(error instanceof ApiError ? error.statusCode : 400).json({ success: false, error: errorMessage(error) });
     }
   },
 
@@ -54,10 +57,11 @@ export const rolesController = {
     try {
       const tenantId = authFor(req).tenantId;
       const { id } = req.params;
-      await rolesService.deleteRole(parseInt(id), tenantId);
+      if (env.GRANT_CEILING_ENABLED === "true") await writeRole(req, "delete");
+      else await rolesService.deleteRole(parseInt(id), tenantId);
       res.json({ success: true, message: 'Role deleted' });
     } catch (error: unknown) {
-      res.status(400).json({ success: false, error: errorMessage(error) });
+      res.status(error instanceof ApiError ? error.statusCode : 400).json({ success: false, error: errorMessage(error) });
     }
   },
 
@@ -84,10 +88,11 @@ export const rolesController = {
     try {
       const tenantId = authFor(req).tenantId;
       const { id, permissionId } = req.params;
-      await rolesService.removePermission(parseInt(id), parseInt(permissionId), tenantId);
+      if (env.GRANT_CEILING_ENABLED === "true") await writeRole(req, "remove");
+      else await rolesService.removePermission(parseInt(id), parseInt(permissionId), tenantId);
       res.json({ success: true, message: 'Permission removed from role' });
     } catch (error: unknown) {
-      res.status(400).json({ success: false, error: errorMessage(error) });
+      res.status(error instanceof ApiError ? error.statusCode : 400).json({ success: false, error: errorMessage(error) });
     }
   },
 

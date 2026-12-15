@@ -1,3 +1,5 @@
+import { grantActor } from '../roles/grantHttp';
+import { ApiError } from '../../core/errors/api-error';
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { usersService } from './users.service';
@@ -75,10 +77,10 @@ export const usersController = {
   async createUser(req: Request, res: Response) {
     try {
       const tenantId = req.auth!.tenantId;
-      const user = await usersService.createUser(tenantId, req.body);
+      const user = await usersService.createUser(tenantId, req.body, grantActor(req, true));
       res.status(201).json({ success: true, data: user });
     } catch (error: unknown) {
-      res.status(400).json({ success: false, error: errorMessage(error) });
+      res.status(error instanceof ApiError && error.statusCode === 403 ? 403 : 400).json({ success: false, error: errorMessage(error) });
     }
   },
 
@@ -90,10 +92,10 @@ export const usersController = {
       if (targetUserId === req.auth!.userId && req.body?.status && req.body.status !== 'active') {
         return res.status(400).json({ success: false, error: 'Cannot deactivate the currently authenticated user' });
       }
-      const updatedUser = await usersService.updateUser(targetUserId, tenantId, req.body);
+      const updatedUser = await usersService.updateUser(targetUserId, tenantId, req.body, grantActor(req, true));
       res.json({ success: true, data: updatedUser });
     } catch (error: unknown) {
-      res.status(400).json({ success: false, error: errorMessage(error) });
+      res.status(error instanceof ApiError && error.statusCode === 403 ? 403 : 400).json({ success: false, error: errorMessage(error) });
     }
   },
 
@@ -105,10 +107,10 @@ export const usersController = {
       if (targetUserId === req.auth!.userId) {
         return res.status(400).json({ success: false, error: 'Cannot delete the currently authenticated user' });
       }
-      await usersService.deleteUser(targetUserId, tenantId);
+      await usersService.deleteUser(targetUserId, tenantId, grantActor(req, true));
       res.json({ success: true, message: 'User deleted' });
     } catch (error: unknown) {
-      res.status(400).json({ success: false, error: errorMessage(error) });
+      res.status(error instanceof ApiError && error.statusCode === 403 ? 403 : 400).json({ success: false, error: errorMessage(error) });
     }
   },
 
