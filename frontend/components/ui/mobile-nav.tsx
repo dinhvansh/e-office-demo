@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Ellipsis, X } from "lucide-react";
 import { SidebarGroup, SidebarItem } from "@/constants/sidebarItems";
+import styles from "./mobile-nav.module.css";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/providers/i18n-provider";
 
@@ -46,7 +47,7 @@ export function MobileBottomNav({ groups }: { groups: SidebarGroup[] }) {
   }, [expanded]);
 
   return (
-    <nav aria-label={t("navigation.mobile")} className="fixed inset-x-0 bottom-0 z-40 md:hidden">
+    <nav aria-label={t("navigation.mobile")} className={cn(styles.dock, "fixed z-40 md:hidden")}>
       {expanded && (
         <>
           <button
@@ -59,7 +60,7 @@ export function MobileBottomNav({ groups }: { groups: SidebarGroup[] }) {
           <div
             id="mobile-floating-navigation"
             aria-label={t("navigation.mobileMenu")}
-            className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 right-3 z-50 max-h-[min(65vh,32rem)] overflow-y-auto rounded-3xl border border-white/70 bg-white/95 p-3 shadow-[0_24px_70px_rgba(15,23,42,0.28)] backdrop-blur-xl animate-in fade-in-0 zoom-in-95 slide-in-from-bottom-2"
+            className={cn(styles.glass, styles.sheet, "absolute inset-x-0 z-50 overflow-y-auto overscroll-contain rounded-3xl p-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2")}
           >
             <div className="grid grid-cols-2 gap-2">
               {more.map((item) => {
@@ -73,10 +74,10 @@ export function MobileBottomNav({ groups }: { groups: SidebarGroup[] }) {
                     aria-current={active ? "page" : undefined}
                     onClick={() => setIsOpen(false)}
                     className={cn(
-                      "flex min-w-0 items-center gap-3 rounded-2xl px-3 py-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2",
+                      "flex min-w-0 items-center gap-2 rounded-2xl p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2",
                       active
                         ? "bg-blue-600 text-white shadow-md shadow-blue-600/25"
-                        : "bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-blue-700",
+                        : "bg-white/70 text-slate-700 hover:bg-blue-50 hover:text-blue-700",
                     )}
                   >
                     <span
@@ -87,7 +88,7 @@ export function MobileBottomNav({ groups }: { groups: SidebarGroup[] }) {
                     >
                       <Icon className={cn("h-5 w-5", !active && item.color)} />
                     </span>
-                    <span className="min-w-0 truncate text-xs font-semibold">
+                    <span className="min-w-0 break-words text-xs font-semibold">
                       {t(item.labelKey)}
                     </span>
                   </Link>
@@ -98,7 +99,7 @@ export function MobileBottomNav({ groups }: { groups: SidebarGroup[] }) {
         </>
       )}
 
-      <div className="relative z-50 flex border-t border-slate-200 bg-white px-1 pb-[env(safe-area-inset-bottom)]">
+      <div className={cn(styles.glass, "relative z-50 flex rounded-full p-1")}>
         {direct.map(item => {
           const Icon = item.icon;
           const active = isItemActive(pathname, item);
@@ -106,20 +107,19 @@ export function MobileBottomNav({ groups }: { groups: SidebarGroup[] }) {
             <Link key={item.href} href={item.href} prefetch={false}
               aria-current={active ? "page" : undefined}
               onClick={() => setIsOpen(false)}
-              className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600",
-                active ? "bg-blue-50 text-blue-700" : "text-slate-600")}>
-              <Icon className={cn("h-5 w-5", !active && item.color)} aria-hidden="true" />
+              className={cn(styles.item, active && !expanded && styles.selected)}>
+              <Icon className={cn("h-5 w-5", (!active || expanded) && item.color)} strokeWidth={active && !expanded ? 2.5 : 2} aria-hidden="true" />
               <span className="max-w-full truncate">{item.label}</span>
             </Link>
           );
         })}
         {more.length > 0 && (
           <button ref={trigger} type="button"
-            aria-label={isOpen ? t("navigation.moreClose") : t("navigation.moreOpen")}
-            aria-expanded={isOpen} aria-controls="mobile-floating-navigation"
+            aria-label={expanded ? t("navigation.moreClose") : t("navigation.moreOpen")}
+            aria-expanded={expanded} aria-controls="mobile-floating-navigation"
             onClick={() => setIsOpen(current => !current)}
-            className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg py-2 text-xs font-medium text-slate-600 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600">
-            {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            className={cn(styles.item, (expanded || more.some(item => isItemActive(pathname, item))) && styles.selected)}>
+            {expanded ? <X className="h-5 w-5" /> : <Ellipsis className="h-5 w-5" />}
             {t("navigation.more")}
           </button>
         )}
