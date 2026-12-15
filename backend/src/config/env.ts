@@ -51,6 +51,7 @@ const envSchema = z.object({
   LICENSE_SERVER_URL: z.string().default("http://license-server:5000"),
   CORS_ORIGIN: z.string().optional(),
   APP_BASE_URL: z.string().url().optional(),
+  UPLOAD_CLAMD_PORT: z.preprocess(v => v === "" ? undefined : v, z.coerce.number().int().min(1).max(65535).optional()),
   STORAGE_BUCKET: z.string().default("local"),
   FILE_STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   // Deprecated alias retained only for existing local deployments. New config

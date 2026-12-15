@@ -95,6 +95,9 @@ jobs:
           npx tsc -p tsconfig.tests.json --lib ES2022,DOM
           node --test .test-dist/tests/roleWrites.postgres.integration.test.js
 
+      - name: Verify document intake and attachment scope
+        run: node --test .test-dist/tests/uploadPolicy.test.js .test-dist/tests/docxSecurity.test.js .test-dist/tests/documentAttachment.policy.test.js
+
       - name: Start backend
         run: |
           npm run build

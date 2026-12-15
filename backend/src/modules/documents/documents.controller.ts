@@ -1,3 +1,4 @@
+import { inspectUpload, inspectAttachments } from "./uploadPolicy";
 import { Request, Response } from "express";
 import { z } from "zod";
 import { ok } from "../../core/utils/response";
@@ -30,7 +31,7 @@ const createSchema = z
   .object({
     file_name: z.string().min(1),
     file_base64: z.string().optional(),
-    storage_path: z.string().optional(),
+    storage_path: z.never().optional(),
     document_type_id: z.coerce.number().int().positive().optional(),
     department_id: z.coerce.number().int().positive().optional(),
     visibility_department_ids: z.array(z.coerce.number().int().positive()).max(50).optional(),
@@ -113,8 +114,8 @@ const createSchema = z
 
     create_sign_request: z.boolean().optional(),
   })
-  .refine((data) => data.file_base64 || data.storage_path, {
-    message: "file_base64 or storage_path is required",
+  .refine((data) => data.file_base64, {
+    message: "file_base64 is required",
     path: ["file_base64"],
   })
   .superRefine((data, ctx) => {
@@ -213,11 +214,13 @@ export class DocumentsController {
 
   create = async (req: Request, res: Response): Promise<void> => {
     const body = createSchema.parse(req.body);
+    await inspectUpload(body.file_name, body.file_base64!);
+    const attachments = body.attachments?.map(a => ({ file_name: a.file_name!, file_base64: a.file_base64!, file_type: a.file_type! }));
+    await inspectAttachments(attachments ?? []);
     const document = await documentsService.createDocument(
       {
         fileName: body.file_name,
         base64: body.file_base64,
-        storagePath: body.storage_path,
         documentTypeId: body.document_type_id,
         departmentId: body.department_id,
         visibilityDepartmentIds: body.visibility_department_ids,
@@ -249,11 +252,7 @@ export class DocumentsController {
           external_org_id: signer.external_org_id,
         })),
         ccEmails: body.cc_emails,
-        attachments: body.attachments?.map((attachment) => ({
-          file_name: attachment.file_name!,
-          file_base64: attachment.file_base64!,
-          file_type: attachment.file_type!,
-        })),
+        attachments,
         detailPermissions: body.detail_permissions?.map((permission) => ({
           subject_type: permission.subject_type!,
           subject_id: permission.subject_id!,
@@ -329,6 +328,7 @@ export class DocumentsController {
     const documentId = idSchema.parse(req.params.id);
     const { fileBytes, fileName, mimeType } = await documentsService.getAttachmentFile(
       attachmentId,
+      documentId,
       req.auth!.tenantId,
       req.auth!.userId
     );
