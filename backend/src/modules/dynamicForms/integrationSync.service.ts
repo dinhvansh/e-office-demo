@@ -1,3 +1,4 @@
+import { approvedHeaders, type Destination } from "./integrationDestination";
 import crypto from "node:crypto";
 import { prisma, type DbClient } from "../../config/prisma";
 import { env } from "../../config/env";
@@ -45,21 +46,13 @@ function connectionConfig(value: unknown): IntegrationConnectionConfig {
   return value as IntegrationConnectionConfig;
 }
 
-function credentialHeaders(reference: string, config: IntegrationConnectionConfig) {
-  if (reference === "none") return {};
-  if (!/^env:[A-Z][A-Z0-9_]{2,100}$/.test(reference)) throw ApiError.conflict("Credential reference provider is not supported", "INTEGRATION_CREDENTIAL_UNAVAILABLE");
-  const secret = process.env[reference.slice(4)];
-  if (!secret) throw ApiError.conflict("Integration credential is unavailable", "INTEGRATION_CREDENTIAL_UNAVAILABLE");
-  const auth = config.auth ?? { scheme: "BEARER" as const };
-  if (auth.scheme === "HEADER") {
-    const header = auth.header ?? "X-API-Key";
-    if (!/^[A-Za-z0-9-]{1,80}$/.test(header)) throw ApiError.badRequest("Credential header is invalid", "INTEGRATION_CONNECTION_INVALID");
-    return { [header]: secret };
+async function callConnector(input: Destination & { config: IntegrationConnectionConfig; operation: IntegrationOperation; fallbackMethod: string; refs: Record<string, string>; idempotencyKey: string; body?: unknown; binary?: Buffer; createCall?: boolean }) {
+  let authorization: Record<string, string>;
+  try {
+    authorization = approvedHeaders(input);
+  } catch {
+    throw new ConnectorError("ERP destination or credential not approved", "INTEGRATION_DESTINATION_DENIED", "PERMANENT");
   }
-  return { Authorization: `Bearer ${secret}` };
-}
-
-async function callConnector(input: { baseUrl: string; credentialReference: string; config: IntegrationConnectionConfig; operation: IntegrationOperation; fallbackMethod: string; refs: Record<string, string>; idempotencyKey: string; body?: unknown; binary?: Buffer; createCall?: boolean }) {
   const base = new URL(input.baseUrl);
   if (env.NODE_ENV === "production" && base.protocol !== "https:") throw new ConnectorError("Production ERP URL must use HTTPS", "INTEGRATION_CONNECTION_INVALID", "PERMANENT");
   if (!["http:", "https:"].includes(base.protocol) || base.username || base.password) throw new ConnectorError("ERP base URL is invalid", "INTEGRATION_CONNECTION_INVALID", "PERMANENT");
@@ -68,10 +61,10 @@ async function callConnector(input: { baseUrl: string; credentialReference: stri
   if (url.origin !== base.origin) throw new ConnectorError("ERP operation escaped the configured host", "INTEGRATION_CONNECTION_INVALID", "PERMANENT");
   const method = safeMethod(input.operation.method, input.fallbackMethod);
   const configuredHeaders = input.config.headers ?? {};
-  if (Object.keys(configuredHeaders).some((key) => !/^[A-Za-z0-9-]{1,80}$/.test(key) || /authorization|cookie|api-key/i.test(key))) throw new ConnectorError("Static integration headers contain a forbidden secret header", "INTEGRATION_CONNECTION_INVALID", "PERMANENT");
-  const headers: Record<string, string> = { Accept: "application/json", ...configuredHeaders, ...credentialHeaders(input.credentialReference, input.config) };
+  if (Object.keys(configuredHeaders).some((key) => !/^[A-Za-z0-9-]{1,80}$/.test(key) || /authorization|cookie|api-key|^host$|^proxy-|^forwarded$|^x-forwarded-|^content-length$|^transfer-encoding$/i.test(key))) throw new ConnectorError("Static integration headers contain a forbidden secret header", "INTEGRATION_CONNECTION_INVALID", "PERMANENT");
+  const headers: Record<string, string> = { Accept: "application/json", ...configuredHeaders, ...authorization };
   if (input.operation.idempotency_header) {
-    if (!/^[A-Za-z0-9-]{1,80}$/.test(input.operation.idempotency_header)) throw new ConnectorError("Idempotency header is invalid", "INTEGRATION_CONNECTION_INVALID", "PERMANENT");
+    if (!/^(?:X-)?Idempotency-Key$/i.test(input.operation.idempotency_header)) throw new ConnectorError("Idempotency header is invalid", "INTEGRATION_CONNECTION_INVALID", "PERMANENT");
     headers[input.operation.idempotency_header] = input.idempotencyKey;
   }
   let body: BodyInit | undefined;
@@ -185,12 +178,12 @@ export const integrationSyncService = {
         const mustLookup = reconcile || loaded.record.status === "UNKNOWN_COMMIT" || createStep.status === "UNKNOWN_COMMIT";
         if (mustLookup) {
           if (!operations.lookup) throw new ConnectorError("UNKNOWN_COMMIT requires a configured lookup operation", "INTEGRATION_LOOKUP_REQUIRED", "UNKNOWN_COMMIT");
-          try { response = await callConnector({ baseUrl: loaded.connection.base_url, credentialReference: loaded.connection.credential_reference, config, operation: operations.lookup, fallbackMethod: "GET", refs, idempotencyKey: loaded.record.idempotency_key }); }
+          try { response = await callConnector({ tenantId, connectionId: loaded.connection.id, baseUrl: loaded.connection.base_url, credentialReference: loaded.connection.credential_reference, config, operation: operations.lookup, fallbackMethod: "GET", refs, idempotencyKey: loaded.record.idempotency_key }); }
           catch (error) { if (!(error instanceof ConnectorError) || error.kind !== "NOT_FOUND") throw error; }
         }
         if (response === undefined) {
           if (!operations.create) throw new ConnectorError("Create operation is not configured", "INTEGRATION_CREATE_NOT_CONFIGURED", "PERMANENT");
-          response = await callConnector({ baseUrl: loaded.connection.base_url, credentialReference: loaded.connection.credential_reference, config, operation: operations.create, fallbackMethod: "POST", refs, idempotencyKey: loaded.record.idempotency_key, body: createBody, createCall: true });
+          response = await callConnector({ tenantId, connectionId: loaded.connection.id, baseUrl: loaded.connection.base_url, credentialReference: loaded.connection.credential_reference, config, operation: operations.create, fallbackMethod: "POST", refs, idempotencyKey: loaded.record.idempotency_key, body: createBody, createCall: true });
         }
         await persistCreateResult(loaded, response);
       } catch (error) { await markFailure(loaded, "CREATE_EXTERNAL_DOCUMENT", error); return; }
@@ -207,7 +200,7 @@ export const integrationSyncService = {
         const contentMode = operations.upload.content_mode ?? "BINARY";
         const uploadMapping = requestConfig.upload ?? {};
         const uploadBody = contentMode === "BASE64_JSON" ? { ...(renderIntegrationRequest(uploadMapping, { form, system, externalReferences: currentRefs }) as Record<string, unknown>), [operations.upload.body_field ?? "file_base64"]: pdf.toString("base64") } : undefined;
-        const response = await callConnector({ baseUrl: loaded.connection.base_url!, credentialReference: loaded.connection.credential_reference, config, operation: operations.upload, fallbackMethod: "POST", refs: currentRefs, idempotencyKey: loaded.record.idempotency_key, body: uploadBody, binary: contentMode === "BINARY" ? pdf : undefined });
+        const response = await callConnector({ tenantId, connectionId: loaded.connection.id, baseUrl: loaded.connection.base_url!, credentialReference: loaded.connection.credential_reference, config, operation: operations.upload, fallbackMethod: "POST", refs: currentRefs, idempotencyKey: loaded.record.idempotency_key, body: uploadBody, binary: contentMode === "BINARY" ? pdf : undefined });
         await prisma.$transaction(async (tx) => {
           await tx.integration_sync_steps.update({ where: { id: uploadStep.id }, data: { status: "SUCCEEDED", response_hash: hashJson(response), completed_at: new Date(), last_error_code: null, last_error_sanitized: null } });
           await tx.integration_sync_records.update({ where: { id: loaded.record.id }, data: { status: "SYNCED", completed_at: new Date(), next_attempt_at: null, last_error_code: null, last_error_sanitized: null } });

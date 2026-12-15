@@ -86,7 +86,7 @@ export const referenceDataService = {
     try {
       for (let page = 1; page <= maximumPages; page += 1) {
         const operation = { ...compiled.operation, path: compiled.pagination ? pagedPath(compiled.operation.path, page, compiled.pagination.page_param, compiled.pagination.size_param, compiled.pagination.page_size) : compiled.operation.path };
-        const response = await integrationConnector.call({ baseUrl: connection.base_url, credentialReference: connection.credential_reference, config: connection.config_json as IntegrationConnectionConfig, operation, fallbackMethod: "GET", refs: {}, idempotencyKey: `${payload.sync_batch_id}:${page}` });
+        const response = await integrationConnector.call({ tenantId: eventTenantId, connectionId: connection.id, baseUrl: connection.base_url, credentialReference: connection.credential_reference, config: connection.config_json as IntegrationConnectionConfig, operation, fallbackMethod: "GET", refs: {}, idempotencyKey: `${payload.sync_batch_id}:${page}` });
         const parsed = parseReferenceDataPage(response, compiled);
         for (const item of parsed.items) {
           if (items.has(item.external_key)) throw ApiError.badRequest(`Reference key ${item.external_key} appears on multiple pages`, "REFERENCE_DATA_RESPONSE_INVALID");

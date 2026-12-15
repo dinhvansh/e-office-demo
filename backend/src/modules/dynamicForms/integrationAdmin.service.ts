@@ -1,3 +1,4 @@
+import { approvedDestination } from "./integrationDestination";
 import { ConfigVersionStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { env } from "../../config/env";
@@ -40,7 +41,11 @@ export const integrationAdminService = {
     if (baseUrl && new URL(baseUrl).protocol !== "https:" && env.NODE_ENV === "production") throw ApiError.badRequest("Production integration URL must use HTTPS", "INTEGRATION_CONNECTION_INVALID");
     if (input.credentialReference && !/^(?:none|env:[A-Z][A-Z0-9_]{2,100})$/.test(input.credentialReference)) throw ApiError.badRequest("Credential reference is invalid", "INTEGRATION_CONNECTION_INVALID");
     const nextBaseUrl = baseUrl === undefined ? connection.base_url : baseUrl; const nextCredential = input.credentialReference ?? connection.credential_reference; const nextConfig = input.config ?? connection.config_json;
-    if (input.status === "ACTIVE") assertConnectionReady(nextBaseUrl, nextCredential, nextConfig);
+    if ((input.status ?? connection.status) === "ACTIVE") {
+      assertConnectionReady(nextBaseUrl, nextCredential, nextConfig);
+      approvedDestination({ tenantId: input.tenantId, connectionId: connection.id,
+        baseUrl: nextBaseUrl!, credentialReference: nextCredential });
+    }
     return prisma.integration_connections.update({ where: { id: connection.id }, data: { ...(input.status ? { status: input.status } : {}), ...(input.name ? { name: input.name.trim() } : {}), ...(baseUrl !== undefined ? { base_url: baseUrl } : {}), ...(input.credentialReference ? { credential_reference: input.credentialReference } : {}), ...(input.config !== undefined ? { config_json: asInputJson(canonicalizeJson(input.config).value) } : {}) } });
   },
   async createMapping(input: { tenantId: number; actorId: number; documentTypeId: number; connectionId: number; requestMapping: unknown; responseMapping: unknown; contractVersion: string }) {

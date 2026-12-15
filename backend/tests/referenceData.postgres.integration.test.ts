@@ -9,7 +9,7 @@ import { referenceDataService } from "../src/modules/dynamicForms/referenceData.
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 
-test("Reference-data sync paginates, deactivates missing values and resolves only the release-pinned tenant cache", { skip: !enabled }, async () => {
+test("Reference-data sync paginates, deactivates missing values and resolves only the release-pinned tenant cache", { skip: !enabled }, async t => {
   const prefix = `reference-data-${process.pid}-${Date.now()}`;
   let secondSnapshot = false; const requestedPages: number[] = [];
   const server = http.createServer((request, response) => {
@@ -29,6 +29,10 @@ test("Reference-data sync paginates, deactivates missing values and resolves onl
   const actor = await prisma.users.create({ data: { tenant_id: tenant.id, email: `${prefix}@test.local`, password_hash: "test-only", status: "active" } });
   const documentType = await prisma.document_types.create({ data: { tenant_id: tenant.id, code: prefix, name: prefix } });
   const connection = await prisma.integration_connections.create({ data: { tenant_id: tenant.id, name: prefix, connector_type: "EPICOR_REST", status: "ACTIVE", base_url: `http://127.0.0.1:${address.port}`, credential_reference: "none", config_json: config, created_by: actor.id } });
+  const priorBindings = env.ERP_CONNECTION_BINDINGS;
+  t.after(() => { env.ERP_CONNECTION_BINDINGS = priorBindings; });
+  env.ERP_CONNECTION_BINDINGS = JSON.stringify([{ tenantId: tenant.id, connectionId: connection.id,
+    origin: connection.base_url, reference: "none" }]);
   const form = await prisma.form_definitions.create({ data: { tenant_id: tenant.id, document_type_id: documentType.id, code: `${prefix}_form`, name: prefix } });
   const compiledSchema = { schema: "dynamic-form/v1", definition: { sections: [{ id: "general", title: "General", columns: 1, fields: [{ key: "payment.vendor", label: "Vendor", type: "REFERENCE", reference_source: "ERP_VENDOR", required: true, read_only: false, sensitive: false, width: "FULL" }] }] }, field_catalog: [{ key: "payment.vendor", type: "REFERENCE", sensitive: false, read_only: false, reference_source: "ERP_VENDOR" }], computed_order: [] };
   const formVersion = await prisma.form_definition_versions.create({ data: { tenant_id: tenant.id, form_definition_id: form.id, version_no: 1, definition_json: compiledSchema.definition, compiled_schema_json: compiledSchema, definition_hash: "a".repeat(64) } });
