@@ -109,6 +109,11 @@ jobs:
           npx tsc -p tsconfig.tests.json --lib ES2022,DOM
           node --test .test-dist/tests/grantCeiling.postgres.integration.test.js
 
+      - name: Verify shared Redis quota admission
+        env:
+          RUN_REDIS_QUOTA_TEST: "1"
+        run: node --test .test-dist/tests/sharedQuotas.test.js
+
       - name: Wait for backend health
         run: |
           for _ in {1..30}; do
