@@ -96,6 +96,13 @@ jobs:
       - name: Run authorization matrix
         run: npm run test:auth-matrix
 
+      - name: Verify transactional role writes and revocation
+        env:
+          RUN_POSTGRES_INTEGRATION: "1"
+        run: |
+          npx tsc -p tsconfig.tests.json --lib ES2022,DOM
+          node --test .test-dist/tests/roleWrites.postgres.integration.test.js
+
       - name: Test Admin Dynamic Form workspace controls
         env:
           RUN_POSTGRES_INTEGRATION: "1"

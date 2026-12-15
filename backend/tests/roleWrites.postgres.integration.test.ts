@@ -102,4 +102,8 @@ test('AT17 the next HTTP request rechecks revoked RBAC permission in the same se
   assert.equal(await read(), 200);
   await rolesService.updateRole(role.id, id, { permission_ids: [] });
   assert.equal(await read(), 403);
+  await rolesService.updateRole(role.id, id, { permission_ids: [permission.id] });
+  assert.equal(await read(), 200);
+  await rolesService.removePermission(role.id, permission.id, id);
+  assert.equal(await read(), 403);
 });
