@@ -1,3 +1,6 @@
+import bcrypt from "bcryptjs";
+import { tenantsRouter } from "../src/modules/tenants/tenants.routes";
+import { apiTokensService } from "../src/modules/webhooks/apiTokens.service";
 import jwt from "jsonwebtoken";
 import { env } from "../src/config/env";
 import usersRouter from "../src/modules/users/users.routes";
@@ -140,6 +143,57 @@ test("Tenant Owner lifecycle", { skip: process.env.RUN_POSTGRES_INTEGRATION !== 
     const history = await prisma.tenant_owner_events.findMany({ where: { tenant_id: tenant }, orderBy: { id: "asc" } });
     assert.deepEqual(history.map(x => x.action), ["bootstrap", "assign", "remove"]);
     assert.equal(history[2].actor_user_id, former);
+  });
+  await t.test("handover requires a confirmed owner session and serializes simultaneous transfers", async sub => {
+    const password = randomUUID();
+    const password_hash = await bcrypt.hash(password, 4);
+    const { tenant_id: scope, owner_user_id: sender } = await provisioningService.provision({
+      ...input, workspace_name: randomUUID(), owner_email: randomUUID() + "@example.test", password_hash,
+    });
+    const targets = [await add("user", "active", scope), await add("user", "active", scope)];
+    const dormant = await add("user", "inactive", scope);
+    const privileged = await add("super_admin", "active", scope);
+    await prisma.users.updateMany({ where: { tenant_id: scope, id: privileged }, data: { password_hash } });
+    const app = express();
+    app.use(express.json(), tenantsRouter, errorHandler);
+    const server = app.listen(0, "127.0.0.1");
+    const original = env.TENANT_OWNER_TRANSFER_ENABLED;
+    sub.after(() => { env.TENANT_OWNER_TRANSFER_ENABLED = original; server.close(); });
+    await once(server, "listening");
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const session = (sub: number) => jwt.sign({ sub, tenantId: scope }, env.JWT_SECRET, { expiresIn: "2m" });
+    const send = async (id: number, token = session(sender), extra = {}) => {
+      const result = await fetch(`http://127.0.0.1:${address.port}/me/owner-transfer`, {
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ successor_user_id: id, current_password: password, ...extra }),
+      });
+      const raw = await result.text();
+      assert.ok(!raw.includes(password) && !raw.includes(password_hash));
+      return result.status;
+    };
+    env.TENANT_OWNER_TRANSFER_ENABLED = "false";
+    assert.equal(await send(targets[0]), 404);
+    env.TENANT_OWNER_TRANSFER_ENABLED = "true";
+    const api = await apiTokensService.createForTenant(scope, sender, "test");
+    assert.equal(await send(targets[0], api.token), 403);
+    assert.equal(await send(targets[0], session(privileged)), 403);
+    assert.equal(await send(targets[0], undefined, { current_password: "wrong" }), 403);
+    assert.equal(await send(targets[0], undefined, { tenant_id: tenant }), 400);
+    assert.equal(await send(sender), 400);
+    assert.equal(await send(dormant), 409);
+    assert.equal(await send(foreign), 409);
+    assert.equal(await prisma.tenant_owner_events.count({ where: { tenant_id: scope } }), 1);
+    const results = await Promise.all(targets.map(id => send(id)));
+    assert.deepEqual([...results].sort(), [200, 403]);
+    const winner = targets[results.indexOf(200)];
+    const owners = await prisma.tenant_owners.findMany({ where: { tenant_id: scope }, include: { user: true } });
+    assert.deepEqual(owners.map(row => [row.user_id, row.user.role]), [[winner, "user"]]);
+    const events = await prisma.tenant_owner_events.findMany({ where: { tenant_id: scope }, orderBy: { id: "asc" } });
+    assert.deepEqual(events.slice(1).map(row => [row.action, row.actor_user_id, row.user_id]),
+      [["assign", sender, winner], ["remove", sender, sender]]);
+    assert.equal(await send(winner), 403);
+    assert.equal(await send(winner), 429);
   });
   await t.test("HTTP onboarding requires explicit confirmation and commits one owner", async sub => {
     const app = express();

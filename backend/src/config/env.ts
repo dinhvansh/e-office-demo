@@ -87,6 +87,7 @@ const envSchema = z.object({
   ),
   DISABLE_LICENSE_CHECK: z.string().default("false"),
   DYNAMIC_FORMS_ENABLED: z.enum(["true", "false"]).default("false"),
+  TENANT_OWNER_TRANSFER_ENABLED: z.enum(["true", "false"]).default("false"),
   DOCX_TEMPLATE_ENABLED: z.enum(["true", "false"]).default("false"),
   WORKFLOW_CONDITIONS_ENABLED: z.enum(["true", "false"]).default("false"),
   FORM_WORKFLOW_CONDITIONS_ENABLED: z.enum(["true", "false"]).default("false"),
