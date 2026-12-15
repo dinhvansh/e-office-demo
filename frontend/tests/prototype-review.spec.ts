@@ -283,3 +283,51 @@ test('EX06 filters, local changes, workflow thresholds and denial state', async 
   await view.getByRole('button', {name:'100 triệu + 1'}).click();
   await expect(view).toContainText('Giám đốc');
 });
+
+test('EX06 horizontal workflow keeps the order while arranging blocks', async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(url+'#flow');
+  const board = page.locator('#wf-viewport');
+  const nodes = page.locator('#wf-world .wf-terminal, #wf-world .flow-node-v2');
+  const positions = () => nodes.evaluateAll(elements => elements.map(el => {
+    const {x,y,width,height} = el.getBoundingClientRect();
+    return {x,y,width,mid:y+height/2};
+  }));
+  const before = await positions();
+  expect(before).toHaveLength(4);
+  for (let i=1;i<before.length;i++) {
+    expect(before[i].x).toBeGreaterThan(before[i-1].x+before[i-1].width);
+    expect(Math.abs(before[i].mid-before[0].mid)).toBeLessThan(1);
+  }
+  const drag = async (x:number,y:number,dx:number,dy:number) => {
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+dx,y+dy,{steps:8});
+    await page.mouse.up();
+  };
+  await drag(before[1].x+40,before[1].mid,2,46);
+  expect((await positions())[1].mid).toBeGreaterThan(before[1].mid+30);
+  await board.scrollIntoViewIfNeeded();
+  const bounds = (await board.boundingBox())!;
+  await drag(bounds.x+30,bounds.y+25,-36,0);
+  expect((await positions())[0].x).toBeLessThan(before[0].x-25);
+  await page.locator('[data-camera="align"]').click();
+  await expect(nodes.nth(1)).toContainText('Trưởng phòng');
+  await page.locator('[data-add-step="USB_TOKEN_SIGN"]').click();
+  await page.locator('[data-wf-move="-1"]').click();
+  await expect(nodes.nth(2)).toContainText('USB Token');
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('[data-wf-jump="2"]').click();
+  await expect(nodes.nth(3)).toHaveAttribute('aria-pressed','true');
+  await page.locator('[data-camera="fit"]').click();
+  const mobile = (await board.boundingBox())!;
+  for(const node of await positions()){
+    expect(node.x).toBeGreaterThanOrEqual(mobile.x);
+    expect(node.x+node.width).toBeLessThanOrEqual(mobile.x+mobile.width);
+  }
+  await page.locator('[data-camera="actual"]').click();
+  await expect(page.locator('[data-camera="actual"]')).toHaveText('100%');
+  await board.focus();
+  await page.keyboard.press('-');
+  await expect(page.locator('[data-camera="actual"]')).toHaveText('80%');
+});

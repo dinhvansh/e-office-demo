@@ -24,3 +24,7 @@ All select controls are enhanced by one shared V2 combobox with a portal menu, v
 Use Tất cả màn hình in the sidebar or the mobile screen picker. Search ignores Vietnamese diacritics. The directory groups work, signing, office, design, administration, operations, accounts and specialist workflows. Existing 23 screens remain available. The new 55 examples include configurable forms, local record lists, linked detail panels and simulated decisions. Shared list layouts do not constitute full business implementations. The page fragment selects only a screen, with no record identifiers or credentials. No additional dependencies or production routes.
 
 Impact limited to this local prototype, documentation and the prototype browser tests. No migrations, deployment, public signing UI, production runtime, credentials or integration changes. Revert these files together. Owner and accessibility review remain open.
+
+## Horizontal workflow preview
+
+Open index.html#flow. The ordered diagram uses native HTML, CSS, SVG and browser events. No library or external asset is required. Select a card or numbered step to configure it. Drag the background to pan, drag a card to arrange it, use the zoom controls or Ctrl/Command + wheel, and choose Vừa khung to fit. Arrow keys pan when the diagram has focus. Plus, minus and 0 adjust the view. Căn hàng restores the layout. Only the explicit ordering buttons change the sample sequence. There is no arbitrary branching, production execution or persistent workflow write.

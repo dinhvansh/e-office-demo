@@ -81,6 +81,48 @@ main{grid-column:2;grid-row:2;align-self:start;max-width:none;margin:0;padding:2
 .x-sheet .x-sign{font-family:Georgia,serif;color:#245cf4;font-style:italic;font-size:20px;margin-top:24px;text-align:right}
 
 
+</style><style>
+/* Offline ordered workflow designer */
+.wf-shell{display:grid;gap:12px;min-width:0}
+.wf-board{min-width:0;background:#fff;border:1px solid #dce5f3;border-radius:14px;overflow:hidden}
+.wf-palette,.wf-controls,.wf-summary,.wf-toolbar,.wf-actions,.wf-stephead,.wf-bottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wf-toolbar,.wf-bottom{padding:12px 16px;justify-content:space-between;border-bottom:1px solid #e1e7f1}
+.wf-palette button,.wf-controls button,.wf-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #dfe6f2;background:white;border-radius:8px;padding:8px 11px;min-height:36px;color:#34435b;font:inherit;font-size:13px}
+.wf-palette button:hover,.wf-controls button:hover,.wf-actions button:hover{background:#edf3ff;color:#245cf4;border-color:#afc7ff}
+.wf-palette .ico,.wf-controls .ico{width:16px;height:16px;color:#245cf4}
+.wf-palette b{font-size:13px;margin-right:4px}.wf-palette button span{color:#245cf4;font-size:17px;line-height:1}
+.wf-viewport{position:relative;overflow:hidden;height:clamp(280px,36vh,420px);background-color:#f7faff;background-image:radial-gradient(#ccd9ef 1.1px,transparent 1.2px);background-size:18px 18px;touch-action:none;cursor:grab;user-select:none;isolation:isolate}
+.wf-viewport.dragging,.wf-viewport.dragging *{cursor:grabbing}
+.wf-world{position:absolute;left:0;top:0;transform-origin:0 0;width:0;height:0}
+.wf-lines{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.wf-world .flow-node-v2{position:absolute;width:204px;height:120px;display:grid;grid-template-rows:22px 1fr 22px;gap:5px;padding:12px 14px;text-align:left;background:white;border:1.5px solid #cfdaea;color:#111827;border-radius:13px;box-shadow:0 4px 12px #173a720c;cursor:grab;overflow:visible}
+.wf-world .flow-node-v2:hover{border-color:#87aaff}
+.wf-world .flow-node-v2[aria-pressed=true]{border-color:#245cf4;box-shadow:0 0 0 3px #245cf41a,0 5px 12px #245cf416;background:#fff}
+.wf-stephead,.wf-meta{justify-content:space-between;display:flex;align-items:center;gap:5px;font-size:12px;color:#64748b}
+.wf-world .flow-node-v2 strong{font-size:15px;line-height:19px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wf-kind{display:inline-flex;gap:5px;align-items:center;font-weight:600;color:#245cf4}
+.wf-kind .ico{width:16px;height:16px}.wf-kind:not(.APPROVAL){color:#7355c1}
+.wf-meta span:last-child{font-size:10px;font-weight:700;letter-spacing:.04em;border-radius:5px;padding:3px 6px;background:#f0f4fb;color:#40557a}
+.wf-terminal{position:absolute;display:flex;align-items:center;justify-content:center;gap:7px;width:112px;height:44px;background:#fff;border:1px solid #b6ddcf;color:#147753;border-radius:30px;font-size:14px;font-weight:650}
+.wf-terminal .ico{width:15px;height:15px}.wf-terminal:last-child{color:#495b79;border-color:#c7d4e9}
+.wf-port{position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #7796c6;top:50%;margin-top:-5px}
+.wf-port.left{left:-6px}.wf-port.right{right:-6px}
+[aria-pressed=true]>.wf-port{border-color:#245cf4;background:#245cf4}
+.wf-bottom{border-top:1px solid #e1e7f1;border-bottom:0;padding:9px 14px;color:#61728d;font-size:12px}
+.wf-controls button{min-height:33px;padding:6px 10px;font-weight:600}.wf-controls [data-camera="actual"]{min-width:64px;font-variant-numeric:tabular-nums}
+.wf-fields{display:grid;grid-template-columns:minmax(160px,1.5fr) minmax(130px,1fr) minmax(130px,1fr) auto;gap:14px;align-items:end}
+.wf-fields label{margin:0;font-size:13px;min-width:0;display:grid;gap:7px}
+.wf-fields input,.wf-fields .v2-select,.wf-fields .v2-select-trigger{margin:0;min-width:0;width:100%;height:40px}
+.wf-fields button.primary{min-height:40px;margin:0}
+.wf-shell button:focus-visible,.wf-viewport:focus-visible{outline:3px solid #5988fa;outline-offset:-3px}
+.wf-jump{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wf-jump button{border:1px solid #dce5f3;color:#34435b;padding:5px 9px;border-radius:7px;background:white;font-size:12px}
+.wf-jump button[aria-current=step]{background:#e8efff;border-color:#acc3ff;color:#245cf4;font-weight:650}
+.wf-shell button:disabled{opacity:.42;cursor:default}
+.wf-summary{font-size:12px;color:#64748b}.wf-summary strong{color:#24395e}
+.wf-shell .panel-title{flex-wrap:wrap;gap:8px}
+@media(max-width:1180px){.wf-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:680px){.wf-viewport{height:250px}.wf-palette{display:grid;grid-template-columns:1fr 1fr;flex:1}.wf-palette b{grid-column:1/-1}.wf-palette button{padding:8px 6px;font-size:12px}.wf-toolbar,.wf-bottom{padding:10px}.wf-fields{grid-template-columns:minmax(0,1fr)}.wf-controls{gap:5px}.wf-controls button{padding:7px 9px}.wf-bottom{gap:10px}.wf-jump button{min-height:34px}.wf-shell .panel-title{align-items:flex-start}.wf-actions button{min-height:32px;font-size:12px}.wf-summary{display:none}}
 </style></head>
 <body><div class="layout"><aside><div class="brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 34 11 18 20 2 11 18 2Z" fill="#2260ed"/><path d="m4 18 14 8 14-8M4 25l14 8 14-8" stroke="#2260ed" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>E-Office <span class="version">V2</span></div><div class="side-label" id="zoneLabel">Workspace</div><nav id="nav" aria-label="Điều hướng"></nav><button class="tenant-box" data-popup="tenant"><span id="tenantIcon"></span><span><strong>Tập đoàn E-Office</strong><small>Pháp nhân chính</small></span><span style="margin-left:auto">⌄</span></button></aside><header><span class="mobile-brand" style="display:none">E-Office V2</span><div class="search-wrap"><span id="searchIcon"></span><input id="globalSearch" aria-label="Tìm công việc, văn bản, hồ sơ" placeholder="Tìm công việc, văn bản, hồ sơ…" autocomplete="off"><kbd>⌘ K</kbd></div><div class="header-actions"><button class="icon-btn" data-popup="notifications" aria-label="Thông báo"><span id="bellIcon"></span><span class="unread-dot"></span></button><button class="icon-btn" data-popup="help" aria-label="Trợ giúp"><span id="helpIcon"></span></button><button class="icon-btn" data-popup="apps" aria-label="Menu ứng dụng"><span id="appsIcon"></span></button><button class="profile" data-popup="profile" aria-label="Tài khoản"><span class="avatar">NM</span><span><strong>Nguyễn Văn Minh</strong><small>Văn phòng tập đoàn</small></span><span>⌄</span></button></div><select class="mobile-nav" id="mobileNav" aria-label="Màn hình"></select><div class="mobile-zones" style="display:none"><button data-zone="workspace" aria-label="Workspace mobile">Workspace</button><button data-zone="studio" aria-label="Studio mobile">Studio</button><button data-zone="admin" aria-label="Admin mobile">Quản trị</button></div><div id="topPopup" class="top-popup" hidden></div></header><main><div id="feedback" role="status" aria-live="polite"></div><div id="view"></div><div class="review-bar"><span class="small muted">Xem trạng thái thiết kế:</span><select id="screenState" aria-label="Trạng thái màn hình"><option value="normal">Bình thường</option><option value="loading">Đang tải</option><option value="empty">Trống</option><option value="error">Lỗi / thử lại</option><option value="denied">Không có quyền</option><option value="pending">Đang xử lý</option><option value="stale">Xung đột phiên bản</option></select><span class="demo-note small muted">Prototype · dữ liệu giả lập · không gọi API, AI, ký hoặc publish thật</span></div></main></div>
 <script>
@@ -193,7 +235,7 @@ Object.assign(screens,workspaceV2);
 
 
 /* Studio V2: explicit app context, dedicated canvases and inspectors, local draft edits. */
-Object.assign(ui,{fieldRequired:{},fieldReadonly:{},flowSteps:[{name:'Trưởng phòng phê duyệt',type:'APPROVAL',who:'Manager',policy:'ALL'},{name:'Finance kiểm tra',type:'APPROVAL',who:'Department',policy:'ALL'}],entityFields:{payment_request:[['purpose','TEXT','Có','Không'],['amount','MONEY','Có','Không'],['vendor','REFERENCE','Có','Không'],['bank_account','TEXT','Không','Có']],vendor:[['name','TEXT','Có','Không'],['code','TEXT','Có','Không']]},mapping:{purpose:'purpose',amount:'amount',vendor:'vendor'},aiBrief:'Tạo đề nghị thanh toán với nội dung, số tiền, nhà cung cấp; trưởng phòng và Finance duyệt, trên 100 triệu cần CEO duyệt.',aiApplied:false});
+Object.assign(ui,{fieldRequired:{},fieldReadonly:{},flowSteps:[{name:'Trưởng phòng phê duyệt',type:'APPROVAL',who:'Manager',policy:'ALL'},{name:'Tài chính kiểm tra',type:'APPROVAL',who:'Department',policy:'ALL'}],entityFields:{payment_request:[['purpose','TEXT','Có','Không'],['amount','MONEY','Có','Không'],['vendor','REFERENCE','Có','Không'],['bank_account','TEXT','Không','Có']],vendor:[['name','TEXT','Có','Không'],['code','TEXT','Có','Không']]},mapping:{purpose:'purpose',amount:'amount',vendor:'vendor'},aiBrief:'Tạo đề nghị thanh toán với nội dung, số tiền, nhà cung cấp; trưởng phòng và Finance duyệt, trên 100 triệu cần CEO duyệt.',aiApplied:false});
 const studioContext=(active)=>'<div class="studio-context"><div class="context-left">'+tile('grid','sky')+'<strong>Payment Request</strong>'+chip('DEV · Draft','amber')+'</div><div class="context-tabs">'+[['form','Biểu mẫu'],['flow','Quy trình'],['data','Dữ liệu'],['template','Tài liệu'],['integration','Tích hợp'],['release','Phát hành']].map(x=>'<button data-go="'+x[0]+'"'+(active===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>').join('')+'</div></div>';
 const studioTitle=(name,subtitle,i,actions='')=>titleV2(name,subtitle,i,actions,'Studio');
 const invalidateDraft=()=>{s.releaseValidated=false;s.releaseReviewed=false;};
@@ -201,14 +243,157 @@ const optionList=(values,selected)=>values.map(x=>'<option'+(x===selected?' sele
 const fieldKinds=['Văn bản','Số tiền','Ngày','Tham chiếu','Bảng lặp'];
 const fieldIcon=['file','chart','calendar','users','grid'];
 const flowTypes=[['APPROVAL','Phê duyệt','tasks'],['INTERNAL_ELECTRONIC_SIGN','Ký điện tử','pen'],['USB_TOKEN_SIGN','USB Token','lock'],['EXTERNAL_SIGN','Ký bên ngoài','users']];
-const flowCard=(x,i)=>'<button class="flow-node-v2" data-flow-select="'+i+'" aria-pressed="'+(ui.flowIndex===i)+'">'+tile(flowTypes.find(t=>t[0]===x.type)?.[2]||'flow',i%2?'violet':'sky')+'<span><strong>'+esc(x.name)+'</strong><small>'+esc(x.type)+' · '+esc(x.who)+' · '+esc(x.policy)+'</small></span></button>';
+// The array is the business order. Dragging changes only the diagram's layout.
+const wf={points:[],count:0,zoom:1,x:0,y:0,width:0,focus:false};
+const wfWho={Manager:'Quản lý',User:'Cá nhân',Department:'Phòng ban',Position:'Chức danh',External:'Đối tác'};
+const wfPoint=i=>({x:168+i*264,y:0});
+const wfClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const wfPort=side=>'<span aria-hidden="true" class="wf-port '+side+'"></span>';
+function wfNode(step,index){
+ const type=flowTypes.find(x=>x[0]===step.type);
+ return '<button type="button" class="flow-node-v2" data-flow-select="'+index+'" aria-pressed="'+(ui.flowIndex===index)+'" title="'+esc(step.name)+'">'+
+ wfPort('left')+'<span class="wf-stephead"><span class="wf-kind '+step.type+'">'+icon(type[2])+esc(type[1])+'</span><span>'+String(index+1).padStart(2,'0')+'</span></span>'+
+ '<strong>'+esc(step.name)+'</strong><span class="wf-meta"><span>'+esc(wfWho[step.who]||step.who)+'</span><span>'+esc(step.policy)+'</span></span>'+wfPort('right')+'</button>';
+}
+function wfView(){
+ const current=ui.flowSteps[ui.flowIndex],size=ui.flowSteps.length;
+ const palette='<div class="wf-palette"><b>Thêm bước</b>'+flowTypes.map(t=>'<button data-add-step="'+t[0]+'">'+icon(t[2])+esc(t[1])+'<span aria-hidden="true">+</span></button>').join('')+'</div>';
+ const nav='<div class="wf-jump" aria-label="Chọn bước">'+ui.flowSteps.map((step,i)=>'<button data-wf-jump="'+i+'" '+(ui.flowIndex===i?'aria-current="step"':'')+' title="'+esc(step.name)+'" aria-label="Bước '+(i+1)+' · '+esc(step.name)+'">'+(i+1)+'</button>').join('')+'</div>';
+ const camera='<div class="wf-controls">'+[['less','−','Thu nhỏ sơ đồ'],['actual','100%','Đặt thu phóng 100%'],['more','+','Phóng to sơ đồ'],['fit','Vừa khung','Vừa khung'],['align','Căn hàng','Căn lại hàng ngang']].map(([a,b,c])=>'<button data-camera="'+a+'" aria-label="'+c+'" title="'+c+'">'+b+'</button>').join('')+'</div>';
+ const graph='<div id="wf-viewport" class="wf-viewport" tabindex="0" role="region" aria-label="Sơ đồ quy trình từ trái sang phải. Dùng phím mũi tên để di chuyển, cộng hoặc trừ để thu phóng.">'+
+ '<div id="wf-world" class="wf-world"><svg class="wf-lines" width="1" height="1" aria-hidden="true"></svg>'+
+ '<div class="wf-terminal">▶ Bắt đầu'+wfPort('right')+'</div>'+ui.flowSteps.map(wfNode).join('')+
+ '<div class="wf-terminal">'+wfPort('left')+icon('check')+'Kết thúc</div></div></div>';
+ const board='<section class="wf-board"><div class="wf-toolbar">'+palette+'<div class="wf-summary"><strong>'+size+' bước</strong> · Tuần tự</div></div>'+graph+
+ '<div class="wf-bottom">'+camera+nav+'<span>Kéo nền để di chuyển · Kéo thẻ để bố trí</span></div></section>';
+ const move='<div class="wf-actions"><button data-wf-move="-1" '+(ui.flowIndex===0?'disabled':'')+'>← Đưa lên trước</button><button data-wf-move="1" '+(ui.flowIndex===size-1?'disabled':'')+'>Đưa ra sau →</button></div>';
+ const fields='<div class="wf-fields">'+field('Tên bước','stepName',current.name)+
+ '<label>Người xử lý<select id="stepWho" aria-label="Người xử lý">'+Object.entries(wfWho).map(([value,label])=>'<option value="'+value+'"'+(current.who===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+ '<label>Quy tắc hoàn thành<select id="stepPolicy" aria-label="Completion policy">'+optionList(['ALL','ANY','MINIMUM_N'],current.policy)+'</select></label>'+
+ '<button class="primary" data-v2="save-step">Lưu cấu hình bước</button></div>';
+ return inner(studioTitle('Workflow Builder','Quy trình tuần tự · Chọn một bước trên sơ đồ để chỉnh cấu hình.','flow',btn('Mô phỏng','simulate')+btn('Kiểm tra phát hành','release',true)),studioContext('flow')+
+ '<div class="wf-shell">'+board+panel('Bước '+(ui.flowIndex+1)+' · '+flowTypes.find(t=>t[0]===current.type)[1],fields,move)+
+ '<p class="small muted">Kéo thẻ chỉ thay đổi vị trí hiển thị. Dùng nút đổi thứ tự để thay đổi trình tự xử lý mẫu.</p><div class="wf-actions">'+btn('Cấu hình quy trình','wizard')+btn('Kích hoạt tự động','trigger')+'</div></div>');
+}
+let wfObserver;
+function wfMount(){
+ wfObserver?.disconnect();
+ const box=byId('wf-viewport');
+ if(!box)return;
+ const world=byId('wf-world'),lines=world.querySelector('svg.wf-lines');
+ const cards=Array.from(world.querySelectorAll('.flow-node-v2'));
+ const count=cards.length,changed=wf.count!==count;
+ wf.count=count;
+ wf.points=cards.map((_,i)=>wf.points[i]||wfPoint(i));
+ for(let i=1;i<count;i++)wf.points[i].x=Math.max(wf.points[i].x,wf.points[i-1].x+244);
+ const finish=()=>Math.max(168+count*264,wf.points[count-1].x+262);
+ function draw(){
+  const nodes=[{x:0,y:38,w:112,h:44},...wf.points.map(p=>({...p,w:204,h:120})),{x:finish(),y:38,w:112,h:44}];
+  let path='';
+  const elements=world.querySelectorAll('.wf-terminal,.flow-node-v2');
+  nodes.forEach((node,i)=>{
+   elements[i].style.left=node.x+'px';elements[i].style.top=node.y+'px';
+   if(!i)return;
+   const prev=nodes[i-1],x=prev.x+prev.w+5,y=prev.y+prev.h/2,dx=node.x-7,dy=node.y+node.h/2;
+   const mid=(x+dx)/2,col=i===ui.flowIndex+1?'#245cf4':'#859ab9';
+   path+='<path fill="none" stroke="'+col+'" stroke-width="2" d="M '+x+' '+y+' C '+mid+' '+y+' '+mid+' '+dy+' '+(dx-6)+' '+dy+'"/><path fill="'+col+'" d="M '+dx+' '+dy+' l -8 -5 v 10 Z"/>';
+  });
+  lines.innerHTML=path;
+ }
+ function paint(){
+  world.style.transform='translate('+wf.x+'px,'+wf.y+'px) scale('+wf.zoom+')';
+  box.style.backgroundPosition=wf.x+'px '+wf.y+'px';
+  box.style.backgroundSize=18*wf.zoom+'px '+18*wf.zoom+'px';
+  byId('view').querySelector('[data-camera="actual"]').textContent=Math.round(wf.zoom*100)+'%';
+ }
+ function center(i){
+  const p=wf.points[i];
+  wf.x=box.clientWidth/2-(p.x+102)*wf.zoom;wf.y=box.clientHeight/2-(p.y+60)*wf.zoom;paint();
+ }
+ function fit(auto=false){
+  const top=Math.min(0,...wf.points.map(p=>p.y)),bottom=Math.max(120,...wf.points.map(p=>p.y+120));
+  wf.zoom=Math.min(1.14,(box.clientWidth-48)/(finish()+112),(box.clientHeight-54)/(bottom-top));
+  if(auto&&wf.zoom<0.68){wf.zoom=0.94;center(ui.flowIndex);return}
+  wf.x=(box.clientWidth-(finish()+112)*wf.zoom)/2;
+  wf.y=box.clientHeight/2-(bottom+top)*wf.zoom/2;paint();
+ }
+ function zoom(z,x=box.clientWidth/2,y=box.clientHeight/2){
+  const next=wfClamp(z,Math.min(0.2,wf.zoom),2);
+  wf.x=x-(x-wf.x)*next/wf.zoom;wf.y=y-(y-wf.y)*next/wf.zoom;wf.zoom=next;paint();
+ }
+ function camera(action){
+  if(action==='align'){wf.points=cards.map((_,i)=>wfPoint(i));draw();fit()}
+  else if(action==='fit')fit();
+  else zoom(action==='actual'?1:wf.zoom*(action==='less'?0.8:1.25));
+ }
+ draw();
+ if(changed||wf.width!==box.clientWidth)fit(true);
+ else if(wf.focus)center(ui.flowIndex);
+ else paint();
+ wf.focus=false;wf.width=box.clientWidth;
+ wfObserver=new ResizeObserver(()=>{if(wf.width!==box.clientWidth){wf.width=box.clientWidth;fit(true)}});
+ wfObserver.observe(box);
+ const shell=box.closest('.wf-shell');
+ shell.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>camera(b.dataset.camera));
+ shell.querySelectorAll('[data-wf-jump]').forEach(b=>b.onclick=()=>{
+  ui.flowIndex=Number(b.dataset.wfJump);wf.focus=true;render();
+  byId('wf-world').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+ });
+ shell.querySelectorAll('[data-wf-move]').forEach(b=>b.onclick=()=>{
+  const from=ui.flowIndex,to=from+Number(b.dataset.wfMove);
+  if(to<0||to>=count)return;
+  [ui.flowSteps[from],ui.flowSteps[to]]=[ui.flowSteps[to],ui.flowSteps[from]];
+  ui.flowIndex=to;wf.focus=true;invalidateDraft();render();feedback('Đã đổi thứ tự bước trong bản mẫu.');
+ });
+ box.addEventListener('keydown',e=>{
+  const dir={ArrowLeft:[45,0],ArrowRight:[-45,0],ArrowUp:[0,45],ArrowDown:[0,-45]}[e.key];
+  if(dir){wf.x+=dir[0];wf.y+=dir[1];paint()}
+  else if(['+','=','-','0'].includes(e.key))camera(e.key==='0'?'fit':e.key==='-'?'less':'more');
+  else return;
+  e.preventDefault();
+ });
+ box.addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();const rect=box.getBoundingClientRect();
+  zoom(wf.zoom*Math.exp(-e.deltaY*0.003),e.clientX-rect.left,e.clientY-rect.top);
+ },{passive:false});
+ let drag=null,suppress=false;
+ box.addEventListener('pointerdown',e=>{
+  if(e.button!==0||drag)return;
+  const card=e.target.closest('[data-flow-select]'),index=card?Number(card.dataset.flowSelect):-1;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,origin:{...(wf.points[index]||{x:wf.x,y:wf.y})},index};
+  suppress=false;
+ });
+ box.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!suppress&&Math.hypot(dx,dy)<5)return;
+  if(!suppress){box.setPointerCapture(e.pointerId);box.classList.add('dragging');suppress=true}
+  if(drag.index<0){wf.x=drag.origin.x+dx;wf.y=drag.origin.y+dy;paint()}
+  else{
+   const lo=drag.index?wf.points[drag.index-1].x+244:152;
+   const hi=drag.index===count-1?wfPoint(drag.index).x+850:wf.points[drag.index+1].x-244;
+   wf.points[drag.index]={x:wfClamp(drag.origin.x+dx/wf.zoom,lo,hi),y:wfClamp(drag.origin.y+dy/wf.zoom,-300,300)};
+   draw();
+  }
+ });
+ function end(e){if(drag?.id===e.pointerId){drag=null;box.classList.remove('dragging')}}
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])box.addEventListener(event,end);
+ box.addEventListener('pointerleave',e=>{if(!suppress)end(e)});
+ box.addEventListener('click',e=>{if(suppress&&e.detail){e.stopPropagation();suppress=false}},true);
+ cards.forEach((card,i)=>card.addEventListener('focus',()=>{
+  if(drag)return;
+  const rect=card.getBoundingClientRect(),bounds=box.getBoundingClientRect();
+  if(rect.left<bounds.left||rect.right>bounds.right||rect.top<bounds.top||rect.bottom>bounds.bottom)center(i);
+ }));
+}
 const entityCard=(name,rows)=>'<div class="entity-card"><h3>'+icon('grid')+' '+esc(name)+'</h3>'+rows.map(x=>'<div class="entity-row"><span>'+esc(x[0])+'</span><span class="key-badge">'+esc(x[1])+'</span></div>').join('')+'</div>';
 const resultTile=(i,t,title,sub,go)=>'<div class="result-tile">'+tile(i,t)+'<div class="nav-label"><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></div>'+btn('Mở',go)+'</div>';
 const checkLine=(title,sub,ok)=>'<div class="checkline '+(ok?'':'wait')+'">'+icon(ok?'check':'lock')+'<div class="nav-label"><strong>'+esc(title)+'</strong><small>'+esc(sub)+'</small></div>'+chip(ok?'Đạt mô phỏng':'Chưa kiểm tra',ok?'green':'gray')+'</div>';
 const studioV2={
 apps:()=>inner(studioTitle('Ứng dụng','Quản lý ứng dụng, bản nháp, môi trường và phiên bản phát hành.','grid',btn('AI Builder','ai',true)),metricGrid([['Ứng dụng mẫu','3','grid','sky'],['Bản nháp','3','file','violet'],['Môi trường','3','building','mint'],['Chờ kiểm thử','1','check','rose']])+surface('Danh mục ứng dụng','Chọn ứng dụng để mở Studio · Payment Request là mẫu có thao tác',toolbar('<div class="pill-tabs"><button aria-pressed="true" type="button">Ứng dụng mẫu</button></div>',searchBox('studioAppSearch','Tìm ứng dụng Studio','studioAppsV2'))+'<div id="studioAppsV2" class="application-grid">'+appCards.map((x,i)=>'<article class="app-card"><div class="app-card-top">'+tile(i===0?'file':x[0],x[1])+chip(i===0?'DEV · Draft':'Concept','gray')+'</div><div><h2>'+['Payment Request','Travel Expense','Purchase Request'][i]+'</h2><small>'+x[3]+' · '+x[2]+'</small></div><p>'+x[4]+'</p><div class="actions">'+tag('Form')+tag('Flow')+tag('Data')+'</div><div class="app-card-bottom"><small>Phiên bản nháp v1</small>'+(i===0?btn('Cấu hình','form',true):'<button class="secondary" data-planned="Ứng dụng này là concept; schema và Studio riêng thuộc M4–M6.">Xem phạm vi</button>')+'</div></article>').join('')+'<div class="empty-inline" data-empty hidden>Không có ứng dụng phù hợp.</div></div>')+note('Thiết kế một lần, phát hành có kiểm soát','Bản nháp, kiểm thử và phát hành là các trạng thái độc lập. Không phát hành thật từ prototype.','check')),
 form:()=>{const idx=Math.min(ui.fieldIndex,s.fields.length-1),label=s.fields[idx]||'';return inner(studioTitle('Form Builder','Thiết kế biểu mẫu Low-code theo cấu trúc và kiểu dữ liệu.','file',btn('Kiểm thử & phát hành','release',true)),studioContext('form')+'<div class="studio-shell">'+panel('Thư viện trường','<p class="panel-group">Trường cơ bản</p>'+fieldKinds.slice(0,3).map((x,i)=>'<button class="palette-item" data-add-field="'+i+'" aria-label="Thêm '+x+'">'+icon(fieldIcon[i])+'<span>'+x+'</span><small>+</small></button>').join('')+'<p class="panel-group">Dữ liệu nghiệp vụ</p>'+fieldKinds.slice(3).map((x,i)=>'<button class="palette-item" data-add-field="'+(i+3)+'" aria-label="Thêm '+x+'">'+icon(fieldIcon[i+3])+'<span>'+x+'</span><small>+</small></button>').join('')+note('Thêm trường','Chọn loại trường để thêm vào bản nháp.'))+'<section class="canvas-v2"><div class="canvas-toolbar"><strong>Canvas · Form nháp</strong><div class="actions"><button class="preview-toggle" data-v2="desktop-preview" aria-pressed="'+!ui.mobilePreview+'">Desktop</button><button class="preview-toggle" data-v2="mobile-preview" aria-pressed="'+ui.mobilePreview+'">Mobile</button></div></div><div class="canvas-body"><div class="form-sheet '+(ui.mobilePreview?'mobile-preview':'')+'"><h2>Đề nghị thanh toán</h2><p class="small muted">Thông tin nghiệp vụ · '+s.fields.length+' trường</p><div class="paper-rule"></div><h3>Thông tin chung</h3>'+s.fields.map((x,i)=>'<button class="designer-field" data-field-select="'+i+'" aria-pressed="'+(i===idx)+'"><strong>'+esc(x)+(ui.fieldRequired[i]!==false?' *':'')+'</strong><div class="field-ghost">'+(ui.fieldReadonly[i]?'Chỉ đọc':'Nhập '+esc(x.toLowerCase()))+'</div></button>').join('')+'<div class="small muted">Preview mẫu · không ghi dữ liệu nghiệp vụ</div></div></div></section>'+panel('Thuộc tính trường','<div class="selected-info">'+icon('file')+' '+esc(label)+'</div>'+field('Nhãn trường','fieldLabel',label)+'<label><input type="checkbox" id="fieldRequired" '+(ui.fieldRequired[idx]!==false?'checked':'')+'> Bắt buộc</label><label><input type="checkbox" id="fieldReadonly" '+(ui.fieldReadonly[idx]?'checked':'')+'> Chỉ đọc</label><div class="panel-group">Thứ tự hiển thị</div><div class="actions"><button class="secondary" data-v2="field-up" '+(idx===0?'disabled':'')+'>↑ Lên</button><button class="secondary" data-v2="field-down" '+(idx===s.fields.length-1?'disabled':'')+'>↓ Xuống</button></div>'+footer(act('Áp dụng nhãn','fieldLabel',true))+'<div class="paper-rule"></div><p class="small muted">Visibility và công thức thật cần compiler xác minh. Quyền đọc/ghi không được quyết định bởi checkbox UI.</p>')+'</div>')},
-flow:()=>{const x=ui.flowSteps[ui.flowIndex]||ui.flowSteps[0];return inner(studioTitle('Workflow Builder','Runtime V2 · thiết kế block tuần tự và cấu hình người xử lý.','flow',btn('Kiểm tra phát hành','release',true)),studioContext('flow')+'<div class="studio-shell">'+panel('Thành phần quy trình','<p class="panel-group">Loại bước hỗ trợ</p>'+flowTypes.map(t=>'<button class="palette-item" data-add-step="'+t[0]+'">'+icon(t[2])+'<span>'+t[1]+'</span><small>+</small></button>').join('')+note('Điều kiện trước submit','Điều kiện được resolve từ dữ liệu chuẩn trước khi runtime bắt đầu. Không phải nhánh tùy ý khi đang chạy.'))+'<section class="canvas-v2"><div class="canvas-toolbar"><strong>Canvas · Ordered blocks</strong>'+chip(ui.flowSteps.length+' bước mẫu')+'</div><div class="canvas-body flow-canvas"><div class="flow-start">Bắt đầu</div><div class="connector-line"></div>'+ui.flowSteps.map((x,i)=>flowCard(x,i)+'<div class="connector-line"></div>').join('')+'<div class="flow-start">Kết thúc</div></div></section>'+panel('Cấu hình bước','<div class="selected-info">'+esc(x.name)+'</div>'+field('Tên bước','stepName',x.name)+'<label>Loại bước<span class="key-badge" style="display:block;margin-top:6px">'+esc(x.type)+'</span></label><label>Người xử lý<select id="stepWho" aria-label="Người xử lý">'+optionList(['Manager','User','Department','Position','External'],x.who)+'</select></label><label>Completion policy<select id="stepPolicy" aria-label="Completion policy">'+optionList(['ALL','ANY','MINIMUM_N'],x.policy)+'</select></label>'+footer('<button class="primary" data-v2="save-step">Lưu cấu hình bước</button>')+'<div class="paper-rule"></div><p class="small muted">Canvas mô phỏng mỗi bước như một block. Parallel steps và MINIMUM_N thật cần cấu hình và compiler của Runtime V2.</p>')+'</div>')},
+flow:wfView,
 data:()=>inner(studioTitle('Data Builder','Thiết kế entity, field, kiểu dữ liệu và quan hệ.','grid',btn('Kiểm thử & phát hành','release',true)),studioContext('data')+'<div class="studio-shell">'+panel('Danh sách Entity','<div class="choice-list">'+Object.keys(ui.entityFields).map(x=>'<button data-entity="'+x+'" aria-pressed="'+(ui.entity===x)+'">'+icon('grid')+'<span class="nav-label">'+x+'</span><small>'+ui.entityFields[x].length+'</small></button>').join('')+'</div><div class="paper-rule"></div><p class="small muted">Entity mẫu thuộc Payment Request.</p>')+'<div class="stack">'+surface(ui.entity,'Schema nháp · stable field keys',table(['Field key','Kiểu','Bắt buộc','Nhạy cảm'],ui.entityFields[ui.entity].map(x=>['<span class="key-badge">'+esc(x[0])+'</span>',chip(x[1],'gray'),esc(x[2]),chip(x[3],x[3]==='Có'?'amber':'gray')]))+footer('<div class="inline-input"><input id="newEntityField" aria-label="Tên field mới" placeholder="field_key"><button class="secondary" data-v2="add-entity-field">+ Thêm TEXT</button></div>'))+surface('Quan hệ dữ liệu','Many-to-one · reference cùng tenant/environment','<div class="relation-canvas">'+entityCard('payment_request',ui.entityFields.payment_request.slice(0,4))+'<div class="relation-line"><span>N : 1</span></div>'+entityCard('vendor',ui.entityFields.vendor)+'</div>')+'</div>'+panel('Chính sách dữ liệu',note('Schema ≠ quyền dữ liệu','Builder có quyền thiết kế không mặc định được xem dữ liệu Finance thật.','lock')+'<div class="paper-rule"></div>'+list([['Storage',tag('Typed metadata')],['Record values',tag('JSONB candidate')],['Scope',tag('App / DEV')]])+footer(btn('Quyền dữ liệu','fields')))+'</div>'),
 template:()=>inner(studioTitle('Document Builder','Mẫu tài liệu, ánh xạ trường và bản xem trước.','file',btn('Kiểm thử & phát hành','release',true)),studioContext('template')+'<div class="detail-grid">'+paper()+'<div class="stack">'+surface('Mẫu tài liệu','Payment Request · DOCX template v1',fileCard('payment-request.docx','Mẫu giả lập · Không upload file thật'))+surface('Ánh xạ dữ liệu','Placeholder → field key',Object.keys(ui.mapping).map(x=>'<div class="mapping-row"><span class="mapping-key">'+esc(x)+'</span>'+icon('arrow')+'<select aria-label="Ánh xạ '+x+'" data-mapping="'+x+'">'+optionList(['purpose','amount','vendor'],ui.mapping[x])+'</select></div>').join('')+footer('<button class="primary" data-v2="save-mapping">Lưu ánh xạ mẫu</button>'))+surface('Vị trí chữ ký','Semantic anchor · Bản xem trước',kv([['Anchor','signature_requester'],['Trang','1'],['Trạng thái','Mẫu minh họa'],['Phiên bản','v1']])+note('Tài liệu chỉ là lớp trình bày','Công thức nghiệp vụ nằm ở Form/Data Engine. Tài liệu đã ký phải bất biến.','lock'))+'</div></div>'),
 integration:()=>inner(studioTitle('Tích hợp','Quản lý kết nối và mapping nghiệp vụ trong sandbox.','settings',chip('Sandbox only','amber')),studioContext('integration')+metricGrid([['Kết nối mẫu','1','building','sky'],['Mapping','1','flow','violet'],['Đồng bộ thật','0','check','mint'],['Credential thật','0','lock','rose']])+'<div class="detail-grid"><div class="stack">'+surface('ERP connection','Kết nối tham chiếu · Không có endpoint thật',rowMain('building','ERP Sandbox','Connection ID: fixture-erp','sky')+'<div class="paper-rule"></div>'+kv([['Environment','TEST'],['Secret binding','Masked · Không có secret'],['Endpoint','Chưa kết nối thật'],['Egress policy','Cần xác minh']])+footer(act('Mô phỏng kiểm tra kết nối','connection',true)))+surface('Mapping nghiệp vụ','Payment Request → ERP payload',table(['Nguồn','Đích mẫu','Kiểu'],[['purpose','Description',chip('TEXT','gray')],['amount','Amount',chip('DECIMAL','gray')],['vendor','VendorRef',chip('REFERENCE','gray')]]))+'</div><div class="stack">'+surface('Trạng thái tích hợp','Thiết kế retry và reconciliation',list([['Mapping version',tag('v1')],['Retry policy',tag('Bounded')],['Unknown commit',chip('Reconcile','amber')],['Production flag',chip('Disabled','gray')]]))+note('Không ghi vào ERP thật','Mọi kết nối phải vượt qua tenant secret, egress và idempotency gates.','lock')+'</div></div>'),
@@ -249,7 +434,7 @@ catalog:()=>inner(adminTitle('Danh mục yêu cầu','153 work card · M0–M11 
 Object.assign(screens,adminV2);
 
 function featureTable(m){return table(['ID','Màn hình / công việc','Actor','Quyền và nghiệm thu'],featureRows.filter(x=>!m||x.m===m).map(x=>[esc(x.id),esc(x.title),esc(x.actor),esc(x.policy)+'<br><span class="muted">'+esc(x.acceptance)+'</span>']))}
-function render(){closeV2Select();document.querySelectorAll('[data-zone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.zone===s.zone)));byId('zoneLabel').textContent=s.zone;byId('nav').innerHTML=sidebar();byId('mobileNav').innerHTML=[['directory','Tất cả màn hình'],...navs[s.zone].filter(x=>x[0]!=='directory')].map(([id,label])=>'<option value="'+id+'"'+(id===s.page?' selected':'')+'>'+esc(label)+'</option>').join('');const state=byId('screenState').value;if(state!=='normal'){const msg={loading:'Đang tải…',empty:'Chưa có dữ liệu',error:'Không thể tải dữ liệu. Vui lòng thử lại.',denied:'Bạn không có quyền thực hiện thao tác này.',pending:'Đang xử lý, không gửi lại yêu cầu.',stale:'Dữ liệu đã thay đổi. Tải lại để kiểm tra phiên bản.'}[state];byId('view').innerHTML=head(navs[s.zone].find(x=>x[0]===s.page)[1],'Trạng thái mô phỏng')+card('Trạng thái','<p>'+esc(msg)+'</p>'+act('Về trạng thái bình thường','resetState'));enhanceV2Selects();return}byId('view').innerHTML=screens[s.page]();addRelated();enhanceV2Selects();}
+function render(){wfObserver?.disconnect();closeV2Select();document.querySelectorAll('[data-zone]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.zone===s.zone)));byId('zoneLabel').textContent=s.zone;byId('nav').innerHTML=sidebar();byId('mobileNav').innerHTML=[['directory','Tất cả màn hình'],...navs[s.zone].filter(x=>x[0]!=='directory')].map(([id,label])=>'<option value="'+id+'"'+(id===s.page?' selected':'')+'>'+esc(label)+'</option>').join('');const state=byId('screenState').value;if(state!=='normal'){const msg={loading:'Đang tải…',empty:'Chưa có dữ liệu',error:'Không thể tải dữ liệu. Vui lòng thử lại.',denied:'Bạn không có quyền thực hiện thao tác này.',pending:'Đang xử lý, không gửi lại yêu cầu.',stale:'Dữ liệu đã thay đổi. Tải lại để kiểm tra phiên bản.'}[state];byId('view').innerHTML=head(navs[s.zone].find(x=>x[0]===s.page)[1],'Trạng thái mô phỏng')+card('Trạng thái','<p>'+esc(msg)+'</p>'+act('Về trạng thái bình thường','resetState'));enhanceV2Selects();return}byId('view').innerHTML=screens[s.page]();addRelated();enhanceV2Selects();if(s.page==='flow')wfMount();}
 function go(page){byId('topPopup').hidden=true;byId('globalSearch').value='';const zone=Object.keys(navs).find(z=>navs[z].some(([id])=>id===page));if(!zone)return;if(location.hash.slice(1)!==page)location.hash=page;s.zone=zone;s.page=page;byId('screenState').value='normal';byId('feedback').textContent='';render();byId('view').querySelector('h1')?.focus();window.scrollTo(0,0);byId('view').closest('main')?.scrollTo(0,0)}
 function feedback(msg,err=false){byId('feedback').className=err?'error':'notice';byId('feedback').textContent=msg}
 function captureDraft(){s.purpose=byId('purpose').value;s.amount=byId('amount').value;s.vendor=byId('vendor').value;s.draftNote=byId('draftNote')?.value||'';}
@@ -644,7 +829,7 @@ addDemo('esign','signing','Ký điện tử tuần tự','Hai lượt ký minh h
 });
 addDemo('appdetail','builder','Tổng quan ứng dụng','Đề nghị thanh toán · Môi trường thử nghiệm.',()=>xStack(metricGrid([['Phiên bản','v3','grid','sky'],['Biểu mẫu','2','file','mint'],['Quy trình','1','flow','violet'],['Lỗi cấu hình','0','check','sky']]),panel('Thành phần ứng dụng','<div class="x-grid">'+['data','form','flow','template','reportdesign','trigger','simulate','release'].map(id=>{const item=hubItems.find(x=>x.id===id);return xRow(item.label,item.desc||'Xem cấu hình',navIcons[id],'data-go="'+id+'"')}).join('')+'</div>')));
 addDemo('previewfile','work','Xem tài liệu','Bản xem thử từ hồ sơ đang chọn.',()=>xSplit(panel(demo.file||'Đề nghị thanh toán',xStack(xPair('Nội dung',s.purpose),xPair('Nhà cung cấp',s.vendor),xPair('Giá trị',money()),'<p class="x-note">Nội dung được dựng từ các trường mẫu trong phiên này.</p>')),panel('Thao tác',xTools(btn('Trở lại',demo.from||'documents',true),btn('Kho hồ sơ','documents')))));
-const quickLinks={inbox:['approvals','records','notifications'],documents:['mail','archive','evidence'],apps:['appdetail','types','flows'],org:['departments','positions','users','entities','partners'],integration:['connections','webhooks','apihelp'],signlist:['newsign','invite','sign'],newsign:['signlist'],reports:['ioc','reportdesign'],roles:['users','entities'],flow:['wizard','simulate','trigger'],tokens:['channels','connections'],catalog:['directory'],profile:['tenant','notifications'],ai:['assistant','ocr'],sign:['signlist','esign'],track:['records','evidence']};
+const quickLinks={inbox:['approvals','records','notifications'],documents:['mail','archive','evidence'],apps:['appdetail','types','flows'],org:['departments','positions','users','entities','partners'],integration:['connections','webhooks','apihelp'],signlist:['newsign','invite','sign'],newsign:['signlist'],reports:['ioc','reportdesign'],roles:['users','entities'],tokens:['channels','connections'],catalog:['directory'],profile:['tenant','notifications'],ai:['assistant','ocr'],sign:['signlist','esign'],track:['records','evidence']};
 function addRelated(){
  const ids=quickLinks[s.page];
  if(!ids||byId('screenState').value!=='normal')return;
