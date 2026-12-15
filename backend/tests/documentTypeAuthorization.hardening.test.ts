@@ -238,3 +238,38 @@ test('document classification does not infer access from position hierarchy leve
   assert.equal(result.canDownload, true);
   assert.ok(result.reasons.some((reason) => reason.includes('visibility scope: COMPANY')));
 });
+
+for (const [name, level, scope, classification, active, view, download] of [
+  ['high position alone cannot open private documents', 9, 'private', 'normal', false, false, false],
+  ['classification deny overrides company visibility', 9, 'company', 'secret', true, false, false],
+  ['inactive classification rule has no effect', 0, 'company', 'secret', false, true, true],
+  ['nonmatching classification keeps the visibility decision', 0, 'company', 'internal', true, true, true],
+  ['download can be denied independently of view', 9, 'company', 'confidential', true, true, false],
+] as const) {
+  test(name, async () => {
+    const typePolicy = normalizeDocumentTypePolicyV2({
+      advanced_policies: [
+        { name: 'Restricted view', is_active: active, effect: 'DENY',
+          condition_json: { security_level: 'SECRET' }, permission_json: { permissions: ['VIEW'] } },
+        { name: 'Restricted download', is_active: active, effect: 'DENY',
+          condition_json: { security_level: 'confidential' }, permission_json: { permissions: ['DOWNLOAD'] } },
+      ],
+    });
+    const result = await documentPermissionResolverService.resolveDocumentPermission(5, 7, 20, {
+      user: {
+        id: 5, tenant_id: 7, email: 'user@example.test', role: 'user', department_id: null,
+        position_id: 3, position: { id: 3, level }, user_roles: [],
+      } as never,
+      document: {
+        id: 20, tenant_id: 7, owner_id: 8, department_id: null, document_type_id: 10,
+        visibility_scope: scope, confidential_level: classification, status: 'DRAFT',
+        department: null, owner: { id: 8, manager_id: null, department_id: null },
+      } as never,
+      typePolicy,
+      workflowParticipation: { isParticipant: false, isApprover: false, isSigner: false, isCc: false },
+      aclPolicies: [],
+    });
+    assert.equal(result.canView, view);
+    assert.equal(result.canDownload, download);
+  });
+}

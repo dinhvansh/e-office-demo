@@ -9,7 +9,7 @@ The goal is product-grade authorization for a tenant-based document workflow sys
 - Tenant isolation is mandatory. A user can only access resources in `req.auth.tenantId`.
 - Module RBAC answers: "Can this user generally perform this action?"
 - Resource policy answers: "Can this user perform this action on this specific document?"
-- Explicit deny wins over explicit allow.
+- Effective denies override allows on the ordinary resolver path. The current tenant super_admin path returns early.
 - Owner/admin/participant access is evaluated before broad visibility rules.
 - Document status can restrict mutations even when RBAC allows the module action.
 - Authorization decisions should be auditable.
@@ -20,12 +20,9 @@ The current decision flow is implemented in `backend/src/modules/authorization/a
 
 1. Tenant isolation
 2. Module RBAC permission
-3. Explicit document ACL deny/allow
-4. Confidential-level policy
-5. Document type policy
-6. Status-based restrictions
-7. Resource-level allow policy
-8. Audit decision logging
+3. Resolve document permissions for the requested action using document-permission-resolver.service.ts. The tenant super_admin shortcut returns a full permission map at this layer. Domain commands still own their state and task checks.
+4. On the ordinary path, combine ownership, participation, visibility, ACL snapshots and document type rules. Apply effective denies, state and participation restrictions. Download requires view.
+5. The audited wrapper attempts to record the decision. Audit persistence is best effort.
 
 ## 3. Tenant Isolation
 
@@ -116,7 +113,7 @@ Supported subject types:
 user
 role
 department
-position
+position_in_department (position ID and department scope)
 ```
 
 Supported flags:
@@ -131,9 +128,8 @@ can_delete
 
 Policy behavior:
 
-- `false` is treated as explicit deny.
-- `true` is treated as explicit allow.
-- If both exist through different subject matches, deny wins.
+- A matched can_read=false denies both view and download. For edit, approve, share and delete, a false flag on a baseline or visibility snapshot does not constitute a separate deny. Missing permission_source defaults to baseline.
+- Effective denies take precedence on the ordinary path.
 
 Example:
 
@@ -153,34 +149,13 @@ Example:
 
 `documents.visibility_scope` controls broad read visibility.
 
-Current values:
+The resolver treats company and public as company visibility. Department and department_and_manager consider membership and department leadership. Creator_only checks ownership. Workflow_only, private and custom_acl do not grant broad visibility by themselves. Other grants and denies still apply.
 
-```text
-public
-department
-private
-```
+## 8. Document classification
 
-Behavior:
+The resolver compares an active advanced rule's `condition_json.security_level` with the stored `documents.confidential_level` case-insensitively. A position level supplies no automatic clearance or denial. Use explicit policy for restricted documents. The default classification on a document type and the stored classification on an existing document are distinct inputs.
 
-- `private`: owner, admin, explicit allow, or workflow participant only.
-- `department`: same department only, unless owner/admin/participant/explicit allow.
-- `public`: readable by users with `documents:read`, subject to confidential policy.
-
-## 8. Confidential-Level Policy
-
-`documents.confidential_level` is evaluated against `positions.level`.
-
-Current baseline mapping:
-
-```text
-normal       -> allowed by resource policy
-confidential -> position.level >= 2
-secret       -> position.level >= 4
-top_secret   -> position.level >= 6
-```
-
-Owner and `super_admin` bypass confidential-level restrictions.
+See `backend/tests/documentTypeAuthorization.hardening.test.ts` for high and low positions, private and company visibility, inactive and nonmatching conditions, and separate view/download decisions. These tests exercise the resolver. HTTP download enforcement must be verified separately.
 
 ## 9. Document Type Policy
 
@@ -198,21 +173,16 @@ POST   /api/v1/settings/document-type-policy/:documentTypeId
 DELETE /api/v1/settings/document-type-policy/:documentTypeId
 ```
 
-Required permission:
-
-```text
-settings:manage
-```
+The settings routes require `document_types:read` for GET and `document_types:update` for POST and DELETE.
 
 Example policy:
 
 ```json
 {
-  "allow_roles": ["Admin", "Manager"],
+  "allow_roles": ["Admin", "Finance reviewer"],
   "deny_roles": ["Viewer"],
   "allow_departments": [1, 2],
-  "deny_departments": [5],
-  "min_position_level": 3
+  "deny_departments": [5]
 }
 ```
 
@@ -220,7 +190,6 @@ Policy behavior:
 
 - `deny_roles` blocks matched roles.
 - `deny_departments` blocks matched departments.
-- `min_position_level` blocks users below the configured rank.
 - `allow_roles` restricts access to listed roles when present.
 - `allow_departments` restricts access to listed departments when present.
 
@@ -233,24 +202,13 @@ A user is considered a document participant if they are:
 - matching signer email in `signers`
 - CC recipient in `document_cc_emails`
 
-Participants can read the document if RBAC allows `documents:read`.
+Participation can contribute a read grant. Module permissions and applicable document denies still apply. A participant record alone does not establish an active task.
 
 Mutations still require the relevant resource action.
 
 ## 11. Status-Based Restrictions
 
-Mutating document actions are restricted by document status.
-
-Current protected statuses:
-
-```text
-completed
-archived
-```
-
-For `edit`, `delete`, and `share`, non-owner/non-super-admin users are denied when the document is completed or archived.
-
-Service-level rules can be stricter. For example, delete still only allows draft/cancelled in `documentsService.deleteDocument`.
+On the ordinary resolver path, owners may retain edit and delete only in DRAFT, REJECTED or CANCELLED. COMPLETED and ARCHIVED remove edit and delete for non-owners. The resolver does not impose a blanket status rule for share. Check domain commands for additional lifecycle constraints.
 
 ## 12. Sign Request and Field Editing
 
@@ -279,7 +237,7 @@ backend/src/modules/signRequests/signRequestFields.service.ts
 
 ## 13. Audit-Ready Decisions
 
-Resource middleware records authorization decisions as audit events:
+The audited decision wrapper attempts to persist these events. Failure to write an audit entry does not change the decision.
 
 ```text
 authz.document.{action}.allow
@@ -290,7 +248,7 @@ Decision details are stored in `audit_logs.ua` as JSON:
 
 ```json
 {
-  "reasons": ["RBAC_OK", "CONFIDENTIAL_POLICY_OK", "RESOURCE_POLICY_ALLOW"],
+  "reasons": ["RBAC_OK", "Matched visibility scope: COMPANY"],
   "deniedBy": null
 }
 ```
