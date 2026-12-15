@@ -30,6 +30,27 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Exercise production configuration only. Never start a second stack or print its secrets.
+(
+  export INSTALL_ENV_FILE="$SMOKE_BACKUP_ROOT/prod.env"
+  export APP_BASE_URL="https://office.example.test"
+  export CORS_ORIGIN="$APP_BASE_URL, https://portal.example.test"
+  export NEXT_PUBLIC_API_URL="$APP_BASE_URL/api/v1"
+  export NEXT_PUBLIC_API_BASE_URL="$NEXT_PUBLIC_API_URL"
+  unset BACKEND_BIND_ADDRESS FRONTEND_BIND_ADDRESS
+  for invalid in "http://office.example.test" "ftp://office.example.test" "https://*.example.test"; do
+    if CORS_ORIGIN="$invalid" ./install.sh production --no-start; then exit 1; fi
+    test ! -e "$INSTALL_ENV_FILE"
+  done
+  if NEXT_PUBLIC_API_URL="HTTP://office.example.test/api/v1" ./install.sh production --no-start; then exit 1; fi
+  test ! -e "$INSTALL_ENV_FILE"
+  ./install.sh production --no-start
+  grep -qx 'AUTH_COOKIE_SECURE=true' "$INSTALL_ENV_FILE"
+  grep -qx 'BACKEND_BIND_ADDRESS=127.0.0.1' "$INSTALL_ENV_FILE"
+  grep -qx 'FRONTEND_BIND_ADDRESS=127.0.0.1' "$INSTALL_ENV_FILE"
+  rm -f "$INSTALL_ENV_FILE"
+)
+
 ./install.sh demo
 
 curl --fail --silent "http://localhost:${BACKEND_PORT}/health" >/dev/null

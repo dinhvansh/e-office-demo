@@ -88,12 +88,21 @@ else
   : "${NEXT_PUBLIC_API_URL:?NEXT_PUBLIC_API_URL is required for production}"
   : "${NEXT_PUBLIC_API_BASE_URL:?NEXT_PUBLIC_API_BASE_URL is required for production}"
 
-  case "$APP_BASE_URL $CORS_ORIGIN $NEXT_PUBLIC_API_URL $NEXT_PUBLIC_API_BASE_URL" in
-    *http://*)
+  # Validate each public endpoint before creating or replacing the environment file.
+  for endpoint in "$APP_BASE_URL" "$NEXT_PUBLIC_API_URL" "$NEXT_PUBLIC_API_BASE_URL"; do
+    if [[ ! "$endpoint" =~ ^https://[^/@[:space:]?#]+(/[^[:space:]?#]*)?$ ]]; then
       echo "Production public URLs must use https://." >&2
       exit 1
-      ;;
-  esac
+    fi
+  done
+  if [[ "$NEXT_PUBLIC_API_URL" != */api/v1 || "$NEXT_PUBLIC_API_BASE_URL" != */api/v1 ]]; then
+    echo "Production API URLs must end in /api/v1." >&2
+    exit 1
+  fi
+  if [[ ! "$CORS_ORIGIN" =~ ^https://[^/@*,[:space:]?#]+(,[[:blank:]]*https://[^/@*,[:space:]?#]+)*$ ]]; then
+    echo "CORS_ORIGIN requires explicit HTTPS origins." >&2
+    exit 1
+  fi
 fi
 
 escape_sed_replacement() {
@@ -150,6 +159,9 @@ if [[ "$MODE" == "demo" ]]; then
   set_env_value AUTO_INIT_DB "true"
   set_env_value DEMO_ADMIN_PASSWORD "$DEMO_ADMIN_PASSWORD"
 else
+  # Public traffic terminates at the reverse proxy. Keep direct HTTP ports local by default.
+  set_env_value BACKEND_BIND_ADDRESS "${BACKEND_BIND_ADDRESS:-127.0.0.1}"
+  set_env_value FRONTEND_BIND_ADDRESS "${FRONTEND_BIND_ADDRESS:-127.0.0.1}"
   set_env_value APP_BASE_URL "$APP_BASE_URL"
   set_env_value CORS_ORIGIN "$CORS_ORIGIN"
   set_env_value NEXT_PUBLIC_API_URL "$NEXT_PUBLIC_API_URL"

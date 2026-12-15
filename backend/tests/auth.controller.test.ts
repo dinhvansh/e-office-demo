@@ -38,6 +38,7 @@ test("login and refresh send refresh tokens only in HttpOnly cookies", async () 
   await controller.refresh({ body: {}, headers: { cookie: `${env.AUTH_COOKIE_NAME}=raw-refresh-token` } } as never, refreshResponse as never);
 
   for (const response of [loginResponse, refreshResponse]) {
+    assert.equal(response.header("Cache-Control"), "no-store");
     assert.equal(response.body().data.tokens.accessToken, "access-token");
     assert.equal("refreshToken" in response.body().data.tokens, false);
     assert.match(response.header("Set-Cookie") || "", /HttpOnly/);

@@ -73,7 +73,7 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().default("noreply@eoffice.local"),
   EMAIL_FROM_NAME: z.string().default("E-Office"),
   AUTH_COOKIE_NAME: z.string().default("esign_rt"),
-  AUTH_COOKIE_SECURE: z.string().default("false"),
+  AUTH_COOKIE_SECURE: z.enum(["true", "false"]).default("false"),
   AUTH_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   AUTH_COOKIE_DOMAIN: z.string().optional(),
   AUTO_INIT_DB: z.enum(["true", "false"]).default("false"),
@@ -128,7 +128,34 @@ const envSchema = z.object({
   if (!protocols.length || protocols.some((protocol) => protocol !== "http" && protocol !== "https")) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["PADES_ALLOWED_REVOCATION_PROTOCOLS"], message: "Only http and https are supported" });
   }
+  if (value.AUTH_COOKIE_SAME_SITE === "none" && value.AUTH_COOKIE_SECURE !== "true") {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["AUTH_COOKIE_SECURE"], message: "SameSite=None requires Secure" });
+  }
   if (value.NODE_ENV !== "production") return;
+
+  // Docker demo also uses NODE_ENV=production. Only loopback may use cleartext.
+  const local = new Set(["localhost", "127.0.0.1", "[::1]"]);
+  const parseOrigin = (raw: string) => {
+    try {
+      const url = new URL(raw);
+      if (url.username || url.password || url.hostname.includes("*")) return null;
+      if (url.protocol === "https:" || (url.protocol === "http:" && local.has(url.hostname))) return url;
+    } catch { /* Report configuration errors without echoing input. */ }
+    return null;
+  };
+  if (value.APP_BASE_URL) {
+    const app = parseOrigin(value.APP_BASE_URL);
+    if (!app) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["APP_BASE_URL"], message: "Use HTTPS outside loopback" });
+    if (app?.protocol === "https:" && value.AUTH_COOKIE_SECURE !== "true") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["AUTH_COOKIE_SECURE"], message: "HTTPS requires Secure refresh cookies" });
+    }
+    if (value.CORS_ORIGIN?.split(",").some(raw => {
+      const origin = parseOrigin(raw.trim());
+      return !origin || origin.origin !== raw.trim() || origin.protocol !== app?.protocol;
+    })) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["CORS_ORIGIN"], message: "Use exact origins with the application scheme" });
+    }
+  }
 
   if (!value.CORS_ORIGIN?.trim() || value.CORS_ORIGIN.split(",").some((origin) => !origin.trim() || origin.trim() === "*")) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["CORS_ORIGIN"], message: "CORS_ORIGIN must be an explicit, non-wildcard origin in production" });
