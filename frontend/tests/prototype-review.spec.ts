@@ -105,6 +105,44 @@ test('V2 form, workflow and data workbenches support local editing and invalidat
   await expect(page.getByRole('button', { name: 'Publish mô phỏng' })).toBeDisabled();
 });
 
+test('workflow conditions route the sample through the same branch in the diagram and simulator', async ({page})=>{
+  await page.goto(url+'#flow');
+  const choose=async(name:string,option:string)=>{
+    await page.getByRole('combobox',{name,exact:true}).click();
+    await page.getByRole('option',{name:option,exact:true}).click();
+  };
+  const active=page.locator('.branch.active');
+  await page.locator('#ruleNode').click();
+  await page.getByLabel('Giá trị 1').fill('200000000');
+  await page.getByLabel('Số tiền thử').fill('200000000');
+  await expect(active).toContainText('Sai');
+  await page.getByLabel('Số tiền thử').fill('200000001');
+  await expect(active).toContainText('Đúng');
+  await page.locator('#addRule').click();
+  await page.getByLabel('Phòng ban thử').fill('IT');
+  await expect(active).toContainText('Sai');
+  await choose('Nhóm điều kiện','Một trong các điều kiện (OR)');
+  await choose('Nếu đúng','Pháp chế kiểm tra');
+  await expect(active).toContainText('Pháp chế');
+  await choose('Phân công','Chọn trước khi gửi');
+  await choose('Thời hạn mẫu (SLA)','48 giờ');
+  await expect(page.getByRole('combobox',{name:'Kích hoạt',exact:true})).toBeDisabled();
+  await page.getByText('Xem lộ trình',{exact:true}).click();
+  await expect(page.locator('#view')).toContainText('Pháp chế kiểm tra');
+  await expect(page.locator('#view')).toContainText('48 giờ');
+  await page.getByText('Sửa quy trình',{exact:true}).click();
+  await choose('Trường 2','Ngày');
+  await choose('Toán tử 2','Trong khoảng');
+  await expect(active).toHaveCount(0);
+  await page.getByLabel('Đến 2').fill('2026-12-16');
+  await expect(active).toHaveCount(1);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('#editRule').click();
+  await page.getByText('Xóa dòng 2').click();
+  await expect(page.locator('#ruleNode')).toContainText('200.000.000');
+});
+
 test('V2 inner list filters and admin profiles are functional local demos', async ({ page }) => {
   await page.goto(url);
   await page.getByRole('button', { name: 'Công việc', exact: false }).first().click();
@@ -330,4 +368,27 @@ test('EX06 horizontal workflow keeps the order while arranging blocks', async ({
   await board.focus();
   await page.keyboard.press('-');
   await expect(page.locator('[data-camera="actual"]')).toHaveText('80%');
+});
+
+test('local document selection and discussion preserve the outstanding decision',async({page})=>{
+  await page.goto(url+'#newsign');
+  await page.locator('#sourceFile').setInputFiles({name:'Hop-dong.docx',mimeType:'application/octet-stream',buffer:Buffer.from('fixture')});
+  await page.locator('#view').getByText('Đặt vị trí ký',{exact:true}).click();
+  await expect(page.locator('.x-sheet')).toContainText('Hop-dong.docx');
+  for (const i of [1,2]) await page.locator('#view').getByText('Đặt ô ký '+i,{exact:true}).click();
+  await page.locator('#view').getByText('Gửi mô phỏng',{exact:true}).click();
+  await page.locator('#view').getByText('Mở hồ sơ',{exact:true}).click();
+  await page.locator('#view').getByText('Mở bản xem trước',{exact:true}).click();
+  await page.locator('#reply').fill('Bổ sung phụ lục A');
+  await page.locator('#postReply').click();
+  await page.locator('#view').getByText('Xem lại và ký',{exact:true}).click();
+  await expect(page.locator('#conversation')).toContainText('Bổ sung phụ lục A');
+  await expect(page.locator('#view')).toContainText('Lượt ký 1/2');
+  await page.goto(url+'#approval');
+  await expect(page.locator('#conversation')).toBeEmpty();
+  await page.locator('#comment').fill('Đang xem xét');
+  await page.locator('#reply').fill('Xin thêm báo giá');
+  await page.locator('#postReply').click();
+  await expect(page.locator('#comment')).toHaveValue('Đang xem xét');
+  await expect(page.locator('#conversation')).toContainText('Xin thêm báo giá');
 });

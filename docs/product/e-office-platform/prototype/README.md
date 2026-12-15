@@ -28,3 +28,9 @@ Impact limited to this local prototype, documentation and the prototype browser 
 ## Horizontal workflow preview
 
 Open index.html#flow. The ordered diagram uses native HTML, CSS, SVG and browser events. No library or external asset is required. Select a card or numbered step to configure it. Drag the background to pan, drag a card to arrange it, use the zoom controls or Ctrl/Command + wheel, and choose Vừa khung to fit. Arrow keys pan when the diagram has focus. Plus, minus and 0 adjust the view. Căn hàng restores the layout. Only the explicit ordering buttons change the sample sequence. There is no arbitrary branching, production execution or persistent workflow write.
+
+## EX06 conditional routing and signing review
+
+In #flow, choose Điều kiện. Combine typed rows in one AND or OR group, choose both outcomes and change the sample inputs. The highlighted path and #simulate share the same local evaluation. The diagram represents a decision made before submission. The Workspace payment fixture remains independent of the Studio draft. The local model supports one decision after the ordered steps, with no nested groups. Assignment and SLA are draft choices. Timers, escalation, delegation, event delivery, retries and subflows do not run. See ../09-workflow-evolution.md for runtime prerequisites.
+
+In #newsign, use the sample or select a local DOC, DOCX or PDF. Only its display name is retained. No bytes are read, uploaded, converted or signed. The placement sheet is illustrative. Discussion in #approval, #sign and #esign stays in the tab and never decides a task. Reload to clear the fixtures.

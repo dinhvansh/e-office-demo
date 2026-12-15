@@ -122,8 +122,18 @@ main{grid-column:2;grid-row:2;align-self:start;max-width:none;margin:0;padding:2
 .wf-summary{font-size:12px;color:#64748b}.wf-summary strong{color:#24395e}
 .wf-shell .panel-title{flex-wrap:wrap;gap:8px}
 @media(max-width:1180px){.wf-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:680px){.wf-viewport{height:250px}.wf-palette{display:grid;grid-template-columns:1fr 1fr;flex:1}.wf-palette b{grid-column:1/-1}.wf-palette button{padding:8px 6px;font-size:12px}.wf-toolbar,.wf-bottom{padding:10px}.wf-fields{grid-template-columns:minmax(0,1fr)}.wf-controls{gap:5px}.wf-controls button{padding:7px 9px}.wf-bottom{gap:10px}.wf-jump button{min-height:34px}.wf-shell .panel-title{align-items:flex-start}.wf-actions button{min-height:32px;font-size:12px}.wf-summary{display:none}}
-</style></head>
+@media(max-width:680px){.wf-viewport{height:250px}.wf-palette{display:grid;grid-template-columns:1fr 1fr;flex:1}.wf-palette b{grid-column:1/-1}.wf-palette button{padding:8px 6px;font-size:12px}.wf-toolbar,.wf-bottom{padding:10px}.wf-fields{grid-template-columns:minmax(0,1fr)}.wf-controls{gap:5px}.wf-controls button{padding:7px 9px}.wf-bottom{gap:10px}.wf-jump button{min-height:34px}.wf-shell .panel-title{align-items:flex-start}.wf-actions button{min-height:32px;font-size:12px}.wf-summary{width:100%;justify-content:space-between}.wf-summary button{min-height:36px}}
+.condition-grid,.advanced-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.condition-grid.two{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}.condition-preview{display:grid;gap:6px;margin-top:14px;padding:12px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:8px}.condition-preview span{font-size:13px}.advanced-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.advanced-grid select:disabled{background:#f8fafc;color:#64748b}@media(max-width:760px){.condition-grid,.advanced-grid,.condition-grid.two{grid-template-columns:1fr}}
+
+.decision,.branch{position:absolute;display:grid;place-items:center;text-align:center;padding:8px;border-radius:12px;font-size:14px;font-weight:650;line-height:1.3;overflow:hidden;overflow-wrap:anywhere}
+.decision{width:152px;height:76px;background:#f5f3ff;border:1.5px solid #a78bfa;color:#6234b7}
+.branch{width:172px;height:60px;background:white;border:1px solid #cbd5e1;color:#53637b}
+.branch.active{background:#ecfdf5;color:#047857;border-color:#10b981}
+.wf-world:has(#branch-yes.active) .edge-yes,.wf-world:has(#branch-no.active) .edge-no{stroke:#059669;stroke-width:3}
+.condition-grid{grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));align-items:end;margin-bottom:12px}
+.condition-grid label,.advanced-grid label{margin:0;min-width:0}.condition-preview{overflow-wrap:anywhere}.advanced-grid{margin-bottom:14px}
+#ruleEditor{scroll-margin-top:80px;min-width:0}.wf-shell{grid-template-columns:minmax(0,1fr)}
+input[type=file],#conversation,.x-sheet{min-width:0;max-width:100%;overflow-wrap:anywhere}</style></head>
 <body><div class="layout"><aside><div class="brand"><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 34 11 18 20 2 11 18 2Z" fill="#2260ed"/><path d="m4 18 14 8 14-8M4 25l14 8 14-8" stroke="#2260ed" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>E-Office <span class="version">V2</span></div><div class="side-label" id="zoneLabel">Workspace</div><nav id="nav" aria-label="Điều hướng"></nav><button class="tenant-box" data-popup="tenant"><span id="tenantIcon"></span><span><strong>Tập đoàn E-Office</strong><small>Pháp nhân chính</small></span><span style="margin-left:auto">⌄</span></button></aside><header><span class="mobile-brand" style="display:none">E-Office V2</span><div class="search-wrap"><span id="searchIcon"></span><input id="globalSearch" aria-label="Tìm công việc, văn bản, hồ sơ" placeholder="Tìm công việc, văn bản, hồ sơ…" autocomplete="off"><kbd>⌘ K</kbd></div><div class="header-actions"><button class="icon-btn" data-popup="notifications" aria-label="Thông báo"><span id="bellIcon"></span><span class="unread-dot"></span></button><button class="icon-btn" data-popup="help" aria-label="Trợ giúp"><span id="helpIcon"></span></button><button class="icon-btn" data-popup="apps" aria-label="Menu ứng dụng"><span id="appsIcon"></span></button><button class="profile" data-popup="profile" aria-label="Tài khoản"><span class="avatar">NM</span><span><strong>Nguyễn Văn Minh</strong><small>Văn phòng tập đoàn</small></span><span>⌄</span></button></div><select class="mobile-nav" id="mobileNav" aria-label="Màn hình"></select><div class="mobile-zones" style="display:none"><button data-zone="workspace" aria-label="Workspace mobile">Workspace</button><button data-zone="studio" aria-label="Studio mobile">Studio</button><button data-zone="admin" aria-label="Admin mobile">Quản trị</button></div><div id="topPopup" class="top-popup" hidden></div></header><main><div id="feedback" role="status" aria-live="polite"></div><div id="view"></div><div class="review-bar"><span class="small muted">Xem trạng thái thiết kế:</span><select id="screenState" aria-label="Trạng thái màn hình"><option value="normal">Bình thường</option><option value="loading">Đang tải</option><option value="empty">Trống</option><option value="error">Lỗi / thử lại</option><option value="denied">Không có quyền</option><option value="pending">Đang xử lý</option><option value="stale">Xung đột phiên bản</option></select><span class="demo-note small muted">Prototype · dữ liệu giả lập · không gọi API, AI, ký hoặc publish thật</span></div></main></div>
 <script>
 'use strict';
@@ -255,6 +265,104 @@ function wfNode(step,index){
  wfPort('left')+'<span class="wf-stephead"><span class="wf-kind '+step.type+'">'+icon(type[2])+esc(type[1])+'</span><span>'+String(index+1).padStart(2,'0')+'</span></span>'+
  '<strong>'+esc(step.name)+'</strong><span class="wf-meta"><span>'+esc(wfWho[step.who]||step.who)+'</span><span>'+esc(step.policy)+'</span></span>'+wfPort('right')+'</button>';
 }
+
+const ruleFields={
+ amount:['Số tiền',['>','>=','=','!=','<','<=','BETWEEN'],'100000000'],
+ department:['Phòng ban',['=','IN'],'Tài chính'],
+ vendor:['Nhà cung cấp',['=','!=','IN'],'An Bình'],
+ date:['Ngày',['=','>','<','BETWEEN'],'2026-12-15']
+};
+const branches={director:'Giám đốc duyệt',legal:'Pháp chế kiểm tra',skip:'Không thêm bước'};
+const newRule=field=>({field,op:ruleFields[field][1][0],value:ruleFields[field][2],end:''});
+const plan={rows:[newRule('amount')],join:'AND',yes:'director',no:'skip',assignment:'LOCKED',sla:'24 giờ'};
+const sample={amount:'15000000',department:'Tài chính',vendor:'An Bình',date:'2026-12-15'};
+function evaluatePlan(){
+ const results=[],labels=[];
+ for(const {field,op,value,end} of plan.rows){
+  const money=field==='amount',raw=sample[field].trim(),low=value.trim();
+  const values=op==='IN'?low.split(',').map(v=>v.trim()):op==='BETWEEN'?[low,end.trim()]:[low];
+  const valid=v=>v!==''&&(!money||(/^\d+$/.test(v)&&Number.isSafeInteger(Number(v))));
+  if(![raw,...values].every(valid)||(money&&Number(raw)<=0))return {error:'Kiểm tra giá trị và dữ liệu thử ở dòng '+(results.length+1)+'.'};
+  const [x,a,b]=[raw,...values].map(v=>money?Number(v):v);
+  if(op==='BETWEEN'&&a>b)return {error:'Cận dưới phải nhỏ hơn hoặc bằng cận trên.'};
+  results.push({'=':x===a,'!=':x!==a,'>':x>a,'>=':x>=a,'<':x<a,'<=':x<=a,IN:values.includes(x),BETWEEN:x>=a&&x<=b}[op]);
+  labels.push(ruleFields[field][0]+' '+({BETWEEN:'từ',IN:'thuộc'}[op]||op)+' '+values.map(v=>money?Number(v).toLocaleString('vi-VN'):v).join(op==='IN'?', ':' đến '));
+ }
+ const yes=plan.join==='AND'?results.every(Boolean):results.some(Boolean);
+ return {yes,action:yes?plan.yes:plan.no,label:labels.join(plan.join==='AND'?' và ':' hoặc ')};
+}
+function ruleSelect(label,key,items,value){
+ return '<label>'+label+'<select aria-label="'+label+'" data-rule="'+key+'">'+Object.entries(items).map(([id,name])=>'<option value="'+esc(id)+'"'+(id===value?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
+}
+function ruleInput(label,key,value,field){
+ return '<label>'+label+'<input data-rule="'+key+'" type="'+(field==='date'?'date':'text')+'" '+(field==='amount'?'inputmode="numeric" ':'')+'value="'+esc(value)+'"></label>';
+}
+const sampleFields=()=>'<div class="condition-grid">'+[...new Set(plan.rows.map(r=>r.field))].map(f=>ruleInput(ruleFields[f][0]+' thử','sample.'+f,sample[f],f)).join('')+'</div>';
+function conditionPanel(){
+ const choices=Object.fromEntries(Object.entries(ruleFields).map(([k,v])=>[k,v[0]]));
+ const rows=plan.rows.map((r,i)=>{
+  const suffix=' '+(i+1),ops=Object.fromEntries(ruleFields[r.field][1].map(v=>[v,({IN:'Thuộc danh sách',BETWEEN:'Trong khoảng'}[v]||v)]));
+  return '<div class="condition-grid">'+ruleSelect('Trường'+suffix,i+'.field',choices,r.field)+ruleSelect('Toán tử'+suffix,i+'.op',ops,r.op)+
+   ruleInput((r.op==='IN'?'Danh sách, cách bằng dấu phẩy':r.op==='BETWEEN'?'Từ':'Giá trị')+suffix,i+'.value',r.value,r.field)+
+   (r.op==='BETWEEN'?ruleInput('Đến'+suffix,i+'.end',r.end,r.field):'')+
+   (plan.rows.length>1?'<button class="secondary" data-remove-rule="'+i+'">Xóa dòng'+suffix+'</button>':'')+'</div>';
+ }).join('');
+ return '<div id="ruleEditor">'+surface('Điều kiện trước khi gửi','Thay đổi chỉ giữ trong tab này.',
+ ruleSelect('Nhóm điều kiện','join',{AND:'Tất cả điều kiện (AND)',OR:'Một trong các điều kiện (OR)'},plan.join)+rows+
+ '<button class="secondary" id="addRule">+ Thêm điều kiện</button><div class="condition-grid two">'+ruleSelect('Nếu đúng','yes',branches,plan.yes)+ruleSelect('Nếu sai','no',branches,plan.no)+'</div>'+
+ '<div class="paper-rule"></div><h3>Dữ liệu chạy thử</h3>'+sampleFields()+'<div id="ruleResult" class="condition-preview" aria-live="polite"></div>',btn('Xem lộ trình','simulate'))+'</div>';
+}
+function advancedWorkflowPanel(){
+ return surface('Tùy chọn nâng cao','Mô phỏng cấu hình. Không tự giao việc hoặc gửi thông báo.',
+ '<div class="advanced-grid">'+ruleSelect('Phân công','assignment',{LOCKED:'Cố định người xử lý',SELECT_BEFORE_SUBMIT:'Chọn trước khi gửi'},plan.assignment)+
+ ruleSelect('Thời hạn mẫu (SLA)','sla',{'24 giờ':'24 giờ','48 giờ':'48 giờ','Không giới hạn':'Không giới hạn'},plan.sla)+
+ '<label>Kích hoạt<select aria-label="Kích hoạt" disabled><option>Thủ công</option></select></label></div>'+
+ '<div class="actions">'+['Hẹn giờ','Sự kiện','Nhắc quá hạn','Ủy quyền','Quy trình con','Thử lại'].map(x=>chip(x+' · Chưa bật','gray')).join('')+'</div>');
+}
+function showDecision(){
+ const result=evaluatePlan();
+ byId('ruleResult').textContent=result.error||result.label+' → '+(result.yes?'Đúng':'Sai')+' · '+branches[result.action];
+ const node=byId('ruleNode');
+ node.title=result.error||result.label;
+ node.textContent=result.error?'Kiểm tra dữ liệu':plan.rows.length>1?plan.rows.length+' điều kiện · '+plan.join:result.label.length>34?result.label.slice(0,32)+'…':result.label;
+ for(const key of ['yes','no']){
+  const item=byId('branch-'+key);
+  item.textContent=(key==='yes'?'Đúng':'Sai')+' · '+branches[plan[key]];
+  item.classList.toggle('active',!result.error&&result.yes===(key==='yes'));
+ }
+}
+function refreshRules(){
+ byId('ruleEditor').outerHTML=conditionPanel();
+ enhanceV2Selects();showDecision();
+}
+document.addEventListener('input',e=>{
+ const key=e.target.dataset.rule;
+ if(!key)return;
+ const [part,prop]=key.split('.'),v=e.target.value;
+ if(part==='sample'){sample[prop]=v;if(evaluatePlan().error)invalidateDraft()}
+ else{
+  invalidateDraft();
+  if(!prop)plan[part]=v;
+  else if(prop==='field')plan.rows[part]=newRule(v);
+  else plan.rows[part][prop]=v;
+ }
+ if(s.page==='simulate'){
+  const output=byId('view').querySelector('.x-split .studio-panel:last-child .panel-body');
+  if(output)output.textContent='Dữ liệu đã thay đổi. Chọn Chạy thử để xem kết quả.';
+  return;
+ }
+ if(s.page!=='flow')return;
+ if(prop==='field'||prop==='op')refreshRules();
+ else showDecision();
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b)return;
+ if(b.id==='addRule')plan.rows.push(newRule('department'));
+ else if(b.dataset.removeRule!==undefined)plan.rows.splice(Number(b.dataset.removeRule),1);
+ else return;
+ invalidateDraft();refreshRules();
+});
 function wfView(){
  const current=ui.flowSteps[ui.flowIndex],size=ui.flowSteps.length;
  const palette='<div class="wf-palette"><b>Thêm bước</b>'+flowTypes.map(t=>'<button data-add-step="'+t[0]+'">'+icon(t[2])+esc(t[1])+'<span aria-hidden="true">+</span></button>').join('')+'</div>';
@@ -263,17 +371,17 @@ function wfView(){
  const graph='<div id="wf-viewport" class="wf-viewport" tabindex="0" role="region" aria-label="Sơ đồ quy trình từ trái sang phải. Dùng phím mũi tên để di chuyển, cộng hoặc trừ để thu phóng.">'+
  '<div id="wf-world" class="wf-world"><svg class="wf-lines" width="1" height="1" aria-hidden="true"></svg>'+
  '<div class="wf-terminal">▶ Bắt đầu'+wfPort('right')+'</div>'+ui.flowSteps.map(wfNode).join('')+
+ '<button class="decision" id="ruleNode" aria-label="Chỉnh điều kiện"></button><div class="branch" id="branch-yes"></div><div class="branch" id="branch-no"></div>'+
  '<div class="wf-terminal">'+wfPort('left')+icon('check')+'Kết thúc</div></div></div>';
- const board='<section class="wf-board"><div class="wf-toolbar">'+palette+'<div class="wf-summary"><strong>'+size+' bước</strong> · Tuần tự</div></div>'+graph+
+ const board='<section class="wf-board"><div class="wf-toolbar">'+palette+'<div class="wf-summary"><strong>'+size+' bước</strong><button class="text-link" id="editRule">◇ Điều kiện</button></div></div>'+graph+
  '<div class="wf-bottom">'+camera+nav+'<span>Kéo nền để di chuyển · Kéo thẻ để bố trí</span></div></section>';
  const move='<div class="wf-actions"><button data-wf-move="-1" '+(ui.flowIndex===0?'disabled':'')+'>← Đưa lên trước</button><button data-wf-move="1" '+(ui.flowIndex===size-1?'disabled':'')+'>Đưa ra sau →</button></div>';
  const fields='<div class="wf-fields">'+field('Tên bước','stepName',current.name)+
  '<label>Người xử lý<select id="stepWho" aria-label="Người xử lý">'+Object.entries(wfWho).map(([value,label])=>'<option value="'+value+'"'+(current.who===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
  '<label>Quy tắc hoàn thành<select id="stepPolicy" aria-label="Completion policy">'+optionList(['ALL','ANY','MINIMUM_N'],current.policy)+'</select></label>'+
  '<button class="primary" data-v2="save-step">Lưu cấu hình bước</button></div>';
- return inner(studioTitle('Workflow Builder','Quy trình tuần tự · Chọn một bước trên sơ đồ để chỉnh cấu hình.','flow',btn('Mô phỏng','simulate')+btn('Kiểm tra phát hành','release',true)),studioContext('flow')+
- '<div class="wf-shell">'+board+panel('Bước '+(ui.flowIndex+1)+' · '+flowTypes.find(t=>t[0]===current.type)[1],fields,move)+
- '<p class="small muted">Kéo thẻ chỉ thay đổi vị trí hiển thị. Dùng nút đổi thứ tự để thay đổi trình tự xử lý mẫu.</p><div class="wf-actions">'+btn('Cấu hình quy trình','wizard')+btn('Kích hoạt tự động','trigger')+'</div></div>');
+ return inner(studioTitle('Workflow Builder','Chọn bước để chỉnh sửa hoặc chọn điều kiện để thử hai nhánh trước khi gửi.','flow',btn('Mô phỏng','simulate')+btn('Kiểm tra phát hành','release',true)),studioContext('flow')+
+ '<div class="wf-shell">'+board+panel('Bước '+(ui.flowIndex+1)+' · '+flowTypes.find(t=>t[0]===current.type)[1],fields,move)+conditionPanel()+advancedWorkflowPanel()+ '<p class="small muted">Kéo thẻ chỉ thay đổi vị trí hiển thị. Dùng nút đổi thứ tự để thay đổi trình tự xử lý mẫu.</p><div class="wf-actions">'+btn('Cấu hình quy trình','wizard')+btn('Kích hoạt tự động','trigger')+'</div></div>');
 }
 let wfObserver;
 function wfMount(){
@@ -286,18 +394,29 @@ function wfMount(){
  wf.count=count;
  wf.points=cards.map((_,i)=>wf.points[i]||wfPoint(i));
  for(let i=1;i<count;i++)wf.points[i].x=Math.max(wf.points[i].x,wf.points[i-1].x+244);
- const finish=()=>Math.max(168+count*264,wf.points[count-1].x+262);
+ const fork=()=>Math.max(168+count*264,wf.points[count-1].x+262);
+ const finish=()=>fork()+404;
+ showDecision();
+ byId('editRule').onclick=byId('ruleNode').onclick=()=>byId('ruleEditor').scrollIntoView({block:'center'});
  function draw(){
   const nodes=[{x:0,y:38,w:112,h:44},...wf.points.map(p=>({...p,w:204,h:120})),{x:finish(),y:38,w:112,h:44}];
   let path='';
   const elements=world.querySelectorAll('.wf-terminal,.flow-node-v2');
   nodes.forEach((node,i)=>{
    elements[i].style.left=node.x+'px';elements[i].style.top=node.y+'px';
-   if(!i)return;
+   if(!i||i===nodes.length-1)return;
    const prev=nodes[i-1],x=prev.x+prev.w+5,y=prev.y+prev.h/2,dx=node.x-7,dy=node.y+node.h/2;
    const mid=(x+dx)/2,col=i===ui.flowIndex+1?'#245cf4':'#859ab9';
    path+='<path fill="none" stroke="'+col+'" stroke-width="2" d="M '+x+' '+y+' C '+mid+' '+y+' '+mid+' '+dy+' '+(dx-6)+' '+dy+'"/><path fill="'+col+'" d="M '+dx+' '+dy+' l -8 -5 v 10 Z"/>';
   });
+  const f=fork(),last=wf.points[count-1];
+  function place(id,x,y){Object.assign(byId(id).style,{left:x+'px',top:y+'px'})}
+  place('ruleNode',f,22);
+  path+='<path fill="none" stroke="#859ab9" stroke-width="2" d="M '+(last.x+209)+' '+(last.y+60)+' C '+(f-24)+' '+(last.y+60)+' '+(f-24)+' 60 '+f+' 60"/>';
+  for(const [key,y] of [['yes',4],['no',116]]){
+   place('branch-'+key,f+192,y-30);
+   path+='<path class="edge-'+key+'" fill="none" stroke="#97aac6" stroke-width="2" d="M '+(f+152)+' 60 q 20 0 20 '+((y-60)/2)+' T '+(f+192)+' '+y+' M '+(f+364)+' '+y+' q 20 0 20 '+((60-y)/2)+' T '+finish()+' 60"/>';
+  }
   lines.innerHTML=path;
  }
  function paint(){
@@ -311,9 +430,9 @@ function wfMount(){
   wf.x=box.clientWidth/2-(p.x+102)*wf.zoom;wf.y=box.clientHeight/2-(p.y+60)*wf.zoom;paint();
  }
  function fit(auto=false){
-  const top=Math.min(0,...wf.points.map(p=>p.y)),bottom=Math.max(120,...wf.points.map(p=>p.y+120));
+  const top=Math.min(-26,...wf.points.map(p=>p.y)),bottom=Math.max(146,...wf.points.map(p=>p.y+120));
   wf.zoom=Math.min(1.14,(box.clientWidth-48)/(finish()+112),(box.clientHeight-54)/(bottom-top));
-  if(auto&&wf.zoom<0.68){wf.zoom=0.94;center(ui.flowIndex);return}
+  if(auto&&wf.zoom<0.56){wf.zoom=0.94;center(ui.flowIndex);return}
   wf.x=(box.clientWidth-(finish()+112)*wf.zoom)/2;
   wf.y=box.clientHeight/2-(bottom+top)*wf.zoom/2;paint();
  }
@@ -441,14 +560,14 @@ function captureDraft(){s.purpose=byId('purpose').value;s.amount=byId('amount').
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(!e.target.closest('#topPopup')&&!e.target.closest('.search-wrap'))byId('topPopup').hidden=true;return}if(b.dataset.popup){showPopup(b.dataset.popup);return}if(b.dataset.planned){feedback(b.dataset.planned);return}if(b.dataset.taskTab){homeTab=b.dataset.taskTab;render();return}if(b.dataset.month){calDate=new Date(calDate.getFullYear(),calDate.getMonth()+Number(b.dataset.month),1);calDay=1;render();return}if(b.dataset.day){calDay=Number(b.dataset.day);render();return}if(b.dataset.zone){go(navs[b.dataset.zone][0][0]);return}if(b.dataset.go){go(b.dataset.go);return}if(b.dataset.app!==undefined){s.app=['Đề nghị thanh toán','Chi phí công tác','Đề nghị mua hàng'][Number(b.dataset.app)];s.status='Bản nháp';go('draft');return}if(b.dataset.addField!==undefined){s.fields.push(['Văn bản','Số tiền','Ngày','Tham chiếu','Bảng lặp'][Number(b.dataset.addField)]+' '+(s.fields.length+1));ui.fieldIndex=s.fields.length-1;invalidateDraft();render();return}
 switch(b.dataset.action){
 case 'save':captureDraft();feedback('Đã lưu bản nháp mô phỏng.');break;
-case 'submit':captureDraft();if(!s.purpose.trim()||!s.vendor.trim()||!(Number(s.amount)>0)){feedback('Nhập nội dung, nhà cung cấp và số tiền lớn hơn 0.',true);return}s.status='Chờ phê duyệt';go('approval');feedback('Đã gửi yêu cầu mô phỏng.');break;
+case 'submit':captureDraft();if(!s.purpose.trim()||!s.vendor.trim()||!(Number(s.amount)>0)){feedback('Nhập nội dung, nhà cung cấp và số tiền lớn hơn 0.',true);return}discussions.approval=[];s.status='Chờ phê duyệt';go('approval');feedback('Đã gửi yêu cầu mô phỏng.');break;
 case 'approve':if(byId('comment')?.value.trim())ui.notes.push(byId('comment').value.trim());s.status='Đã phê duyệt';go('track');feedback('Đã ghi quyết định mô phỏng.');break;
 case 'reject':if(byId('comment')?.value.trim())ui.notes.push(byId('comment').value.trim());s.status='Từ chối';go('track');feedback('Đã ghi từ chối mô phỏng.');break;
 case 'sign':s.status='Hoàn thành ký mô phỏng';go('track');feedback('Không có chữ ký thật được tạo.');break;
 case 'fieldLabel':if(byId('fieldLabel').value.trim()){s.fields[ui.fieldIndex]=byId('fieldLabel').value.trim();ui.fieldRequired[ui.fieldIndex]=byId('fieldRequired').checked;ui.fieldReadonly[ui.fieldIndex]=byId('fieldReadonly').checked;invalidateDraft();render();feedback('Đã cập nhật trường mô phỏng.');}break;
 case 'connection':feedback('Kết nối sandbox mô phỏng; không gọi endpoint.');break;
 case 'generate':if(!byId('brief').value.trim()){feedback('Nhập mô tả nghiệp vụ.',true);return}ui.aiBrief=byId('brief').value;s.aiGenerated=true;invalidateDraft();render();feedback('Đề xuất cố định minh họa, không gọi AI thật.');break;
-case 'validate':s.releaseValidated=true;s.releaseReviewed=false;render();feedback('Validate mô phỏng.');break;
+case 'validate':if(evaluatePlan().error){feedback('Kiểm tra lại điều kiện và dữ liệu thử.',true);break}s.releaseValidated=true;s.releaseReviewed=false;render();feedback('Validate mô phỏng.');break;
 case 'review':if(s.releaseValidated)s.releaseReviewed=true;render();feedback('Review mô phỏng.');break;
 case 'publish':if(s.releaseReviewed)feedback('Mô phỏng publish; không phát hành ứng dụng thật.');break;
 case 'saveRole':s.roleRead=byId('roleRead').checked;s.rolePublish=byId('rolePublish').checked;ui.roleExtras.validate=byId('roleValidate').checked;ui.roleExtras.data=byId('roleData').checked;feedback('Đề xuất đã lưu trong bộ nhớ trang, không cấp quyền thật.');break;
@@ -653,8 +772,41 @@ registerList('evidence','signing','Nhật ký hồ sơ','Chuỗi sự kiện c�
 // Signing workspace
 const signTitle=()=>demo.values.subject||'Quy chế công tác';
 const signPeople=['Nguyễn Văn Minh','Trần Thu Hà'];
-const signSheet=()=>'<div class="x-sheet"><small>VĂN PHÒNG TẬP ĐOÀN · VB-0087</small><h2>'+esc(signTitle())+'</h2><p><strong>Điều 1. Phạm vi áp dụng</strong></p><p>Quy định việc lập kế hoạch, phê duyệt và thanh toán chi phí công tác của các phòng ban.</p><p><strong>Điều 2. Hồ sơ thanh toán</strong></p><p>Hồ sơ cần có đề nghị đã duyệt và chứng từ đi kèm.</p><div class="x-tools">'+signPeople.map((n,k)=>xDo('place',demo.placed.includes(k)?'✓ '+n:'Đặt ô ký '+(k+1),false,k)).join('')+'</div></div>';
-addDemo('newsign','signing','Tạo trình ký','Chọn tài liệu và kiểm tra thứ tự ký.',()=>xSplit(panel('1. Thông tin văn bản',xStack(xText('subject','Tiêu đề văn bản','Quy chế công tác'),xPair('Tệp mẫu','Quy-che-cong-tac.pdf'),xText('message','Lời nhắn','Anh chị kiểm tra quy chế trước khi ký.'))),panel('2. Ký tuần tự',xStack(...signPeople.map((n,k)=>xPair('Lượt '+(k+1),n)),btn('Đặt vị trí ký','positionsign',true)))));
+const discussions={approval:[],sign:[],esign:[]};
+function discussion(){
+ const entries=discussions[s.page];
+ return surface('Thảo luận · '+entries.length,'Trao đổi trong phiên mẫu. Gửi ý kiến không thay đổi quyết định ký duyệt.',
+ '<div aria-live="polite" id="conversation">'+entries.map(([actor,body])=>xPair(actor,body)).join('')+'</div>'+
+ '<label>Ý kiến trao đổi<textarea id="reply" maxlength="2000" placeholder="Nhập câu hỏi hoặc thông tin bổ sung"></textarea></label>'+
+ '<button class="secondary" id="postReply">Gửi ý kiến</button>');
+}
+function selectDocument(name){
+ demo.fileName=name;demo.placed=[];demo.stage=0;demo.confirmSign=false;discussions.esign=[];
+ render();
+}
+document.addEventListener('change',e=>{
+ if(e.target.id!=='sourceFile')return;
+ const file=e.target.files[0];
+ if(!file)return;
+ if(!/\.(docx?|pdf)$/i.test(file.name)||!file.size){
+  e.target.value='';feedback('Chọn tệp DOC, DOCX hoặc PDF có nội dung.',true);return;
+ }
+ byId('feedback').textContent='';selectDocument(file.name);
+});
+document.addEventListener('click',e=>{
+ if(e.target.id==='useTemplate'){byId('feedback').textContent='';selectDocument('')}
+ if(e.target.id!=='postReply')return;
+ const input=byId('reply'),value=input.value.trim();
+ if(!value){input.focus();return}
+ discussions[s.page].push([s.page==='esign'?signPeople[demo.stage]||'Người xem':'Bạn',value]);
+ byId('conversation').closest('.surface').outerHTML=discussion();
+ byId('reply').focus({preventScroll:true});
+});
+const documentSource=()=>xStack(xPair('Tài liệu',demo.fileName||'Quy-che-cong-tac.pdf · Từ mẫu'),
+ '<label>Chọn tệp có sẵn<input id="sourceFile" type="file" accept=".doc,.docx,.pdf"></label><small>DOC, DOCX hoặc PDF · Chỉ dùng tên tệp, không tải lên máy chủ.</small>',
+ demo.fileName?'<button class="secondary" id="useTemplate">Dùng lại tài liệu mẫu</button>':'');
+const signSheet=()=>'<div class="x-sheet"><small>VĂN PHÒNG TẬP ĐOÀN · VB-0087</small><h2>'+esc(signTitle())+'</h2>'+(demo.fileName?'<p>'+esc(demo.fileName)+'</p><p>Trang minh họa vị trí ký. Nội dung tệp chưa được đọc hoặc chuyển đổi.</p>':'<p><strong>Điều 1. Phạm vi áp dụng</strong></p><p>Quy định việc lập kế hoạch, phê duyệt và thanh toán chi phí công tác của các phòng ban.</p><p><strong>Điều 2. Hồ sơ thanh toán</strong></p><p>Hồ sơ cần có đề nghị đã duyệt và chứng từ đi kèm.</p>')+'<div class="x-tools">'+signPeople.map((n,k)=>xDo('place',demo.placed.includes(k)?'✓ '+n:'Đặt ô ký '+(k+1),false,k)).join('')+'</div></div>';
+addDemo('newsign','signing','Tạo trình ký','Chọn tài liệu và kiểm tra thứ tự ký.',()=>xSplit(panel('1. Thông tin văn bản',xStack(xText('subject','Tiêu đề văn bản','Quy chế công tác'),documentSource(),xText('message','Lời nhắn','Anh chị kiểm tra quy chế trước khi ký.'))),panel('2. Ký tuần tự',xStack(...signPeople.map((n,k)=>xPair('Lượt '+(k+1),n)),btn('Đặt vị trí ký','positionsign',true)))));
 addDemo('positionsign','signing','Đặt vị trí ký','Chọn từng ô dưới văn bản để đặt hoặc bỏ chữ ký mẫu.',()=>xSplit(signSheet(),panel('Người ký · '+demo.placed.length+'/2',xStack(...signPeople.map((n,k)=>xPair(n,demo.placed.includes(k)?'Đã đặt':'Chưa đặt')),xTools(btn('Chỉnh hồ sơ','newsign'),xDo('sendSign','Gửi mô phỏng',true))))));
 addDemo('signdetail','signing','Chi tiết trình ký','Kiểm tra người tham gia và nhật ký.',()=>{
  const entry=[signTitle(),'Biên bản bàn giao','Đề nghị thanh toán'][demo.selected.signlist||0];
@@ -739,9 +891,11 @@ addDemo('wizard','builder','Cấu hình quy trình','Thiết lập theo ba bư�
  const bodies=[xText('flowName','Tên quy trình',demo.selected.flows?'Duyệt công tác':'Duyệt thanh toán'),xStack(xText('reviewer','Bộ phận tiếp nhận','Tài chính'),btn('Mở sơ đồ','flow')),xStack(xPair('Quy trình',demo.values.flowName||(demo.selected.flows?'Duyệt công tác':'Duyệt thanh toán')),xPair('Người nhận',demo.values.reviewer||'Tài chính'),btn('Mô phỏng','simulate',true))];
  return xSplit(panel('Các bước',xStack(...steps.map((t,k)=>xDo('step',(k+1)+'. '+t,k===demo.step,k)))),panel(steps[demo.step],xStack(bodies[demo.step],xTools(demo.step?xDo('step','Quay lại',false,demo.step-1):'',demo.step<2?xDo('step','Tiếp theo',true,demo.step+1):''))));
 });
-addDemo('simulate','builder','Mô phỏng quy trình','Thử hai phía của ngưỡng 100 triệu đồng.',()=>{
- const amount=Number(demo.values.simAmount??'15000000');
- return xSplit(panel('Dữ liệu thử',xStack(xText('simAmount','Số tiền (₫)','15000000'),xTools(xDo('amount','100 triệu',false,100000000),xDo('amount','100 triệu + 1',false,100000001),xDo('refresh','Chạy thử',true)))),panel('Lộ trình minh họa',xStack(Number.isSafeInteger(amount)&&amount>0?xStack(xPair('Giá trị',amount.toLocaleString('vi-VN')+' ₫'),xPair('01','Trưởng phòng'),xPair('02','Tài chính'),amount>100000000?xPair('03','Giám đốc'):'<p>Không vượt ngưỡng duyệt bổ sung.</p>'):'<p>Số tiền phải là số nguyên dương.</p>',btn('Sửa quy trình','flow'))));
+addDemo('simulate','builder','Mô phỏng quy trình','Thử quy tắc trong Workflow Builder trước khi gửi.',()=>{
+ const r=evaluatePlan();
+ const presets=plan.rows.some(row=>row.field==='amount'&&row.value==='100000000')?xTools(xDo('amount','100 triệu',false,100000000),xDo('amount','100 triệu + 1',false,100000001)):'';
+ return xSplit(panel('Dữ liệu thử',xStack(sampleFields(),presets,xDo('refresh','Chạy thử',true))),panel('Lộ trình minh họa',xStack(r.error?esc(r.error):xStack(
+  xPair('Điều kiện',r.label),xPair('Kết quả',r.yes?'Đúng':'Sai'),...ui.flowSteps.map((step,i)=>xPair('Bước '+(i+1),step.name)),xPair('Sau cùng',branches[r.action]),xPair('Phân công',plan.assignment==='LOCKED'?'Cố định':'Chọn trước khi gửi'),xPair('Thời hạn mẫu',plan.sla)),btn('Sửa quy trình','flow'))));
 });
 addDemo('editor','builder','Soạn thảo trực tuyến','Soạn nội dung và xem trước thay đổi cục bộ.',()=>xSplit(panel('Bản thảo',xStack(xText('docName','Tiêu đề','Quy chế công tác'),xText('docBody','Nội dung','Hồ sơ công tác gồm đề nghị đã duyệt và chứng từ liên quan.',true),xDo('refresh','Cập nhật bản xem',true))),'<div class="x-sheet"><small>BẢN THẢO · CHƯA PHÁT HÀNH</small><h2>'+esc(demo.values.docName??'Quy chế công tác')+'</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(demo.values.docBody??'Hồ sơ công tác gồm đề nghị đã duyệt và chứng từ liên quan.')+'</p></div>'));
 const xBar=(label,n,total)=>xStack(xPair(label,String(n)),'<div class="x-bar"><i style="width:'+Math.round(100*n/total)+'%"></i></div>');
@@ -800,7 +954,7 @@ document.addEventListener('click',e=>{
  case 'step':demo.step=+arg;break;
  case 'save':demo.marks[s.page]=true;break;
  case 'reset':Object.keys(demo.values).filter(k=>k.startsWith(s.page)).forEach(k=>delete demo.values[k]);demo.marks[s.page]=false;break;
- case 'amount':demo.values.simAmount=arg;break;
+ case 'amount':sample.amount=String(arg);break;
  case 'period':demo.period=+arg;break;
  case 'groupBy':demo.byStatus=+arg;break;
  case 'move':demo.columns[+arg]=(demo.columns[+arg]+1)%3;break;
@@ -808,7 +962,7 @@ document.addEventListener('click',e=>{
  case 'place':demo.placed=demo.placed.includes(+arg)?demo.placed.filter(k=>k!==+arg):[...demo.placed,+arg];break;
  case 'sendSign':
   if(demo.placed.length!==2){feedback('Hãy đặt đủ hai ô ký trước khi gửi.',true);return}
-  demo.stage=0;demo.confirmSign=false;demo.selected.signlist=0;go('signdetail');feedback('Đã tạo yêu cầu ký mẫu. Không gửi thông báo thật.');return;
+  demo.stage=0;demo.confirmSign=false;discussions.esign=[];demo.selected.signlist=0;go('signdetail');feedback('Đã tạo yêu cầu ký mẫu. Không gửi thông báo thật.');return;
  }
  byId('feedback').textContent='';
  render();
@@ -829,8 +983,11 @@ addDemo('esign','signing','Ký điện tử tuần tự','Hai lượt ký minh h
 });
 addDemo('appdetail','builder','Tổng quan ứng dụng','Đề nghị thanh toán · Môi trường thử nghiệm.',()=>xStack(metricGrid([['Phiên bản','v3','grid','sky'],['Biểu mẫu','2','file','mint'],['Quy trình','1','flow','violet'],['Lỗi cấu hình','0','check','sky']]),panel('Thành phần ứng dụng','<div class="x-grid">'+['data','form','flow','template','reportdesign','trigger','simulate','release'].map(id=>{const item=hubItems.find(x=>x.id===id);return xRow(item.label,item.desc||'Xem cấu hình',navIcons[id],'data-go="'+id+'"')}).join('')+'</div>')));
 addDemo('previewfile','work','Xem tài liệu','Bản xem thử từ hồ sơ đang chọn.',()=>xSplit(panel(demo.file||'Đề nghị thanh toán',xStack(xPair('Nội dung',s.purpose),xPair('Nhà cung cấp',s.vendor),xPair('Giá trị',money()),'<p class="x-note">Nội dung được dựng từ các trường mẫu trong phiên này.</p>')),panel('Thao tác',xTools(btn('Trở lại',demo.from||'documents',true),btn('Kho hồ sơ','documents')))));
-const quickLinks={inbox:['approvals','records','notifications'],documents:['mail','archive','evidence'],apps:['appdetail','types','flows'],org:['departments','positions','users','entities','partners'],integration:['connections','webhooks','apihelp'],signlist:['newsign','invite','sign'],newsign:['signlist'],reports:['ioc','reportdesign'],roles:['users','entities'],tokens:['channels','connections'],catalog:['directory'],profile:['tenant','notifications'],ai:['assistant','ocr'],sign:['signlist','esign'],track:['records','evidence']};
+const quickLinks={create:['newsign'],inbox:['approvals','records','notifications'],documents:['mail','archive','evidence'],apps:['appdetail','types','flows'],org:['departments','positions','users','entities','partners'],integration:['connections','webhooks','apihelp'],signlist:['newsign','invite','sign'],newsign:['signlist'],reports:['ioc','reportdesign'],roles:['users','entities'],tokens:['channels','connections'],catalog:['directory'],profile:['tenant','notifications'],ai:['assistant','ocr'],sign:['signlist','esign'],track:['records','evidence']};
 function addRelated(){
+ if(Object.hasOwn(discussions,s.page)){
+  byId('view').querySelector('.inner-page').insertAdjacentHTML('beforeend',discussion());
+ }
  const ids=quickLinks[s.page];
  if(!ids||byId('screenState').value!=='normal')return;
  const heading=byId('view').querySelector('.inner-page>div:first-child');
