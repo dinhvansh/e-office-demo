@@ -127,7 +127,7 @@ async function configureAndCreate(request: APIRequestContext, label: string, app
   expect(savedFields.response.ok()).toBeTruthy();
   const sent = await api(request, `/sign-requests/${signRequestId}/send`, { method: 'POST', token: adminToken });
   expect(sent.response.ok()).toBeTruthy();
-  return { adminToken, me, documentId, signRequestId: signRequestId!, typeId: type.body.data.id as number, workflowId };
+  return { label, adminToken, me, documentId, signRequestId: signRequestId!, typeId: type.body.data.id as number, workflowId };
 }
 async function approveInUi(page: Page, approvalId: number, evidence: string) {
   await page.goto(`/my-tasks`);
@@ -143,16 +143,20 @@ async function signInUi(page: Page, signRequestId: number, evidence: string) {
   await page.goto('/my-tasks');
   await expect(page.getByRole('heading', { name: 'Công việc của tôi' })).toBeVisible();
   await page.goto(`/sign-requests/${signRequestId}/internal-sign`);
-  await page.getByRole('button', { name: 'Chọn chữ ký và xác nhận' }).click();
+  await page.locator('[data-field-type="signature"]').click();
   const signatureDialog = page.getByRole('dialog');
   await signatureDialog.getByRole('tab', { name: 'Gõ tên' }).click();
+  await signatureDialog.getByRole('button', { name: /Lưu chữ ký/ }).click();
+  await page.getByRole('button', { name: 'Xác nhận và hoàn tất', exact: true }).click();
+  await expect(signatureDialog).toContainText('Xác nhận hoàn tất ký');
   const signResponsePromise = page.waitForResponse((response) =>
     response.request().method() === 'POST' && response.url().endsWith(`/sign-requests/${signRequestId}/sign-internal`),
   );
-  await signatureDialog.getByRole('button', { name: 'Xác nhận và ký' }).click();
+  await signatureDialog.getByRole('button', { name: 'Xác nhận ký', exact: true }).click();
   const signResponse = await signResponsePromise;
   expect(signResponse.ok(), await signResponse.text()).toBeTruthy();
-  await expect(page.getByText(/Đã ký thành công/).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/my-tasks$/, { timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Công việc của tôi' })).toBeVisible();
   await page.screenshot({ path: `../docs/qa/evidence/${evidence}`, fullPage: true });
 }
 
@@ -200,7 +204,11 @@ test.describe.serial('Golden Path browser evidence', () => {
 
     await login(page, adminEmail!);
     await page.goto(`/sign-requests/${signRequestId}/editor`);
-    await expect(page.getByText('Page 1 / 1')).toBeVisible({ timeout: 15_000 });
+    const pageInput = page.getByRole('spinbutton', { name: 'Đi tới trang' });
+    await expect(pageInput).toBeVisible({ timeout: 15_000 });
+    await expect(pageInput).toHaveValue('1');
+    await expect(pageInput).toHaveAttribute('max', '1');
+    await expect(page.locator('canvas').first()).toBeVisible();
     await expect.poll(
       () => page.locator('canvas').first().evaluate((element) => (element as HTMLCanvasElement).width),
       { timeout: 15_000 },
@@ -215,8 +223,8 @@ test.describe.serial('Golden Path browser evidence', () => {
     const approval = pending.body.data.approvals.find((a: { document: { id: number } }) => a.document.id === fixture.documentId);
     expect(approval).toBeTruthy();
     await login(page, adminEmail!);
-    await page.goto('/document-types'); await expect(page.getByText(/GP1 .* type/).first()).toBeVisible();
-    await page.goto('/workflows'); await expect(page.getByText(/GP1 .* workflow/).first()).toBeVisible();
+    await page.goto('/document-types'); await expect(page.getByText(fixture.label + ' type', { exact: true }).first()).toBeVisible();
+    await page.goto('/workflows'); await expect(page.getByText(fixture.label + ' workflow', { exact: true }).first()).toBeVisible();
     await approveInUi(page, approval.id, 'golden-path-1-approval-ui.png');
     await expect.poll(async () => (await api(request, `/sign-requests/${fixture.signRequestId}`, { token: fixture.adminToken })).body.data.sign_request.flow_state).toBe('AWAITING_SIGNATURES');
     const viewer = await browserFor(browser, viewerEmail);
@@ -228,6 +236,7 @@ test.describe.serial('Golden Path browser evidence', () => {
     expect(complete.body.data.sign_request.document.signed_file_path).toBeTruthy();
     const download = await api(request, `/documents/${fixture.documentId}/download-signed`, { token: fixture.adminToken });
     expect(download.response.ok()).toBeTruthy();
+    expect((await download.response.body()).subarray(0, 5).toString()).toBe('%PDF-');
     await page.screenshot({ path: '../docs/qa/evidence/golden-path-1-completed.png', fullPage: true });
   });
 
@@ -255,6 +264,7 @@ test.describe.serial('Golden Path browser evidence', () => {
     const complete = await api(request, `/sign-requests/${fixture.signRequestId}`, { token: fixture.adminToken });
     expect(complete.body.data.sign_request.document.signed_file_path).toBeTruthy();
     const download = await api(request, `/documents/${fixture.documentId}/download-signed`, { token: fixture.adminToken }); expect(download.response.ok()).toBeTruthy();
+    expect((await download.response.body()).subarray(0, 5).toString()).toBe('%PDF-');
     await page.screenshot({ path: '../docs/qa/evidence/golden-path-2-completed.png', fullPage: true });
   });
 });

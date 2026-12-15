@@ -151,6 +151,8 @@ jobs:
             .test-dist/tests/documentQueries.pagination.test.js \
             .test-dist/tests/documentVisibilityDepartments.test.js \
             .test-dist/tests/signRequestFieldAccess.policy.test.js \
+            .test-dist/tests/workflowRuntimeUsbCompletion.test.js \
+            .test-dist/tests/internalSigningMethodEnforcement.test.js \
             .test-dist/tests/workflowState.tenantIsolation.test.js
 
       - name: Show backend log on failure
