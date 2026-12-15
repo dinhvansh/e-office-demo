@@ -1,4 +1,5 @@
 import { ApiError } from "../../core/errors/api-error";
+import { env } from "../../config/env";
 import crypto from "crypto";
 import { prisma } from "../../config/prisma";
 
@@ -9,6 +10,9 @@ type StoredApiToken = {
   name: string;
   token_prefix: string;
   token_hash: string;
+  scope?: "tenant.profile.read";
+  audience?: string;
+  expires_at?: string;
   tenant_id: number;
   created_by_user_id: number;
   created_by_email: string | null;
@@ -62,10 +66,16 @@ const toPublicToken = (token: StoredApiToken): PublicApiToken => ({
   created_at: token.created_at,
   last_used_at: token.last_used_at,
   revoked_at: token.revoked_at,
+  ...(token.scope === "tenant.profile.read" ? {
+    scope: token.scope, audience: token.audience, expires_at: token.expires_at,
+  } : {}),
 });
 
-const hashToken = (token: string): string =>
-  crypto.createHash("sha256").update(token).digest("hex");
+// The non-hex marker also prevents older binaries matching a scoped digest as a legacy token.
+const hashToken = (token: string): string => {
+  const digest = crypto.createHash("sha256").update(token).digest("hex");
+  return token.startsWith("eo2_") ? "v2:" + digest : digest;
+};
 
 class ApiTokensService {
   private async getTenantTokens(tenantId: number): Promise<StoredApiToken[]> {
@@ -151,16 +161,24 @@ class ApiTokensService {
 
     if (!creator) throw ApiError.forbidden("Invalid token creator");
 
-    const rawToken = `esign_${crypto.randomBytes(24).toString("hex")}${crypto.randomBytes(24).toString("hex")}`;
+    const audience = env.SCOPED_API_TOKEN_AUDIENCE;
+    const created = Date.now();
+    const rawToken = audience
+      ? `eo2_${tenantId}_${crypto.randomBytes(48).toString("hex")}`
+      : `esign_${crypto.randomBytes(24).toString("hex")}${crypto.randomBytes(24).toString("hex")}`;
     const storedToken: StoredApiToken = {
       id: crypto.randomUUID(),
       name,
       token_prefix: `${rawToken.slice(0, 12)}...`,
       token_hash: hashToken(rawToken),
+      ...(audience ? {
+        scope: "tenant.profile.read" as const, audience,
+        expires_at: new Date(created + 3600_000).toISOString(),
+      } : {}),
       tenant_id: tenantId,
       created_by_user_id: userId,
       created_by_email: creator.email ?? null,
-      created_at: new Date().toISOString(),
+      created_at: new Date(created).toISOString(),
       last_used_at: null,
       revoked_at: null,
     };
@@ -176,6 +194,28 @@ class ApiTokensService {
 
   async authenticate(rawToken: string): Promise<StoredApiToken | null> {
     const tokenHash = hashToken(rawToken);
+    const audience = env.SCOPED_API_TOKEN_AUDIENCE;
+    // Never fall back to legacy privileges for a scoped credential, even during rollback.
+    if (rawToken.startsWith("eo2_")) {
+      const match = /^eo2_([1-9][0-9]{0,9})_[a-f0-9]{96}$/.exec(rawToken);
+      if (!audience || !match || Number(match[1]) > 2147483647) return null;
+      const setting = await prisma.tenant_settings.findFirst({
+        where: { tenant_id: Number(match[1]), setting_key: API_TOKENS_SETTING_KEY }, select: { setting_value: true },
+      });
+      if (!Array.isArray(setting?.setting_value)) return null;
+      const candidates = (setting.setting_value as unknown[]).filter(isStoredApiToken).filter(t => t.token_hash === tokenHash);
+      if (candidates.length !== 1) return null;
+      const entry = candidates[0];
+      const created = Date.parse(entry.created_at);
+      const expires = Date.parse(entry.expires_at ?? "");
+      const now = Date.now();
+      if (entry.tenant_id !== Number(match[1]) || !/^[0-9a-f-]{36}$/.test(entry.id) || entry.revoked_at !== null || entry.scope !== "tenant.profile.read" ||
+          entry.audience !== audience || !Number.isFinite(created) || !Number.isFinite(expires) ||
+          created > now || expires <= now || expires - created > 3600_000 ||
+          typeof entry.expires_at !== "string" || new Date(expires).toISOString() !== entry.expires_at) return null;
+      return entry;
+    }
+    if (audience) return null;
 
     const settings = await prisma.tenant_settings.findMany({
       where: {
@@ -190,7 +230,8 @@ class ApiTokensService {
     for (const setting of settings) {
       const tokens = sanitizeTokens(setting.setting_value);
       const matched = tokens.find(
-        (token) => token.tenant_id === setting.tenant_id && token.token_hash === tokenHash && !token.revoked_at
+        (token) => token.tenant_id === setting.tenant_id && token.token_hash === tokenHash && !token.revoked_at &&
+          token.scope === undefined && token.audience === undefined && token.expires_at === undefined
       );
 
       if (matched) {

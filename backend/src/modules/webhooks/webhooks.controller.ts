@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { env } from "../../config/env";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { prisma } from "../../config/prisma";
@@ -67,7 +68,10 @@ export class WebhooksController {
   };
 
   createApiToken = async (req: Request, res: Response): Promise<void> => {
-    const body = parseOrBadRequest(createApiTokenSchema.safeParse(req.body), "Invalid API token payload");
+    const schema = env.SCOPED_API_TOKEN_AUDIENCE
+      ? createApiTokenSchema.extend({ scope: z.literal("tenant.profile.read") }).strict()
+      : createApiTokenSchema.strict();
+    const body = parseOrBadRequest(schema.safeParse(req.body), "Invalid API token payload");
     const token = await apiTokensService.createForTenant(req.auth!.tenantId, req.auth!.userId, body.name);
     res.status(201).json(ok(token));
   };
