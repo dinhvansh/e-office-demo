@@ -6,3 +6,7 @@
 - GET /documents uses documents:read and tenant-scoped resolution before pagination. Return can_download from the same decision on visible rows and on the document flow. No schema, seed, storage, signing or deployment changes.
 - GET /documents/:id/{download,download-signed,dossier/download,attachments/:attachmentId/download} requires module read, effective view and effective download on each request. Inline view remains a read operation. This controls explicit downloads, not copying bytes already delivered for viewing.
 - Verify HTTP responses with a tenant-scoped policy, an actual uploaded file and a foreign principal. Exercise library controls and keyboard navigation at phone, tablet and desktop widths with a mocked transport. Numbering and archive changes remain separate.
+
+## Review
+
+Run 49845276650 passed the live authorization matrix and both browser suites. The first tablet capture required horizontal scrolling to reach row actions. Use cards below 1280 px, one count in the list, and assert that the first download is in view. Clear revision and validity fields after a successful upload. Browser evidence is produced in the request-picker-viewports artifact as request-picker-library-{390,768,1366,1920}.png.

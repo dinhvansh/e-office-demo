@@ -42,6 +42,8 @@ test('read-only library respects per-file decisions across widths and keyboard a
   for (const width of [1366, 768, 390, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(buttons).toHaveCount(2);
+    await expect(buttons.first()).toBeInViewport();
+    await expect(page.getByText('4 tài liệu', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Xem', exact: true })).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.screenshot({ animations: 'disabled', style: 'nextjs-portal { visibility:hidden }',

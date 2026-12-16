@@ -1,4 +1,5 @@
 export const documents = {
+  "documents.library.empty": "Không tìm thấy tài liệu phù hợp trong phạm vi bạn được xem.",
   "documents.library.title": "Thư viện tài liệu",
   "documents.library.description": "Tra cứu tài liệu và theo dõi phiên bản hiện hành",
   "documents.library.unit": "tài liệu",

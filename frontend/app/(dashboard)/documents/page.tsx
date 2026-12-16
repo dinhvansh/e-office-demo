@@ -267,7 +267,13 @@ function DocumentLibrary() {
       
       setSelectedFile(null);
       setFileName("");
-      setSelectedDocumentTypeId(null);
+      setSelectedDocumentTypeId(undefined);
+      setIntakeMode("new");
+      setRevisionSource(null);
+      setRevisionSearch("");
+      setRevisionComment("");
+      setEffectiveDate("");
+      setExpirationDate("");
       setVisibilityScope("public");
       setSelectedDepartmentIds([]);
       setCcEmails([]);
@@ -281,7 +287,6 @@ function DocumentLibrary() {
         setTimeout(() => {
           router.push(`/sign-requests/${document.sign_request_id}/editor`);
         }, 1000);
-      } else {
       }
     },
     onError: (error: any) => {
@@ -496,11 +501,6 @@ function DocumentLibrary() {
         title={t("documents.library.title")}
         description={t("documents.library.description")}
         iconColor="text-purple-600"
-        actions={
-          <Badge variant="secondary" className="text-xs md:text-sm whitespace-nowrap">
-            {canReadDocuments ? (pagination?.total ?? documents.length) : 0} {t("documents.library.unit")}
-          </Badge>
-        }
       />
 
       {/* Catalog uploads must stay reachable at phone widths. */}
@@ -694,17 +694,15 @@ function DocumentLibrary() {
       {/* Documents List */}
       <Card className="min-w-0">
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Danh sách tài liệu</CardTitle>
-              <CardDescription>
-                {t("documents.library.current")}
-              </CardDescription>
-            </div>
-            <Badge variant="outline">
-              {!canReadDocuments ? "Không có quyền xem" : isLoading ? "Đang tải..." : `${pagination?.total ?? documents?.length ?? 0} tài liệu`}
-            </Badge>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-lg sm:text-2xl">Danh sách tài liệu</CardTitle>
+            {canReadDocuments && !isLoading && !isError && (
+              <Badge variant="outline" className="shrink-0 whitespace-nowrap">
+                {pagination?.total ?? documents.length} {t("documents.library.unit")}
+              </Badge>
+            )}
           </div>
+          <CardDescription>{t("documents.library.current")}</CardDescription>
         </CardHeader>
         <CardContent className="min-w-0">
           {!canReadDocuments ? (
@@ -749,7 +747,7 @@ function DocumentLibrary() {
           </div>
           {isLoading ? (
             <>
-              <div className="rounded-lg border hidden md:block">
+              <div className="rounded-lg border hidden xl:block">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-b">
@@ -789,7 +787,7 @@ function DocumentLibrary() {
                   </table>
                 </div>
               </div>
-              <div className="md:hidden space-y-3">
+              <div className="grid gap-3 md:grid-cols-2 xl:hidden">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="rounded-lg border p-3">
                     <Skeleton className="h-5 w-3/4 mb-2" />
@@ -811,7 +809,7 @@ function DocumentLibrary() {
             <AsyncErrorState message="Không thể tải tài liệu. Vui lòng thử lại." onRetry={() => void refetch()} />
           ) : documents && documents.length > 0 ? (
             <>
-            <div className="rounded-lg border hidden md:block overflow-hidden">
+            <div className="rounded-lg border hidden xl:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm min-w-[920px]">
                   <thead className="bg-muted/50 border-b">
@@ -1020,7 +1018,7 @@ function DocumentLibrary() {
             </div>
 
             {/* Mobile Card View */}
-            <div className="md:hidden space-y-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:hidden">
               {documents.map((doc) => (
                 <div
                   key={doc.id}
@@ -1095,7 +1093,7 @@ function DocumentLibrary() {
 
               {/* Mobile Pagination */}
               {pagination && pagination.totalPages > 1 && (
-                <div className="flex items-center justify-between px-2 py-3">
+                <div className="col-span-full flex flex-wrap items-center justify-between gap-2 px-2 py-3">
                   <span className="text-xs text-muted-foreground">
                     {(pagination.page - 1) * pagination.limit + 1}-{Math.min(pagination.page * pagination.limit, pagination.total)} / {pagination.total}
                   </span>
@@ -1114,7 +1112,7 @@ function DocumentLibrary() {
             <EmptyState
               icon={FileText}
               title="Chưa có tài liệu"
-              description="Tải tài liệu đầu tiên lên hệ thống để bắt đầu"
+              description={canCreateDocuments ? "Tải tài liệu đầu tiên lên hệ thống để bắt đầu" : t("documents.library.empty")}
             />
           )}
             </>
