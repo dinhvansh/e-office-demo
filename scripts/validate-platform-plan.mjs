@@ -71,8 +71,8 @@ for (const part of routeParts) {
   assert.ok(part.routes.every(x=>x.mountedPath && x.externalExposure==='not-approved'));
 }
 const routeKeys = routeParts.flatMap(x=>x.routes.map(r=>r.method+' '+r.mountedPath));
-assert.equal(routeKeys.length,287);
-console.log('PASS: 153 draft feature work cards and 287 static route registrations accounted for; not runtime verification.');
+assert.equal(routeKeys.length,289);
+console.log('PASS: 153 draft feature work cards and 289 static route registrations accounted for; not runtime verification.');
 
 const { checkGraph, checkHandbook, checkCards } = await import('./preparation-contract.mjs');
 const packages = json(product + 'execution/work-packages.v1.json').workPackages;
