@@ -176,7 +176,7 @@ jobs:
           RUN_POSTGRES_INTEGRATION: "1"
         run: |
           npx tsc -p tsconfig.tests.json --lib ES2022,DOM
-          node --test .test-dist/tests/apiTokens.postgres.integration.test.js .test-dist/tests/dynamicFormFeature.postgres.integration.test.js .test-dist/tests/dynamicFormCapabilities.contract.test.js .test-dist/tests/requestCatalog.test.js .test-dist/tests/outbox.worker.test.js
+          node --test .test-dist/tests/apiTokens.postgres.integration.test.js .test-dist/tests/dynamicFormFeature.postgres.integration.test.js .test-dist/tests/dynamicFormCapabilities.contract.test.js .test-dist/tests/requestCatalog.test.js .test-dist/tests/myRecords.postgres.integration.test.js .test-dist/tests/outbox.worker.test.js
 
       - name: Verify document classification and resource permissions
         run: |

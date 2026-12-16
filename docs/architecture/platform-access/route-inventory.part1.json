@@ -2,7 +2,7 @@
   "status": "literal route registration inventory part 1; static heuristic; not security proof",
   "baseline": "7b9d90ba35db4cfbca9ed57af3fba573293b19f3",
   "sourceFiles": 13,
-  "matchedRoutes": 153,
+  "matchedRoutes": 155,
   "files": [
     {
       "file": "backend/src/modules/approvals/approvals.routes.ts",
@@ -209,7 +209,7 @@
         "formWorkflowPlanVersionsRouter",
         "formInstancesRouter"
       ],
-      "matchedRoutes": 45,
+      "matchedRoutes": 47,
       "routerMiddleware": [
         "documentTypeConfigurationRouter.use(authGuard);",
         "formDefinitionsRouter.use(authGuard);",
@@ -1847,6 +1847,34 @@
       "line": 72,
       "router": "formInstancesRouter",
       "method": "GET",
+      "localPath": "/mine",
+      "mountedPath": "/api/v1/form-instances/mine",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 73,
+      "router": "formInstancesRouter",
+      "method": "GET",
+      "localPath": "/mine/:id",
+      "mountedPath": "/api/v1/form-instances/mine/:id",
+      "permissionHints": [
+        "documents:create"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
+      "line": 74,
+      "router": "formInstancesRouter",
+      "method": "GET",
       "localPath": "/:id",
       "mountedPath": "/api/v1/form-instances/:id",
       "permissionHints": [
@@ -1858,7 +1886,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 73,
+      "line": 75,
       "router": "formInstancesRouter",
       "method": "GET",
       "localPath": "/:id/reference-data/:sourceKey",
@@ -1872,7 +1900,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 74,
+      "line": 76,
       "router": "formInstancesRouter",
       "method": "PUT",
       "localPath": "/:id/data",
@@ -1886,7 +1914,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 75,
+      "line": 77,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/validate",
@@ -1900,7 +1928,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 76,
+      "line": 78,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/generate",
@@ -1914,7 +1942,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 77,
+      "line": 79,
       "router": "formInstancesRouter",
       "method": "GET",
       "localPath": "/:id/generation-runs",
@@ -1928,7 +1956,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 78,
+      "line": 80,
       "router": "formInstancesRouter",
       "method": "GET",
       "localPath": "/:id/generation-runs/:runId/pdf",
@@ -1942,7 +1970,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 79,
+      "line": 81,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/generation-runs/:runId/retry",
@@ -1956,7 +1984,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 80,
+      "line": 82,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/materialize",
@@ -1970,7 +1998,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 81,
+      "line": 83,
       "router": "formInstancesRouter",
       "method": "GET",
       "localPath": "/:id/workflow-plan-resolution",
@@ -1984,7 +2012,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 82,
+      "line": 84,
       "router": "formInstancesRouter",
       "method": "GET",
       "localPath": "/:id/attachments",
@@ -1998,7 +2026,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 83,
+      "line": 85,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/attachments",
@@ -2012,7 +2040,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 84,
+      "line": 86,
       "router": "formInstancesRouter",
       "method": "DELETE",
       "localPath": "/:id/attachments/:attachmentId",
@@ -2026,7 +2054,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 85,
+      "line": 87,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/cancel",
@@ -2040,7 +2068,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 86,
+      "line": 88,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/release-migrations",
@@ -2054,7 +2082,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/dynamicFormsAdmin.routes.ts",
-      "line": 87,
+      "line": 89,
       "router": "formInstancesRouter",
       "method": "POST",
       "localPath": "/:id/revisions",

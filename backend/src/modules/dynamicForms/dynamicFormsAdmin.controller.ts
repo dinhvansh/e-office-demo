@@ -1,3 +1,4 @@
+import { getMyRecord, listMyRecords, myRecordFilters } from "./myRecords.service";
 import { listRequestCatalog } from "./requestCatalog.service";
 import type { Request, Response } from "express";
 import { DocumentCreationMode } from "@prisma/client";
@@ -221,6 +222,14 @@ export const dynamicFormsAdminController = {
       idempotencyKey: body.idempotency_key,
     });
     res.status(201).json({ success: true, data });
+  },
+  async myRecords(req: Request, res: Response) {
+    const data = await listMyRecords(req.auth!.tenantId, req.auth!.userId, myRecordFilters.parse(req.query));
+    res.json({ success: true, data });
+  },
+  async myRecord(req: Request, res: Response) {
+    const data = await getMyRecord(req.auth!.tenantId, req.auth!.userId, positiveId.max(2147483647).parse(req.params.id));
+    res.json({ success: true, data });
   },
   async availableFormDocumentTypes(req: Request, res: Response) {
     if (req.query.catalog === "1") {

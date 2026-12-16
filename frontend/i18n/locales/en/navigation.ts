@@ -26,6 +26,7 @@ export const navigation = {
   "home.signing": "Signing",
   "home.greet": "Hello, {name}",
   "home.summary": "{approvals} to review · {signatures} to sign",
+  "home.records": "My requests",
   "home.create": "New request",
   "home.upload": "Request signatures",
   "home.all": "View all",

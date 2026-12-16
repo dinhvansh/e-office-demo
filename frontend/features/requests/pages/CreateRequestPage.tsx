@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Braces, FileText, Search } from 'lucide-react';
 import { DashboardHeaderPortal } from '@/components/ui/dashboard-header-portal';
@@ -75,7 +76,10 @@ export function CreateRequestPage() {
             </div>
           )}
           <TabsContent value={mode} className="space-y-3">
-            <p role="status" className="text-sm text-muted-foreground">{items.length} loại hồ sơ</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p role="status" className="text-sm text-muted-foreground">{items.length} loại hồ sơ</p>
+              <Button variant="outline" asChild><Link href="/requests">Hồ sơ của tôi</Link></Button>
+            </div>
             {items.length ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {items.map(item => (
