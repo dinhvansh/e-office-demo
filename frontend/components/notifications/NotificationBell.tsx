@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/components/providers/i18n-provider';
 import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
@@ -10,6 +11,7 @@ import { useNotificationOpen } from './useNotificationOpen';
 import { toast } from 'sonner';
 
 export function NotificationBell() {
+  const { t } = useI18n();
   const { fetchJson, tenant, user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -28,11 +30,11 @@ export function NotificationBell() {
   const refresh = () => client.invalidateQueries({ queryKey: scope });
   const all = useMutation({
     mutationFn: () => markAllAsRead(fetchJson), onSuccess: refresh,
-    onError: () => toast.error('Không thể đánh dấu đã đọc'),
+    onError: () => toast.error(t('workspace.markError')),
   });
   const remove = useMutation({
     mutationFn: (id: number) => deleteNotification(fetchJson, id), onSuccess: refresh,
-    onError: () => toast.error('Không thể xóa thông báo'),
+    onError: () => toast.error(t('workspace.deleteError')),
   });
 
   // Close dropdown when clicking outside
@@ -73,15 +75,17 @@ export function NotificationBell() {
   }, [isOpen]);
 
   return (
-    <div className="relative">
+    <div className="relative" onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+    }}>
       {/* Bell button */}
       <button
         ref={buttonRef}
         onClick={() => setIsOpen(value => !value)}
-        className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-        aria-label="Mở thông báo"
+        className="relative grid size-10 place-items-center text-gray-600 focus-visible:ring-2 focus-visible:ring-blue-500 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+        aria-label={t('workspace.openNotifications')}
         aria-expanded={isOpen}
-        aria-controls="notification-dropdown"
+        aria-controls={isOpen ? "notification-dropdown" : undefined}
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
@@ -95,6 +99,8 @@ export function NotificationBell() {
       {isOpen && (
         <div
           id="notification-dropdown"
+          role="region"
+          aria-label={t('workspace.notifications')}
           ref={dropdownRef}
           className="fixed inset-x-3 top-[3.75rem] z-50 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2"
         >
@@ -102,7 +108,7 @@ export function NotificationBell() {
             notifications={list.data?.notifications ?? []}
             loading={list.isLoading}
             unreadCount={unreadCount}
-            error={list.isError ? 'Không thể tải thông báo. Vui lòng thử lại.' : null}
+            error={list.isError ? t('workspace.noticeError') : null}
             onRetry={() => void list.refetch()}
             onMarkAsRead={id => { if (!open.isPending) open.mutate(id); }}
             onMarkAllAsRead={() => all.mutate()}

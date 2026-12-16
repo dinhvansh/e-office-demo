@@ -96,3 +96,23 @@ test('allowed notification uses the server destination and closes the bell', asy
   await expect(page.getByRole('textbox', { name: /Lý do/ })).toHaveValue('Công tác');
   await expect(bell).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('M2.10 English notification panel supports keyboard dismissal and a short viewport', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('esign.locale', 'en'));
+  await page.setViewportSize({ width: 390, height: 568 });
+  await setup(page);
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  const bell = page.getByRole('button', { name: 'Open notifications' });
+  await bell.press('Enter');
+  const panel = page.getByRole('region', { name: 'Notifications', exact: true });
+  const footer = panel.getByRole('link', { name: 'View all notifications' });
+  await expect(footer).toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Mark all as read' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('button', { name: 'Read: Kiểm tra hồ sơ' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(bell).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Delete notification' })).toBeVisible();
+});

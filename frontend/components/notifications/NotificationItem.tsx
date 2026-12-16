@@ -1,8 +1,9 @@
 'use client';
 
+import { useI18n } from '@/components/providers/i18n-provider';
 import { Notification } from '@/lib/notifications';
 import { formatDistanceToNow } from 'date-fns';
-import { vi } from 'date-fns/locale';
+import { enGB, vi } from 'date-fns/locale';
 import { 
   FileText, 
   CheckCircle, 
@@ -42,6 +43,7 @@ const notificationColors: Record<string, string> = {
 };
 
 export function NotificationItem({ notification, onMarkAsRead, onDelete }: NotificationItemProps) {
+  const { t, locale } = useI18n();
 
   const Icon = notificationIcons[notification.type] || FileText;
   const iconColor = notificationColors[notification.type] || 'text-gray-500';
@@ -51,7 +53,7 @@ export function NotificationItem({ notification, onMarkAsRead, onDelete }: Notif
       <button type="button" onClick={() => onMarkAsRead(notification.id)}
         className={'flex min-w-0 flex-1 items-start gap-3 rounded-lg p-3 text-left focus-visible:ring-2 ' +
           (!notification.is_read ? 'bg-blue-50/50' : '')}
-      aria-label={`${notification.is_read ? 'Đã đọc' : 'Chưa đọc'}: ${notification.title}`}
+      aria-label={`${notification.is_read ? t('workspace.read') : t('workspace.unread')}: ${notification.title}`}
       >
       {/* Icon */}
       <div className={`flex-shrink-0 mt-0.5 ${iconColor}`}>
@@ -76,7 +78,7 @@ export function NotificationItem({ notification, onMarkAsRead, onDelete }: Notif
         <p className="text-xs text-gray-500 mt-1">
           {formatDistanceToNow(new Date(notification.created_at), { 
             addSuffix: true,
-            locale: vi 
+            locale: locale === 'en' ? enGB : vi
           })}
         </p>
       </div>
@@ -84,7 +86,7 @@ export function NotificationItem({ notification, onMarkAsRead, onDelete }: Notif
       </button>
       <button
         onClick={() => onDelete(notification.id)}
-        aria-label="Xóa thông báo"
+        aria-label={t('workspace.delete')}
         className="flex-shrink-0 rounded p-3 text-gray-400 transition-opacity hover:text-gray-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
       >
         <X className="w-4 h-4" />

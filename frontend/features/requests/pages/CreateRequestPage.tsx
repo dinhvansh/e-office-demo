@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/components/providers/i18n-provider';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Braces, FileText, Search } from 'lucide-react';
@@ -18,11 +19,12 @@ function searchable(value: string) {
 }
 
 export function CreateRequestPage() {
+  const { t } = useI18n();
   const { canCreate, canReadTypes, capabilityQuery, query, create, start, openUpload } = useCreateRequest();
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState('all');
   const busy = create.isPending || create.isSuccess;
-  const fallback = canReadTypes ? { label: 'Upload PDF', onClick: () => openUpload() } : undefined;
+  const fallback = canReadTypes ? { label: t('workspace.upload'), onClick: () => openUpload() } : undefined;
   const term = searchable(search.trim());
   const items = (query.data ?? []).filter(item => {
     const form = item.creation_mode === 'FORM_ONLY' || item.creation_mode === 'UPLOAD_OR_FORM';
@@ -35,50 +37,50 @@ export function CreateRequestPage() {
 
   return (
     <div className="min-w-0 space-y-4 pb-20">
-      <DashboardHeaderPortal icon={Braces} title="Tạo hồ sơ nghiệp vụ" description="Chọn loại hồ sơ và cách bắt đầu" />
+      <DashboardHeaderPortal icon={Braces} title={t('workspace.createTitle')} description={t('workspace.createDescription')} />
       {!canCreate ? (
-        <EmptyState icon={FileText} title="Bạn chưa có quyền tạo hồ sơ" description="Liên hệ quản trị viên nếu bạn cần tạo hồ sơ." />
+        <EmptyState icon={FileText} title={t('workspace.noCreate')} description={t('workspace.contactAdmin')} />
       ) : capabilityQuery.isLoading || (!disabled && query.isLoading) ? (
         <div role="status" className="grid gap-4 md:grid-cols-2">
-          <span className="sr-only">Đang tải danh mục</span><Skeleton className="h-48" /><Skeleton className="h-48" />
+          <span className="sr-only">{t('workspace.catalogLoading')}</span><Skeleton className="h-48" /><Skeleton className="h-48" />
         </div>
       ) : capabilityQuery.isError || (!disabled && query.isError) ? (
         <Card><CardContent role="alert">
-          <EmptyState icon={FileText} title="Không thể tải loại hồ sơ"
-            description="Kiểm tra quyền tạo hồ sơ hoặc thử tải lại."
-            action={{ label: 'Thử lại', onClick: () => void failed.refetch() }} />
+          <EmptyState icon={FileText} title={t('workspace.catalogError')}
+            description={t('workspace.checkCreate')}
+            action={{ label: t('workspace.retry'), onClick: () => void failed.refetch() }} />
         </CardContent></Card>
       ) : disabled || !query.data?.length ? (
         <Card><CardContent>
-          <EmptyState icon={Braces} title={disabled ? 'Dynamic Form chưa được bật' : 'Chưa có Dynamic Form được publish'}
-            description={fallback ? 'Bạn có thể bắt đầu bằng cách tải tài liệu PDF.' : 'Liên hệ quản trị viên để kiểm tra cấu hình hồ sơ.'}
+          <EmptyState icon={Braces} title={disabled ? t('workspace.disabled') : t('workspace.unpublished')}
+            description={fallback ? t('workspace.uploadHint') : t('workspace.setupHint')}
             action={fallback} />
         </CardContent></Card>
       ) : (
         <Tabs value={mode} onValueChange={setMode} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList aria-label="Cách tạo hồ sơ" className="grid w-full grid-cols-3 sm:w-auto">
-              <TabsTrigger value="all" className="px-1 sm:px-4">Tất cả</TabsTrigger>
-              <TabsTrigger value="form" className="px-1 sm:px-4">Biểu mẫu</TabsTrigger>
-              <TabsTrigger value="pdf" className="px-1 sm:px-4">Tải PDF</TabsTrigger>
+            <TabsList aria-label={t('workspace.creationMethod')} className="grid w-full grid-cols-3 sm:w-auto">
+              <TabsTrigger value="all" className="px-1 sm:px-4">{t('workspace.all')}</TabsTrigger>
+              <TabsTrigger value="form" className="px-1 sm:px-4">{t('workspace.form')}</TabsTrigger>
+              <TabsTrigger value="pdf" className="px-1 sm:px-4">{t('workspace.pdf')}</TabsTrigger>
             </TabsList>
             <div className="relative w-full sm:w-80">
               <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
-              <Input aria-label="Tìm loại hồ sơ" className="bg-card pl-9" type="search" placeholder="Tìm theo tên, mã hoặc mô tả"
+              <Input aria-label={t('workspace.findType')} className="bg-card pl-9" type="search" placeholder={t('workspace.findTypeHint')}
                 value={search} onChange={event => setSearch(event.target.value)} />
             </div>
           </div>
           {create.isError && (
             <div role="alert" className="rounded-lg border border-destructive/30 bg-card p-3 text-sm text-destructive">
-              {create.error.status === 403 ? 'Bạn không còn quyền tạo loại hồ sơ này.' :
-                create.error.status === 409 ? 'Phiên bản đã thay đổi. Hãy kiểm tra lại danh mục.' :
-                'Không thể tạo bản nháp. Kiểm tra lại trước khi thử lại.'}
+              {create.error.status === 403 ? t('workspace.lostPermission') :
+                create.error.status === 409 ? t('workspace.versionChanged') :
+                t('workspace.draftError')}
             </div>
           )}
           <TabsContent value={mode} className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p role="status" className="text-sm text-muted-foreground">{items.length} loại hồ sơ</p>
-              <Button variant="outline" asChild><Link href="/requests">Hồ sơ của tôi</Link></Button>
+              <p role="status" className="text-sm text-muted-foreground">{items.length} {t(items.length === 1 ? 'workspace.oneType' : 'workspace.types')}</p>
+              <Button variant="outline" asChild><Link href="/requests">{t('workspace.mine')}</Link></Button>
             </div>
             {items.length ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -90,8 +92,8 @@ export function CreateRequestPage() {
               </div>
             ) : (
               <Card className="space-y-3 p-8 text-center">
-                <p>Không tìm thấy loại hồ sơ phù hợp.</p>
-                <Button variant="outline" onClick={() => { setSearch(''); setMode('all'); }}>Đặt lại bộ lọc</Button>
+                <p>{t('workspace.noTypes')}</p>
+                <Button variant="outline" onClick={() => { setSearch(''); setMode('all'); }}>{t('workspace.resetFilters')}</Button>
               </Card>
             )}
           </TabsContent>
