@@ -1726,7 +1726,11 @@ const review=(()=>{
   if(['esign','sign'].includes(id)&&(['Đã hủy','Từ chối','Đã ký','Lỗi tạo PDF','Đang tạo PDF','Hoàn tất'].includes(current('signlist')?.[2])||(id==='esign'&&demo.stage===2))){
    view.querySelectorAll('[data-demo=reviewSign],[data-demo=acceptSign],[data-action=sign],[data-op=rejectSign],[data-op=signature]').forEach(el=>el.disabled=true)
   }
-  if(id==='signdetail'&&!['Chờ bạn ký','Chờ đối tác'].includes(current('signlist')?.[2]))view.querySelectorAll('[data-go=signentry],[data-op=remind],[data-op=inviteAgain]').forEach(el=>el.disabled=true)
+  if(id==='signdetail'&&!['Chờ bạn ký','Chờ đối tác'].includes(current('signlist')?.[2])){
+   const resume=current('signlist')?.[2]==='Chờ lượt thứ hai'&&demo.stage===1;
+   view.querySelectorAll('[data-op=remind],[data-op=inviteAgain]').forEach(el=>el.disabled=true);
+   if(!resume)view.querySelectorAll('[data-go=signentry]').forEach(el=>el.disabled=true)
+  }
   if(id==='create'&&!st.dynamic){
    view.querySelectorAll('[data-go=draft],[data-action=draft],[data-app]').forEach(el=>el.disabled=true)
    view.querySelector('.rx-bar')?.insertAdjacentHTML('beforeend',note('Biểu mẫu đang tắt. Tạo trình ký bằng PDF.'))

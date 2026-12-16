@@ -8,7 +8,8 @@ export default defineConfig({
   testDir: './tests',
   // One shared Next dev server. Avoid route rebuilds in another worker during focus checks.
   workers: process.env.CI ? 1 : undefined,
-  testMatch: ['request-picker.spec.ts', 'my-records.spec.ts', 'workspace-search.spec.ts', 'document-library.spec.ts'],
+  testMatch: ['request-picker.spec.ts', 'my-records.spec.ts', 'workspace-search.spec.ts', 'document-library.spec.ts', 'my-tasks-skipped.spec.ts',
+    'dynamic-form-mobile-ux.contract.spec.ts', 'dynamic-form-reference-data.contract.spec.ts'],
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: { baseURL, headless: true, actionTimeout: 15_000, trace: 'retain-on-failure', screenshot: 'only-on-failure' },

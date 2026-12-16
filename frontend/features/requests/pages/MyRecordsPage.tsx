@@ -3,7 +3,7 @@
 import { useI18n } from '@/components/providers/i18n-provider';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMyRecords } from '../hooks/useMyRecords';
 import { FilePlus2, Files, Search } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useDynamicFormCapabilities } from '@/components/dynamic-forms/use-dynamic-form-capabilities';
@@ -14,7 +14,6 @@ import { Input } from '@/components/ui/input';
 import { RecordResults } from '../components/RecordResults';
 import { RecordViews, type Layout } from '../components/RecordViews';
 import { AsyncErrorState, AsyncListSkeleton } from '@/components/ui/async-state';
-import { type RecordPage } from '../model/records';
 
 const views = [
   ['all', 'workspace.all'], ['drafts', 'workspace.draft'], ['processing', 'workspace.generate'],
@@ -31,7 +30,7 @@ export function MyRecordsPage() {
 function ScopedRecords({ scope }: { scope: string }) {
   const { t } = useI18n();
   const [layout, setLayout] = useState<Layout>('list');
-  const { user, tenant, fetchJson, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
   const allowed = hasPermission('documents:create');
   const flags = useDynamicFormCapabilities(allowed);
   const [view, setView] = useState('all');
@@ -39,11 +38,7 @@ function ScopedRecords({ scope }: { scope: string }) {
   const [text, setText] = useState('');
   const [q, setQuery] = useState('');
   const enabled = allowed && flags.capabilities.dynamic_forms && !flags.isError;
-  const records = useQuery({
-    queryKey: ['my-records', tenant?.id, user?.id, view, page, q],
-    queryFn: () => fetchJson<RecordPage>('/form-instances/mine?' + new URLSearchParams({ view, page: String(page), q })),
-    enabled, retry: false,
-  });
+  const records = useMyRecords(view, page, q, enabled);
   const data = records.data;
   const reset = () => { setText(''); setQuery(''); setView('all'); setPage(1); };
   return (

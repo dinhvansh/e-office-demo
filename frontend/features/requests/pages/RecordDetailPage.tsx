@@ -3,7 +3,7 @@
 import { useI18n } from '@/components/providers/i18n-provider';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useMyRecord } from '../hooks/useMyRecords';
 import { ArrowLeft, Files } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useDynamicFormCapabilities } from '@/components/dynamic-forms/use-dynamic-form-capabilities';
@@ -47,16 +47,11 @@ function RecordHistory({ item }: { item: RecordDetail }) {
 export function RecordDetailPage() {
   const { t, locale } = useI18n();
   const id = Number(useParams<{ id: string }>().id);
-  const { fetchJson, tenant, user, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
   const allowed = hasPermission('documents:create');
   const flags = useDynamicFormCapabilities(allowed);
   const enabled = allowed && flags.capabilities.dynamic_forms && !flags.isError && Number.isSafeInteger(id) && id > 0;
-  const detail = useQuery({
-    queryKey: ['my-record', tenant?.id, user?.id, id],
-    queryFn: () => fetchJson<RecordDetail>('/form-instances/mine/' + id),
-    enabled, retry: false,
-    refetchInterval: state => ['GENERATING', 'GENERATION_PENDING'].includes(state.state.data?.status ?? '') ? 5000 : false,
-  });
+  const detail = useMyRecord(id, enabled);
   const item = detail.data;
   const canRead = hasPermission('documents:read');
   const pending = item?.status === 'GENERATION_PENDING' || item?.status === 'GENERATING';

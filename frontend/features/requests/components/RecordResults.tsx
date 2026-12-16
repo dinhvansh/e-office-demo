@@ -1,53 +1,23 @@
 import Link from 'next/link';
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCancelDrafts } from '../hooks/useCancelDrafts';
 import { ArrowRight, CheckSquare, Square } from 'lucide-react';
 import { useI18n } from '@/components/providers/i18n-provider';
-import { useAuth } from '@/components/providers/auth-provider';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { formatRecordTime, recordStates, type RequestRecord } from '../model/records';
+import { formatRecordTime, recordStates, type DraftSelection, type RequestRecord } from '../model/records';
 import type { Layout } from './RecordViews';
-
-type Draft = Pick<RequestRecord, 'id' | 'lock_version'>;
 
 export function RecordResults({ items, layout }: { items: RequestRecord[]; layout: Layout }) {
   const { t, locale } = useI18n();
-  const { fetchJson, user, tenant } = useAuth();
-  const client = useQueryClient();
-  const [selected, setSelected] = useState<Draft[]>([]);
+  const [selected, setSelected] = useState<DraftSelection[]>([]);
   const [confirm, setConfirm] = useState(false);
   const drafts = items.filter(item => item.status === 'DRAFT' && Number.isInteger(item.lock_version)).slice(0, 10);
   const chosen = selected.filter(row => drafts.some(d => d.id === row.id && d.lock_version === row.lock_version));
-  const cancel = useMutation({
-    retry: false,
-    mutationFn: (rows: Draft[]) => Promise.all(rows.map(async row => {
-      try {
-        const result = await fetchJson<{ id: number; status: string }>('/form-instances/' + row.id + '/cancel', {
-          method: 'POST', body: JSON.stringify({ expected_lock_version: row.lock_version, draft_only: true }),
-        });
-        return { id: row.id, message: result.id === row.id && result.status === 'CANCELLED' ? 'recordViews.done' : 'recordViews.failed' } as const;
-      } catch (error) {
-        const status = (error as { status?: number })?.status;
-        return { id: row.id, message: [403, 404, 409].includes(status ?? 0) ? 'recordViews.changed' : 'recordViews.failed' } as const;
-      }
-    })),
-    onSuccess: async results => {
-      const scope = [tenant?.id, user?.id];
-      setSelected([]);
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['my-records', ...scope] }),
-        client.invalidateQueries({ queryKey: ['workspace-records', ...scope] }),
-        ...results.flatMap(({ id }) => [
-          client.invalidateQueries({ queryKey: ['my-record', ...scope, id] }),
-          client.invalidateQueries({ queryKey: ['form-instance', id, ...scope] }),
-        ]),
-      ]);
-    },
-  });
-  function select(rows: Draft[]) {
+  const cancel = useCancelDrafts(() => setSelected([]));
+  function select(rows: DraftSelection[]) {
     cancel.reset();
     setSelected(rows.map(({ id, lock_version }) => ({ id, lock_version })));
   }

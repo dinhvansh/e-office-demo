@@ -299,6 +299,14 @@ test('EX06 electronic signing requires two fields and two explicit decisions', a
     await expect(view).toContainText('Lượt ký '+step+'/2');
     await click('Xem lại và ký');
     await click('Xác nhận ký mẫu');
+    if (step === 1) {
+      await page.evaluate(() => { location.hash = 'signlist'; });
+      await view.locator('.x-row').filter({ hasText: 'Quy chế mẫu A' }).click();
+      await click('Chi tiết trình ký');
+      await expect(page).toHaveURL(/#signdetail$/);
+      await click('Mở hồ sơ');
+      await click('Mở bản xem trước');
+    }
   }
   await expect(view).toContainText('Hoàn tất bản mẫu');
   await expect(view.locator('.x-sign')).toHaveCount(2);

@@ -187,6 +187,19 @@ test('M2.10 switches languages without losing filters, keyboard focus or access 
   expect(errors).toEqual([]);
 });
 
+test('draft actions stay reachable across both toolbar breakpoints', async ({ page }) => {
+  await setup(page);
+  await page.goto('/requests/drafts/8');
+  for (const width of [390, 640, 767, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const name of ['Kiểm tra', 'Xem trước', 'Hủy', 'Tạo PDF']) {
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('button', { name: width < 768 ? 'Lưu nháp' : 'Lưu bản nháp', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  }
+});
+
 test('M2.10 keeps unsaved draft input across language and viewport changes', async ({ page }) => {
   await setup(page);
   await page.setViewportSize({ width: 390, height: 844 });
