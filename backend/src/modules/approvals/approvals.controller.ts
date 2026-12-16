@@ -237,6 +237,7 @@ export class ApprovalsController {
         limit,
         search,
         taskType,
+        view: req.query.view === 'active' || req.query.view === 'history' ? req.query.view : undefined,
         status,
         documentTypeId,
         sortBy,
