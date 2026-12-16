@@ -10,7 +10,7 @@ async function library(page: Page, create = false) {
   const docs = [
     { ...base, id: 11, document_number: 'QC-11', original_file_name: 'Quy chế làm việc.pdf', can_download: true },
     { ...base, id: 12, document_number: 'QC-12', original_file_name: 'Quy chế tài chính.pdf', can_download: false },
-    { ...base, id: 13, document_number: 'QC-13', original_file_name: 'Quy chế đào tạo.pdf' },
+    { ...base, id: 13, document_number: 'QC-13', original_file_name: 'Quy chế đào tạo.pdf', can_download: undefined },
     { ...base, id: 14, document_number: 'QC-14', original_file_name: 'Quy chế thi đua.pdf', can_download: true,
       status: 'completed', signed_file_path: 'signed.pdf' },
   ];
