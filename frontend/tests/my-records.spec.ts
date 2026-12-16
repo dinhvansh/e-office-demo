@@ -22,6 +22,7 @@ async function setup(page: Page, read = true) {
     const path = url.pathname.replace('/api/v1', '');
     calls.push(route.request().method() + ' ' + path + url.search);
     const reply = (data: unknown) => route.fulfill({ json: { success: true, data } });
+    if (path === '/notifications/unread-count') return reply({ count: 0 });
     if (path === '/dynamic-form-capabilities') return reply({ dynamic_forms: true });
     if (path === '/form-instances/mine') {
       const items = url.searchParams.get('q') === 'none' ? [] :
@@ -139,4 +140,64 @@ test('ready PDF can be materialized from mobile without navigating to a missing 
   await expect(page.getByText('Lịch sử hồ sơ')).toBeVisible();
   expect(calls.filter(call => call.startsWith('POST '))).toEqual(['POST /form-instances/11/materialize']);
   expect(calls.some(call => call.includes('/documents/'))).toBe(false);
+});
+
+test('M2.10 switches languages without losing filters, keyboard focus or access at four widths', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('pageerror', error => errors.push(error.message));
+  const calls = await setup(page, false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/requests');
+  await page.getByRole('tab', { name: 'Bản nháp' }).click();
+  await page.getByRole('searchbox').fill('PAY');
+  await page.getByRole('button', { name: /^Tài khoản/ }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('searchbox', { name: 'Search records' })).toHaveValue('PAY');
+  await expect(page.getByRole('tab', { name: 'Draft', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('1 record', { exact: true })).toBeVisible();
+  for (const width of [390, 768, 1366, 1920]) {
+    await page.setViewportSize({ width, height: width < 700 ? 844 : 900 });
+    const tabs = page.getByRole('tablist', { name: 'Record status' });
+    await tabs.getByText('Draft', { exact: true }).press('End');
+    const last = tabs.getByRole('tab', { name: 'Closed' });
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 0.95 });
+    await last.press('Home');
+    await tabs.getByText('All', { exact: true }).press('ArrowRight');
+    await expect(tabs.getByText('Draft', { exact: true })).toBeFocused();
+    await expect(page.getByText('1 record', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    expect(errors).toEqual([]);
+    if (process.env.CI) await page.screenshot({
+      animations: 'disabled', style: 'nextjs-portal { visibility: hidden }',
+      path: 'test-results/request-picker-records-en-' + width + '.png',
+    });
+  }
+  await page.goto('/requests/9');
+  await expect(page.getByText('Official PDF · Generated · 3 pages')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View progress and files' })).toHaveCount(0);
+  expect(calls.some(call => call.includes('/documents/62'))).toBeFalsy();
+  await page.getByRole('button', { name: /^Account/ }).click();
+  await page.getByRole('menuitem', { name: 'Language', exact: true }).hover();
+  await page.getByRole('menuitemradio', { name: 'Tiếng Việt' }).click();
+  await expect(page.getByText('Lịch sử hồ sơ')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+  expect(errors).toEqual([]);
+});
+
+test('M2.10 keeps unsaved draft input across language and viewport changes', async ({ page }) => {
+  await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/requests/drafts/8');
+  const reason = page.getByLabel('Lý do');
+  await reason.fill('Chưa lưu');
+  await page.getByRole('button', { name: /^Tài khoản/ }).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  await expect(page.getByRole('button', { name: 'Save first' })).toBeDisabled();
+  await expect(page.getByText('Attachments', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(reason).toHaveValue('Chưa lưu');
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
 });

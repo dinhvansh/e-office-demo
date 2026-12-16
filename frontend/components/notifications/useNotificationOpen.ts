@@ -1,3 +1,4 @@
+import { useI18n } from '@/components/providers/i18n-provider';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -7,6 +8,7 @@ type Result = { destination: string | null; unavailable: boolean };
 const supported = /^\/(?:documents\/[1-9]\d*\/flow(?:#discussion)?|requests\/drafts\/[1-9]\d*|approvals\/[1-9]\d*|approvals\?filter=pending|sign-requests\/[1-9]\d*\/internal-sign)$/;
 
 export function useNotificationOpen(onNavigate?: () => void) {
+  const { t } = useI18n();
   const { fetchJson } = useAuth();
   const router = useRouter();
   const client = useQueryClient();
@@ -17,10 +19,10 @@ export function useNotificationOpen(onNavigate?: () => void) {
         onNavigate?.();
         router.push(destination);
       } else if (unavailable || destination) {
-        toast.error('Nội dung không còn khả dụng hoặc bạn không có quyền truy cập.');
+        toast.error(t('workspace.denied'));
       }
     },
-    onError: () => toast.error('Không thể mở thông báo. Vui lòng thử lại.'),
+    onError: () => toast.error(t('workspace.openError')),
     onSettled: () => client.invalidateQueries({ queryKey: ['notifications'] }),
   });
 }

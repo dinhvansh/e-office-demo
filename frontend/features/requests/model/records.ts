@@ -1,8 +1,10 @@
+import type { Locale, TranslationKey } from '@/i18n';
+
 export const recordStates = {
-  DRAFT: 'Bản nháp', GENERATION_PENDING: 'Chờ tạo PDF', GENERATING: 'Đang tạo PDF',
-  READY: 'PDF sẵn sàng', GENERATION_FAILED: 'Lỗi tạo PDF', MATERIALIZED: 'Đã tạo tài liệu',
-  SUPERSEDED: 'Đã thay thế', CANCELLED: 'Đã hủy',
-};
+  DRAFT: 'workspace.draft', GENERATION_PENDING: 'workspace.queued', GENERATING: 'workspace.generating',
+  READY: 'workspace.pdfReady', GENERATION_FAILED: 'workspace.pdfFailed', MATERIALIZED: 'workspace.materialized',
+  SUPERSEDED: 'workspace.superseded', CANCELLED: 'workspace.cancelled',
+} as const;
 
 export type RequestRecord = {
   id: number;
@@ -25,6 +27,12 @@ export type RecordDetail = RequestRecord & {
 
 export type RecordPage = { items: RequestRecord[]; total: number; totalPages: number; page: number };
 
-export function formatRecordTime(date: string) {
-  return new Date(date).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+export function formatRecordTime(date: string, locale: Locale) {
+  return new Date(date).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 }
+
+export const generationLabels: Partial<Record<string, TranslationKey>> = {
+  PENDING: 'workspace.pending', PROCESSING: 'workspace.processing', READY: 'workspace.ready',
+  RETRYABLE_FAILED: 'workspace.retryPending', PERMANENT_FAILED: 'workspace.failed',
+  SUPERSEDED: 'workspace.superseded', CANCELLED: 'workspace.cancelled',
+};

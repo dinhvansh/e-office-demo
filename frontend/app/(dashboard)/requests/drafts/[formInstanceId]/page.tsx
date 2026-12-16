@@ -1,4 +1,6 @@
 "use client";
+import { generationLabels } from '@/features/requests/model/records';
+import { useI18n } from '@/components/providers/i18n-provider';
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,6 +57,7 @@ export default function FormDraftPage() {
 }
 
 function DraftEditor({ id }: { id: number }) {
+  const { t } = useI18n();
   const router = useRouter();
   const client = useQueryClient();
   const { fetchJson, fetchMedia, tenant, user, hasPermission } = useAuth();
@@ -98,7 +101,7 @@ function DraftEditor({ id }: { id: number }) {
   const handleError = (error: Error & { status?: number }) => {
     if (error.status === 403 || error.status === 404) setDenied(true);
     else if (error.status === 409) setConflict(true);
-    else toast.error("Không thể cập nhật hồ sơ. Kiểm tra quyền và thử lại.");
+    else toast.error(t('workspace.updateError'));
   };
   const reload = async () => {
     setReloading(true);
@@ -108,7 +111,7 @@ function DraftEditor({ id }: { id: number }) {
       setValidation(undefined);
       setIssues([]);
       setConflict(false);
-    } else toast.error("Chưa tải được phiên bản mới. Nội dung đang nhập vẫn được giữ lại.");
+    } else toast.error(t('workspace.reloadError'));
     setReloading(false);
   };
   const refresh = () =>
@@ -132,8 +135,8 @@ function DraftEditor({ id }: { id: number }) {
       setIssues(value.issues);
       setValidation(value.computed);
       value.valid
-        ? toast.success("Dữ liệu hợp lệ")
-        : toast.error(`Còn ${value.issues.length} lỗi cần xử lý`);
+        ? toast.success(t('workspace.valid'))
+        : toast.error(t('workspace.issueCount', { count: value.issues.length }));
     },
     onError: handleError,
   });
@@ -154,7 +157,7 @@ function DraftEditor({ id }: { id: number }) {
       client.setQueryData<FormInstance>(key, current => current && ({ ...current, ...value.instance }));
       setEdit(undefined);
       setValidation(undefined);
-      toast.success("Đã lưu bản nháp");
+      toast.success(t('workspace.saved'));
       await refresh();
     },
     onError: handleError,
@@ -170,7 +173,7 @@ function DraftEditor({ id }: { id: number }) {
         }),
       }),
     onSuccess: async () => {
-      toast.success("Đã xếp hàng tạo PDF chính thức");
+      toast.success(t('workspace.officialQueued'));
       await refresh();
     },
     onError: handleError,
@@ -186,7 +189,7 @@ function DraftEditor({ id }: { id: number }) {
         }),
       }),
     onSuccess: async () => {
-      toast.success("Đã xếp hàng tạo PDF preview có watermark");
+      toast.success(t('workspace.previewQueued'));
       await refresh();
     },
     onError: handleError,
@@ -201,7 +204,7 @@ function DraftEditor({ id }: { id: number }) {
         }),
       }),
     onSuccess: async () => {
-      toast.success("Đã xếp hàng retry generation");
+      toast.success(t('workspace.retryQueued'));
       await refresh();
     },
     onError: handleError,
@@ -215,7 +218,7 @@ function DraftEditor({ id }: { id: number }) {
       window.open(url, "_blank", "noopener,noreferrer");
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không thể mở PDF");
+      toast.error(error instanceof Error ? error.message : t('workspace.openPdfError'));
     }
   };
   const materialize = useMutation({
@@ -228,7 +231,7 @@ function DraftEditor({ id }: { id: number }) {
         }),
       }),
     onSuccess: (document) => {
-      toast.success("Đã tạo hồ sơ draft");
+      toast.success(t('workspace.newDraft'));
       void client.invalidateQueries({ queryKey: ["my-records", tenant?.id, user?.id] });
       router.push(hasPermission("documents:read") ? "/documents/" + document.id + "/flow" : "/requests/" + id);
     },
@@ -243,7 +246,7 @@ function DraftEditor({ id }: { id: number }) {
         }),
       }),
     onSuccess: async () => {
-      toast.success("Đã hủy bản nháp");
+      toast.success(t('workspace.draftCancelled'));
       await refresh();
     },
     onError: handleError,
@@ -255,7 +258,7 @@ function DraftEditor({ id }: { id: number }) {
         body: JSON.stringify({ idempotency_key: crypto.randomUUID() }),
       }),
     onSuccess: (revision) => {
-      toast.success("Đã tạo revision mới");
+      toast.success(t('workspace.newRevision'));
       router.push(`/requests/drafts/${revision.id}`);
     },
     onError: handleError,
@@ -273,8 +276,8 @@ function DraftEditor({ id }: { id: number }) {
         <CardContent className="py-12">
           <EmptyState
             icon={Braces}
-            title="Dynamic Form chưa được bật"
-            description="Bản nháp được giữ nguyên và có thể mở lại khi capability được bật."
+            title={t('workspace.disabled')}
+            description={t('workspace.disabledHint')}
           />
         </CardContent>
       </Card>
@@ -285,8 +288,8 @@ function DraftEditor({ id }: { id: number }) {
         <CardContent className="py-12">
           <EmptyState
             icon={Braces}
-            title="Không thể mở bản nháp"
-            description="Bản nháp không tồn tại hoặc bạn không có quyền truy cập."
+            title={t('workspace.cannotOpen')}
+            description={t('workspace.missingDraft')}
           />
         </CardContent>
       </Card>
@@ -296,6 +299,7 @@ function DraftEditor({ id }: { id: number }) {
   const definition =
     instance.form_schema_version.compiled_schema_json?.definition;
   const official = runs.data?.find((run) => run.purpose === "OFFICIAL");
+  const officialLabel = official && generationLabels[official.status];
   const previewRun = runs.data?.find((run) => run.purpose === "PREVIEW");
   if (!definition)
     return (
@@ -303,8 +307,8 @@ function DraftEditor({ id }: { id: number }) {
         <CardContent className="py-12">
           <EmptyState
             icon={Braces}
-            title="Form Schema chưa sẵn sàng"
-            description="Admin cần compile Form Schema trước khi người dùng nhập dữ liệu."
+            title={t('workspace.schemaUnavailable')}
+            description={t('workspace.schemaHint')}
           />
         </CardContent>
       </Card>
@@ -314,20 +318,20 @@ function DraftEditor({ id }: { id: number }) {
       <DashboardHeaderPortal
         icon={Braces}
         title={`Dynamic Form #${instance.id}`}
-        description={`Phiên bản mẫu ${instance.release.version_no}`}
+        description={`${t('workspace.version')} ${instance.release.version_no}`}
       />
       {stale && (
         <Card role="alert" className="space-y-3 border-amber-300 bg-amber-50 p-4 text-sm">
-          <p>Hồ sơ đã thay đổi ở nơi khác. Phần bạn đang nhập vẫn còn trên màn hình. Hãy sao chép nội dung cần giữ trước khi tải lại.</p>
-          <Button variant="outline" disabled={reloading} onClick={() => setConfirmReload(true)}>Tải phiên bản mới</Button>
+          <p>{t('workspace.stale')}</p>
+          <Button variant="outline" disabled={reloading} onClick={() => setConfirmReload(true)}>{t('workspace.latest')}</Button>
         </Card>
       )}
       <ConfirmDialog open={confirmLeave} onOpenChange={setConfirmLeave} variant="warning" icon="warning"
-        title="Rời bản nháp?" description="Nếu rời trang, bạn sẽ mất phần vừa nhập chưa lưu."
-        confirmText="Rời trang" cancelText="Ở lại" onConfirm={() => router.push("/requests")} />
+        title={t('workspace.leaveTitle')} description={t('workspace.leaveHint')}
+        confirmText={t('workspace.leave')} cancelText={t('workspace.stay')} onConfirm={() => router.push("/requests")} />
       <ConfirmDialog open={confirmReload} onOpenChange={setConfirmReload} variant="warning" icon="warning"
-        title="Tải lại hồ sơ?" description="Phiên bản mới sẽ thay thế nội dung chưa lưu trên màn hình."
-        confirmText="Tải lại" cancelText="Giữ nội dung" onConfirm={() => void reload()} />
+        title={t('workspace.reloadTitle')} description={t('workspace.reloadHint')}
+        confirmText={t('workspace.reload')} cancelText={t('workspace.keep')} onConfirm={() => void reload()} />
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -336,18 +340,18 @@ function DraftEditor({ id }: { id: number }) {
             onClick={() => isDirty ? setConfirmLeave(true) : router.push("/requests")}
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Hồ sơ của tôi
+            {t('workspace.mine')}
           </Button>
           <Badge variant="outline">{instance.status}</Badge>
           {instance.status === "DRAFT" && isDirty && (
             <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">
-              Có thay đổi chưa lưu
+              {t('workspace.dirty')}
             </Badge>
           )}
           {issues.length === 0 && !stale && instance.status === "DRAFT" && (
             <Badge className="max-sm:basis-full bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
               <CheckCircle2 className="mr-1 h-3 w-3" />
-              Không có lỗi hiện tại
+              {t('workspace.noErrors')}
             </Badge>
           )}
         </div>
@@ -359,7 +363,7 @@ function DraftEditor({ id }: { id: number }) {
             onClick={() => validate.mutate()}
             disabled={stale || validate.isPending || instance.status !== "DRAFT"}
           >
-            Kiểm tra
+            {t('workspace.validate')}
           </Button>
           <Button
             className="w-full sm:w-auto"
@@ -368,7 +372,7 @@ function DraftEditor({ id }: { id: number }) {
             disabled={stale || save.isPending || instance.status !== "DRAFT"}
           >
             <Save className="mr-2 h-4 w-4" />
-            Lưu bản nháp
+            {t('workspace.saveDraft')}
           </Button>
           <Button
             className="w-full sm:w-auto"
@@ -377,7 +381,7 @@ function DraftEditor({ id }: { id: number }) {
             disabled={stale || preview.isPending || instance.status !== "DRAFT" || isDirty}
           >
             <Eye className="mr-2 h-4 w-4" />
-            Preview
+            {t('workspace.preview')}
           </Button>
           <Button
             className="w-full sm:w-auto"
@@ -385,7 +389,7 @@ function DraftEditor({ id }: { id: number }) {
             disabled={stale || generate.isPending || instance.status !== "DRAFT" || isDirty}
           >
             <FileOutput className="mr-2 h-4 w-4" />
-            Tạo PDF
+            {t('workspace.generate')}
           </Button>
           </>}
           {instance.status === "READY" && (
@@ -394,7 +398,7 @@ function DraftEditor({ id }: { id: number }) {
               onClick={() => materialize.mutate()}
               disabled={stale || materialize.isPending}
             >
-              Tạo hồ sơ / Tiếp tục
+              {t('workspace.materialize')}
             </Button>
           )}
           {["DRAFT", "GENERATION_PENDING", "GENERATION_FAILED"].includes(
@@ -407,7 +411,7 @@ function DraftEditor({ id }: { id: number }) {
               disabled={stale || cancel.isPending}
             >
               <XCircle className="mr-2 h-4 w-4" />
-              Hủy
+              {t('workspace.cancel')}
             </Button>
           )}
           {instance.status === "MATERIALIZED" &&
@@ -419,7 +423,7 @@ function DraftEditor({ id }: { id: number }) {
                 onClick={() => revise.mutate()}
                 disabled={stale || revise.isPending}
               >
-                Tạo revision mới
+                {t('workspace.revise')}
               </Button>
             )}
         </div>
@@ -446,10 +450,10 @@ function DraftEditor({ id }: { id: number }) {
       >
         <CardContent className="space-y-3 py-4 text-sm">
           <div>
-            <strong>Official generation:</strong>{" "}
+            <strong>{t('workspace.official')}</strong>{" "}
             {official
-              ? `${official.status}${official.output_page_count ? ` · ${official.output_page_count} trang` : ""}`
-              : "Chưa tạo PDF chính thức"}
+              ? `${officialLabel ? t(officialLabel) : official.status}${official.output_page_count ? ` · ${official.output_page_count} ${t(official.output_page_count === 1 ? 'workspace.onePage' : 'workspace.pages')}` : ""}`
+              : t('workspace.noPdf')}
             {official?.last_error_message_sanitized && (
               <p className="mt-1 text-red-700">
                 {official.last_error_message_sanitized}
@@ -464,7 +468,7 @@ function DraftEditor({ id }: { id: number }) {
                 onClick={() => void openArtifact(previewRun.id)}
               >
                 <Eye className="mr-1 h-4 w-4" />
-                Mở Preview
+                {t('workspace.openPreview')}
               </Button>
             )}
             {official?.status === "READY" && (
@@ -474,7 +478,7 @@ function DraftEditor({ id }: { id: number }) {
                 onClick={() => void openArtifact(official.id)}
               >
                 <FileOutput className="mr-1 h-4 w-4" />
-                Mở PDF chính thức
+                {t('workspace.openOfficial')}
               </Button>
             )}
             {official &&
@@ -488,26 +492,26 @@ function DraftEditor({ id }: { id: number }) {
                   disabled={stale || retryGeneration.isPending || !["GENERATION_FAILED", "GENERATION_PENDING"].includes(instance.status)}
                 >
                   <RefreshCw className="mr-1 h-4 w-4" />
-                  Retry generation
+                  {t('workspace.retry')}
                 </Button>
               )}
           </div>
         </CardContent>
       </Card>
       {instance.status === "DRAFT" && !stale && (
-        <div className="fixed inset-x-3 bottom-20 z-30 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur md:hidden">
+        <div className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur md:hidden">
           <div className="mb-2 flex items-center justify-between gap-3 px-1 text-xs">
-            <span className="font-medium text-slate-700">{isDirty ? "Có thay đổi chưa lưu" : "Bản nháp đã đồng bộ"}</span>
-            <span className={issues.length ? "font-semibold text-red-600" : "text-slate-500"}>{issues.length ? `${issues.length} lỗi cần sửa` : "Sẵn sàng kiểm tra"}</span>
+            <span className="font-medium text-slate-700">{isDirty ? t('workspace.dirty') : t('workspace.synced')}</span>
+            <span className={issues.length ? "font-semibold text-red-600" : "text-slate-500"}>{issues.length ? t('workspace.fixCount', { count: issues.length }) : t('workspace.checkReady')}</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="outline" onClick={() => save.mutate()} disabled={stale || save.isPending || !isDirty}>
               <Save className="mr-2 h-4 w-4" />
-              {save.isPending ? "Đang lưu…" : "Lưu nháp"}
+              {save.isPending ? t('workspace.saving') : t('workspace.save')}
             </Button>
             <Button onClick={() => generate.mutate()} disabled={stale || generate.isPending || isDirty}>
               <FileOutput className="mr-2 h-4 w-4" />
-              {isDirty ? "Lưu trước" : "Tạo PDF"}
+              {isDirty ? t('workspace.saveFirst') : t('workspace.generate')}
             </Button>
           </div>
         </div>

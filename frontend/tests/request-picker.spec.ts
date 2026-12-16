@@ -39,16 +39,16 @@ async function fixture(page: Page, options: { enabled?: boolean; empty?: boolean
 test('disabled feature preserves the PDF fallback without creating a draft', async ({ page }) => {
   const writes = await fixture(page, { enabled: false });
   await page.goto('/requests/create');
-  await expect(page.getByText('Dynamic Form chưa được bật')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload PDF' })).toBeVisible();
+  await expect(page.getByText('Biểu mẫu chưa được bật')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toBeVisible();
   expect(writes).toHaveLength(0);
 });
 
 test('empty published catalog preserves the PDF fallback', async ({ page }) => {
   await fixture(page, { empty: true });
   await page.goto('/requests/create');
-  await expect(page.getByText('Chưa có Dynamic Form được publish')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload PDF' })).toBeVisible();
+  await expect(page.getByText('Chưa có biểu mẫu nào được phát hành')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toBeVisible();
 });
 
 test('published types show the correct entry modes and create the selected draft', async ({ page }) => {
@@ -56,8 +56,8 @@ test('published types show the correct entry modes and create the selected draft
   await page.goto('/requests/create');
   await expect(page.getByText(payment.name, { exact: true })).toBeVisible();
   await expect(page.getByText(contract.name, { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Upload PDF' })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Mở Dynamic Form' }).first().click();
+  await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().click();
   await expect(page).toHaveURL(/\/requests\/drafts\/42$/);
   expect(writes).toEqual([{ document_type_id: 7 }]);
 });
@@ -65,7 +65,7 @@ test('published types show the correct entry modes and create the selected draft
 test('failed draft creation stays on picker and re-enables the action', async ({ page }) => {
   const writes = await fixture(page, { failCreate: true });
   await page.goto('/requests/create');
-  const action = page.getByRole('button', { name: 'Mở Dynamic Form' }).first();
+  const action = page.getByRole('button', { name: 'Mở biểu mẫu' }).first();
   await action.click();
   await expect(page.getByText('Không thể tạo bản nháp')).toBeVisible();
   await expect(action).toBeEnabled();
@@ -77,14 +77,14 @@ test('picker is usable at mobile width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page);
   await page.goto('/requests/create');
-  await expect(page.getByRole('button', { name: 'Mở Dynamic Form' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mở biểu mẫu' }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('published picker stays usable when the viewport changes', async ({ page }) => {
   const writes = await fixture(page);
   await page.goto('/requests/create');
-  const actions = page.getByRole('button', { name: 'Mở Dynamic Form' });
+  const actions = page.getByRole('button', { name: 'Mở biểu mẫu' });
   await expect(actions).toHaveCount(2);
   for (const [width, height] of [
     [360, 800], [390, 844], [430, 932], [768, 1024],
@@ -170,7 +170,7 @@ test('a failed catalog read retries safely and repeated clicks create only one d
     route => route.fulfill({ status: 503, json: { success: false } }), { times: 1 });
   await page.goto('/requests/create');
   await page.getByRole('button', { name: 'Thử lại' }).click();
-  await page.getByRole('button', { name: 'Mở Dynamic Form' }).first().evaluate((button: HTMLButtonElement) => {
+  await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().evaluate((button: HTMLButtonElement) => {
     button.click();
     button.click();
   });
@@ -190,7 +190,7 @@ test('a denied draft refreshes the catalog without retrying the write or leaking
     return route.fulfill({ status: 403, json: { success: false, error: { message: 'private diagnostic' } } });
   });
   await page.goto('/requests/create');
-  await page.getByRole('button', { name: 'Mở Dynamic Form' }).first().click();
+  await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().click();
   await expect(page.getByText('Bạn không còn quyền tạo loại hồ sơ này.')).toBeVisible();
   await expect(page.getByText(payment.name, { exact: true })).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('private diagnostic');
@@ -209,8 +209,8 @@ for (const signing of [true, false]) {
       route => route.fulfill({ json: { success: true, data: [{ ...item, is_active: true }] } }));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/requests/create');
-    await expect(page.getByRole('button', { name: 'Mở Dynamic Form' })).toHaveCount(signing ? 1 : 0);
-    await page.getByRole('button', { name: 'Upload PDF' }).click();
+    await expect(page.getByRole('button', { name: 'Mở biểu mẫu' })).toHaveCount(signing ? 1 : 0);
+    await page.getByRole('button', { name: 'Tải lên PDF' }).click();
     const target = signing ? '/sign-requests/create' : '/documents';
     await expect(page).toHaveURL(target + '?catalogType=' + item.id);
     if (!signing) {
@@ -245,7 +245,25 @@ test('reader without create access never requests the catalog or sees a launch a
   });
   await page.goto('/requests/create');
   await expect(page.getByText('Bạn chưa có quyền tạo hồ sơ')).toBeVisible();
-  await expect(page.getByRole('button', { name: /Upload PDF|Mở Dynamic Form/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Tải lên PDF|Mở biểu mẫu/ })).toHaveCount(0);
   expect(reads).toBe(0);
   expect(writes).toHaveLength(0);
+});
+
+test('M2.10 catalog keeps the same creation modes in English on mobile and desktop', async ({ page }) => {
+  const writes = await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('esign.locale', 'en'));
+  await page.goto('/requests/create');
+  const tabs = page.getByRole('tablist', { name: 'How to start' });
+  for (const width of [390, 768, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 844 });
+    await tabs.getByRole('tab', { name: 'All' }).press('End');
+    await expect(tabs.getByRole('tab', { name: 'Upload PDF' })).toBeFocused();
+    await expect(page.getByText('1 request type', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Upload PDF' })).toHaveCount(1);
+    await tabs.getByRole('tab', { name: 'Upload PDF' }).press('Home');
+    await expect(page.getByRole('button', { name: 'Open form' })).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  expect(writes).toEqual([]);
 });
