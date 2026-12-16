@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { PasswordForm } from "./PasswordForm";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { FileSignature, Save, Trash2, Upload, User } from "lucide-react";
@@ -36,8 +37,8 @@ export default function ProfilePage() {
   const confirmDestructive = useDestructiveConfirmation();
   const { locale, t } = useI18n();
   const requestedTab = searchParams.get("tab");
-  const initialTab = requestedTab === "avatar" || requestedTab === "signature" ? requestedTab : "profile";
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const activeTab = requestedTab === "avatar" || requestedTab === "signature" || requestedTab === "password"
+    ? requestedTab : "profile";
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [formData, setFormData] = useState({ full_name: "", phone: "" });
@@ -50,12 +51,10 @@ export default function ProfilePage() {
   const [mediaVersion, setMediaVersion] = useState(0);
 
   const changeTab = (value: string) => {
-    const nextTab = value === "avatar" || value === "signature" ? value : "profile";
-    setActiveTab(nextTab);
     const url = new URL(window.location.href);
-    if (nextTab === "profile") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", nextTab);
-    window.history.replaceState(window.history.state, "", url);
+    if (value === "profile") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", value);
+    window.history.replaceState(null, "", url);
   };
 
   useEffect(() => {
@@ -214,11 +213,13 @@ export default function ProfilePage() {
     <div className="space-y-6">
       <PageHeader icon={User} title={t("profile.title")} description={t("profile.description")} iconColor="text-blue-600" />
       <Tabs value={activeTab} onValueChange={changeTab} className="space-y-6">
-        <TabsList>
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-slate-100 sm:inline-flex sm:w-auto [&_button]:min-h-11 [&_button]:rounded-lg">
           <TabsTrigger value="profile">{t("profile.tabs.information")}</TabsTrigger>
           <TabsTrigger value="avatar">{t("profile.tabs.avatar")}</TabsTrigger>
           <TabsTrigger value="signature">{t("profile.tabs.signature")}</TabsTrigger>
+          <TabsTrigger value="password">{t("profile.password")}</TabsTrigger>
         </TabsList>
+        <TabsContent value="password"><PasswordForm /></TabsContent>
 
         <TabsContent value="profile">
           <Card><CardHeader><CardTitle>{t("profile.information.title")}</CardTitle><CardDescription>{t("profile.information.description")}</CardDescription></CardHeader>
@@ -236,7 +237,7 @@ export default function ProfilePage() {
           <Card><CardHeader><CardTitle>{t("profile.avatar.title")}</CardTitle><CardDescription>{t("profile.avatar.description")}</CardDescription></CardHeader>
             <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center">
               <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-3xl font-bold text-white">{avatarPreview ? <Image src={avatarPreview} alt="" width={112} height={112} unoptimized className="h-full w-full object-cover" /> : initials}</div>
-              <div className="flex flex-wrap gap-2"><input type="file" id="avatar-upload" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarUpload} className="hidden" /><Button asChild><label htmlFor="avatar-upload" className="cursor-pointer"><Upload className="mr-2 h-4 w-4" />{avatarPreview ? t("profile.avatar.replace") : t("profile.avatar.upload")}</label></Button>{profile?.avatar_url && <Button variant="outline" onClick={removeAvatar}><Trash2 className="mr-2 h-4 w-4" />{t("profile.avatar.remove")}</Button>}</div>
+              <div className="flex flex-wrap gap-2"><input type="file" id="avatar-upload" accept="image/png,image/jpeg,image/webp" onChange={handleAvatarUpload} className="hidden" /><Button onClick={() => document.getElementById("avatar-upload")?.click()}><Upload className="mr-2 h-4 w-4" />{avatarPreview ? t("profile.avatar.replace") : t("profile.avatar.upload")}</Button>{profile?.avatar_url && <Button variant="outline" onClick={removeAvatar}><Trash2 className="mr-2 h-4 w-4" />{t("profile.avatar.remove")}</Button>}</div>
             </CardContent>
           </Card>
         </TabsContent>

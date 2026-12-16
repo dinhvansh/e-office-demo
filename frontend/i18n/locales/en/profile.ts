@@ -2,6 +2,18 @@ import type { MessageShape } from "../../types";
 import { profile as vi } from "../vi/profile";
 
 export const profile = {
+  "profile.account": "Account",
+  "profile.password": "Change password",
+  "profile.currentPassword": "Current password",
+  "profile.newPassword": "New password",
+  "profile.confirmPassword": "Confirm new password",
+  "profile.minimum": "Use at least 6 characters.",
+  "profile.mismatch": "The new passwords do not match.",
+  "profile.unchanged": "Choose a different password.",
+  "profile.changed": "Password changed.",
+  "profile.incorrect": "Incorrect current password.",
+  "profile.changeFailed": "Could not change your password. Please try again.",
+  "profile.locked": "Demo accounts cannot change their password.",
   "profile.title": "Profile",
   "profile.description": "Manage your account information and preferences",
   "profile.tabs.information": "Information",
