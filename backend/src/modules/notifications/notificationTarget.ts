@@ -1,3 +1,4 @@
+import { buildVisibleApprovalTaskWhere } from "../approvals/approvalVisibility";
 import { prisma } from "../../config/prisma";
 import { authorizationService } from "../authorization/authorization.service";
 import { dynamicFormFeatureService } from "../dynamicForms/dynamicFormFeature.service";
@@ -8,7 +9,11 @@ import { rolesService } from "../roles/roles.service";
 export async function resolveNotificationTarget(link: string | null, tenantId: number, userId: number) {
   if (!link) return null;
   if (link === "/approvals?filter=pending") {
-    return await rolesService.checkPermission(userId, "approvals", "read") ? link : null;
+    const pending = await prisma.document_approvals.findFirst({
+      where: { ...buildVisibleApprovalTaskWhere(userId, tenantId), action: "pending" },
+      select: { id: true },
+    });
+    return pending ? link : null;
   }
   const match = /^\/(documents|requests\/drafts|approvals|sign-requests)\/([1-9]\d{0,9})(.*)$/.exec(link);
   if (!match || match[0] !== link) return null;
