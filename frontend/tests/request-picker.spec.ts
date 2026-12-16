@@ -221,7 +221,12 @@ for (const signing of [true, false]) {
     }
     const choice = page.getByRole('combobox').filter({ hasText: item.name }).first();
     await expect(choice).toBeVisible();
-    await choice.press('Enter');
+    await choice.scrollIntoViewIfNeeded();
+    await choice.focus();
+    await expect(choice).toBeFocused();
+    await expect(choice).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(choice).toHaveAttribute('aria-expanded', 'true');
     const menu = page.getByRole('listbox');
     await expect(menu).toBeVisible();
     const rect = await menu.boundingBox();

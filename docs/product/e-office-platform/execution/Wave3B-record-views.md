@@ -7,3 +7,5 @@ Up to ten named views per tenant and user in this browser. Explicit saves includ
 Cancellation only applies to up to ten selected drafts on this page. Confirm the exact IDs and potential attachment cleanup. Each call uses the existing cancel route with draft_only and the displayed lock version. Both the read and conditional update enforce tenant, creator, draft status and version. Existing per-instance transaction, cleanup outbox and audit remain in effect. No automatic retries, batch approvals or signing. Network failures are reported as unconfirmed. One failure does not roll back other successful cancellations. Single-record cancellation remains compatible.
 
 Check live PostgreSQL mixed owner, stale and pending cases and audit count. Chromium exercises saving, restoring, deleting, grouping, keyboard access, four viewport widths, explicit confirmation and partial failures. No deployment or migrations.
+
+Viewport captures from run 49836941941 are stored under docs/ux/evidence/w3b-kanban-{390,768,1366,1920}.png. The separate PDF handoff check verifies focus, Enter, expansion, list visibility, width and Escape.
