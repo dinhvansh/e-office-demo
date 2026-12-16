@@ -278,10 +278,10 @@ export default function DashboardLayout({
               className={cn("min-w-0 flex-1", pathname === "/" && "sr-only")}
               aria-live="polite"
             />
-            {pathname === "/" && <WorkspaceSearch groups={filteredSidebar} />}
+            <WorkspaceSearch groups={filteredSidebar} compact={pathname !== "/"} />
             <div className="flex items-center gap-2 md:gap-3">
               <FeedbackButton inHeader />
-              <NotificationBell />
+              <NotificationBell key={[tenant?.id, user?.id].join("-")} />
               <div className="h-6 w-px bg-slate-200" />
 
               {/* User Menu Dropdown */}

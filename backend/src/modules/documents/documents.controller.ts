@@ -1,3 +1,4 @@
+import { searchMetadata, workspaceQuery } from "./metadataSearch";
 import { inspectUpload, inspectAttachments } from "./uploadPolicy";
 import { Request, Response } from "express";
 import { z } from "zod";
@@ -170,6 +171,12 @@ const revokeDocumentPermissionSchema = z.object({
 
 export class DocumentsController {
   list = async (req: Request, res: Response): Promise<void> => {
+    if (req.query.projection === "workspace") {
+      const { search } = workspaceQuery.parse(req.query);
+      const { tenantId, userId } = req.auth!;
+      res.set("Cache-Control", "private, no-store").json(ok({ documents: await searchMetadata(tenantId, userId, search) }));
+      return;
+    }
     // Check if pagination params exist
     const page = req.query.page ? parseInt(req.query.page as string) : undefined;
     const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;

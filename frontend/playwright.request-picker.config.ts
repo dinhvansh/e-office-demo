@@ -6,7 +6,7 @@ const baseURL = 'http://localhost:3211';
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: ['request-picker.spec.ts', 'my-records.spec.ts'],
+  testMatch: ['request-picker.spec.ts', 'my-records.spec.ts', 'workspace-search.spec.ts'],
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: { baseURL, headless: true, actionTimeout: 15_000, trace: 'retain-on-failure', screenshot: 'only-on-failure' },

@@ -13,7 +13,7 @@ import {
   PartyPopper,
   X
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+
 
 interface NotificationItemProps {
   notification: Notification;
@@ -42,49 +42,24 @@ const notificationColors: Record<string, string> = {
 };
 
 export function NotificationItem({ notification, onMarkAsRead, onDelete }: NotificationItemProps) {
-  const router = useRouter();
+
   const Icon = notificationIcons[notification.type] || FileText;
   const iconColor = notificationColors[notification.type] || 'text-gray-500';
 
-  const handleClick = () => {
-    if (!notification.is_read) {
-      onMarkAsRead(notification.id);
-    }
-    if (notification.link?.startsWith('/') && !notification.link.startsWith('//')) {
-      router.push(notification.link);
-    }
-  };
-
-  const handleDelete = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onDelete(notification.id);
-  };
-
   return (
-    <div
-      onClick={handleClick}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          handleClick();
-        }
-      }}
-      role="button"
-      tabIndex={0}
+    <div className="flex items-start rounded-lg hover:bg-gray-50">
+      <button type="button" onClick={() => onMarkAsRead(notification.id)}
+        className={'flex min-w-0 flex-1 items-start gap-3 rounded-lg p-3 text-left focus-visible:ring-2 ' +
+          (!notification.is_read ? 'bg-blue-50/50' : '')}
       aria-label={`${notification.is_read ? 'Đã đọc' : 'Chưa đọc'}: ${notification.title}`}
-      className={`
-        flex items-start gap-3 p-3 rounded-lg cursor-pointer
-        transition-colors hover:bg-gray-50
-        ${!notification.is_read ? 'bg-blue-50/50' : ''}
-      `}
-    >
+      >
       {/* Icon */}
       <div className={`flex-shrink-0 mt-0.5 ${iconColor}`}>
         <Icon className="w-5 h-5" />
       </div>
 
       {/* Content */}
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-0 break-words">
         <div className="flex items-start justify-between gap-2">
           <p className={`text-sm font-medium ${!notification.is_read ? 'text-gray-900' : 'text-gray-700'}`}>
             {notification.title}
@@ -106,11 +81,11 @@ export function NotificationItem({ notification, onMarkAsRead, onDelete }: Notif
         </p>
       </div>
 
-      {/* Delete button */}
+      </button>
       <button
-        onClick={handleDelete}
+        onClick={() => onDelete(notification.id)}
         aria-label="Xóa thông báo"
-        className="flex-shrink-0 rounded p-1 text-gray-400 transition-opacity hover:text-gray-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+        className="flex-shrink-0 rounded p-3 text-gray-400 transition-opacity hover:text-gray-600 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
       >
         <X className="w-4 h-4" />
       </button>
