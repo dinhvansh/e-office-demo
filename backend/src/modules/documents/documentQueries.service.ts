@@ -18,7 +18,9 @@ class DocumentQueriesService {
 
     const candidates = await documentsRepository.listByTenantForAccess(tenantId, noSigningOnly);
     const decisions = await documentPermissionResolverService.resolveDocumentPermissionsBatch(userId, tenantId, candidates);
-    return candidates.filter((document) => decisions.get(document.id)?.canView);
+    return candidates
+      .filter((document) => decisions.get(document.id)?.canView)
+      .map((document) => ({ ...document, can_download: decisions.get(document.id)?.canDownload === true }));
   }
 
   async listDocumentsPaginated(
@@ -42,7 +44,9 @@ class DocumentQueriesService {
     }
     const candidates = await documentsRepository.listByTenantForAccess(tenantId, noSigningOnly, status, search, documentTypeId, confidentialLevel, prisma, currentOnly);
     const decisions = await documentPermissionResolverService.resolveDocumentPermissionsBatch(userId, tenantId, candidates);
-    return paginateAccessibleItems(candidates.filter((document) => decisions.get(document.id)?.canView), page, limit);
+    return paginateAccessibleItems(candidates
+      .filter((document) => decisions.get(document.id)?.canView)
+      .map((document) => ({ ...document, can_download: decisions.get(document.id)?.canDownload === true })), page, limit);
   }
 
   async getDocument(documentId: number, tenantId: number, userId?: number): Promise<documents> {

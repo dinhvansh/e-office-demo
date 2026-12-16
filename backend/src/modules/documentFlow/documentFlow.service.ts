@@ -465,6 +465,7 @@ export class DocumentFlowService {
       // Reuse the manage/share capability for lifecycle disposal while the route
       // still requires the tenant-level documents:update permission.
       can_archive: documentPermissions.canShare && canArchiveDocumentStatus(document.status),
+      can_download: documentPermissions.canView && documentPermissions.canDownload,
       can_share: documentPermissions.canShare,
       can_view_audit: canViewAudit,
     };

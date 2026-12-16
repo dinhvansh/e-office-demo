@@ -28,7 +28,7 @@ test("authorization is applied before pagination and explicit deny changes the a
     return candidates;
   };
   (documentPermissionResolverService as unknown as { resolveDocumentPermissionsBatch: unknown }).resolveDocumentPermissionsBatch = async () => new Map([
-    [1, { canView: true, reasons: ["owner"] }],
+    [1, { canView: true, canDownload: true, reasons: ["owner"] }],
     [2, { canView: false, reasons: ["explicit deny"] }],
     [3, { canView: true, reasons: ["workflow participant"] }],
     [4, { canView: false, reasons: ["not allowed"] }],
@@ -38,6 +38,7 @@ test("authorization is applied before pagination and explicit deny changes the a
   const firstPage = await documentQueriesService.listDocumentsPaginated(1, 41, 1, 2);
   const secondPage = await documentQueriesService.listDocumentsPaginated(1, 41, 2, 2);
   assert.deepEqual(firstPage.data.map((item) => item.id), [1, 3]);
+  assert.deepEqual(firstPage.data.map((item) => "can_download" in item && item.can_download), [true, false]);
   assert.deepEqual(secondPage.data.map((item) => item.id), [5]);
   assert.deepEqual(firstPage.pagination, { page: 1, limit: 2, total: 3, totalPages: 2 });
 });

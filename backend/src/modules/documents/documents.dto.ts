@@ -1,6 +1,7 @@
 import { document_attachments, document_cc_emails, document_permissions, document_types, documents, users } from '@prisma/client';
 
 type DocumentDTOInput = documents & {
+  can_download?: boolean;
   document_type?: Pick<document_types, 'name'> | null;
   cc_emails?: document_cc_emails[];
   attachments?: document_attachments[];
@@ -18,6 +19,7 @@ export interface DocumentResponseDTO {
   owner_id: number | null;
   document_type_id: number | null;
   document_type: string | null; // Document type name
+  can_download?: boolean;
   signed_file_path: string | null; // For progressive PDF
   original_file_name: string | null;
   hash: string | null;
@@ -111,6 +113,7 @@ export function toDocumentDTO(doc: DocumentDTOInput): DocumentResponseDTO {
     owner_id: doc.owner_id,
     document_type_id: doc.document_type_id,
     document_type: doc.document_type?.name || null,
+    can_download: doc.can_download,
     signed_file_path: doc.signed_file_path || null,
     original_file_name: doc.original_file_name || null,
     hash: doc.hash,

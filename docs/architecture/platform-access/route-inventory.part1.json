@@ -975,7 +975,7 @@
         "documents:read"
       ],
       "documentAccessHints": [
-        "read"
+        "download"
       ],
       "status": "controller/service review pending",
       "externalExposure": "not-approved"
@@ -991,7 +991,7 @@
         "documents:read"
       ],
       "documentAccessHints": [
-        "read"
+        "download"
       ],
       "status": "controller/service review pending",
       "externalExposure": "not-approved"
@@ -1007,7 +1007,7 @@
         "documents:read"
       ],
       "documentAccessHints": [
-        "read"
+        "download"
       ],
       "status": "controller/service review pending",
       "externalExposure": "not-approved"
@@ -1071,7 +1071,7 @@
         "documents:read"
       ],
       "documentAccessHints": [
-        "read"
+        "download"
       ],
       "status": "controller/service review pending",
       "externalExposure": "not-approved"
