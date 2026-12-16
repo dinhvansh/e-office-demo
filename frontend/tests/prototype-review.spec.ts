@@ -415,3 +415,200 @@ test('account menu toggles, returns focus and opens personal preferences', async
     await expect(page.locator('#view [data-account="' + key + '"]')).toHaveAttribute('aria-pressed', 'true');
   }
 });
+
+test('system settings switch providers, simulate mail and isolate watermarks by status', async ({ page }) => {
+  await page.goto(url+'#system');
+  const view = page.locator('#view');
+  const choose = async (name: string, label: string) => {
+    await view.getByRole('combobox',{name,exact:true}).click();
+    await page.getByRole('option',{name:label,exact:true}).click();
+  };
+  await choose('Nhà cung cấp','Outlook');
+  await expect(view.locator('[name=host]')).toHaveValue('smtp.office365.com');
+  await choose('Xác thực','OAuth 2.0');
+  await expect(view.getByLabel('OAuth Client ID')).toBeVisible();
+  await choose('Kịch bản thử','Lỗi xác thực');
+  await view.getByRole('button',{name:'Gửi email thử'}).click();
+  await expect(page.locator('#mail-result')).toContainText('Lỗi xác thực');
+  await view.getByRole('button',{name:'Dấu nền tài liệu'}).click();
+  await view.getByLabel('Nội dung dấu nền').fill('NỘI BỘ');
+  await view.getByLabel('Lặp dấu nền').check();
+  await expect(view.locator('#stamp-layer > div')).toHaveCount(3);
+  await choose('Trạng thái tài liệu','Hoàn thành');
+  await expect(view.locator('#stamp-layer')).not.toContainText('NỘI BỘ');
+  await choose('Trạng thái tài liệu','Bản nháp');
+  await expect(view.locator('#stamp-layer')).toContainText('NỘI BỘ');
+});
+
+test('account creation, approval and removal keep the correct selected member', async ({page})=>{
+  await page.setViewportSize({width:390,height:640});
+  await page.goto(url+'#users');
+  const dlg=page.getByRole('dialog');
+  const view=page.locator('#view');
+  await view.locator('[data-op="edit:new"]').click();
+  await dlg.getByLabel('Tên hiển thị').fill('Thành viên thử');
+  await dlg.getByLabel('Email',{exact:true}).fill('account@example.test');
+  await dlg.getByRole('combobox',{name:'Phòng ban',exact:true}).click();
+  await page.getByRole('option').last().click();
+  await dlg.getByRole('button',{name:'Lưu thay đổi'}).click();
+  await expect(view.locator('.x-lead')).toContainText('Thành viên thử');
+  await view.locator('[data-op="decision:approve"]').click();
+  await dlg.getByRole('button',{name:'Xác nhận'}).click();
+  await expect(view.locator('.x-row[aria-pressed=true]')).toContainText('Hoạt động');
+  await view.locator('[data-op=remove]').click();
+  await dlg.getByRole('button',{name:'Xác nhận'}).click();
+  await expect(view).not.toContainText('Thành viên thử');
+});
+
+test('library preserves the document when sharing, archiving and restoring',async({page})=>{
+  await page.goto(url+'#documents');
+  const dlg=page.getByRole('dialog');
+  const view=page.locator('#view');
+  await view.locator('[data-op=uploadDoc]').click();
+  await dlg.locator('input[type=file]').setInputFiles({name:'phieu.pdf',mimeType:'application/pdf',buffer:Buffer.from('sample')});
+  await dlg.getByLabel('Tên hiển thị').fill('Phiếu thử nghiệm');
+  await dlg.locator('[type=submit]').click();
+  await view.locator('[data-op="openDoc:0"]').click();
+  await expect(view).toContainText('Phiếu thử nghiệm');
+  await view.locator('[data-op=grant]').click();
+  await dlg.locator('[type=submit]').click();
+  await dlg.getByRole('button',{name:'Thu hồi'}).click();
+  await dlg.locator('[type=submit]').click();
+  await expect(dlg.getByRole('button',{name:'Thu hồi'})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto(url+'#documents');
+  await view.locator('[data-op="docMenu:0"]').click();
+  await dlg.locator('[data-op=archiveDoc]').click();
+  await dlg.locator('[type=submit]').click();
+  await expect(view).not.toContainText('Phiếu thử nghiệm');
+  await page.goto(url+'#archive');
+  await view.locator('.x-row').filter({hasText:'Phiếu thử nghiệm'}).click();
+  await view.locator('[data-op=restore]').click();
+  await dlg.locator('[type=submit]').click();
+  await page.goto(url+'#documents');
+  await expect(view).toContainText('Phiếu thử nghiệm');
+});
+
+test('reject needs a reason and attachments do not take an approval decision',async({page})=>{
+  await page.goto(url+'#approval');
+  const view=page.locator('#view');
+  await view.locator('[data-action=reject]').click();
+  await expect(page.locator('#comment')).toBeFocused();
+  await view.locator('[data-op=attach]').click();
+  await page.locator('dialog input[type=file]').setInputFiles({name:'bao-gia.pdf',mimeType:'application/pdf',buffer:Buffer.from('sample')});
+  await page.locator('dialog [type=submit]').click();
+  await expect(page.getByRole('dialog')).toContainText('bao-gia.pdf');
+  await page.keyboard.press('Escape');
+  await page.locator('#comment').fill('Cần làm rõ');
+  await view.locator('[data-action=reject]').click();
+  await expect(page).toHaveURL(/#track$/);
+  await page.goBack();
+  await expect(view.locator('[data-action=approve]')).toBeDisabled();
+});
+
+test('advanced position editor adds, undoes and restores a field',async({page})=>{
+  await page.goto(url+'#positionsign');
+  const dlg=page.getByRole('dialog');
+  await page.locator('[data-op=position]').click();
+  await dlg.locator('#position-page').click({position:{x:40,y:80}});
+  await dlg.locator('[type=submit]').click();
+  await expect(page.locator('#view')).toContainText('Người ký · 1/2');
+  await page.locator('[data-op=undo]').click();
+  await expect(page.locator('#view')).toContainText('Người ký · 0/2');
+  await page.locator('[data-op=redo]').click();
+  await expect(page.locator('#view')).toContainText('Người ký · 1/2');
+});
+
+test('workflow blocks validate thresholds, and document types respect the forms switch',async({page})=>{
+  await page.goto(url+'#flow');
+  const dlg=page.getByRole('dialog');
+  await page.locator('[data-op=blocks]').click();
+  await dlg.getByRole('combobox',{name:'Tài chính kiểm tra'}).click();
+  await page.getByRole('option',{name:'Khối 1'}).click();
+  await dlg.getByRole('combobox',{name:'Khối 1',exact:true}).click();
+  await page.getByRole('option',{name:'MINIMUM_N'}).click();
+  await dlg.locator('[name=min0]').fill('3');
+  await dlg.locator('[type=submit]').click();
+  await expect(dlg.getByRole('alert')).toContainText('vượt');
+  await dlg.locator('[name=min0]').fill('2');
+  await dlg.locator('[type=submit]').click();
+  await expect(page.locator('#rx-summary')).toContainText('MINIMUM_N 2');
+  await page.goto(url+'#types');
+  await page.locator('[data-op=toggleForm]').click();
+  await dlg.locator('[type=submit]').click();
+  await page.goto(url+'#create');
+  await expect(page.locator('[data-app]').first()).toBeDisabled();
+  await page.locator('[data-op=start]').click();
+  await expect(dlg.locator('[data-op=startForm]')).toHaveCount(0);
+  await dlg.getByRole('button',{name:'Tải PDF lên'}).click();
+  await expect(page).toHaveURL(/#newsign$/);
+});
+
+test('webhook test and token revocation never contact a network',async({page})=>{
+  const calls:string[]=[];
+  page.on('request',r=>{if(/^https?:/.test(r.url()))calls.push(r.url())});
+  await page.goto(url+'#webhooks');
+  const dlg=page.getByRole('dialog');
+  await page.locator('[data-op=hookTest]').click();
+  await dlg.locator('[type=submit]').click();
+  await expect(dlg).toContainText('200 · Đã nhận');
+  await page.keyboard.press('Escape');
+  await page.locator('[data-op=token]').click();
+  await dlg.locator('[name=name]').fill('Kết nối mẫu');
+  await dlg.locator('[type=submit]').click();
+  await dlg.getByRole('button',{name:'Thu hồi'}).click();
+  await dlg.locator('[type=submit]').click();
+  await expect(dlg).toContainText('Đã thu hồi');
+  expect(calls).toEqual([]);
+});
+
+test('studio rejects duplicate columns and draft PDF can recover from a failed conversion',async({page})=>{
+  await page.goto(url+'#form');
+  const dlg=page.getByRole('dialog');
+  await page.locator('[data-op=table]').click();
+  await dlg.locator('[name=columns]').fill('price,price');
+  await dlg.locator('[type=submit]').click();
+  await expect(dlg.getByRole('alert')).toContainText('trùng');
+  await dlg.locator('[name=columns]').fill('price,total');
+  await dlg.locator('[type=submit]').click();
+  await expect(page.locator('#rx-summary')).toContainText('chi_phi');
+  await page.goto(url+'#draft');
+  await page.locator('#purpose').fill('Chi phí dự án');
+  await page.locator('[data-op=pdf]').click();
+  await dlg.locator('[name=fail]').check();
+  await dlg.locator('[type=submit]').click();
+  await expect(page.locator('#rx-summary')).toContainText('Lỗi chuyển đổi');
+  await page.locator('[data-op=pdf]').click();
+  await dlg.getByRole('button',{name:'Thử lại'}).click();
+  await expect(page.locator('#rx-summary')).toContainText('Sẵn sàng');
+  await page.locator('[data-op=pdf]').click();
+  await dlg.locator('[data-op=viewPdf]').click();
+  await expect(dlg).toContainText('Chi phí dự án');
+});
+
+test('role manager shares only the selected document',async({page})=>{
+  await page.goto(url+'#roles');
+  const dlg=page.getByRole('dialog');
+  await page.locator('[data-op=chooseDoc]').click();
+  await dlg.locator('[data-op="manageGrant:1"]').click();
+  await expect(dlg).toContainText('HD-2026-0042');
+  await dlg.locator('[type=submit]').click();
+  await expect(dlg.getByRole('button',{name:'Thu hồi'})).toHaveCount(1);
+  await dlg.locator('[data-op=chooseDoc]').click();
+  await dlg.locator('[data-op="manageGrant:0"]').click();
+  await expect(dlg).toContainText('PR-2026-001');
+  await expect(dlg.getByRole('button',{name:'Thu hồi'})).toHaveCount(0);
+});
+
+test('only a failed final PDF can be retried',async({page})=>{
+  await page.goto(url+'#signlist');
+  const view=page.locator('#view');
+  const retry=view.locator('[data-op=retry]');
+  await expect(retry).toHaveCount(0);
+  await view.locator('.x-row').filter({hasText:'PL-0091'}).click();
+  await expect(view.locator('[data-op=cancelSignRequest]')).toHaveCount(0);
+  await retry.click();
+  await page.getByRole('dialog').locator('[type=submit]').click();
+  await expect(retry).toHaveCount(0);
+  await expect(view.locator('.x-row').filter({hasText:'PL-0091'})).toContainText('Hoàn tất');
+});
