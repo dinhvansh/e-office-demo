@@ -6,6 +6,8 @@ const baseURL = 'http://localhost:3211';
 
 export default defineConfig({
   testDir: './tests',
+  // One shared Next dev server. Avoid route rebuilds in another worker during focus checks.
+  workers: process.env.CI ? 1 : undefined,
   testMatch: ['request-picker.spec.ts', 'my-records.spec.ts', 'workspace-search.spec.ts', 'document-library.spec.ts'],
   timeout: 60_000,
   expect: { timeout: 15_000 },

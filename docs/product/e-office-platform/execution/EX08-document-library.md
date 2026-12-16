@@ -10,3 +10,5 @@
 ## Review
 
 Run 49845276650 passed the live authorization matrix and both browser suites. The first tablet capture required horizontal scrolling to reach row actions. Use cards below 1280 px, one count in the list, and assert that the first download is in view. Clear revision and validity fields after a successful upload. Browser evidence is produced in the request-picker-viewports artifact as request-picker-library-{390,768,1366,1920}.png.
+
+The updated library captures from run 49846560853 are stored in docs/ux/evidence/w3c-library-{390,768,1366,1920}.png. Both library cases passed there. Two other focus checks failed during concurrent navigation, so the shared Next development server now runs one CI browser worker with the same assertions.
