@@ -226,7 +226,9 @@ for (const signing of [true, false]) {
     await expect(choice).toBeFocused();
     await expect(choice).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Enter');
-    await expect(choice).toHaveAttribute('aria-expanded', 'true');
+    // Radix hides the trigger from the accessibility tree while its modal listbox is open.
+    const expanded = page.getByRole('combobox', { includeHidden: true }).filter({ hasText: item.name }).first();
+    await expect(expanded).toHaveAttribute('aria-expanded', 'true');
     const menu = page.getByRole('listbox');
     await expect(menu).toBeVisible();
     const rect = await menu.boundingBox();
