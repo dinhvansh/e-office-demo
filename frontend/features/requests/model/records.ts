@@ -17,6 +17,8 @@ export type RequestRecord = {
   release: { version_no: number };
 };
 
+export type DraftSelection = Pick<RequestRecord, 'id' | 'lock_version'>;
+
 export type RecordDetail = RequestRecord & {
   document_id: number | null;
   cancelled_at: string | null;

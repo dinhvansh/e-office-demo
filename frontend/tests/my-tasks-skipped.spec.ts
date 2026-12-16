@@ -118,6 +118,7 @@ test('inbox keeps scoped filters on return and honors the server action on mobil
       statistics: { total: 11, approval_pending: 0, signing_pending: active ? 11 : 0, completed: 0 },
     } });
   });
+  await page.clock.install();
   await page.goto('/my-tasks');
   await expect(page.getByRole('button', { name: 'Xem', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ký ngay' })).toHaveCount(0);
@@ -152,6 +153,7 @@ test('inbox keeps scoped filters on return and honors the server action on mobil
   await expect.poll(() => queries[queries.length - 1].get('page')).toBe('2');
   await page.getByRole('button', { name: 'Xem', exact: true }).click();
   await page.waitForURL(/\/sign-requests\/61$/);
+  await page.clock.fastForward('06:00');
   await page.goBack();
   await expect(page.getByLabel('Tìm công việc')).toHaveValue('Hợp đồng');
   await expect(tabs.getByText('Lịch sử')).toHaveAttribute('aria-selected', 'true');

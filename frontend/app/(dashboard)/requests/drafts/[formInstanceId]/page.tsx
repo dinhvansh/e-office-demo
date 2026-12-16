@@ -355,7 +355,7 @@ function DraftEditor({ id }: { id: number }) {
             </Badge>
           )}
         </div>
-        <div className={instance.status === "DRAFT" ? "hidden w-auto flex-wrap gap-2 md:flex" : "flex w-auto flex-wrap gap-2"}>
+        <div className="flex w-auto flex-wrap gap-2">
           {instance.status === "DRAFT" && <>
           <Button
             className="w-full sm:w-auto"
@@ -366,7 +366,7 @@ function DraftEditor({ id }: { id: number }) {
             {t('workspace.validate')}
           </Button>
           <Button
-            className="w-full sm:w-auto"
+            className="hidden md:inline-flex"
             variant="outline"
             onClick={() => save.mutate()}
             disabled={stale || save.isPending || instance.status !== "DRAFT"}
@@ -384,7 +384,7 @@ function DraftEditor({ id }: { id: number }) {
             {t('workspace.preview')}
           </Button>
           <Button
-            className="w-full sm:w-auto"
+            className="hidden md:inline-flex"
             onClick={() => generate.mutate()}
             disabled={stale || generate.isPending || instance.status !== "DRAFT" || isDirty}
           >
