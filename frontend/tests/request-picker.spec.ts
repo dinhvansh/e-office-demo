@@ -1,19 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const payment = { id: 7, code: 'PAYMENT', name: 'Đề nghị thanh toán', creation_mode: 'FORM_ONLY', release_version: 2 };
-const contract = { id: 8, code: 'CONTRACT', name: 'Hợp đồng', creation_mode: 'UPLOAD_OR_FORM', release_version: 1 };
+const contract = { id: 8, code: 'CONTRACT', name: 'Hợp đồng', creation_mode: 'UPLOAD_OR_FORM', upload_target: 'sign_request', release_version: 1 };
 
-async function fixture(page: Page, options: { enabled?: boolean; empty?: boolean; failCreate?: boolean } = {}) {
+async function fixture(page: Page, options: { enabled?: boolean; empty?: boolean; failCreate?: boolean; readOnly?: boolean } = {}) {
   const writes: unknown[] = [];
-  await page.addInitScript(() => localStorage.setItem('esign.auth', JSON.stringify({
+  await page.addInitScript(readOnly => localStorage.setItem('esign.auth', JSON.stringify({
     user: { id: 1, email: 'fixture@example.test', full_name: 'Fixture Admin', role: 'admin' },
     tenant: { id: 1, name: 'Workspace kiểm thử', plan: 'test', status: 'active' },
     tokens: { accessToken: 'ui-fixture' },
-    permissions: ['documents:read', 'documents:create'],
-  })));
+    permissions: readOnly ? ['documents:read'] : ['documents:read', 'documents:create'],
+  })), Boolean(options.readOnly));
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let data: unknown = [];
+    if (path.endsWith('/roles/my-permissions')) {
+      data = (options.readOnly ? ['read'] : ['create', 'read']).map(action => ({ resource: 'documents', action }));
+    }
     if (path.endsWith('/notifications/unread-count')) data = { count: 0 };
     if (path.endsWith('/dynamic-form-capabilities')) {
       data = { dynamic_forms: options.enabled !== false, docx_template: true, form_workflow_conditions: false, erp_integration: false };
@@ -94,7 +97,7 @@ test('published picker stays usable when the viewport changes', async ({ page })
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), String(width)).toBeLessThanOrEqual(width);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: 'test-results/request-picker-' + width + 'x' + height + '.png', animations: 'disabled' });
+    await page.screenshot({ path: (process.env.CATALOG_EVIDENCE || 'test-results') + '/request-picker-' + width + 'x' + height + '.png', animations: 'disabled' });
   }
   expect(writes).toHaveLength(0);
 });
@@ -126,7 +129,7 @@ for (const sameTenant of [true, false]) {
         tenant: { id: sameTenant ? 1 : 2, name: 'Sandbox' },
       } } });
     });
-    await page.route('**/api/v1/form-instances/available-document-types', async route => {
+    await page.route('**/api/v1/form-instances/available-document-types?catalog=1', async route => {
       const token = route.request().headers().authorization;
       attempts.push(token);
       if (token === 'Bearer new-fixture') return route.fulfill({ json: { success: true, data: [payment] } });
@@ -144,3 +147,105 @@ for (const sameTenant of [true, false]) {
     expect(refreshes).toBe(1);
   });
 }
+
+test('search, mode and keyboard navigation keep the published list usable', async ({ page }) => {
+  const writes = await fixture(page);
+  await page.goto('/requests/create');
+  const search = page.getByRole('searchbox', { name: 'Tìm loại hồ sơ' });
+  await search.fill('de nghi');
+  await expect(page.getByText(payment.name, { exact: true })).toBeVisible();
+  await expect(page.getByText(contract.name, { exact: true })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Tất cả' }).press('End');
+  await expect(page.getByText('Không tìm thấy loại hồ sơ phù hợp.')).toBeVisible();
+  await page.getByRole('button', { name: 'Đặt lại bộ lọc' }).click();
+  await page.getByRole('tab', { name: 'Tải PDF' }).click();
+  await expect(page.getByText(payment.name, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(contract.name, { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(0);
+});
+
+test('a failed catalog read retries safely and repeated clicks create only one draft', async ({ page }) => {
+  const writes = await fixture(page);
+  await page.route('**/api/v1/form-instances/available-document-types?catalog=1',
+    route => route.fulfill({ status: 503, json: { success: false } }), { times: 1 });
+  await page.goto('/requests/create');
+  await page.getByRole('button', { name: 'Thử lại' }).click();
+  await page.getByRole('button', { name: 'Mở Dynamic Form' }).first().evaluate((button: HTMLButtonElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(page).toHaveURL(/\/requests\/drafts\/42$/);
+  expect(writes).toEqual([{ document_type_id: 7 }]);
+});
+
+test('a denied draft refreshes the catalog without retrying the write or leaking server messages', async ({ page }) => {
+  await fixture(page);
+  let revoked = false;
+  let posts = 0;
+  await page.route('**/api/v1/form-instances/available-document-types?catalog=1',
+    route => route.fulfill({ json: { success: true, data: revoked ? [contract] : [payment, contract] } }));
+  await page.route('**/api/v1/form-instances', route => {
+    revoked = true;
+    posts++;
+    return route.fulfill({ status: 403, json: { success: false, error: { message: 'private diagnostic' } } });
+  });
+  await page.goto('/requests/create');
+  await page.getByRole('button', { name: 'Mở Dynamic Form' }).first().click();
+  await expect(page.getByText('Bạn không còn quyền tạo loại hồ sơ này.')).toBeVisible();
+  await expect(page.getByText(payment.name, { exact: true })).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('private diagnostic');
+  expect(posts).toBe(1);
+});
+
+for (const signing of [true, false]) {
+  test('PDF handoff rechecks allowed types for ' + (signing ? 'signing' : 'library'), async ({ page }) => {
+    const writes = await fixture(page);
+    const item = signing ? contract : {
+      ...contract, id: 9, name: 'Quy chế', code: 'QC', creation_mode: 'UPLOAD_ONLY', upload_target: 'document_upload',
+    };
+    await page.route('**/api/v1/form-instances/available-document-types?catalog=1',
+      route => route.fulfill({ json: { success: true, data: [item] } }));
+    await page.route('**/api/v1/document-types?purpose=*',
+      route => route.fulfill({ json: { success: true, data: [{ ...item, is_active: true }] } }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/requests/create');
+    await expect(page.getByRole('button', { name: 'Mở Dynamic Form' })).toHaveCount(signing ? 1 : 0);
+    await page.getByRole('button', { name: 'Upload PDF' }).click();
+    const target = signing ? '/sign-requests/create' : '/documents';
+    await expect(page).toHaveURL(target + '?catalogType=' + item.id);
+    if (!signing) {
+      await expect(page.getByText('Tải PDF · Quy chế')).toBeVisible();
+      await page.locator('#file-upload-input').setInputFiles({
+        name: 'quy-che.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4'),
+      });
+    }
+    const choice = page.getByRole('combobox').filter({ hasText: item.name }).first();
+    await expect(choice).toBeVisible();
+    await choice.press('Enter');
+    const menu = page.getByRole('listbox');
+    await expect(menu).toBeVisible();
+    const rect = await menu.boundingBox();
+    expect(rect!.x).toBeGreaterThanOrEqual(0);
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(390);
+    await page.keyboard.press('Escape');
+    await expect(choice).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(writes).toHaveLength(0);
+    await page.goto(target + '?catalogType=999');
+    await expect(page.getByRole('combobox').filter({ hasText: item.name })).toHaveCount(0);
+    await expect(page.getByText('Tải PDF · Quy chế')).toHaveCount(0);
+  });
+}
+
+test('reader without create access never requests the catalog or sees a launch action', async ({ page }) => {
+  const writes = await fixture(page, { readOnly: true });
+  let reads = 0;
+  page.on('request', request => {
+    if (request.url().includes('/form-instances/available-document-types')) reads++;
+  });
+  await page.goto('/requests/create');
+  await expect(page.getByText('Bạn chưa có quyền tạo hồ sơ')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Upload PDF|Mở Dynamic Form/ })).toHaveCount(0);
+  expect(reads).toBe(0);
+  expect(writes).toHaveLength(0);
+});

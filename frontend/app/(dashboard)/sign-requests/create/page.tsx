@@ -144,7 +144,7 @@ export default function CreateSignRequestPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const dynamicFormCapabilities = useDynamicFormCapabilities();
-  const { fetchJson } = useAuth();
+  const { fetchJson, user, tenant } = useAuth();
 
   const existingSignRequestId = Number(searchParams.get("signRequestId") || "");
   const isEditMode =
@@ -167,7 +167,7 @@ export default function CreateSignRequestPage() {
   const [revisionComment, setRevisionComment] = useState("");
   const [effectiveDate, setEffectiveDate] = useState("");
   const [expirationDate, setExpirationDate] = useState("");
-  const [documentTypeId, setDocumentTypeId] = useState<number | null>(null);
+  const [chosenType, setDocumentTypeId] = useState<number | null>();
   const [selectedDocType, setSelectedDocType] = useState<DocumentType | null>(
     null,
   );
@@ -238,7 +238,7 @@ export default function CreateSignRequestPage() {
   };
 
   const { data: documentTypes } = useQuery({
-    queryKey: ["document-types", "sign-request-purpose"],
+    queryKey: ["document-types", "sign-request-purpose", tenant?.id, user?.id],
     queryFn: async () =>
       fetchJson<DocumentType[]>("/document-types?purpose=sign_request"),
   });
@@ -344,6 +344,12 @@ export default function CreateSignRequestPage() {
     () => (documentTypes || []).filter((type) => type.is_active),
     [documentTypes],
   );
+
+  const requestedType = Number(searchParams.get("catalogType"));
+  const catalogType = !isEditMode && !isReplacementDraft && intakeMode === "new" && !revisionOfId
+    ? activeDocumentTypes.find(type => type.id === requestedType)
+    : undefined;
+  const documentTypeId = chosenType === undefined ? catalogType?.id ?? null : chosenType;
 
   const activeWorkflows = useMemo(
     () =>
@@ -1227,6 +1233,8 @@ export default function CreateSignRequestPage() {
                 <Select
                   value={documentTypeId?.toString() || ""}
                   onValueChange={(value) => {
+                    // Radix can emit an empty value while async options mount inside the form.
+                    if (!activeDocumentTypes.some(type => String(type.id) === value)) return;
                     setDocumentTypeId(Number(value));
                     setHasUnsavedChanges(true);
                   }}

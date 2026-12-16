@@ -103,7 +103,7 @@ test("approval-only skips field editor and sends from review exactly once", asyn
   await page.getByRole("combobox").click();
   await page.getByRole("option", { name: "Tờ trình (TT)" }).click();
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
-  await expect(page.getByText("Trưởng phòng phê duyệt")).toBeVisible();
+  await expect(page.getByLabel("Cấu trúc khối workflow").getByRole("paragraph").filter({ hasText: "Trưởng phòng phê duyệt" })).toBeVisible();
   await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "3. Thông báo và đính kèm" }),
@@ -429,7 +429,8 @@ test("flexible workflow edits external signer inline and reorders steps", async 
   await expect(thirdStep.getByPlaceholder("Nguyễn Văn A")).toHaveValue(
     "Nguyễn Đối Tác",
   );
-  await thirdStep.getByRole("button", { name: "Đưa bước 3 lên" }).click();
+  await thirdStep.getByRole("button", { name: /^Kéo để sắp xếp bước 3/ }).press("ArrowUp");
+  await expect(thirdStep.getByRole("button", { name: /^Kéo để sắp xếp bước 2/ })).toBeVisible();
   await expect(page.locator('input[value="Bước 3"]')).toBeVisible();
   await expect(page.getByText("Người ký theo quy trình")).toHaveCount(0);
 });

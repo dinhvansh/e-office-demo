@@ -1,3 +1,4 @@
+import { listRequestCatalog } from "./requestCatalog.service";
 import type { Request, Response } from "express";
 import { DocumentCreationMode } from "@prisma/client";
 import { z } from "zod";
@@ -222,6 +223,11 @@ export const dynamicFormsAdminController = {
     res.status(201).json({ success: true, data });
   },
   async availableFormDocumentTypes(req: Request, res: Response) {
+    if (req.query.catalog === "1") {
+      const data = await listRequestCatalog(req.auth!.tenantId, req.auth!.userId);
+      res.json({ success: true, data });
+      return;
+    }
     const documentTypes = await documentTypesService.getDocumentTypes(req.auth!.tenantId, { is_active: true }, req.auth!.userId, "create");
     const configurations = await Promise.all(documentTypes.map(async (documentType) => {
       const configuration = await documentTypeReleaseService.getConfiguration(req.auth!.tenantId, documentType.id);
