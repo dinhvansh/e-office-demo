@@ -353,9 +353,9 @@ export const dynamicFormsAdminController = {
     res.json({ success: true, data });
   },
   async cancelFormInstance(req: Request, res: Response) {
-    const body = z.object({ expected_lock_version: lockVersion }).strict().parse(req.body);
-    const data = await formInstanceService.cancel({ tenantId: req.auth!.tenantId, instanceId: positiveId.parse(req.params.id), actorId: req.auth!.userId, expectedLockVersion: body.expected_lock_version });
-    res.json({ success: true, data });
+    const body = z.object({ expected_lock_version: lockVersion, draft_only: z.literal(true).optional() }).strict().parse(req.body);
+    const data = await formInstanceService.cancel({ draftOnly: body.draft_only, tenantId: req.auth!.tenantId, instanceId: positiveId.parse(req.params.id), actorId: req.auth!.userId, expectedLockVersion: body.expected_lock_version });
+    res.json({ success: true, data: body.draft_only ? { id: data.id, status: data.status } : data });
   },
   async migrateFormInstanceRelease(req: Request, res: Response) {
     const body = z.object({ target_release_id: positiveId, expected_lock_version: lockVersion, idempotency_key: z.string().min(8).max(160), apply: z.boolean().default(false) }).strict().parse(req.body);

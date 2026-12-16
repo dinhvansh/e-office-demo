@@ -51,7 +51,22 @@ test("owner projection, paging, revision state and foreign access", {
     await assert.rejects(formInstanceService.get(tenant_id, foreign.id, owner.id), /access denied/);
     await assert.rejects(formInstanceService.saveUserInput({ tenantId: tenant_id, actorId: owner.id, instanceId: closed.id,
       expectedLockVersion: 1, userInput: {} }), /Only Draft/);
+    const draft = page.items[0];
+    const cancel = (instanceId: number, expectedLockVersion: number) => formInstanceService.cancel({
+      tenantId: tenant_id, actorId: owner.id, instanceId, expectedLockVersion, draftOnly: true,
+    });
+    const pending = await prisma.form_instances.create({ data: { ...data, status: "GENERATION_PENDING" } });
+    await assert.rejects(cancel(draft.id, draft.lock_version + 1), /cannot be cancelled/);
+    const mixed = await Promise.allSettled([
+      cancel(draft.id, draft.lock_version), cancel(foreign.id, foreign.lock_version), cancel(pending.id, pending.lock_version),
+    ]);
+    assert.deepEqual(mixed.map(item => item.status), ["fulfilled", "rejected", "rejected"]);
+    assert.equal((await getMyRecord(tenant_id, other.id, foreign.id)).status, "DRAFT");
+    assert.equal((await getMyRecord(tenant_id, owner.id, pending.id)).status, "GENERATION_PENDING");
+    assert.equal((await getMyRecord(tenant_id, owner.id, draft.id)).status, "CANCELLED");
+    assert.equal(await prisma.dynamic_form_audit_events.count({ where: { tenant_id, event: "form_instance.cancelled" } }), 1);
   } finally {
+    await prisma.dynamic_form_audit_events.deleteMany({ where: { tenant_id } });
     await prisma.form_instances.deleteMany({ where: { tenant_id } });
     await prisma.document_type_releases.deleteMany({ where: { tenant_id } });
     await prisma.form_definition_versions.deleteMany({ where: { tenant_id } });

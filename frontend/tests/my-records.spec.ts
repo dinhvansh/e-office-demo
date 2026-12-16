@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const base = {
-  revision_no: 1, created_at: '2026-12-01T02:00:00Z', updated_at: '2026-12-02T04:30:00Z',
+  lock_version: 3, revision_no: 1, created_at: '2026-12-01T02:00:00Z', updated_at: '2026-12-02T04:30:00Z',
   release: { version_no: 3 }, document_type: { code: 'PAY', name: 'Đề nghị thanh toán' },
 };
 const rows = [
@@ -200,4 +200,74 @@ test('M2.10 keeps unsaved draft input across language and viewport changes', asy
   await page.setViewportSize({ width: 1366, height: 900 });
   await expect(reason).toHaveValue('Chưa lưu');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+});
+
+test('K03 restores only scoped view settings and groups the current page without writes', async ({ page }) => {
+  const calls = await setup(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/requests');
+  await page.getByRole('searchbox').fill('PAY');
+  await page.getByRole('searchbox').press('Enter');
+  await page.getByRole('button', { name: 'Bảng Kanban' }).click();
+  const group = page.getByRole('combobox', { name: 'Nhóm theo' });
+  await group.press('Enter');
+  await page.getByRole('option', { name: 'Loại hồ sơ' }).click();
+  await expect(page.getByRole('heading', { name: /PAY · Đề nghị thanh toán/ })).toBeVisible();
+  for (const width of [390, 768, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (process.env.CI) await page.screenshot({ animations: 'disabled', style: 'nextjs-portal { visibility:hidden }',
+      path: 'test-results/request-picker-kanban-' + width + '.png' });
+  }
+  const saved = page.getByRole('button', { name: 'Chế độ xem đã lưu' });
+  await saved.click();
+  await page.getByLabel('Tên chế độ xem').fill('Thanh toán tháng');
+  await page.getByRole('button', { name: 'Lưu chế độ xem' }).click();
+  await expect(page.getByRole('button', { name: 'Thanh toán tháng', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(saved).toBeFocused();
+  await page.reload();
+  await saved.click();
+  await page.getByRole('button', { name: 'Thanh toán tháng', exact: true }).click();
+  await expect(group).toContainText('Loại hồ sơ');
+  await expect(page.getByRole('searchbox')).toHaveValue('PAY');
+  const stored = await page.evaluate(() => localStorage.getItem('eoffice.recordViews.v1.1.4'));
+  expect(JSON.parse(stored!)).toEqual([{ name: 'Thanh toán tháng', view: 'all', layout: 'type', q: 'PAY' }]);
+  await saved.click();
+  await page.getByRole('button', { name: /Xóa chế độ xem/ }).click();
+  await expect(page.getByRole('button', { name: 'Thanh toán tháng', exact: true })).toHaveCount(0);
+  expect(calls.some(c => c.startsWith('POST'))).toBeFalsy();
+});
+
+test('K03 requires confirmation, sends only displayed draft versions and reports partial failure', async ({ page }) => {
+  await setup(page);
+  const writes: string[] = [];
+  let cancelled = false;
+  await page.route('**/form-instances/mine?*', route => {
+    const items = [...(cancelled ? [] : [rows[0]]), { ...rows[0], id: 15 }, rows[1]];
+    return route.fulfill({ json: { success: true, data: { items, total: items.length, page: 1, totalPages: 1 } } });
+  });
+  await page.route('**/form-instances/*/cancel', route => {
+    expect(route.request().postDataJSON()).toEqual({ expected_lock_version: 3, draft_only: true });
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
+    writes.push(id);
+    if (id === '15') return route.fulfill({ status: 409, json: { success: false, error: { message: 'private conflict' } } });
+    cancelled = true;
+    return route.fulfill({ json: { success: true, data: { id: 8, status: 'CANCELLED' } } });
+  });
+  await page.setViewportSize({ width: 390, height: 610 });
+  await page.goto('/requests');
+  await expect(page.getByRole('checkbox')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Chọn bản nháp trên trang' }).click();
+  const action = page.getByRole('button', { name: /Hủy bản nháp đã chọn/ });
+  await action.click();
+  await page.getByRole('button', { name: 'Giữ bản nháp' }).click();
+  expect(writes).toHaveLength(0);
+  await action.click();
+  await page.getByRole('button', { name: 'Xác nhận hủy' }).click();
+  await expect(page.getByText('#8 · Đã hủy')).toBeVisible();
+  await expect(page.getByText(/#15 · Hồ sơ đã thay đổi/)).toBeVisible();
+  expect(writes.sort()).toEqual(['15', '8']);
+  await expect(page.locator('body')).not.toContainText('private conflict');
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
 });

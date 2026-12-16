@@ -8,6 +8,7 @@ export const recordStates = {
 
 export type RequestRecord = {
   id: number;
+  lock_version: number;
   revision_no: number;
   created_at: string;
   updated_at: string;

@@ -186,13 +186,13 @@ export const formInstanceService = {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   },
 
-  async cancel(input: { tenantId: number; instanceId: number; actorId: number; expectedLockVersion: number }) {
+  async cancel(input: { draftOnly?: boolean; tenantId: number; instanceId: number; actorId: number; expectedLockVersion: number }) {
     return prisma.$transaction(async (tx) => {
       const instance = await tx.form_instances.findFirst({ where: { id: input.instanceId, tenant_id: input.tenantId, owner_id: input.actorId }, include: { generation_runs: true, attachments: { where: { withdrawn_at: null } } } });
       if (!instance) throw ApiError.notFound("Form Instance not found", "FORM_INSTANCE_NOT_FOUND");
-      const cancellable = new Set<FormInstanceStatus>([FormInstanceStatus.DRAFT, FormInstanceStatus.GENERATION_PENDING, FormInstanceStatus.GENERATION_FAILED]);
+      const cancellable = new Set<FormInstanceStatus>(input.draftOnly ? [FormInstanceStatus.DRAFT] : [FormInstanceStatus.DRAFT, FormInstanceStatus.GENERATION_PENDING, FormInstanceStatus.GENERATION_FAILED]);
       if (!cancellable.has(instance.status) || instance.lock_version !== input.expectedLockVersion) throw ApiError.conflict("Form Instance cannot be cancelled or changed", "FORM_INSTANCE_CANCEL_CONFLICT");
-      const changed = await tx.form_instances.updateMany({ where: { id: instance.id, tenant_id: input.tenantId, owner_id: input.actorId, lock_version: input.expectedLockVersion, status: { in: [FormInstanceStatus.DRAFT, FormInstanceStatus.GENERATION_PENDING, FormInstanceStatus.GENERATION_FAILED] } }, data: { status: FormInstanceStatus.CANCELLED, cancelled_at: new Date(), locked_at: new Date(), lock_version: { increment: 1 } } });
+      const changed = await tx.form_instances.updateMany({ where: { id: instance.id, tenant_id: input.tenantId, owner_id: input.actorId, lock_version: input.expectedLockVersion, status: { in: Array.from(cancellable) } }, data: { status: FormInstanceStatus.CANCELLED, cancelled_at: new Date(), locked_at: new Date(), lock_version: { increment: 1 } } });
       if (changed.count !== 1) throw ApiError.conflict("Form Instance changed during cancellation", "FORM_INSTANCE_CANCEL_CONFLICT");
       await tx.document_generation_runs.updateMany({ where: { tenant_id: input.tenantId, form_instance_id: instance.id, status: { in: ["PENDING", "PROCESSING", "RETRYABLE_FAILED"] } }, data: { status: "CANCELLED", lease_owner: null, lease_expires_at: null, completed_at: new Date() } });
       const generationKeys = instance.generation_runs.flatMap((run) => [run.source_docx_key, run.output_pdf_key].filter((key): key is string => !!key));
