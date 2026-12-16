@@ -11,6 +11,8 @@ import { SIDEBAR_STRUCTURE } from "@/constants/sidebarItems";
 import { filterSidebarByPermissions } from "@/lib/permissions";
 import {
   Layers,
+  KeyRound,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Settings,
@@ -140,7 +142,7 @@ export default function DashboardLayout({
             // Mobile styles
             "md:flex",
             isMobileMenuOpen
-              ? "fixed left-0 top-0 z-50 w-[280px] flex"
+              ? "fixed left-0 top-0 z-50 w-[min(280px,100vw)] flex md:w-auto"
               : "hidden",
           )}
         >
@@ -171,9 +173,9 @@ export default function DashboardLayout({
             <X className="w-5 h-5 text-slate-600" />
           </button>
 
-          <div className={cn("mb-4 flex h-12 shrink-0 items-center gap-2 px-3", isCollapsed ? "justify-center" : "md:justify-center xl:justify-start")}>
+          <div className={cn("mb-4 flex h-12 shrink-0 items-center gap-2 px-3", isCollapsed ? "md:justify-center" : "md:justify-center xl:justify-start")}>
             <Layers className="h-8 w-8 shrink-0 text-blue-600" strokeWidth={2.6} aria-hidden />
-            {!isCollapsed && <div className="md:hidden xl:block">
+            {!isCollapsed && <div className="whitespace-nowrap md:hidden xl:block">
               <span className="text-[22px] font-extrabold tracking-tight">E-Office</span>
               <span className="ml-2 rounded-md bg-blue-100 px-2 py-1 align-middle text-xs font-bold text-blue-700">V2</span>
             </div>}
@@ -284,7 +286,8 @@ export default function DashboardLayout({
 
               {/* User Menu Dropdown */}
               <DropdownMenu>
-                <DropdownMenuTrigger className="flex items-center gap-2 hover:bg-slate-50 rounded-lg p-1.5 transition-colors">
+                <DropdownMenuTrigger aria-label={t("profile.account") + " · " + (user?.full_name || user?.email)}
+                  className="group flex min-h-11 items-center gap-1 rounded-xl p-1 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 data-[state=open]:bg-blue-50 sm:gap-2">
                   <div className="w-8 h-8 overflow-hidden rounded-full bg-blue-100 flex items-center justify-center text-blue-800 font-bold text-sm">
                     {user?.avatar_url && avatarPreview ? (
                       <Image
@@ -307,10 +310,12 @@ export default function DashboardLayout({
                       {user?.role ?? "user"}
                     </p>
                   </div>
+                  <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-slate-600 transition-transform group-data-[state=open]:rotate-180" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuContent align="end" collisionPadding={8} sideOffset={8}
+                  className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border-slate-200 p-2 shadow-xl [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:rounded-lg [&_[role=menuitem]]:px-3 [&_[role=menuitem]:focus]:bg-blue-50">
                   <DropdownMenuLabel>
-                    <div className="flex flex-col space-y-1">
+                    <div className="flex min-w-0 flex-col space-y-1 break-words">
                       <p className="text-sm font-medium">
                         {user?.full_name || user?.email}
                       </p>
@@ -320,29 +325,33 @@ export default function DashboardLayout({
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <LanguageSwitcher />
-                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="cursor-pointer"
-                    onClick={() => router.push("/profile")}
+                    onSelect={() => router.push("/profile")}
                   >
                     <User className="mr-2 h-4 w-4" />
                     <span>{t("common.user.profile")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     className="cursor-pointer"
-                    onClick={() => router.push("/profile?tab=avatar")}
+                    onSelect={() => router.push("/profile?tab=avatar")}
                   >
                     <Upload className="mr-2 h-4 w-4" />
                     <span>{t("common.user.avatar")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     className="cursor-pointer"
-                    onClick={() => router.push("/profile?tab=signature")}
+                    onSelect={() => router.push("/profile?tab=signature")}
                   >
                     <FileSignature className="mr-2 h-4 w-4" />
                     <span>{t("common.user.signature")}</span>
                   </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer" onSelect={() => router.push("/profile?tab=password")}>
+                    <KeyRound className="mr-2 h-4 w-4" />
+                    {t("profile.password")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <LanguageSwitcher />
                   <DropdownMenuItem
                     className="cursor-pointer"
                     onClick={() => router.push("/settings/tenant")}

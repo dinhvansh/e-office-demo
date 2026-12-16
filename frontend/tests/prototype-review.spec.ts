@@ -392,3 +392,26 @@ test('local document selection and discussion preserve the outstanding decision'
   await expect(page.locator('#comment')).toHaveValue('Đang xem xét');
   await expect(page.locator('#conversation')).toContainText('Xin thêm báo giá');
 });
+
+test('account menu toggles, returns focus and opens personal preferences', async ({ page }) => {
+  await page.goto(url + '#home');
+  const account = page.locator('[data-popup="profile"]');
+  const menu = page.locator('#topPopup');
+  for (const width of [320, 390, 641, 768, 851, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 640 });
+    const brand = page.locator(width <= 640 ? '.mobile-brand' : '.brand');
+    expect(await brand.evaluate(node => node.scrollWidth <= node.clientWidth && getComputedStyle(node).whiteSpace === 'nowrap')).toBe(true);
+    await account.click();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await account.click();
+    await expect(menu).toBeHidden();
+  }
+  await account.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(account).toBeFocused();
+  for (const key of ['profile', 'avatar', 'signature', 'password', 'language']) {
+    await account.click();
+    await menu.locator('[data-account="' + key + '"]').click();
+    await expect(page.locator('#view [data-account="' + key + '"]')).toHaveAttribute('aria-pressed', 'true');
+  }
+});

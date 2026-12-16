@@ -92,14 +92,14 @@ test("default vi switches to en across sidebar/archive/workflow and persists aft
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.getByRole("heading", { name: "Lưu trữ", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Khôi phục" })).toBeVisible();
-  await expect(page.locator("aside").getByText("Tổng quan", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator("aside").getByText("Trang chủ", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.locator("main").getByText(/Trạng thái trước: Đã hủy/)).toBeVisible();
 
   await switchToEnglish(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Archive", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
-  await expect(page.locator("aside").getByText("Overview", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator("aside").getByText("Home", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   await expect(page.locator("main").getByText(/Previous status: Cancelled/)).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("esign.locale"))).toBe("en");
 
@@ -109,7 +109,7 @@ test("default vi switches to en across sidebar/archive/workflow and persists aft
   await expect(dialog).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator("aside").getByText("Overview", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator("aside").getByText("Home", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("invalid persisted locale falls back to vi", async ({ page }) => {
@@ -117,4 +117,29 @@ test("invalid persisted locale falls back to vi", async ({ page }) => {
   await page.goto("/archive");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.getByRole("heading", { name: "Lưu trữ", level: 1 })).toBeVisible();
+});
+
+test("mobile account menu follows profile deep links and keeps language choices in view", async ({ page }) => {
+  await prepare(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/profile");
+  const account = page.getByRole("button", { name: /Tài khoản · Admin/ });
+  for (const [item, tab] of [["Tải ảnh đại diện", "Ảnh đại diện"], ["Cài đặt chữ ký", "Chữ ký"], ["Đổi mật khẩu", "Đổi mật khẩu"]]) {
+    await account.click();
+    await page.getByRole("menuitem", { name: item }).click();
+    await expect(page.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+  }
+  await expect(page).toHaveURL(/profile\?tab=password$/);
+  await page.locator("#password-current").fill("fictional-a");
+  await page.locator("#password-next").fill("fictional-b");
+  await page.locator("#password-confirm").fill("fictional-c");
+  await page.getByRole("button", { name: "Đổi mật khẩu", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "chưa khớp" })).toBeVisible();
+  await account.click();
+  await expect(page.getByRole("menuitemradio", { name: "English" })).toBeInViewport();
+  await page.getByRole("menuitemradio", { name: "English" }).click();
+  await expect(page.getByRole("tab", { name: "Change password" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Information" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole("tab", { name: "Information" })).toHaveAttribute("aria-selected", "true");
 });
