@@ -71,12 +71,10 @@ type ResolverUser = Prisma.usersGetPayload<{
   include: { position: true; user_roles: { include: { role: true } } };
 }>;
 
-type ResolverDocument = Prisma.documentsGetPayload<{
-  include: {
-    department: { select: { id: true; code: true; manager_id: true; support_managers: { select: { user_id: true } } } };
-    owner: { select: { id: true; manager_id: true; department_id: true } };
-  };
-}>;
+// Only policy inputs are needed before permission to search metadata is known.
+type ResolverDocument = Pick<Prisma.documentsGetPayload<{}>,
+  "id" | "owner_id" | "department_id" | "document_type_id" | "status" | "confidential_level" | "visibility_scope"
+> & { department: { code: string | null } | null };
 
 type WorkflowParticipation = {
   isParticipant: boolean;

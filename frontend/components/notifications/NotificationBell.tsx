@@ -1,107 +1,39 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
-import { 
-  getNotifications, 
-  getUnreadCount, 
-  markAsRead, 
-  markAllAsRead,
-  deleteNotification,
-  Notification 
-} from '@/lib/notifications';
+import { getNotifications, getUnreadCount, markAllAsRead, deleteNotification } from '@/lib/notifications';
 import { NotificationDropdown } from './NotificationDropdown';
+import { useNotificationOpen } from './useNotificationOpen';
 import { toast } from 'sonner';
 
 export function NotificationBell() {
-  const { fetchJson } = useAuth();
+  const { fetchJson, tenant, user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-
-  // Fetch unread count
-  const fetchUnreadCount = useCallback(async () => {
-    try {
-      const count = await getUnreadCount(fetchJson);
-      setUnreadCount(count);
-    } catch (error) {
-      console.error('Failed to fetch unread count:', error);
-    }
-  }, [fetchJson]);
-
-  // Fetch notifications
-  const fetchNotifications = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const response = await getNotifications(fetchJson, 1, 10);
-      setNotifications(response.notifications);
-      setUnreadCount(response.notifications.filter(n => !n.is_read).length);
-    } catch (error) {
-      console.error('Failed to fetch notifications:', error);
-      setLoadError('Không thể tải thông báo. Vui lòng thử lại.');
-      toast.error('Không thể tải thông báo');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Mark single notification as read
-  const handleMarkAsRead = async (id: number) => {
-    try {
-      await markAsRead(fetchJson, id);
-      setNotifications(prev =>
-        prev.map(n => (n.id === id ? { ...n, is_read: true, read_at: new Date().toISOString() } : n))
-      );
-      setUnreadCount(prev => Math.max(0, prev - 1));
-    } catch (error) {
-      console.error('Failed to mark as read:', error);
-    }
-  };
-
-  // Mark all as read
-  const handleMarkAllAsRead = async () => {
-    try {
-      await markAllAsRead(fetchJson);
-      setNotifications(prev =>
-        prev.map(n => ({ ...n, is_read: true, read_at: new Date().toISOString() }))
-      );
-      setUnreadCount(0);
-      toast.success('Đã đánh dấu tất cả là đã đọc');
-    } catch (error) {
-      console.error('Failed to mark all as read:', error);
-      toast.error('Không thể đánh dấu đã đọc');
-    }
-  };
-
-  // Delete notification
-  const handleDelete = async (id: number) => {
-    try {
-      await deleteNotification(fetchJson, id);
-      const notification = notifications.find(n => n.id === id);
-      setNotifications(prev => prev.filter(n => n.id !== id));
-      if (notification && !notification.is_read) {
-        setUnreadCount(prev => Math.max(0, prev - 1));
-      }
-      toast.success('Đã xóa thông báo');
-    } catch (error) {
-      console.error('Failed to delete notification:', error);
-      toast.error('Không thể xóa thông báo');
-    }
-  };
-
-  // Toggle dropdown
-  const handleToggle = () => {
-    if (!isOpen) {
-      fetchNotifications();
-    }
-    setIsOpen(!isOpen);
-  };
+  const client = useQueryClient();
+  const scope = ['notifications', tenant?.id, user?.id];
+  const count = useQuery({
+    queryKey: [...scope, 'unread'], queryFn: () => getUnreadCount(fetchJson), refetchInterval: 30000, retry: false,
+  });
+  const unreadCount = count.data ?? 0;
+  const list = useQuery({
+    queryKey: [...scope, 'recent'], queryFn: () => getNotifications(fetchJson, 1, 10),
+    enabled: isOpen, retry: false,
+  });
+  const open = useNotificationOpen(() => setIsOpen(false));
+  const refresh = () => client.invalidateQueries({ queryKey: scope });
+  const all = useMutation({
+    mutationFn: () => markAllAsRead(fetchJson), onSuccess: refresh,
+    onError: () => toast.error('Không thể đánh dấu đã đọc'),
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => deleteNotification(fetchJson, id), onSuccess: refresh,
+    onError: () => toast.error('Không thể xóa thông báo'),
+  });
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -140,19 +72,12 @@ export function NotificationBell() {
     return () => document.removeEventListener('keydown', handleEscape);
   }, [isOpen]);
 
-  // Auto-refresh unread count every 30 seconds
-  useEffect(() => {
-    void Promise.resolve().then(fetchUnreadCount);
-    const interval = setInterval(fetchUnreadCount, 30000);
-    return () => clearInterval(interval);
-  }, [fetchUnreadCount]);
-
   return (
     <div className="relative">
       {/* Bell button */}
       <button
         ref={buttonRef}
-        onClick={handleToggle}
+        onClick={() => setIsOpen(value => !value)}
         className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
         aria-label="Mở thông báo"
         aria-expanded={isOpen}
@@ -174,13 +99,14 @@ export function NotificationBell() {
           className="fixed inset-x-3 top-[3.75rem] z-50 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2"
         >
           <NotificationDropdown
-            notifications={notifications}
-            loading={loading}
-            error={loadError}
-            onRetry={() => void fetchNotifications()}
-            onMarkAsRead={handleMarkAsRead}
-            onMarkAllAsRead={handleMarkAllAsRead}
-            onDelete={handleDelete}
+            notifications={list.data?.notifications ?? []}
+            loading={list.isLoading}
+            unreadCount={unreadCount}
+            error={list.isError ? 'Không thể tải thông báo. Vui lòng thử lại.' : null}
+            onRetry={() => void list.refetch()}
+            onMarkAsRead={id => { if (!open.isPending) open.mutate(id); }}
+            onMarkAllAsRead={() => all.mutate()}
+            onDelete={id => remove.mutate(id)}
             onClose={() => setIsOpen(false)}
           />
         </div>

@@ -1,3 +1,6 @@
+import { searchMetadata, workspaceQuery } from "../src/modules/documents/metadataSearch";
+import { notificationsService } from "../src/modules/notifications/notifications.service";
+import { resolveNotificationTarget } from "../src/modules/notifications/notificationTarget";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { prisma } from "../src/config/prisma";
@@ -54,6 +57,45 @@ test("owner projection, paging, revision state and foreign access", {
     await prisma.form_definition_versions.deleteMany({ where: { tenant_id } });
     await prisma.form_definitions.deleteMany({ where: { tenant_id } });
     await prisma.document_types.deleteMany({ where: { tenant_id } });
+    await prisma.users.deleteMany({ where: { tenant_id } });
+    await prisma.tenants.delete({ where: { id: tenant_id } });
+  }
+});
+
+test("workspace rejects scope overrides and unsupported notification destinations", async () => {
+  assert.equal(workspaceQuery.safeParse({ projection: "workspace", search: "x", tenantId: 3 }).success, false);
+  for (const path of ["//other", "/documents/1/flow?next=x", "/requests/drafts/-1", "/admin", "/approvals/1/extra"]) {
+    assert.equal(await resolveNotificationTarget(path, 1, 1), null);
+  }
+});
+
+test("workspace hides private metadata and rechecks notification ownership and revoked access", {
+  skip: process.env.RUN_POSTGRES_INTEGRATION !== "1",
+}, async () => {
+  const key = "ws" + Date.now();
+  const { id: tenant_id } = await prisma.tenants.create({ data: { name: key, domain: key + ".test", status: "active" } });
+  try {
+    const user = await prisma.users.create({ data: { tenant_id, email: key + "@example.test", password_hash: "fixture", status: "active" } });
+    const other = await prisma.users.create({ data: { tenant_id, email: key + "b@example.test", password_hash: "fixture", status: "active", role: "super_admin" } });
+    const base = { tenant_id, file_path: "private/file", visibility_scope: "creator_only", title: "Invoice", summary: "secret" };
+    const own = await prisma.documents.create({ data: { ...base, owner_id: user.id, document_number: "AA_1" } });
+    const hidden = await prisma.documents.create({ data: { ...base, owner_id: other.id, title: "Invoice hidden" } });
+    assert.deepEqual(await searchMetadata(tenant_id, user.id, "invoice"), [{ id: own.id, title: "Invoice", document_number: "AA_1" }]);
+    for (const term of ["hidden", "secret", "%", "file"]) assert.deepEqual(await searchMetadata(tenant_id, user.id, term), []);
+    assert.deepEqual(await searchMetadata(tenant_id + 1, user.id, "invoice"), []);
+    const note = await prisma.notifications.create({ data: { tenant_id, user_id: other.id, title: "Update", type: "document_shared", link: "/documents/" + hidden.id } });
+    const open = () => notificationsService.markAsRead(note.id, other.id, tenant_id, true);
+    await assert.rejects(notificationsService.markAsRead(note.id, user.id, tenant_id, true), /not found/);
+    await assert.rejects(notificationsService.markAsRead(note.id, other.id, tenant_id + 1, true), /not found/);
+    assert.deepEqual(await open(), { success: true, destination: "/documents/" + hidden.id + "/flow", unavailable: false });
+    const first = await prisma.notifications.findFirstOrThrow({ where: { tenant_id, id: note.id } });
+    assert.ok(first.read_at);
+    await prisma.users.updateMany({ where: { tenant_id, id: other.id }, data: { role: user.role } });
+    assert.deepEqual(await open(), { success: true, destination: null, unavailable: true });
+    assert.deepEqual((await prisma.notifications.findFirstOrThrow({ where: { tenant_id, id: note.id } })).read_at, first.read_at);
+  } finally {
+    await prisma.notifications.deleteMany({ where: { tenant_id } });
+    await prisma.documents.deleteMany({ where: { tenant_id } });
     await prisma.users.deleteMany({ where: { tenant_id } });
     await prisma.tenants.delete({ where: { id: tenant_id } });
   }

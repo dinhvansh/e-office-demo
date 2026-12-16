@@ -20,7 +20,7 @@ export const notificationsRepository = {
     const [notifications, total] = await Promise.all([
       prisma.notifications.findMany({
         where,
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
         skip,
         take: limit,
       }),
@@ -65,6 +65,7 @@ export const notificationsRepository = {
         id,
         user_id: userId,
         tenant_id: tenantId,
+        is_read: false,
       },
       data: {
         is_read: true,

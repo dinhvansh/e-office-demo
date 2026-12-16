@@ -3,8 +3,13 @@ import { navigation as vi } from "../vi/navigation";
 
 export const navigation = {
   "home.created": "Document created",
-  "home.find": "Find a page",
-  "home.noMatch": "No pages found.",
+  "home.searchTitle": "Search",
+  "home.find": "Find pages, documents and records",
+  "home.noMatch": "No results found.",
+  "home.searching": "Searching…",
+  "home.searchFailed": "Some results could not be loaded. Try again.",
+  "home.documentsFound": "Documents",
+  "home.recordsFound": "My records",
   "home.flow": "Request progress",
   "home.noFlow": "No progress to display.",
   "home.flowError": "Could not load progress.",

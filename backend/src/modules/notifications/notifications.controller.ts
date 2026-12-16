@@ -45,7 +45,7 @@ export const notificationsController = {
       const tenantId = req.user!.tenant_id;
       const id = parseInt(req.params.id);
 
-      const result = await notificationsService.markAsRead(id, userId, tenantId);
+      const result = await notificationsService.markAsRead(id, userId, tenantId, req.query.open === "true");
 
       res.json(result);
     } catch (error: unknown) {
