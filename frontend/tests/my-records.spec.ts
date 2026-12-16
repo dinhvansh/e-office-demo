@@ -210,15 +210,16 @@ test('K03 restores only scoped view settings and groups the current page without
   await page.getByRole('searchbox').press('Enter');
   await page.getByRole('button', { name: 'Bảng Kanban' }).click();
   const group = page.getByRole('combobox', { name: 'Nhóm theo' });
-  await group.press('Enter');
-  await page.getByRole('option', { name: 'Loại hồ sơ' }).click();
-  await expect(page.getByRole('heading', { name: /PAY · Đề nghị thanh toán/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Bản nháp/ })).toBeVisible();
   for (const width of [390, 768, 1366, 1920]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (process.env.CI) await page.screenshot({ animations: 'disabled', style: 'nextjs-portal { visibility:hidden }',
       path: 'test-results/request-picker-kanban-' + width + '.png' });
   }
+  await group.press('Enter');
+  await page.getByRole('option', { name: 'Loại hồ sơ' }).click();
+  await expect(page.getByRole('heading', { name: /PAY · Đề nghị thanh toán/ })).toBeVisible();
   const saved = page.getByRole('button', { name: 'Chế độ xem đã lưu' });
   await saved.click();
   await page.getByLabel('Tên chế độ xem').fill('Thanh toán tháng');
@@ -270,4 +271,24 @@ test('K03 requires confirmation, sends only displayed draft versions and reports
   expect(writes.sort()).toEqual(['15', '8']);
   await expect(page.locator('body')).not.toContainText('private conflict');
   await expect(page.getByRole('checkbox')).toHaveCount(1);
+});
+
+test('K03 ignores another user or tenant and malformed stored views', async ({ page }) => {
+  await setup(page);
+  await page.addInitScript(() => {
+    const other = JSON.stringify([{ name: 'Private view', q: 'restricted', layout: 'type', view: 'all' }]);
+    localStorage.setItem('eoffice.recordViews.v1.2.4', other);
+    localStorage.setItem('eoffice.recordViews.v1.1.8', other);
+    localStorage.setItem('eoffice.recordViews.v1.1.4', '[{"name":"Invalid","layout":"bad","view":"all","q":""}]');
+  });
+  await page.goto('/requests');
+  await page.getByRole('button', { name: 'Chế độ xem đã lưu' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toContainText('Private view');
+  await expect(dialog).not.toContainText('Invalid');
+  await page.keyboard.press('Escape');
+  await page.getByRole('checkbox').click();
+  await page.getByRole('tab', { name: 'Bản nháp' }).click();
+  await expect(page.getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
 });

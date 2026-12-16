@@ -90,7 +90,7 @@ export function RecordResults({ items, layout }: { items: RequestRecord[]; layou
         {t(chosen.length === drafts.length ? 'recordViews.none' : 'recordViews.all')}
       </Button>
       <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogTrigger asChild><Button className={chosen.length ? undefined : "hidden"} variant="destructive" disabled={!chosen.length || cancel.isPending}>
+        <DialogTrigger asChild><Button className={chosen.length ? "h-auto min-h-10 whitespace-normal" : "hidden"} variant="destructive" disabled={!chosen.length || cancel.isPending}>
           {t('recordViews.cancel')} ({chosen.length})
         </Button></DialogTrigger>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
@@ -114,13 +114,15 @@ export function RecordResults({ items, layout }: { items: RequestRecord[]; layou
     {!items.length ? <Card className="p-8 text-center text-muted-foreground">{t('workspace.noRecords')}</Card> :
       !board ? <Card className="divide-y shadow-sm">{items.map(renderRow)}</Card> : <>
         <p className="text-xs text-muted-foreground">{t('recordViews.pageOnly')}</p>
-        <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-3">
           {Array.from(columns, ([key, rows]) => <section key={key} className="min-w-0 space-y-3 rounded-2xl bg-slate-100 p-3">
             <h2 className="flex items-center justify-between gap-2 text-sm font-semibold">
               <span className="min-w-0 break-words">{layout === 'type' ? key : t(recordStates[rows[0].status])}</span>
               <Badge variant="secondary" className="bg-white">{rows.length}</Badge>
             </h2>
-            {rows.map(renderRow)}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
+              {rows.map(renderRow)}
+            </div>
           </section>)}
         </div>
       </>}
