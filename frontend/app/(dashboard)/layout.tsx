@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkspaceSearch } from "@/features/workspace/WorkspaceSearch";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { SIDEBAR_STRUCTURE } from "@/constants/sidebarItems";
 import { filterSidebarByPermissions } from "@/lib/permissions";
 import {
+  Layers,
   ChevronLeft,
   ChevronRight,
   Settings,
@@ -112,7 +114,7 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="relative min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-slate-50">
+    <div className="relative min-h-screen bg-[#f6f8fc]">
       <LoadingBar />
       <div
         className={cn(
@@ -133,8 +135,8 @@ export default function DashboardLayout({
         {/* Sidebar - Desktop + Mobile */}
         <aside
           className={cn(
-            "h-screen sticky top-0 flex-col border-r border-slate-200 bg-white shadow-xl overflow-visible transition-all duration-300 relative hide-scrollbar",
-            isCollapsed ? "p-3" : "p-4 md:p-3 xl:p-6",
+            "h-screen sticky top-0 flex-col border-r border-slate-200 bg-[#f8faff] overflow-visible transition-all duration-300 relative hide-scrollbar",
+            isCollapsed ? "p-3" : "p-3",
             // Mobile styles
             "md:flex",
             isMobileMenuOpen
@@ -169,48 +171,19 @@ export default function DashboardLayout({
             <X className="w-5 h-5 text-slate-600" />
           </button>
 
-          <div
-            className={cn(
-              "mb-6 space-y-2 pb-4 border-b border-slate-100",
-              isCollapsed
-                ? "flex justify-center"
-                : "md:flex md:justify-center xl:block",
-            )}
-          >
-            {isCollapsed ? (
-              <Image
-                src="/logo.png"
-                alt="Logo"
-                width={40}
-                height={40}
-                className="w-10 h-10 object-contain"
-              />
-            ) : (
-              <div className="flex items-center gap-3">
-                <Image
-                  src="/logo.png"
-                  alt="Logo"
-                  width={40}
-                  height={40}
-                  className="w-10 h-10 object-contain"
-                />
-                <div className="md:hidden xl:block">
-                  <p className="text-lg font-bold text-slate-900">
-                    {tenant?.name ?? "E-Office"}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {tenant?.plan ?? "Enterprise"}
-                  </p>
-                </div>
-              </div>
-            )}
+          <div className={cn("mb-4 flex h-12 shrink-0 items-center gap-2 px-3", isCollapsed ? "justify-center" : "md:justify-center xl:justify-start")}>
+            <Layers className="h-8 w-8 shrink-0 text-blue-600" strokeWidth={2.6} aria-hidden />
+            {!isCollapsed && <div className="md:hidden xl:block">
+              <span className="text-[22px] font-extrabold tracking-tight">E-Office</span>
+              <span className="ml-2 rounded-md bg-blue-100 px-2 py-1 align-middle text-xs font-bold text-blue-700">V2</span>
+            </div>}
           </div>
-          <nav className="flex flex-1 flex-col gap-6 overflow-y-auto hide-scrollbar">
+          <nav className="flex flex-1 flex-col gap-4 overflow-y-auto hide-scrollbar">
             {filteredSidebar.map((group, groupIndex) => (
               <div key={groupIndex}>
                 {/* Group Label */}
-                {!isCollapsed && (
-                  <h3 className="px-4 mb-3 text-[11px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2 md:hidden xl:flex">
+                {!isCollapsed && groupIndex > 0 && (
+                  <h3 className="border-t border-slate-200 px-4 pt-4 mb-2 text-xs font-semibold text-slate-500 flex items-center gap-2 md:hidden xl:flex">
                     <span className="w-1 h-1 rounded-full bg-slate-300"></span>
                     {t(group.groupLabelKey)}
                   </h3>
@@ -233,64 +206,23 @@ export default function DashboardLayout({
                         key={item.href}
                         href={item.href}
                         title={t(item.labelKey)}
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setIsMobileMenuOpen(false)}
                         className={cn(
                           "group rounded-lg text-sm transition-all duration-200 flex relative",
                           isCollapsed
                             ? "justify-center py-3 px-2 mx-1"
-                            : "items-start gap-3 px-3 py-2.5 mx-1 md:justify-center md:gap-0 md:px-2 md:py-3 xl:items-start xl:gap-3 xl:px-3 xl:py-2.5",
+                            : "items-center gap-3 px-4 py-3 md:justify-center md:px-2 xl:justify-start xl:px-4",
                           active
-                            ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-lg shadow-blue-600/40 scale-[1.02]"
-                            : "text-slate-700 hover:bg-slate-50 hover:scale-[1.01]",
+                            ? "bg-[#e8efff] text-blue-700"
+                            : "text-slate-700 hover:bg-blue-50",
                         )}
                       >
-                        {/* Active indicator bar */}
-                        {active && !isCollapsed && (
-                          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-white rounded-r-full md:hidden xl:block" />
-                        )}
-
-                        <div
-                          className={cn(
-                            "flex-shrink-0 transition-transform group-hover:scale-110",
-                            isCollapsed
-                              ? ""
-                              : "mt-0.5 ml-2 md:mt-0 md:ml-0 xl:mt-0.5 xl:ml-2",
-                            active ? "text-white" : item.color,
-                          )}
-                        >
-                          <item.icon
-                            className={cn(
-                              isCollapsed
-                                ? "w-6 h-6"
-                                : "w-5 h-5 md:w-6 md:h-6 xl:w-5 xl:h-5",
-                            )}
-                          />
-                        </div>
-
+                        <item.icon className={cn("h-5 w-5 shrink-0", active ? "text-blue-600" : item.color)} />
                         {!isCollapsed && (
-                          <div className="flex-1 min-w-0 md:hidden xl:block">
-                            <p
-                              className={cn(
-                                "font-semibold leading-tight",
-                                active
-                                  ? "text-white"
-                                  : "text-slate-900 group-hover:text-blue-600",
-                              )}
-                            >
-                              {t(item.labelKey)}
-                            </p>
-                            {item.captionKey && (
-                              <p
-                                className={cn(
-                                  "text-[11px] truncate mt-0.5",
-                                  active
-                                    ? "text-blue-100"
-                                    : "text-slate-500 group-hover:text-slate-600",
-                                )}
-                              >
-                                {t(item.captionKey)}
-                              </p>
-                            )}
-                          </div>
+                          <span className={cn("min-w-0 truncate md:hidden xl:block", active ? "font-semibold" : "font-medium")}>
+                            {t(item.href === "/" ? "home.home" : item.labelKey)}
+                          </span>
                         )}
 
                         {/* Tooltip when collapsed */}
@@ -320,12 +252,13 @@ export default function DashboardLayout({
               </div>
             ))}
           </nav>
+          {!isCollapsed && tenant?.name && <div className="mt-3 truncate border-t border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 md:hidden xl:block" title={tenant.name}>{tenant.name}</div>}
         </aside>
         <div className="flex flex-col h-screen min-w-0 overflow-hidden">
           {/* Header */}
           <header
             className={cn(
-              "sticky top-0 z-40 bg-white border-b border-slate-200 px-3 py-2.5 md:px-4 2xl:px-6 2xl:py-3 flex items-center justify-between shadow-sm",
+              "sticky top-0 z-40 bg-white border-b border-slate-200 px-3 py-2.5 md:px-4 2xl:px-6 2xl:py-3 flex items-center justify-between gap-2",
               isInternalSigningWorkspace && "max-md:hidden",
             )}
           >
@@ -340,9 +273,10 @@ export default function DashboardLayout({
 
             <div
               id="dashboard-page-header"
-              className="min-w-0 flex-1"
+              className={cn("min-w-0 flex-1", pathname === "/" && "sr-only")}
               aria-live="polite"
             />
+            {pathname === "/" && <WorkspaceSearch groups={filteredSidebar} />}
             <div className="flex items-center gap-2 md:gap-3">
               <FeedbackButton inHeader />
               <NotificationBell />
@@ -351,7 +285,7 @@ export default function DashboardLayout({
               {/* User Menu Dropdown */}
               <DropdownMenu>
                 <DropdownMenuTrigger className="flex items-center gap-2 hover:bg-slate-50 rounded-lg p-1.5 transition-colors">
-                  <div className="w-8 h-8 overflow-hidden rounded-full bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center text-white font-bold text-sm">
+                  <div className="w-8 h-8 overflow-hidden rounded-full bg-blue-100 flex items-center justify-center text-blue-800 font-bold text-sm">
                     {user?.avatar_url && avatarPreview ? (
                       <Image
                         src={avatarPreview}
@@ -365,8 +299,8 @@ export default function DashboardLayout({
                       (user?.email?.[0]?.toUpperCase() ?? "U")
                     )}
                   </div>
-                  <div className="hidden sm:block text-left">
-                    <p className="text-sm font-medium text-slate-900">
+                  <div className="hidden max-w-40 truncate sm:block text-left">
+                    <p className="truncate text-sm font-medium text-slate-900">
                       {user?.full_name || user?.email}
                     </p>
                     <p className="text-xs text-slate-500 capitalize">
@@ -432,6 +366,7 @@ export default function DashboardLayout({
           <main
             className={cn(
               "flex-1 min-w-0 overflow-y-auto overflow-x-hidden md:p-4 md:pb-6 2xl:p-6",
+              pathname === "/" && "xl:p-6",
               isInternalSigningWorkspace
                 ? "p-0 pb-0 space-y-0 md:space-y-4 2xl:space-y-6"
                 : "p-3 pb-20 space-y-3 md:space-y-4 2xl:space-y-6",
