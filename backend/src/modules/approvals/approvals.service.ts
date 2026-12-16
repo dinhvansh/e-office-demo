@@ -1,3 +1,4 @@
+import { buildVisibleApprovalTaskWhere } from './approvalVisibility';
 import { ApiError } from '../../core/errors/api-error';
 import { approvalsRepository } from './approvals.repository';
 import { prisma } from '../../config/prisma';
@@ -22,24 +23,8 @@ type CombinedTask = {
   [key: string]: unknown;
 };
 
-const historicalApprovalActions = ['approved', 'rejected', 'request_info', 'info_requested', 'skipped'] as const;
 const visibleSignerStatuses = ['pending', 'otp_sent', 'signed', 'completed', 'rejected'] as const;
 const closedSignRequestStatuses = new Set(['cancelled', 'archived', 'completed', 'rejected']);
-
-function buildVisibleApprovalTaskWhere(userId: number, tenantId: number): Prisma.document_approvalsWhereInput {
-  return {
-    approver_user_id: userId,
-    document: { tenant_id: tenantId, status: { not: 'archived' } },
-    OR: [
-      {
-        action: 'pending',
-        workflow_instance: { status: 'in_progress' },
-        document: { status: 'pending_approval' },
-      },
-      { action: { in: [...historicalApprovalActions] } },
-    ],
-  };
-}
 
 function normalizeApprovalStatusFilter(status: string): string {
   return status === 'info_requested' ? 'request_info' : status;

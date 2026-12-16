@@ -108,7 +108,31 @@ test("workspace hides private metadata and rechecks notification ownership and r
     await prisma.users.updateMany({ where: { tenant_id, id: other.id }, data: { role: user.role } });
     assert.deepEqual(await open(), { success: true, destination: null, unavailable: true });
     assert.deepEqual((await prisma.notifications.findFirstOrThrow({ where: { tenant_id, id: note.id } })).read_at, first.read_at);
+
+    const link = "/approvals?filter=pending";
+    const workflow = await prisma.workflows.create({ data: { tenant_id, name: key } });
+    const workflow_id = workflow.id;
+    const block = await prisma.workflow_blocks.create({ data: { tenant_id, workflow_id, name: key, block_order: 1 } });
+    const step = await prisma.workflow_steps.create({ data: {
+      tenant_id, workflow_id, workflow_block_id: block.id, step_order: 1, step_name: key, step_type: "APPROVAL",
+    } });
+    const document_id = own.id;
+    await prisma.documents.update({ where: { id: document_id }, data: { status: "pending_approval" } });
+    const instance = await prisma.workflow_instances.create({ data: { tenant_id, workflow_id, document_id } });
+    const approval = await prisma.document_approvals.create({ data: {
+      document_id, workflow_id, workflow_step_id: step.id, workflow_instance_id: instance.id, approver_user_id: user.id,
+    } });
+    assert.equal(await resolveNotificationTarget(link, tenant_id, user.id), link);
+    assert.equal(await resolveNotificationTarget(link, tenant_id, other.id), null);
+    assert.equal(await resolveNotificationTarget(link, tenant_id + 1, user.id), null);
+    await prisma.document_approvals.update({ where: { id: approval.id }, data: { action: "approved" } });
+    assert.equal(await resolveNotificationTarget(link, tenant_id, user.id), null);
   } finally {
+    await prisma.document_approvals.deleteMany({ where: { document: { tenant_id } } });
+    await prisma.workflow_instances.deleteMany({ where: { tenant_id } });
+    await prisma.workflow_steps.deleteMany({ where: { tenant_id } });
+    await prisma.workflow_blocks.deleteMany({ where: { tenant_id } });
+    await prisma.workflows.deleteMany({ where: { tenant_id } });
     await prisma.notifications.deleteMany({ where: { tenant_id } });
     await prisma.documents.deleteMany({ where: { tenant_id } });
     await prisma.users.deleteMany({ where: { tenant_id } });
