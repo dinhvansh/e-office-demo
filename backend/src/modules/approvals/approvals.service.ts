@@ -624,6 +624,7 @@ class ApprovalsService {
       page?: number;
       limit?: number;
       search?: string;
+      view?: 'active' | 'history';
       taskType?: string; // 'approval' | 'signing' | undefined (all)
       status?: string;
       documentTypeId?: number;
@@ -745,6 +746,12 @@ class ApprovalsService {
             });
         }
       });
+    }
+
+    // Partition the authorized set before sorting, counting or slicing a page.
+    if (options?.view) {
+      const active = options.view === 'active';
+      allTasks = allTasks.filter(task => (task.next_action === 'REVIEW_APPROVAL' || task.next_action === 'SIGN_NOW') === active);
     }
 
     // Apply filters

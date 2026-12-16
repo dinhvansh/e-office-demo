@@ -114,6 +114,26 @@ test("combined tasks keep completed approvals and scope pending approvals to the
   assert.deepEqual(approvalWhere, visibleApprovalWhere);
 });
 
+test("active and history are filtered before pagination and intersect with exact status", async () => {
+  (prisma.users as unknown as { findFirst: unknown }).findFirst = async () => ({ email: "approver@example.test" });
+  (prisma.document_approvals as unknown as { findMany: unknown }).findMany = async () => [approvedApproval, approval];
+  (prisma.sign_requests as unknown as { findMany: unknown }).findMany = async () => [{
+    id: 61, document_id: 101, status: "in_progress", created_at: approval.created_at,
+    document: approval.document,
+    signers: [{ id: 71, status: "otp_sent", signing_order: 1 }],
+  }];
+
+  const active = await approvalsService.getMyCombinedTasks(7, 2, { view: "active", limit: 1 });
+  assert.equal(active.pagination.total, 2);
+  assert.equal(active.statistics.signing_pending, 1);
+  assert.equal(active.statistics.approval_pending, 1);
+  assert.equal(active.tasks[0].task_id, 51);
+  const history = await approvalsService.getMyCombinedTasks(7, 2, { view: "history" });
+  assert.deepEqual(history.tasks.map(t => t.task_id), [52]);
+  const mismatch = await approvalsService.getMyCombinedTasks(7, 2, { view: "history", status: "otp_sent" });
+  assert.equal(mismatch.pagination.total, 0);
+});
+
 test("combined tasks hide stale pending signers but keep completed signer history", async () => {
   (prisma.users as unknown as { findFirst: unknown }).findFirst = async () => ({ email: "approver@example.test" });
   (prisma.document_approvals as unknown as { findMany: unknown }).findMany = async () => [];
@@ -162,6 +182,12 @@ test("combined tasks retain policy-skipped approvals and signers as non-actionab
 
   const result = await approvalsService.getMyCombinedTasks(7, 2);
 
+  const active = await approvalsService.getMyCombinedTasks(7, 2, { view: "active" });
+  const history = await approvalsService.getMyCombinedTasks(7, 2, { view: "history", limit: 1, page: 2 });
+  assert.equal(active.pagination.total, 0);
+  assert.equal(history.pagination.total, 2);
+  assert.equal(history.tasks.length, 1);
+  assert.equal(history.statistics.total, 2);
   assert.equal(result.tasks.length, 2);
   assert.ok(result.tasks.every((task) => task.status === "skipped"));
   assert.ok(result.tasks.every((task) => task.next_action === "VIEW_STATUS"));
