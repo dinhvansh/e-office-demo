@@ -69,6 +69,8 @@ formInstancesRouter.use(authGuard);
 formInstancesRouter.use(requireDynamicFormsEnabled);
 formInstancesRouter.get("/available-document-types", requirePermission("documents", "create"), asyncHandler(controller.availableFormDocumentTypes));
 formInstancesRouter.post("/", requirePermission("documents", "create"), asyncHandler(controller.createFormInstance));
+formInstancesRouter.get("/mine", requirePermission("documents", "create"), asyncHandler(controller.myRecords));
+formInstancesRouter.get("/mine/:id", requirePermission("documents", "create"), asyncHandler(controller.myRecord));
 formInstancesRouter.get("/:id", requirePermission("documents", "create"), asyncHandler(controller.getFormInstance));
 formInstancesRouter.get("/:id/reference-data/:sourceKey", requirePermission("documents", "create"), asyncHandler(controller.listFormReferenceData));
 formInstancesRouter.put("/:id/data", requirePermission("documents", "create"), asyncHandler(controller.saveFormInstance));

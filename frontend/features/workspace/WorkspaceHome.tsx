@@ -5,7 +5,7 @@ import { WorkspaceCalendar } from "./WorkspaceCalendar";
 import { RequestProgress } from "./RequestProgress";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CheckSquare, ArrowRight, FilePlus2, FileText, PenTool } from "lucide-react";
+import { Bell, Files, CheckSquare, ArrowRight, FilePlus2, FileText, PenTool } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
@@ -72,6 +72,7 @@ export function WorkspaceHome() {
   });
   const shortcuts = [
     ...(canCreate && forms.capabilities.dynamic_forms ? [{ href: "/requests/create", label: t("home.create"), icon: FilePlus2, color: "bg-blue-50 text-blue-600" }] : []),
+    ...(canCreate && forms.capabilities.dynamic_forms ? [{ href: "/requests", label: t("home.records"), icon: Files, color: "bg-blue-50 text-blue-600" }] : []),
     ...(hasPermission("sign_requests:create") ? [{ href: "/sign-requests/create", label: t("home.upload"), icon: PenTool, color: "bg-green-50 text-green-600" }] : []),
     { href: "/my-tasks", label: t("navigation.myTasks.label"), icon: CheckSquare, color: "bg-amber-50 text-amber-600" },
     ...(hasPermission("documents:read") ? [{ href: "/documents", label: t("navigation.documents.label"), icon: FileText, color: "bg-purple-50 text-purple-600" }] : []),

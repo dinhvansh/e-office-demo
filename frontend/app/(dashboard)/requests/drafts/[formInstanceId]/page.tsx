@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -20,6 +20,7 @@ import {
   type ValidationIssue,
 } from "@/components/dynamic-forms/dynamic-form-renderer";
 import { DashboardHeaderPortal } from "@/components/ui/dashboard-header-portal";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,15 +50,30 @@ type GenerationRun = {
 export default function FormDraftPage() {
   const { formInstanceId } = useParams<{ formInstanceId: string }>();
   const id = Number(formInstanceId);
+  const { user, tenant } = useAuth();
+  return <DraftEditor key={[tenant?.id, user?.id, id].join("/")} id={id} />;
+}
+
+function DraftEditor({ id }: { id: number }) {
   const router = useRouter();
   const client = useQueryClient();
-  const { fetchJson, fetchMedia } = useAuth();
+  const { fetchJson, fetchMedia, tenant, user, hasPermission } = useAuth();
   const capabilityQuery = useDynamicFormCapabilities();
-  const [userInput, setUserInput] = useState<Record<string, unknown>>({});
-  const [computed, setComputed] = useState<Record<string, unknown>>({});
+  const [edit, setEdit] = useState<{ version: number; values: Record<string, unknown> }>();
+  const [validation, setValidation] = useState<Record<string, unknown>>();
+  const [denied, setDenied] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmReload, setConfirmReload] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const key = ["form-instance", id, tenant?.id, user?.id];
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const query = useQuery({
-    queryKey: ["form-instance", id],
+    queryKey: key,
+    refetchOnWindowFocus: !edit,
+    refetchOnReconnect: !edit,
+    retry: false,
+    refetchInterval: state => !edit && ["GENERATION_PENDING", "GENERATING"].includes(state.state.data?.status ?? "") ? 4000 : false,
     queryFn: () => fetchJson<FormInstance>(`/form-instances/${id}`),
     enabled:
       capabilityQuery.capabilities.dynamic_forms &&
@@ -65,10 +81,10 @@ export default function FormDraftPage() {
       id > 0,
   });
   const runs = useQuery({
-    queryKey: ["form-generation-runs", id],
+    queryKey: ["form-generation-runs", id, tenant?.id, user?.id],
     queryFn: () =>
       fetchJson<GenerationRun[]>(`/form-instances/${id}/generation-runs`),
-    enabled: query.isSuccess,
+    enabled: query.isSuccess && !denied && capabilityQuery.capabilities.dynamic_forms,
     refetchInterval: (state) =>
       state.state.data?.some((run) =>
         ["PENDING", "PROCESSING", "RETRYABLE_FAILED"].includes(run.status),
@@ -76,22 +92,30 @@ export default function FormDraftPage() {
         ? 2000
         : false,
   });
-  useEffect(() => {
-    if (!query.data) return;
-    let cancelled = false;
-    void Promise.resolve().then(() => {
-      if (!cancelled) {
-        setUserInput(query.data!.user_input_json);
-        setComputed(query.data!.computed_json);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [query.data]);
+  const userInput = edit?.values ?? query.data?.user_input_json ?? {};
+  const computed = validation ?? query.data?.computed_json ?? {};
+  const stale = conflict || Boolean(edit && edit.version !== query.data?.lock_version);
+  const handleError = (error: Error & { status?: number }) => {
+    if (error.status === 403 || error.status === 404) setDenied(true);
+    else if (error.status === 409) setConflict(true);
+    else toast.error("Không thể cập nhật hồ sơ. Kiểm tra quyền và thử lại.");
+  };
+  const reload = async () => {
+    setReloading(true);
+    const result = await query.refetch();
+    if (result.isSuccess) {
+      setEdit(undefined);
+      setValidation(undefined);
+      setIssues([]);
+      setConflict(false);
+    } else toast.error("Chưa tải được phiên bản mới. Nội dung đang nhập vẫn được giữ lại.");
+    setReloading(false);
+  };
   const refresh = () =>
     Promise.all([
-      client.invalidateQueries({ queryKey: ["form-instance", id] }),
+      client.invalidateQueries({ queryKey: key }),
+      client.invalidateQueries({ queryKey: ["my-records", tenant?.id, user?.id] }),
+      client.invalidateQueries({ queryKey: ["my-record", tenant?.id, user?.id, id] }),
       client.invalidateQueries({ queryKey: ["form-generation-runs", id] }),
     ]);
   const validate = useMutation({
@@ -106,12 +130,12 @@ export default function FormDraftPage() {
       }),
     onSuccess: (value) => {
       setIssues(value.issues);
-      setComputed(value.computed);
+      setValidation(value.computed);
       value.valid
         ? toast.success("Dữ liệu hợp lệ")
         : toast.error(`Còn ${value.issues.length} lỗi cần xử lý`);
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   const save = useMutation({
     mutationFn: () =>
@@ -121,24 +145,26 @@ export default function FormDraftPage() {
       }>(`/form-instances/${id}/data`, {
         method: "PUT",
         body: JSON.stringify({
-          expected_lock_version: query.data!.lock_version,
+          expected_lock_version: edit?.version ?? query.data!.lock_version,
           user_input: userInput,
         }),
       }),
     onSuccess: async (value) => {
       setIssues(value.validation.issues);
-      setComputed(value.instance.computed_json);
+      client.setQueryData<FormInstance>(key, current => current && ({ ...current, ...value.instance }));
+      setEdit(undefined);
+      setValidation(undefined);
       toast.success("Đã lưu bản nháp");
       await refresh();
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   const generate = useMutation({
     mutationFn: () =>
       fetchJson(`/form-instances/${id}/generate`, {
         method: "POST",
         body: JSON.stringify({
-          expected_lock_version: query.data!.lock_version,
+          expected_lock_version: edit?.version ?? query.data!.lock_version,
           purpose: "OFFICIAL",
           idempotency_key: crypto.randomUUID(),
         }),
@@ -147,14 +173,14 @@ export default function FormDraftPage() {
       toast.success("Đã xếp hàng tạo PDF chính thức");
       await refresh();
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   const preview = useMutation({
     mutationFn: () =>
       fetchJson(`/form-instances/${id}/generate`, {
         method: "POST",
         body: JSON.stringify({
-          expected_lock_version: query.data!.lock_version,
+          expected_lock_version: edit?.version ?? query.data!.lock_version,
           purpose: "PREVIEW",
           idempotency_key: crypto.randomUUID(),
         }),
@@ -163,14 +189,14 @@ export default function FormDraftPage() {
       toast.success("Đã xếp hàng tạo PDF preview có watermark");
       await refresh();
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   const retryGeneration = useMutation({
     mutationFn: (runId: number) =>
       fetchJson(`/form-instances/${id}/generation-runs/${runId}/retry`, {
         method: "POST",
         body: JSON.stringify({
-          expected_lock_version: query.data!.lock_version,
+          expected_lock_version: edit?.version ?? query.data!.lock_version,
           idempotency_key: crypto.randomUUID(),
         }),
       }),
@@ -178,7 +204,7 @@ export default function FormDraftPage() {
       toast.success("Đã xếp hàng retry generation");
       await refresh();
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   const openArtifact = async (runId: number) => {
     try {
@@ -197,29 +223,30 @@ export default function FormDraftPage() {
       fetchJson<{ id: number }>(`/form-instances/${id}/materialize`, {
         method: "POST",
         body: JSON.stringify({
-          expected_lock_version: query.data!.lock_version,
+          expected_lock_version: edit?.version ?? query.data!.lock_version,
           idempotency_key: crypto.randomUUID(),
         }),
       }),
     onSuccess: (document) => {
       toast.success("Đã tạo hồ sơ draft");
-      router.push(`/documents/${document.id}`);
+      void client.invalidateQueries({ queryKey: ["my-records", tenant?.id, user?.id] });
+      router.push(hasPermission("documents:read") ? "/documents/" + document.id + "/flow" : "/requests/" + id);
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   const cancel = useMutation({
     mutationFn: () =>
       fetchJson(`/form-instances/${id}/cancel`, {
         method: "POST",
         body: JSON.stringify({
-          expected_lock_version: query.data!.lock_version,
+          expected_lock_version: edit?.version ?? query.data!.lock_version,
         }),
       }),
     onSuccess: async () => {
       toast.success("Đã hủy bản nháp");
       await refresh();
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   const revise = useMutation({
     mutationFn: () =>
@@ -231,7 +258,7 @@ export default function FormDraftPage() {
       toast.success("Đã tạo revision mới");
       router.push(`/requests/drafts/${revision.id}`);
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: handleError,
   });
   if (capabilityQuery.isLoading || query.isLoading)
     return (
@@ -240,7 +267,7 @@ export default function FormDraftPage() {
         <Skeleton className="h-96" />
       </div>
     );
-  if (!capabilityQuery.capabilities.dynamic_forms)
+  if (capabilityQuery.isError || !capabilityQuery.capabilities.dynamic_forms)
     return (
       <Card>
         <CardContent className="py-12">
@@ -252,7 +279,7 @@ export default function FormDraftPage() {
         </CardContent>
       </Card>
     );
-  if (query.isError || !query.data)
+  if (denied || !query.data || (query.isError && (!edit || [401, 403, 404].includes((query.error as Error & { status?: number }).status ?? 0))))
     return (
       <Card>
         <CardContent className="py-12">
@@ -287,17 +314,29 @@ export default function FormDraftPage() {
       <DashboardHeaderPortal
         icon={Braces}
         title={`Dynamic Form #${instance.id}`}
-        description={`Release v${instance.release.version_no} · backend giữ nguồn sự thật`}
+        description={`Phiên bản mẫu ${instance.release.version_no}`}
       />
+      {stale && (
+        <Card role="alert" className="space-y-3 border-amber-300 bg-amber-50 p-4 text-sm">
+          <p>Hồ sơ đã thay đổi ở nơi khác. Phần bạn đang nhập vẫn còn trên màn hình. Hãy sao chép nội dung cần giữ trước khi tải lại.</p>
+          <Button variant="outline" disabled={reloading} onClick={() => setConfirmReload(true)}>Tải phiên bản mới</Button>
+        </Card>
+      )}
+      <ConfirmDialog open={confirmLeave} onOpenChange={setConfirmLeave} variant="warning" icon="warning"
+        title="Rời bản nháp?" description="Nếu rời trang, bạn sẽ mất phần vừa nhập chưa lưu."
+        confirmText="Rời trang" cancelText="Ở lại" onConfirm={() => router.push("/requests")} />
+      <ConfirmDialog open={confirmReload} onOpenChange={setConfirmReload} variant="warning" icon="warning"
+        title="Tải lại hồ sơ?" description="Phiên bản mới sẽ thay thế nội dung chưa lưu trên màn hình."
+        confirmText="Tải lại" cancelText="Giữ nội dung" onConfirm={() => void reload()} />
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => router.push("/requests/create")}
+            onClick={() => isDirty ? setConfirmLeave(true) : router.push("/requests")}
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Quay lại
+            Hồ sơ của tôi
           </Button>
           <Badge variant="outline">{instance.status}</Badge>
           {instance.status === "DRAFT" && isDirty && (
@@ -305,19 +344,20 @@ export default function FormDraftPage() {
               Có thay đổi chưa lưu
             </Badge>
           )}
-          {issues.length === 0 && (
+          {issues.length === 0 && !stale && instance.status === "DRAFT" && (
             <Badge className="max-sm:basis-full bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
               <CheckCircle2 className="mr-1 h-3 w-3" />
               Không có lỗi hiện tại
             </Badge>
           )}
         </div>
-        <div className="hidden w-auto flex-wrap gap-2 sm:flex">
+        <div className={instance.status === "DRAFT" ? "hidden w-auto flex-wrap gap-2 md:flex" : "flex w-auto flex-wrap gap-2"}>
+          {instance.status === "DRAFT" && <>
           <Button
             className="w-full sm:w-auto"
             variant="outline"
             onClick={() => validate.mutate()}
-            disabled={validate.isPending || instance.status !== "DRAFT"}
+            disabled={stale || validate.isPending || instance.status !== "DRAFT"}
           >
             Kiểm tra
           </Button>
@@ -325,7 +365,7 @@ export default function FormDraftPage() {
             className="w-full sm:w-auto"
             variant="outline"
             onClick={() => save.mutate()}
-            disabled={save.isPending || instance.status !== "DRAFT"}
+            disabled={stale || save.isPending || instance.status !== "DRAFT"}
           >
             <Save className="mr-2 h-4 w-4" />
             Lưu bản nháp
@@ -334,7 +374,7 @@ export default function FormDraftPage() {
             className="w-full sm:w-auto"
             variant="outline"
             onClick={() => preview.mutate()}
-            disabled={preview.isPending || instance.status !== "DRAFT" || isDirty}
+            disabled={stale || preview.isPending || instance.status !== "DRAFT" || isDirty}
           >
             <Eye className="mr-2 h-4 w-4" />
             Preview
@@ -342,16 +382,17 @@ export default function FormDraftPage() {
           <Button
             className="w-full sm:w-auto"
             onClick={() => generate.mutate()}
-            disabled={generate.isPending || instance.status !== "DRAFT" || isDirty}
+            disabled={stale || generate.isPending || instance.status !== "DRAFT" || isDirty}
           >
             <FileOutput className="mr-2 h-4 w-4" />
             Tạo PDF
           </Button>
+          </>}
           {instance.status === "READY" && (
             <Button
               className="col-span-2 w-full sm:w-auto"
               onClick={() => materialize.mutate()}
-              disabled={materialize.isPending}
+              disabled={stale || materialize.isPending}
             >
               Tạo hồ sơ / Tiếp tục
             </Button>
@@ -363,7 +404,7 @@ export default function FormDraftPage() {
               variant="ghost"
               className="col-span-2 w-full text-red-600 sm:w-auto"
               onClick={() => cancel.mutate()}
-              disabled={cancel.isPending}
+              disabled={stale || cancel.isPending}
             >
               <XCircle className="mr-2 h-4 w-4" />
               Hủy
@@ -376,7 +417,7 @@ export default function FormDraftPage() {
               <Button
                 className="col-span-2 w-full sm:w-auto"
                 onClick={() => revise.mutate()}
-                disabled={revise.isPending}
+                disabled={stale || revise.isPending}
               >
                 Tạo revision mới
               </Button>
@@ -388,13 +429,13 @@ export default function FormDraftPage() {
         userInput={userInput}
         computed={computed}
         issues={issues}
-        disabled={instance.status !== "DRAFT"}
+        disabled={stale || save.isPending || instance.status !== "DRAFT"}
         instanceId={instance.id}
-        onChange={setUserInput}
+        onChange={values => setEdit({ version: edit?.version ?? instance.lock_version, values })}
       />
       <FormAttachments
         instanceId={instance.id}
-        editable={instance.status === "DRAFT"}
+        editable={!stale && instance.status === "DRAFT"}
       />
       <Card
         className={
@@ -444,7 +485,7 @@ export default function FormDraftPage() {
                   size="sm"
                   variant="outline"
                   onClick={() => retryGeneration.mutate(official.id)}
-                  disabled={retryGeneration.isPending}
+                  disabled={stale || retryGeneration.isPending || !["GENERATION_FAILED", "GENERATION_PENDING"].includes(instance.status)}
                 >
                   <RefreshCw className="mr-1 h-4 w-4" />
                   Retry generation
@@ -453,18 +494,18 @@ export default function FormDraftPage() {
           </div>
         </CardContent>
       </Card>
-      {instance.status === "DRAFT" && (
+      {instance.status === "DRAFT" && !stale && (
         <div className="fixed inset-x-3 bottom-20 z-30 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur md:hidden">
           <div className="mb-2 flex items-center justify-between gap-3 px-1 text-xs">
             <span className="font-medium text-slate-700">{isDirty ? "Có thay đổi chưa lưu" : "Bản nháp đã đồng bộ"}</span>
             <span className={issues.length ? "font-semibold text-red-600" : "text-slate-500"}>{issues.length ? `${issues.length} lỗi cần sửa` : "Sẵn sàng kiểm tra"}</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" onClick={() => save.mutate()} disabled={save.isPending || !isDirty}>
+            <Button variant="outline" onClick={() => save.mutate()} disabled={stale || save.isPending || !isDirty}>
               <Save className="mr-2 h-4 w-4" />
               {save.isPending ? "Đang lưu…" : "Lưu nháp"}
             </Button>
-            <Button onClick={() => generate.mutate()} disabled={generate.isPending || isDirty}>
+            <Button onClick={() => generate.mutate()} disabled={stale || generate.isPending || isDirty}>
               <FileOutput className="mr-2 h-4 w-4" />
               {isDirty ? "Lưu trước" : "Tạo PDF"}
             </Button>

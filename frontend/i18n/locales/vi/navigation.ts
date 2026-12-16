@@ -23,6 +23,7 @@ export const navigation = {
   "home.signing": "Ký văn bản",
   "home.greet": "Xin chào, {name}",
   "home.summary": "{approvals} chờ duyệt · {signatures} chờ ký",
+  "home.records": "Hồ sơ của tôi",
   "home.create": "Tạo yêu cầu",
   "home.upload": "Tạo trình ký",
   "home.all": "Xem tất cả",
