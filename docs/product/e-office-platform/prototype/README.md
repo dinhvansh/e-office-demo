@@ -34,3 +34,7 @@ Open index.html#flow. The ordered diagram uses native HTML, CSS, SVG and browser
 In #flow, choose Điều kiện. Combine typed rows in one AND or OR group, choose both outcomes and change the sample inputs. The highlighted path and #simulate share the same local evaluation. The diagram represents a decision made before submission. The Workspace payment fixture remains independent of the Studio draft. The local model supports one decision after the ordered steps, with no nested groups. Assignment and SLA are draft choices. Timers, escalation, delegation, event delivery, retries and subflows do not run. See ../09-workflow-evolution.md for runtime prerequisites.
 
 In #newsign, use the sample or select a local DOC, DOCX or PDF. Only its display name is retained. No bytes are read, uploaded, converted or signed. The placement sheet is illustrative. Discussion in #approval, #sign and #esign stays in the tab and never decides a task. Reload to clear the fixtures.
+
+## Wave 3A.1 — legacy journey review
+
+See the [review checklist and limits](../execution/Wave3A1-prototype.md). Additional actions appear under each screen heading. Use dummy data only. The document library and signature setup are separate entry points. Profile and watermark images can be previewed locally. No credentials or files should be submitted to a server.
