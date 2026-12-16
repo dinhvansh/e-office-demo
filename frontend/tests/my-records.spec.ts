@@ -22,6 +22,7 @@ async function setup(page: Page, read = true) {
     const path = url.pathname.replace('/api/v1', '');
     calls.push(route.request().method() + ' ' + path + url.search);
     const reply = (data: unknown) => route.fulfill({ json: { success: true, data } });
+    if (path === '/notifications/unread-count') return reply({ count: 0 });
     if (path === '/dynamic-form-capabilities') return reply({ dynamic_forms: true });
     if (path === '/form-instances/mine') {
       const items = url.searchParams.get('q') === 'none' ? [] :
@@ -142,6 +143,9 @@ test('ready PDF can be materialized from mobile without navigating to a missing 
 });
 
 test('M2.10 switches languages without losing filters, keyboard focus or access at four widths', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('pageerror', error => errors.push(error.message));
   const calls = await setup(page, false);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/requests');
@@ -165,7 +169,11 @@ test('M2.10 switches languages without losing filters, keyboard focus or access 
     await expect(tabs.getByText('Draft', { exact: true })).toBeFocused();
     await expect(page.getByText('1 record', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if (process.env.CI) await page.screenshot({ animations: 'disabled', path: 'test-results/request-picker-records-en-' + width + '.png' });
+    expect(errors).toEqual([]);
+    if (process.env.CI) await page.screenshot({
+      animations: 'disabled', style: 'nextjs-portal { visibility: hidden }',
+      path: 'test-results/request-picker-records-en-' + width + '.png',
+    });
   }
   await page.goto('/requests/9');
   await expect(page.getByText('Official PDF · Generated · 3 pages')).toBeVisible();
@@ -176,6 +184,7 @@ test('M2.10 switches languages without losing filters, keyboard focus or access 
   await page.getByRole('menuitemradio', { name: 'Tiếng Việt' }).click();
   await expect(page.getByText('Lịch sử hồ sơ')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
+  expect(errors).toEqual([]);
 });
 
 test('M2.10 keeps unsaved draft input across language and viewport changes', async ({ page }) => {
