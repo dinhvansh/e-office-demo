@@ -3,7 +3,7 @@ import { rolesService } from "../roles/roles.service";
 import { documentPermissionResolverService } from "./document-permission-resolver.service";
 
 
-export type DocumentAction = "read" | "edit" | "approve" | "share" | "delete";
+export type DocumentAction = "download" | "read" | "edit" | "approve" | "share" | "delete";
 
 export interface AuthorizationDecision {
   allowed: boolean;
@@ -13,6 +13,7 @@ export interface AuthorizationDecision {
 
 const actionToPermissionKey: Record<DocumentAction, keyof Omit<ReturnType<typeof createBlankPermissionMap>, "reasons">> = {
   read: "canView",
+  download: "canDownload",
   edit: "canEdit",
   approve: "canApprove",
   share: "canShare",
@@ -63,7 +64,7 @@ class AuthorizationService {
       return { allowed: false, reasons: ["DOCUMENT_NOT_FOUND"], deniedBy: "layer-1-tenant" };
     }
 
-    const rbacAction = action === "edit" ? "update" : action;
+    const rbacAction = action === "edit" ? "update" : action === "download" ? "read" : action;
     const hasModulePermission = await rolesService.checkPermission(userId, "documents", rbacAction);
     if (!hasModulePermission) {
       return { allowed: false, reasons: ["MISSING_MODULE_PERMISSION"], deniedBy: "layer-2-rbac" };
@@ -77,7 +78,7 @@ class AuthorizationService {
     );
 
     const key = actionToPermissionKey[action];
-    const allowed = resolved[key];
+    const allowed = resolved[key] && (action !== "download" || resolved.canView);
 
     if (!allowed) {
       return {

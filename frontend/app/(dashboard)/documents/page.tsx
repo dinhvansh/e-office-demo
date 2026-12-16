@@ -56,12 +56,13 @@ const getExpirationLabel = (document: DocumentRecord) => {
 };
 
 export default function DocumentsPage() {
-  return <Suspense><DocumentLibrary /></Suspense>;
+  const { tenant, user } = useAuth();
+  return <Suspense><DocumentLibrary key={[tenant?.id, user?.id].join(":")} /></Suspense>;
 }
 
 function DocumentLibrary() {
   const searchParams = useSearchParams();
-  const { fetchJson, hasPermission, tenant, user } = useAuth();
+  const { fetchJson, fetchMedia, hasPermission, tenant, user } = useAuth();
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -102,7 +103,7 @@ function DocumentLibrary() {
   const [documentTypeFilter, setDocumentTypeFilter] = useState<string>('all');
 
   const { data: documentsData, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["documents", page, limit, statusFilter, searchQuery, documentTypeFilter],
+    queryKey: ["documents", tenant?.id, user?.id, page, limit, statusFilter, searchQuery, documentTypeFilter],
     enabled: canReadDocuments,
     queryFn: async () => {
       let url = `/documents?page=${page}&limit=${limit}&current_only=true`;
@@ -129,7 +130,7 @@ function DocumentLibrary() {
   const pagination = documentsData?.pagination;
 
   const { data: documentTypesData } = useQuery({
-    queryKey: ["document-types"],
+    queryKey: ["document-types", tenant?.id, user?.id],
     enabled: canReadDocuments || canCreateDocuments,
     queryFn: async () => {
       return fetchJson<DocumentType[]>("/document-types").catch(() => []);
@@ -145,7 +146,7 @@ function DocumentLibrary() {
   });
 
   const { data: departmentsData = [] } = useQuery({
-    queryKey: ["departments", "document-visibility-scope"],
+    queryKey: ["departments", "document-visibility-scope", tenant?.id, user?.id],
     enabled: canCreateDocuments,
     queryFn: async () => {
       const data = await fetchJson<any>("/departments").catch(() => []);
@@ -157,7 +158,7 @@ function DocumentLibrary() {
   });
 
   const { data: workflowsData } = useQuery({
-    queryKey: ["workflows"],
+    queryKey: ["workflows", tenant?.id, user?.id],
     enabled: canCreateDocuments,
     queryFn: async () => {
       const data: any = await fetchJson("/workflows");
@@ -167,7 +168,7 @@ function DocumentLibrary() {
   });
 
   const { data: revisionSourcesData, isFetching: isFetchingRevisionSources } = useQuery({
-    queryKey: ['document-revision-sources', 'repository', revisionSearch],
+    queryKey: ['document-revision-sources', 'repository', tenant?.id, user?.id, revisionSearch],
     enabled: canReadDocuments && intakeMode === 'revision',
     queryFn: async () => fetchJson<{ documents: DocumentRecord[] }>(`/documents/revision-sources?mode=repository&search=${encodeURIComponent(revisionSearch)}`),
   });
@@ -266,7 +267,13 @@ function DocumentLibrary() {
       
       setSelectedFile(null);
       setFileName("");
-      setSelectedDocumentTypeId(null);
+      setSelectedDocumentTypeId(undefined);
+      setIntakeMode("new");
+      setRevisionSource(null);
+      setRevisionSearch("");
+      setRevisionComment("");
+      setEffectiveDate("");
+      setExpirationDate("");
       setVisibilityScope("public");
       setSelectedDepartmentIds([]);
       setCcEmails([]);
@@ -280,7 +287,6 @@ function DocumentLibrary() {
         setTimeout(() => {
           router.push(`/sign-requests/${document.sign_request_id}/editor`);
         }, 1000);
-      } else {
       }
     },
     onError: (error: any) => {
@@ -291,6 +297,13 @@ function DocumentLibrary() {
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file && (!file.size || !/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf"))) {
+      setSelectedFile(null);
+      setFileName("");
+      toast.error(t("documents.library.invalidPdf"));
+      return;
+    }
     setSelectedFile(file ?? null);
     setFileName(file?.name ?? "");
   };
@@ -357,6 +370,7 @@ function DocumentLibrary() {
   };
 
   const handleDocumentRowKeyDown = (event: KeyboardEvent<HTMLElement>, documentId: number) => {
+    if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") {
       return;
     }
@@ -365,66 +379,25 @@ function DocumentLibrary() {
     handleView(documentId);
   };
 
-  const handleDownload = async (id: number, fileName?: string, documentRecord?: DocumentRecord) => {
-    if (!canReadDocuments) {
-      toast.error("Bạn không có quyền tải tài liệu");
-      return;
-    }
+  const canDownload = (doc: DocumentRecord) =>
+    canReadDocuments && doc.can_download === true && !["archived", "cancelled"].includes((doc.status || "").toLowerCase());
+
+  const handleDownload = async (doc: DocumentRecord) => {
+    if (!canDownload(doc)) return;
     try {
-      // Get token from auth session
-      const sessionStr = localStorage.getItem('esign.auth');
-      const session = sessionStr ? JSON.parse(sessionStr) : null;
-      const token = session?.tokens?.accessToken;
-      
-      if (!token) {
-        throw new Error('Vui lòng đăng nhập lại');
-      }
-      
-      // Use signed version if document is completed and has signed file
-      const useSigned = documentRecord?.status === 'completed' && documentRecord?.signed_file_path;
-      const endpoint = useSigned ? 'download-signed' : 'download';
-      const url = `${process.env.NEXT_PUBLIC_API_BASE_URL}/documents/${id}/${endpoint}`;
-      
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-      
-      if (!response.ok) {
-        // Try to get error message from response
-        const contentType = response.headers.get('content-type');
-        if (contentType?.includes('application/json')) {
-          const errorData = await response.json();
-          const errorMsg = errorData.error?.message || 'Failed to download document';
-          
-          // User-friendly message for seed data
-          if (errorMsg.includes('seed data')) {
-            throw new Error('Tài liệu này không có file thật. Vui lòng upload tài liệu mới để test.');
-          }
-          
-          throw new Error(errorMsg);
-        }
-        throw new Error(`Failed to download document (${response.status})`);
-      }
-      
-      const blob = await response.blob();
-      
-      const blobUrl = URL.createObjectURL(blob);
-      
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = fileName || 'document';
+      // The server chooses the signed artifact or the approval-only original.
+      const blob = await fetchMedia("/documents/" + doc.id + "/download");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = doc.original_file_name || (doc.title || "document-" + doc.id) + ".pdf";
       document.body.appendChild(link);
       link.click();
-      document.body.removeChild(link);
-      
-      // Clean up
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
-      toast.success('Tải tài liệu thành công!');
-    } catch (error: any) {
-      const message = error?.message || 'Không thể tải tài liệu';
-      toast.error(message);
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error(t("documents.library.downloadError"));
+      void refetch();
     }
   };
 
@@ -525,23 +498,18 @@ function DocumentLibrary() {
     <div className="space-y-6 w-full min-w-0 overflow-x-hidden">
       <PageHeader
         icon={FileText}
-        title="Quản lý tài liệu"
-        description="Upload, theo dõi và quản lý tài liệu PDF"
+        title={t("documents.library.title")}
+        description={t("documents.library.description")}
         iconColor="text-purple-600"
-        actions={
-          <Badge variant="secondary" className="text-xs md:text-sm whitespace-nowrap">
-            {canReadDocuments ? (documents?.length ?? 0) : 0} tài liệu
-          </Badge>
-        }
       />
 
       {/* Catalog uploads must stay reachable at phone widths. */}
       {canCreateDocuments && (
-      <Card className={catalogType ? "block" : "hidden md:block"}>
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Upload className="w-5 h-5 text-primary" />
-            Upload tài liệu mới
+            {t("documents.library.upload")}
           </CardTitle>
           <CardDescription>
             {catalogType && selectedDocumentTypeId === catalogType.id ? "Tải PDF · " + catalogType.name : "Chọn loại văn bản và tải file PDF lên hệ thống"}
@@ -726,17 +694,15 @@ function DocumentLibrary() {
       {/* Documents List */}
       <Card className="min-w-0">
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Danh sách tài liệu</CardTitle>
-              <CardDescription>
-                Chỉ hiển thị tài liệu đã hoàn tất ký
-              </CardDescription>
-            </div>
-            <Badge variant="outline">
-              {!canReadDocuments ? "Không có quyền xem" : isLoading ? "Đang tải..." : `${pagination?.total ?? documents?.length ?? 0} tài liệu`}
-            </Badge>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-lg sm:text-2xl">Danh sách tài liệu</CardTitle>
+            {canReadDocuments && !isLoading && !isError && (
+              <Badge variant="outline" className="shrink-0 whitespace-nowrap">
+                {pagination?.total ?? documents.length} {t("documents.library.unit")}
+              </Badge>
+            )}
           </div>
+          <CardDescription>{t("documents.library.current")}</CardDescription>
         </CardHeader>
         <CardContent className="min-w-0">
           {!canReadDocuments ? (
@@ -781,7 +747,7 @@ function DocumentLibrary() {
           </div>
           {isLoading ? (
             <>
-              <div className="rounded-lg border hidden md:block">
+              <div className="rounded-lg border hidden xl:block">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-muted/50 border-b">
@@ -821,7 +787,7 @@ function DocumentLibrary() {
                   </table>
                 </div>
               </div>
-              <div className="md:hidden space-y-3">
+              <div className="grid gap-3 md:grid-cols-2 xl:hidden">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="rounded-lg border p-3">
                     <Skeleton className="h-5 w-3/4 mb-2" />
@@ -843,7 +809,7 @@ function DocumentLibrary() {
             <AsyncErrorState message="Không thể tải tài liệu. Vui lòng thử lại." onRetry={() => void refetch()} />
           ) : documents && documents.length > 0 ? (
             <>
-            <div className="rounded-lg border hidden md:block overflow-hidden">
+            <div className="rounded-lg border hidden xl:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm min-w-[920px]">
                   <thead className="bg-muted/50 border-b">
@@ -917,20 +883,21 @@ function DocumentLibrary() {
                               variant="ghost"
                               size="icon"
                               className="h-7 w-7"
+                              aria-label={t("common.view")}
                               title={t("common.view")}
                               onClick={() => handleView(doc.id)}
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </Button>
                             
-                            {/* Hide Download for archived/cancelled documents */}
-                            {doc.status !== 'archived' && doc.status !== 'cancelled' && (
+                            {canDownload(doc) && (
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 className="h-7 w-7"
                                 title={t("common.download")}
-                                onClick={() => handleDownload(doc.id, doc.original_file_name || doc.title || `document-${doc.id}.pdf`, doc)}
+                                aria-label={t("common.download")}
+                                onClick={() => handleDownload(doc)}
                               >
                                 <Download className="w-3.5 h-3.5" />
                               </Button>
@@ -1051,7 +1018,7 @@ function DocumentLibrary() {
             </div>
 
             {/* Mobile Card View */}
-            <div className="md:hidden space-y-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:hidden">
               {documents.map((doc) => (
                 <div
                   key={doc.id}
@@ -1067,6 +1034,7 @@ function DocumentLibrary() {
                       </p>
                       <p className="text-xs text-muted-foreground font-mono">
                         {doc.document_number || `#${doc.id}`}
+                        {" · v"}{doc.revision_no || 1}
                       </p>
                     </div>
                     <StatusTag status={getDocumentStatusMeta(doc.status, t).label} variant={getDocumentStatusMeta(doc.status, t).variant} />
@@ -1091,12 +1059,13 @@ function DocumentLibrary() {
                     <Button size="sm" variant="outline" onClick={() => router.push(`/documents/${doc.id}/flow`)} className="flex-1 text-xs h-8">
                       <Eye className="w-3.5 h-3.5 mr-1" />{t("common.view")}
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => handleDownload(doc.id)} className="flex-1 text-xs h-8">
+                    {canDownload(doc) && <Button size="sm" variant="outline" aria-label={t("common.download")} onClick={() => handleDownload(doc)} className="flex-1 text-xs h-8">
                       <Download className="w-3.5 h-3.5 mr-1" />{t("common.downloadShort")}
-                    </Button>
-                    <DropdownMenu>
+                    </Button>}
+                    {((canUpdateDocuments && (getDocumentLifecycleActions(doc.status).canCancel || getDocumentLifecycleActions(doc.status).canArchive)) ||
+                      (canDeleteDocuments && getDocumentLifecycleActions(doc.status).canDelete)) && <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
+                        <Button size="sm" variant="ghost" aria-label={t("documents.library.actions")} className="h-8 w-8 p-0">
                           <MoreVertical className="w-4 h-4" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -1117,14 +1086,14 @@ function DocumentLibrary() {
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
-                    </DropdownMenu>
+                    </DropdownMenu>}
                   </div>
                 </div>
               ))}
 
               {/* Mobile Pagination */}
               {pagination && pagination.totalPages > 1 && (
-                <div className="flex items-center justify-between px-2 py-3">
+                <div className="col-span-full flex flex-wrap items-center justify-between gap-2 px-2 py-3">
                   <span className="text-xs text-muted-foreground">
                     {(pagination.page - 1) * pagination.limit + 1}-{Math.min(pagination.page * pagination.limit, pagination.total)} / {pagination.total}
                   </span>
@@ -1143,7 +1112,7 @@ function DocumentLibrary() {
             <EmptyState
               icon={FileText}
               title="Chưa có tài liệu"
-              description="Tải tài liệu đầu tiên lên hệ thống để bắt đầu"
+              description={canCreateDocuments ? "Tải tài liệu đầu tiên lên hệ thống để bắt đầu" : t("documents.library.empty")}
             />
           )}
             </>

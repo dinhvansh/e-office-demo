@@ -28,6 +28,7 @@ export type DocumentRecord = {
     department_id?: number | null;
     visibility_department_ids?: number[];
     sign_request_id?: number | null;
+    can_download?: boolean;
     signed_file_path?: string | null;
 };
 

@@ -1,4 +1,13 @@
 export const documents = {
+  "documents.library.empty": "Không tìm thấy tài liệu phù hợp trong phạm vi bạn được xem.",
+  "documents.library.title": "Thư viện tài liệu",
+  "documents.library.description": "Tra cứu tài liệu và theo dõi phiên bản hiện hành",
+  "documents.library.unit": "tài liệu",
+  "documents.library.upload": "Tải tài liệu lên",
+  "documents.library.current": "Phiên bản hiện hành của tài liệu đang hoạt động hoặc đã hoàn tất",
+  "documents.library.invalidPdf": "Chọn tệp PDF không rỗng.",
+  "documents.library.downloadError": "Không thể tải tệp. Hãy kiểm tra quyền truy cập và thử lại.",
+  "documents.library.actions": "Thao tác khác",
   "documents.status.draft": "Nháp",
   "documents.status.pending": "Đang chờ",
   "documents.status.pendingApproval": "Chờ phê duyệt",

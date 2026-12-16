@@ -1,3 +1,4 @@
+const assert = require("node:assert/strict");
 const axios = require("axios");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -215,6 +216,54 @@ async function run() {
       process.env.JWT_SECRET || "replace-me-jwt-secret-with-32-chars-minimum",
       { expiresIn: "15m" }
     );
+
+    // Exercise the same file before and after revoking only DOWNLOAD.
+    const fixture = await prisma.documents.findFirstOrThrow({
+      where: { id: crossTenantDocumentId, tenant_id: tenant.id },
+      select: { status: true, visibility_scope: true, confidential_level: true, document_type_id: true },
+    });
+    const policyKey = { tenant_id: tenant.id, setting_key: `doc_type_policy:${documentTypeId}` };
+    const originalPolicy = await prisma.tenant_settings.findFirst({ where: policyKey });
+    const policy = { advanced_policies: [{
+      name: "Restricted download", is_active: true, effect: "DENY",
+      condition_json: { security_level: "confidential" }, permission_json: { permissions: ["DOWNLOAD"] },
+    }] };
+    const request = async (path, expected, token = viewerToken, data) => {
+      const response = await axios({
+        url: API_BASE + "/documents" + path, method: data ? "POST" : "GET", data,
+        headers: { Authorization: "Bearer " + token }, validateStatus: () => true,
+      });
+      assert.equal(response.status, expected, "Unexpected HTTP status for documents" + path);
+      return response.data;
+    };
+    const prefix = "/" + crossTenantDocumentId;
+    const where = { id: crossTenantDocumentId, tenant_id: tenant.id };
+    try {
+      await prisma.documents.updateMany({ where, data: {
+        document_type_id: documentTypeId, status: "active", visibility_scope: "company", confidential_level: "confidential",
+      } });
+      await request("", 403, viewerToken, { file_name: "viewer.txt", file_base64: "dGVzdA==", mime_type: "text/plain" });
+      await request(prefix + "/download", 403, crossTenantToken);
+      assert.equal(await request(prefix + "/download", 200), "cross tenant isolation doc");
+      await prisma.tenant_settings.upsert({
+        where: { tenant_id_setting_key: policyKey }, create: { ...policyKey, setting_value: policy }, update: { setting_value: policy },
+      });
+      assert.equal(await request(prefix + "/view", 200), "cross tenant isolation doc");
+      const list = await request("?page=1&limit=10&current_only=true&document_type_id=" + documentTypeId, 200);
+      assert.equal(list.data.documents.find(item => item.id === crossTenantDocumentId)?.can_download, false);
+      for (const path of ["/download", "/download-signed", "/dossier/download", "/attachments/" + foreignAttachment.id + "/download"]) {
+        const denied = await request(prefix + path, 403);
+        assert.equal(denied.code, "DOCUMENT_ACCESS_DENIED");
+      }
+      console.log("PASS document library create, view, download revocation and tenant isolation");
+    } finally {
+      if (originalPolicy) {
+        await prisma.tenant_settings.update({ where: { id: originalPolicy.id }, data: { setting_value: originalPolicy.setting_value } });
+      } else {
+        await prisma.tenant_settings.deleteMany({ where: policyKey });
+      }
+      await prisma.documents.updateMany({ where, data: fixture });
+    }
 
     const cases = [
       {
