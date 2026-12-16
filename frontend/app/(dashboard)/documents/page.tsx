@@ -1,9 +1,9 @@
 ﻿"use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
-import { ChangeEvent, KeyboardEvent, MouseEvent, useState, useEffect, useMemo } from "react";
+import { Suspense, ChangeEvent, KeyboardEvent, MouseEvent, useState, useEffect, useMemo } from "react";
 import { Archive, Download, Eye, FileText, FileType2, FolderArchive, Search, Send, Trash2, Upload, XCircle, GitBranch } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { DocumentRecord, DocumentType } from "@/lib/types";
@@ -56,7 +56,12 @@ const getExpirationLabel = (document: DocumentRecord) => {
 };
 
 export default function DocumentsPage() {
-  const { fetchJson, hasPermission } = useAuth();
+  return <Suspense><DocumentLibrary /></Suspense>;
+}
+
+function DocumentLibrary() {
+  const searchParams = useSearchParams();
+  const { fetchJson, hasPermission, tenant, user } = useAuth();
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -67,7 +72,7 @@ export default function DocumentsPage() {
   const confirmDestructive = useDestructiveConfirmation();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
-  const [selectedDocumentTypeId, setSelectedDocumentTypeId] = useState<number | null>(null);
+  const [chosenType, setSelectedDocumentTypeId] = useState<number | null>();
   const [visibilityScope, setVisibilityScope] = useState("public");
   const [selectedDepartmentIds, setSelectedDepartmentIds] = useState<number[]>([]);
   const [effectiveDate, setEffectiveDate] = useState('');
@@ -132,7 +137,7 @@ export default function DocumentsPage() {
   });
 
   const { data: creatableDocumentTypesData } = useQuery({
-    queryKey: ["document-types", "document-upload-purpose"],
+    queryKey: ["document-types", "document-upload-purpose", tenant?.id, user?.id],
     enabled: canCreateDocuments,
     queryFn: async () => {
       return fetchJson<DocumentType[]>("/document-types?purpose=document_upload").catch(() => []);
@@ -172,6 +177,11 @@ export default function DocumentsPage() {
     () => (creatableDocumentTypesData ?? []).filter((type) => type.is_active),
     [creatableDocumentTypesData],
   );
+
+  const requestedType = Number(searchParams.get("catalogType"));
+  const catalogType = activeDocumentTypes.find(type => type.id === requestedType);
+  const selectedDocumentTypeId = chosenType === undefined && intakeMode === 'new'
+    ? catalogType?.id ?? null : chosenType ?? null;
   const activeDepartments = useMemo(
     () => departmentsData.filter((department: any) => department.is_active !== false),
     [departmentsData],
@@ -525,22 +535,22 @@ export default function DocumentsPage() {
         }
       />
 
-      {/* Upload Section - Hidden on mobile */}
+      {/* Catalog uploads must stay reachable at phone widths. */}
       {canCreateDocuments && (
-      <Card className="hidden md:block">
+      <Card className={catalogType ? "block" : "hidden md:block"}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Upload className="w-5 h-5 text-primary" />
             Upload tài liệu mới
           </CardTitle>
           <CardDescription>
-            Chọn loại văn bản và tải file PDF lên hệ thống
+            {catalogType && selectedDocumentTypeId === catalogType.id ? "Tải PDF · " + catalogType.name : "Chọn loại văn bản và tải file PDF lên hệ thống"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {/* Step 1: File Upload - Always visible */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label>Chọn file PDF để bắt đầu <span className="text-red-500">*</span></Label>
               <input
                 id="file-upload-input"

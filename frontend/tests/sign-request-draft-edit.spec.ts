@@ -122,9 +122,9 @@ test("editing workflow after field placement preserves the external signer ident
   await expect(stepName).toBeVisible();
   await stepName.fill("External signature updated");
   await wizardSteps.nth(2).click();
-  const wizardActions = page.locator("form > div.sticky button");
-  await expect(wizardActions).toHaveCount(2);
-  await wizardActions.nth(1).click();
+  const actions = page.locator("form").getByRole("button", { name: /^(Quay lại|Lưu và đặt trường ký)$/ });
+  await expect(actions).toHaveCount(2);
+  await actions.filter({ hasText: "Lưu và đặt trường ký" }).click();
 
   await expect.poll(() => draftPayload).toBeTruthy();
   expect(draftPayload.signers).toEqual([
