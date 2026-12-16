@@ -17,7 +17,7 @@ export const myRecordFilters = z.object({
 }).strict();
 
 const metadata = {
-  id: true, status: true, revision_no: true, created_at: true, updated_at: true,
+  id: true, lock_version: true, status: true, revision_no: true, created_at: true, updated_at: true,
   document_type: { select: { name: true, code: true } },
   release: { select: { version_no: true } },
 } satisfies Prisma.form_instancesSelect;

@@ -4,17 +4,17 @@ import { useI18n } from '@/components/providers/i18n-provider';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FilePlus2, Files, ArrowRight, Search } from 'lucide-react';
+import { FilePlus2, Files, Search } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useDynamicFormCapabilities } from '@/components/dynamic-forms/use-dynamic-form-capabilities';
 import { DashboardHeaderPortal } from '@/components/ui/dashboard-header-portal';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { RecordResults } from '../components/RecordResults';
+import { RecordViews, type Layout } from '../components/RecordViews';
 import { AsyncErrorState, AsyncListSkeleton } from '@/components/ui/async-state';
-import { formatRecordTime, recordStates, type RecordPage } from '../model/records';
+import { type RecordPage } from '../model/records';
 
 const views = [
   ['all', 'workspace.all'], ['drafts', 'workspace.draft'], ['processing', 'workspace.generate'],
@@ -22,7 +22,15 @@ const views = [
 ] as const;
 
 export function MyRecordsPage() {
-  const { t, locale } = useI18n();
+  const { user, tenant } = useAuth();
+  if (!user || !tenant) return null;
+  const scope = 'eoffice.recordViews.v1.' + tenant.id + '.' + user.id;
+  return <ScopedRecords key={scope} scope={scope} />;
+}
+
+function ScopedRecords({ scope }: { scope: string }) {
+  const { t } = useI18n();
+  const [layout, setLayout] = useState<Layout>('list');
   const { user, tenant, fetchJson, hasPermission } = useAuth();
   const allowed = hasPermission('documents:create');
   const flags = useDynamicFormCapabilities(allowed);
@@ -55,6 +63,10 @@ export function MyRecordsPage() {
             </form>
             <Button asChild><Link href="/requests/create"><FilePlus2 className="mr-2 size-4" />{t('workspace.create')}</Link></Button>
           </div>
+          <RecordViews storageKey={scope} current={{ layout, q, view }} onLayout={setLayout}
+            apply={saved => {
+              setLayout(saved.layout); setText(saved.q); setQuery(saved.q); setView(saved.view); setPage(1);
+            }} />
           <Tabs value={view} onValueChange={value => { setView(value); setPage(1); }}>
             <TabsList aria-label={t('workspace.recordStatus')} className="h-auto w-full flex-wrap justify-start sm:w-auto"
               onFocus={event => event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>
@@ -69,27 +81,7 @@ export function MyRecordsPage() {
                     <p className="min-w-0 break-words text-sm text-muted-foreground" role="status">{data.total} {t(data.total === 1 ? 'workspace.oneRecord' : 'workspace.records')}{q && ' · ' + q}</p>
                     <Button size="sm" variant="ghost" onClick={reset}>{t('workspace.reset')}</Button>
                   </div>
-                  <Card className="divide-y shadow-sm">
-                    {!data.items.length && <p className="p-8 text-center text-muted-foreground">{t('workspace.noRecords')}</p>}
-                    {data.items.map(item => (
-                      <div key={item.id} className="flex flex-wrap items-center gap-3 p-4">
-                        <div className="min-w-0 basis-full sm:flex-1">
-                          <Link href={'/requests/' + item.id} prefetch={false} className="break-words font-semibold text-blue-700 hover:underline">
-                            {item.document_type.name} · #{item.id}
-                          </Link>
-                          <p className="mt-1 break-words text-xs text-muted-foreground">
-                            {item.document_type.code} {t('workspace.revisionLabel')} {item.revision_no} · {formatRecordTime(item.updated_at, locale)}
-                          </p>
-                        </div>
-                        <Badge variant="secondary">{t(recordStates[item.status])}</Badge>
-                        <Button className="ml-auto" variant={item.status === 'DRAFT' ? 'default' : 'outline'} asChild>
-                          <Link prefetch={false} href={item.status === 'DRAFT' ? '/requests/drafts/' + item.id : '/requests/' + item.id}>
-                            {item.status === 'DRAFT' ? t('workspace.continue') : t('workspace.details')}<ArrowRight className="ml-1 size-4" />
-                          </Link>
-                        </Button>
-                      </div>
-                    ))}
-                  </Card>
+                  <RecordResults key={JSON.stringify([view, page, q])} items={data.items} layout={layout} />
                   {(page > 1 || data.totalPages > 1) && (
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('workspace.previousPage')}</Button>
