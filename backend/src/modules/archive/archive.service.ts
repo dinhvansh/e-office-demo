@@ -2,8 +2,8 @@ import { prisma } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { documentLifecycleService } from "../documents/documentLifecycle.service";
 
-export function sanitizeArchiveDocument<T extends Record<string, any>>(document: T): Omit<T, "file_path" | "signed_file_path" | "hash" | "artifact_metadata"> {
-  const { file_path: _filePath, signed_file_path: _signedPath, hash: _hash, artifact_metadata: _metadata, ...safe } = document;
+export function sanitizeArchiveDocument(document: Record<string, any>): Record<string, any> {
+  const { file_path: _filePath, signed_file_path: _signedPath, hash: _hash, artifact_metadata: _metadata, ...safe }: any = document;
   if (safe.sign_request && Array.isArray(safe.sign_request.signers)) {
     safe.sign_request = {
       ...safe.sign_request,
