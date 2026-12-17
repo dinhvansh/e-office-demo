@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { PdfFilePicker } from "@/components/ui/pdf-file-picker";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
 import { AdhocWorkflowBuilder } from "@/components/workflow/AdhocWorkflowBuilder";
@@ -885,20 +886,12 @@ export default function CreateSignRequestPage() {
       />
 
       {!isEditMode && !isReplacementDraft && dynamicFormCapabilities.capabilities.dynamic_forms ? (
-        <Card className="mx-auto max-w-5xl border-blue-200 bg-blue-50/60">
-          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-semibold text-slate-900">Tạo hồ sơ từ Dynamic Form</p>
-              <p className="mt-1 text-sm text-slate-600">
-                Chọn Form đã publish để nhập dữ liệu và tạo PDF; hoặc tiếp tục wizard bên dưới để upload PDF.
-              </p>
-            </div>
+        <div className="mx-auto flex max-w-5xl justify-end">
             <Button type="button" variant="outline" onClick={() => router.push("/requests/create")}>
               <Braces className="mr-2 h-4 w-4" />
               Tạo từ Dynamic Form
             </Button>
-          </CardContent>
-        </Card>
+        </div>
       ) : null}
 
       <form
@@ -924,7 +917,7 @@ export default function CreateSignRequestPage() {
         )}
         <nav
           aria-label="Các bước tạo trình ký"
-          className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+          className="grid grid-cols-5 gap-1 sm:gap-2"
         >
           {steps.map((label, index) => {
             const step = index + 1;
@@ -942,12 +935,13 @@ export default function CreateSignRequestPage() {
                 }}
                 disabled={!canNavigate}
                 aria-current={step === currentStep ? "step" : undefined}
-                className={`rounded-lg border p-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring ${step === currentStep ? "border-blue-600 bg-blue-50 font-semibold" : isCompleted ? "border-emerald-300 bg-emerald-50" : "text-muted-foreground"}`}
+                aria-label={`${step}.${label}${placementUnavailable ? " · Không áp dụng" : ""}`}
+                className={`min-w-0 rounded-lg border p-2 text-center text-sm sm:p-3 sm:text-left focus-visible:ring-2 focus-visible:ring-ring ${step === currentStep ? "border-blue-600 bg-blue-50 font-semibold" : isCompleted ? "border-emerald-300 bg-emerald-50" : "text-muted-foreground"}`}
               >
-                <span className="mr-2">{isCompleted ? "✓" : step}.</span>
-                {label}
+                <span className="sm:mr-2">{isCompleted ? "✓" : step}</span>
+                <span className="max-sm:sr-only">{label}</span>
                 {placementUnavailable && (
-                  <span className="mt-1 block text-xs">Không áp dụng</span>
+                  <span className="mt-1 hidden text-xs sm:block">Không áp dụng</span>
                 )}
               </button>
             );
@@ -955,7 +949,7 @@ export default function CreateSignRequestPage() {
         </nav>
         {currentStep === 1 && (
           <Card>
-            <CardContent className="space-y-5 p-6">
+            <CardContent className="space-y-4 p-4 sm:p-6">
               {isEditMode && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                   Bạn đang chỉnh một bản nháp. Quy trình có bước ký sẽ mở màn
@@ -964,27 +958,6 @@ export default function CreateSignRequestPage() {
                 </div>
               )}
 
-              <div className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 md:grid-cols-2">
-                <div className="rounded-lg border border-blue-200 bg-white/80 p-4">
-                  <p className="text-sm font-semibold text-slate-900">
-                    Thiết lập ở màn này
-                  </p>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Chọn file, loại văn bản, quy trình áp dụng và thông tin gửi
-                    kèm.
-                  </p>
-                </div>
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
-                  <p className="text-sm font-semibold text-slate-900">
-                    Đặt trường trên tài liệu
-                  </p>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Màn đặt trường chỉ xuất hiện khi quy trình có bước ký và chỉ
-                    hiển thị người ký đã được xác định.
-                  </p>
-                </div>
-              </div>
-
               <div>
                 <h3 className="text-lg font-semibold">
                   1. Tài liệu và loại văn bản
@@ -992,14 +965,14 @@ export default function CreateSignRequestPage() {
                 <p className="mt-1 text-sm text-slate-500">
                   {isEditMode
                     ? "Kiểm tra lại tài liệu và quy trình trước khi tiếp tục."
-                    : "Chỉ hiển thị loại văn bản yêu cầu phê duyệt hoặc yêu cầu workflow có bước ký. Phương thức ký và người tham gia được xác định bởi workflow áp dụng."}
+                    : "Chọn PDF và loại văn bản để xem quy trình duyệt, ký."}
                 </p>
               </div>
 
               {!isEditMode && (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="space-y-2">
                   <Label>Loại yêu cầu</Label>
-                  <div className="inline-flex rounded-lg border bg-white p-1">
+                  <div className="flex w-fit max-w-full flex-wrap rounded-lg border bg-slate-50 p-1">
                     <Button
                       type="button"
                       size="sm"
@@ -1183,49 +1156,13 @@ export default function CreateSignRequestPage() {
                   </p>
                 </div>
               ) : (
-                <div className="rounded-lg border-2 border-dashed border-slate-300 p-6 text-center transition-colors hover:border-blue-400">
-                  <input
-                    id="file-upload"
-                    type="file"
-                    className="hidden"
-                    accept=".pdf,application/pdf"
-                    onChange={(event) => {
-                      const selectedFile = event.target.files?.[0] || null;
-                      if (
-                        selectedFile &&
-                        !selectedFile.name.toLowerCase().endsWith(".pdf")
-                      ) {
-                        toast.error("Chỉ hỗ trợ tệp PDF để tạo trình ký");
-                        event.target.value = "";
-                        return;
-                      }
-                      setFile(selectedFile);
-                      setHasUnsavedChanges(true);
-                    }}
-                  />
-                  <label htmlFor="file-upload" className="cursor-pointer">
-                    <FileText className="mx-auto mb-3 h-10 w-10 text-slate-400" />
-                    {file ? (
-                      <>
-                        <p className="text-lg font-medium text-blue-600">
-                          {file.name}
-                        </p>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {(file.size / 1024 / 1024).toFixed(2)} MB
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="text-lg font-medium">
-                          Click để chọn file
-                        </p>
-                        <p className="mt-1 text-sm text-slate-500">
-                          Chỉ hỗ trợ tệp PDF
-                        </p>
-                      </>
-                    )}
-                  </label>
-                </div>
+                <PdfFilePicker id="file-upload" file={file} disabled={submissionLocked || createMutation.isPending}
+                  onChange={next => {
+                    setFile(next);
+                    setHasUnsavedChanges(true);
+                    setStepErrors(previous => ({ ...previous, file: "" }));
+                  }}
+                />
               )}
 
               <div className="space-y-2">

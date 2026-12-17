@@ -40,6 +40,7 @@ test.describe("WP Sign smoke suite", () => {
     await page.getByLabel("Email").fill(creds.email);
     await page.getByLabel("Mật khẩu").fill(creds.password);
     await page.getByRole("button", { name: /đăng nhập/i }).click();
+    await page.getByRole("tab", { name: "Thống kê", exact: true }).click();
     await expect(page.getByText("Tài liệu gần đây")).toBeVisible();
     await expect(page.locator('a[href="/documents"]').first()).toBeVisible();
   });

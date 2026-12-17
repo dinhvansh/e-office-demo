@@ -2,6 +2,14 @@ import type { MessageShape } from "../../types";
 import { navigation as vi } from "../vi/navigation";
 
 export const navigation = {
+  "home.workspace": "Workspace",
+  "home.stats": "Statistics",
+  "pdf.drop": "Drop one PDF here",
+  "pdf.select": "Select a PDF",
+  "pdf.upload": "Upload file",
+  "pdf.change": "Change file",
+  "pdf.remove": "Remove file",
+  "pdf.single": "Choose one PDF at a time.",
   "home.created": "Document created",
   "home.searchTitle": "Search",
   "home.find": "Find pages, documents and records",

@@ -3,7 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
-import { Suspense, ChangeEvent, KeyboardEvent, MouseEvent, useState, useEffect, useMemo } from "react";
+import { Suspense, KeyboardEvent, MouseEvent, useState, useEffect, useMemo } from "react";
+import { PdfFilePicker } from "@/components/ui/pdf-file-picker";
 import { Archive, Download, Eye, FileText, FileType2, FolderArchive, Search, Send, Trash2, Upload, XCircle, GitBranch } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { DocumentRecord, DocumentType } from "@/lib/types";
@@ -295,20 +296,6 @@ function DocumentLibrary() {
     },
   });
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (file && (!file.size || !/\.pdf$/i.test(file.name) || (file.type && file.type !== "application/pdf"))) {
-      setSelectedFile(null);
-      setFileName("");
-      toast.error(t("documents.library.invalidPdf"));
-      return;
-    }
-    setSelectedFile(file ?? null);
-    setFileName(file?.name ?? "");
-  };
-
-
   const deleteMutation = useMutation({
     mutationFn: (id: number) => fetchJson(`/documents/${id}`, { method: "DELETE" }),
     onSuccess: () => {
@@ -512,60 +499,21 @@ function DocumentLibrary() {
             {t("documents.library.upload")}
           </CardTitle>
           <CardDescription>
-            {catalogType && selectedDocumentTypeId === catalogType.id ? "Tải PDF · " + catalogType.name : "Chọn loại văn bản và tải file PDF lên hệ thống"}
+            {catalogType && selectedDocumentTypeId === catalogType.id ? "Tải PDF · " + catalogType.name : "Chọn tệp, sau đó thiết lập loại văn bản và quyền xem."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {/* Step 1: File Upload - Always visible */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label>Chọn file PDF để bắt đầu <span className="text-red-500">*</span></Label>
-              <input
-                id="file-upload-input"
-                className="hidden"
-                type="file"
-                accept="application/pdf"
-                onChange={handleFileChange}
-              />
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={() => document.getElementById('file-upload-input')?.click()}
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {selectedFile ? 'Đổi file' : 'Tải file lên'}
-              </Button>
-            </div>
-            
-            {selectedFile && (
-              <div className="flex items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                <FileText className="w-8 h-8 text-blue-600 flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm truncate">{selectedFile.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedFile(null);
-                    setFileName("");
-                    setSelectedDocumentTypeId(null);
-                  }}
-                >
-                  <Trash2 className="w-4 h-4 text-red-500" />
-                </Button>
-              </div>
-            )}
-          </div>
+          <PdfFilePicker id="file-upload-input" file={selectedFile} disabled={uploadMutation.isPending}
+            onChange={next => {
+              setSelectedFile(next);
+              setFileName(next?.name ?? "");
+              if (!next) setSelectedDocumentTypeId(null);
+            }}
+          />
 
           <div className="space-y-3 border-t pt-4">
             <Label>Tạo tài liệu</Label>
-            <div className="inline-flex rounded-lg border bg-slate-50 p-1">
+            <div className="flex w-fit max-w-full flex-wrap rounded-lg border bg-slate-50 p-1">
               <Button type="button" size="sm" variant={intakeMode === 'new' ? 'default' : 'ghost'} onClick={() => {
                 if (intakeMode === 'revision' && revisionSource) {
                   confirmDestructive({ title: 'Chuyển sang tài liệu mới?', targetName: revisionSource.title || revisionSource.original_file_name || `Tài liệu #${revisionSource.id}`, description: 'Tài liệu gốc sẽ không còn được chọn. File và các thông tin đã nhập vẫn được giữ lại.', confirmLabel: 'Chuyển', destructive: false }, async () => {

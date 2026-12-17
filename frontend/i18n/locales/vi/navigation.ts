@@ -1,4 +1,12 @@
 export const navigation = {
+  "home.workspace": "Bàn làm việc",
+  "home.stats": "Thống kê",
+  "pdf.drop": "Kéo thả một tệp PDF vào đây",
+  "pdf.select": "Chọn tệp PDF",
+  "pdf.upload": "Tải file lên",
+  "pdf.change": "Đổi file",
+  "pdf.remove": "Bỏ tệp",
+  "pdf.single": "Chỉ chọn một tệp PDF mỗi lần.",
   "home.created": "Đã tạo tài liệu",
   "home.searchTitle": "Tìm kiếm",
   "home.find": "Tìm màn hình, tài liệu và hồ sơ",
