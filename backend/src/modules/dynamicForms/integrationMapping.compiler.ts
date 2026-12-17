@@ -8,6 +8,10 @@ const KEY = /^[A-Z][A-Z0-9_]{1,63}$/;
 const SOURCE_KEY = /^(?:[a-z][a-z0-9_]*)(?:\.(?:[a-z][a-z0-9_]*))*$/i;
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 
+function validSource(path: string) {
+  return SOURCE_KEY.test(path) && !path.split(".").some(key => FORBIDDEN_KEYS.has(key));
+}
+
 function validateRequestNode(value: unknown, depth = 0): void {
   if (depth > 12) throw ApiError.badRequest("Request mapping is too deeply nested", "INTEGRATION_MAPPING_INVALID");
   if (value === null || ["string", "number", "boolean"].includes(typeof value)) return;
@@ -19,7 +23,7 @@ function validateRequestNode(value: unknown, depth = 0): void {
     if (sourceKeys.length !== 1 || Object.keys(record).length !== 1) throw ApiError.badRequest("Request mapping source must declare exactly one resolver", "INTEGRATION_MAPPING_INVALID");
     const key = sourceKeys[0]; const source = record[key];
     if (key === "constant") { validateRequestNode(source, depth + 1); return; }
-    if (typeof source !== "string" || (key === "from_external_reference" ? !KEY.test(source) : !SOURCE_KEY.test(source))) throw ApiError.badRequest("Request mapping source is invalid", "INTEGRATION_MAPPING_INVALID");
+    if (typeof source !== "string" || (key === "from_external_reference" ? !KEY.test(source) : !validSource(source))) throw ApiError.badRequest("Request mapping source is invalid", "INTEGRATION_MAPPING_INVALID");
     return;
   }
   const entries = Object.entries(record);
@@ -31,7 +35,7 @@ export function readMappedPath(source: unknown, path: string): unknown {
   if (!PATH.test(path)) throw ApiError.badRequest("Response mapping path is invalid", "INTEGRATION_MAPPING_PATH_INVALID");
   const tokens = [...path.matchAll(/\.([A-Za-z_][A-Za-z0-9_]*)|\[(\d+)\]/g)].map((match) => match[1] ?? Number(match[2]));
   if (tokens.some((token) => typeof token === "string" && ["__proto__", "prototype", "constructor"].includes(token))) throw ApiError.badRequest("Response mapping path is forbidden", "INTEGRATION_MAPPING_PATH_INVALID");
-  return tokens.reduce<unknown>((value, token) => typeof token === "number" ? Array.isArray(value) ? value[token] : undefined : value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[token] : undefined, source);
+  return tokens.reduce<unknown>((value, token) => typeof token === "number" ? Array.isArray(value) ? value[token] : undefined : value && typeof value === "object" && !Array.isArray(value) && Object.prototype.hasOwnProperty.call(value, token) ? (value as Record<string, unknown>)[token] : undefined, source);
 }
 
 export function compileIntegrationMapping(input: { requestMapping: unknown; responseMapping: unknown; connectorContractVersion: string }) {
@@ -40,8 +44,14 @@ export function compileIntegrationMapping(input: { requestMapping: unknown; resp
   const references = (input.responseMapping as { references: unknown[] }).references.map((raw) => {
     if (!raw || typeof raw !== "object") throw ApiError.badRequest("Reference mapping is invalid", "INTEGRATION_MAPPING_INVALID");
     const item = raw as ReferenceMapping;
-    if (!KEY.test(item.key) || !PATH.test(item.source)) throw ApiError.badRequest("Reference key or source path is invalid", "INTEGRATION_MAPPING_INVALID");
-    if (item.canonical_target && !["external_document_id", "external_document_number"].includes(item.canonical_target)) throw ApiError.badRequest("Canonical target is invalid", "INTEGRATION_MAPPING_INVALID");
+    if (typeof item.key !== "string" || typeof item.source !== "string" || !KEY.test(item.key) || !PATH.test(item.source)) throw ApiError.badRequest("Reference key or source path is invalid", "INTEGRATION_MAPPING_INVALID");
+    readMappedPath(null, item.source);
+    if ((item.required !== undefined && typeof item.required !== "boolean") ||
+        (item.primary !== undefined && typeof item.primary !== "boolean") ||
+        (item.classification !== undefined && !["USER_VISIBLE", "OPERATOR_ONLY", "SENSITIVE"].includes(item.classification))) {
+      throw ApiError.badRequest("Invalid reference flags or classification", "INTEGRATION_MAPPING_INVALID");
+    }
+    if (item.canonical_target != null && !["external_document_id", "external_document_number"].includes(item.canonical_target)) throw ApiError.badRequest("Canonical target is invalid", "INTEGRATION_MAPPING_INVALID");
     return { key: item.key, source: item.source, required: item.required === true, primary: item.primary === true, canonical_target: item.canonical_target ?? null, classification: item.classification ?? "OPERATOR_ONLY" };
   });
   if (new Set(references.map((item) => item.key)).size !== references.length) throw ApiError.badRequest("External reference keys must be unique", "INTEGRATION_MAPPING_INVALID");
@@ -51,8 +61,8 @@ export function compileIntegrationMapping(input: { requestMapping: unknown; resp
 }
 
 function readDotPath(source: unknown, path: string): unknown {
-  if (!SOURCE_KEY.test(path)) throw ApiError.badRequest("Request mapping path is invalid", "INTEGRATION_MAPPING_PATH_INVALID");
-  return path.split(".").reduce<unknown>((value, token) => value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>)[token] : undefined, source);
+  if (!validSource(path)) throw ApiError.badRequest("Request mapping path is invalid", "INTEGRATION_MAPPING_PATH_INVALID");
+  return path.split(".").reduce<unknown>((value, token) => value && typeof value === "object" && !Array.isArray(value) && Object.prototype.hasOwnProperty.call(value, token) ? (value as Record<string, unknown>)[token] : undefined, source);
 }
 
 export function renderIntegrationRequest(mapping: unknown, context: { form: unknown; system: unknown; externalReferences: Record<string, string> }): unknown {
