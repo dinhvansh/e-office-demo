@@ -44,7 +44,7 @@ test('read-only library respects per-file decisions across widths and keyboard a
     await expect(buttons).toHaveCount(2);
     await expect(buttons.first()).toBeInViewport();
     await expect(page.getByText('4 tài liệu', { exact: true })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Xem', exact: true })).toHaveCount(4);
+    await expect(page.getByRole('button', { name: 'Xem', exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await page.screenshot({ animations: 'disabled', style: 'nextjs-portal { visibility:hidden }',
@@ -96,4 +96,16 @@ test('phone creator can upload from the library without a catalog link', async (
     file_name: 'new.pdf', document_type_id: 7, file_base64: Buffer.from('%PDF-1.4').toString('base64'),
   });
   await expect(page.getByText('new.pdf')).toHaveCount(0);
+});
+
+test('library opens from a mobile row and a keyboard-focused desktop row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await library(page);
+  await page.route('**/api/v1/documents/*/flow', route => route.fulfill({ status: 404, json: {} }));
+  await page.getByRole('row').filter({ hasText: 'QC-12' }).getByText('Không thời hạn').click();
+  await expect(page).toHaveURL(/\/documents\/12\/flow$/, { timeout: 25000 });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/documents');
+  await page.getByRole('row').filter({ hasText: 'QC-11' }).press('Enter');
+  await expect(page).toHaveURL(/\/documents\/11\/flow$/, { timeout: 25000 });
 });

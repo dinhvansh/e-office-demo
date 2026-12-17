@@ -33,4 +33,11 @@ test("approval-only completed request displays latest workflow run progress", as
   const row = page.locator("tr").filter({ hasText: "DOC-091" });
   await expect(row).toContainText("3/3");
   await expect(row).toContainText("Hợp đồng");
+  await page.route("**/api/v1/sign-requests/91", route => route.fulfill({ status: 404, json: {} }));
+  await row.getByRole("progressbar").click();
+  await expect(page).toHaveURL(/\/sign-requests\/91$/, { timeout: 25000 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/sign-requests");
+  await row.press("Space");
+  await expect(page).toHaveURL(/\/sign-requests\/91$/, { timeout: 25000 });
 });

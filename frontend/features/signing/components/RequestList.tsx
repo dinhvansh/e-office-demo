@@ -1,3 +1,4 @@
+import { rowNavigation } from "@/lib/row-navigation";
 import { useRef } from "react";
 import { Archive, CheckCircle2, Eye, FilePenLine, FileText, MoreVertical, RefreshCw, Send, Signature, Trash2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -157,18 +158,18 @@ export function RequestList({ items, runAction, busy }: { items: SignRequestList
           const Icon = request.status === "draft" ? FilePenLine : FileText;
           const allowed = request.available_actions ?? [];
           const primary = allowed.find(action => action === "INTERNAL_SIGN" || action === "USB_TOKEN_SIGN")
-            ?? (allowed.includes("EDIT_DRAFT") ? "EDIT_DRAFT" : "VIEW");
+            ?? (allowed.includes("EDIT_DRAFT") ? "EDIT_DRAFT" : undefined);
           return (
-            <tr key={request.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3 [overflow-wrap:anywhere] hover:bg-blue-50/30 sm:p-4 lg:table-row">
+            <tr key={request.id} {...rowNavigation(() => runAction(request, "VIEW"))}
+              className="grid cursor-pointer focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3 [overflow-wrap:anywhere] hover:bg-blue-50/30 sm:p-4 lg:table-row">
               <td className="col-span-2 min-w-0 lg:px-4 lg:py-4">
-                <button type="button" onClick={() => runAction(request, "VIEW")}
-                  className="flex w-full items-start gap-2.5 rounded-lg text-left hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500">
+                <div className="flex w-full items-start gap-2.5 text-left">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600"><Icon size={20} /></span>
                   <span className="min-w-0">
                     <span className="block font-semibold">{doc.title || doc.original_file_name}</span>
                     <span className="mt-1 block text-xs text-slate-500">{[doc.document_number || '#' + request.id, doc.document_type].filter(Boolean).join(" · ")}</span>
                   </span>
-                </button>
+                </div>
               </td>
               <td className="min-w-0 lg:px-2 lg:py-3">
                 <Badge variant="outline" className={meta.className + " border-transparent font-medium"}>{meta.label}</Badge>
@@ -201,10 +202,10 @@ export function RequestList({ items, runAction, busy }: { items: SignRequestList
               </td>
               <td className="lg:px-3 lg:py-3">
                 <div className="flex items-center justify-end gap-1.5">
-                  <Button size="sm" variant={primary === "VIEW" ? "outline" : "default"}
+                  {primary && <Button size="sm"
                     className="h-10 min-w-16 px-2 lg:h-9" onClick={() => runAction(request, primary)}>
-                    {primary === "VIEW" ? "Xem" : primary === "EDIT_DRAFT" ? "Sửa" : "Ký ngay"}
-                  </Button>
+                    {primary === "EDIT_DRAFT" ? "Sửa" : "Ký ngay"}
+                  </Button>}
                   <ActionMenu request={request} runAction={runAction} busy={busy} />
                 </div>
               </td>
