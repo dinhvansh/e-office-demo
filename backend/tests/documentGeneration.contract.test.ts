@@ -87,3 +87,28 @@ test("Admin Template preview reuses canonical evaluation and verified watermarke
   assert.doesNotMatch(service.slice(service.indexOf("async preview("), service.indexOf("async generateFormDraft(")), /form_instances\.(?:create|update)|outbox_events\.(?:create|update)/);
   assert.match(routes, /post\("\/:id\/preview", requirePermission\("document_template", "read"\)/);
 });
+
+test("LibreOffice converts bound Vietnamese DOCX and only the preview carries a watermark", {
+  skip: process.env.RUN_DOCX_CONVERSION !== "1",
+}, async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { createHash } = await import("node:crypto");
+  const { inspectDocx, validatePlaceholderBindings } = await import("../src/modules/dynamicForms/docxSecurity");
+  const { localConversion } = await import("../src/modules/dynamicForms/converter");
+  const { renderWatermarkedPreview } = await import("../src/modules/dynamicForms/documentGeneration.worker");
+  const source = templateXml("<w:p><w:r><w:t>{{payment.vendor}}</w:t></w:r></w:p>");
+  const { placeholderManifest } = await inspectDocx(source);
+  validatePlaceholderBindings(placeholderManifest, [{ key: "payment.vendor", type: "TEXT" }]);
+  const snapshot = { user_input: { payment: { vendor: "Đề nghị thanh toán" } } };
+  const plain = await localConversion(mergeDocx(source, templateData(snapshot)), "libreoffice");
+  const preview = await renderWatermarkedPreview(source, snapshot);
+  const extract = (input: Buffer) => execFileSync("pdftotext", ["-raw", "-", "-"], { input, encoding: "utf8" })
+    .normalize("NFC").replace(/\s/g, "");
+  const originalText = extract(plain);
+  const previewText = extract(preview.bytes);
+  for (const content of [originalText, previewText]) assert.match(content, /Đềnghịthanhtoán/);
+  assert.doesNotMatch(originalText, /E-OFFICEPREVIEW/);
+  assert.match(previewText, /E-OFFICEPREVIEW/);
+  assert.equal(preview.pageCount, 1);
+  assert.equal(preview.sha256, createHash("sha256").update(preview.bytes).digest("hex"));
+});
