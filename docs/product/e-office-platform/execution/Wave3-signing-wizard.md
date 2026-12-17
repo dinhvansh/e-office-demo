@@ -1,0 +1,7 @@
+# Wave 3 follow-up · EX08 · Signing wizard
+
+Baseline ce17f46ef0442c2ed9be0f80fb857de4e2c16930. Scoped presentation change on /sign-requests/create and /sign-requests/:id/editor. Both screens share the five-step timeline. The initial step separates local PDF selection and metadata. Workflow summary uses the selected workflow. Notification and attachment sections sit side by side at desktop widths. The editor retains its field tools, signers, save and return handlers. The review pairs document details with workflow and attachments. Returning to edit clears confirmation.
+
+A local File gets a browser object URL for the existing PDF.js viewer. Release it on file change or unmount. No preview upload, extra authentication, storage writes, new libraries, or changes to API payloads, tenant permissions, runtime routing, signing methods, field validation or ERP. Approval-only flows skip placement. Existing draft documents remain locked. Revert the UI commit as a unit if necessary.
+
+Local Next.js and Chrome, mocked API, generated two-page PDF. Eleven regression cases plus the five-step layout case passed. Verified page navigation, zoom, keyboard and mobile dropdown, draft save, editor to review, guarded submit and the main action at all seven widths. Lint and typecheck passed. Desktop and mobile captures in docs/ux/evidence/w3-signing-wizard. CI build and Docker gates recorded on the PR. No hardware signing, authenticated production testing or deployment in this change.

@@ -1,6 +1,7 @@
 export const navigation = {
   "home.workspace": "Bàn làm việc",
   "home.stats": "Thống kê",
+  "pdf.previewLocal": "Xem trước PDF ngay trên thiết bị",
   "pdf.drop": "Kéo thả một tệp PDF vào đây",
   "pdf.select": "Chọn tệp PDF",
   "pdf.upload": "Tải file lên",

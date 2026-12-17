@@ -15,14 +15,16 @@ test("draft signing wizard exposes field placement as a first-class step", () =>
     "utf8",
   );
 
-  expect(createPage).toContain("Đặt vị trí ký");
+  const timeline = fs.readFileSync(path.join(process.cwd(), "features/signing/SigningSteps.tsx"), "utf8");
+  expect(createPage).toContain("<SigningSteps current={currentStep}");
+  expect(fieldEditor).toContain("<SigningSteps current={4}");
+  expect(timeline).toContain("Đặt vị trí ký");
   expect(createPage).toContain("Kiểm tra và gửi");
   expect(createPage).toContain("placementUnavailable");
   expect(createPage).toContain("setCurrentStep(5)");
-  expect(fieldEditor).toContain('aria-label="Các bước tạo trình ký"');
+  expect(timeline).toContain('aria-label="Các bước tạo trình ký"');
   expect(fieldEditor).toContain('handleReturnToWizard("notification")');
-  expect(fieldEditor).toContain("Đặt vị trí ký");
-  expect(fieldEditor).toContain("Kiểm tra và gửi");
+  expect(timeline).toContain("Kiểm tra và gửi");
   expect(fieldEditor).toContain('className="order-1 xl:order-1 xl:col-span-3"');
   expect(fieldEditor).toContain('className="order-3 xl:order-2 xl:col-span-6"');
   expect(fieldEditor).toContain('className="contents xl:order-3');

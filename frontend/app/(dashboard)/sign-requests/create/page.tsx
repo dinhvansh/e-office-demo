@@ -7,6 +7,10 @@ import {
   ArrowLeft,
   ArrowRight,
   Braces,
+  GitBranch,
+  FolderOpen,
+  Mail,
+  Paperclip,
   CheckCircle2,
   FilePenLine,
   FileText,
@@ -14,6 +18,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { SigningSteps } from "@/features/signing/SigningSteps";
+import { FilePreview } from "@/features/signing/FilePreview";
 import { PdfFilePicker } from "@/components/ui/pdf-file-picker";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useDynamicFormCapabilities } from "@/components/dynamic-forms/use-dynamic-form-capabilities";
@@ -201,13 +207,14 @@ export default function CreateSignRequestPage() {
     setCustomizedSteps(steps);
     setHasUnsavedChanges(true);
   }, []);
-  const steps = [
-    "Tài liệu",
-    "Quy trình",
-    "Thông báo & đính kèm",
-    "Đặt vị trí ký",
-    "Kiểm tra và gửi",
-  ];
+  const wizard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    wizard.current?.scrollTo({ top: 0 });
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (submitError) wizard.current?.scrollTo({ top: 0 });
+  }, [submitError]);
 
   const validateStep = (step: number) => {
     const errors: Record<string, string> = {};
@@ -235,6 +242,9 @@ export default function CreateSignRequestPage() {
       }
     }
     setStepErrors(errors);
+    if (Object.keys(errors).length) {
+      requestAnimationFrame(() => wizard.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" }));
+    }
     return Object.keys(errors).length === 0;
   };
 
@@ -847,11 +857,13 @@ export default function CreateSignRequestPage() {
       reopenFieldEditor();
       return;
     }
+    setReviewConfirmed(false);
     setCurrentStep(step);
   };
 
   const goBackInWizard = () => {
     if (currentStep === 5) {
+      setReviewConfirmed(false);
       if (isEditMode && workflowProfile.has_signing) reopenFieldEditor();
       else setCurrentStep(3);
       return;
@@ -871,13 +883,7 @@ export default function CreateSignRequestPage() {
   }, [hasUnsavedChanges, createMutation.isPending]);
 
   return (
-    <div className="space-y-6">
-      {isReplacementDraft ? (
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-          Luồng #{replacedSignRequestId} đã được hủy và vẫn còn trong lịch sử.
-          Hãy upload PDF mới và chọn lại loại văn bản để tạo bản nháp thay thế.
-        </div>
-      ) : null}
+    <div className="h-full min-h-0">
       <PageHeader
         icon={Upload}
         title={isEditMode ? "Chỉnh cấu hình trình ký" : "Tạo trình ký"}
@@ -885,19 +891,11 @@ export default function CreateSignRequestPage() {
         iconColor="text-blue-600"
       />
 
-      {!isEditMode && !isReplacementDraft && dynamicFormCapabilities.capabilities.dynamic_forms ? (
-        <div className="mx-auto flex max-w-5xl justify-end">
-            <Button type="button" variant="outline" onClick={() => router.push("/requests/create")}>
-              <Braces className="mr-2 h-4 w-4" />
-              Tạo từ Dynamic Form
-            </Button>
-        </div>
-      ) : null}
-
       <form
-        className="mx-auto max-w-5xl space-y-6 pb-24 sm:pb-6"
+        className="mx-auto flex h-full min-h-0 min-w-0 max-w-7xl flex-col gap-3"
         onSubmit={(event) => {
           event.preventDefault();
+          if (currentStep !== 5 || !reviewConfirmed) return;
           if (
             submittingRef.current ||
             submissionLocked ||
@@ -911,45 +909,61 @@ export default function CreateSignRequestPage() {
           else void persistDraftAndContinue();
         }}
       >
+        <div ref={wizard} className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-0.5 pb-2">
+      {isReplacementDraft ? (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          Luồng #{replacedSignRequestId} đã được hủy và vẫn còn trong lịch sử.
+          Hãy upload PDF mới và chọn lại loại văn bản để tạo bản nháp thay thế.
+        </div>
+      ) : null}
         <InlineActionFeedback success={submitSuccess} />
         {submitError && (
           <AsyncErrorState message={submitError} onRetry={retryCreate} />
         )}
-        <nav
-          aria-label="Các bước tạo trình ký"
-          className="grid grid-cols-5 gap-1 sm:gap-2"
-        >
-          {steps.map((label, index) => {
-            const step = index + 1;
-            const placementUnavailable =
-              step === 4 && !workflowProfile.has_signing;
-            const canNavigate =
-              !placementUnavailable && (isEditMode || step <= currentStep);
-            const isCompleted = step < currentStep && !placementUnavailable;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  if (canNavigate) navigateToWizardStep(step);
-                }}
-                disabled={!canNavigate}
-                aria-current={step === currentStep ? "step" : undefined}
-                aria-label={`${step}.${label}${placementUnavailable ? " · Không áp dụng" : ""}`}
-                className={`min-w-0 rounded-lg border p-2 text-center text-sm sm:p-3 sm:text-left focus-visible:ring-2 focus-visible:ring-ring ${step === currentStep ? "border-blue-600 bg-blue-50 font-semibold" : isCompleted ? "border-emerald-300 bg-emerald-50" : "text-muted-foreground"}`}
-              >
-                <span className="sm:mr-2">{isCompleted ? "✓" : step}</span>
-                <span className="max-sm:sr-only">{label}</span>
-                {placementUnavailable && (
-                  <span className="mt-1 hidden text-xs sm:block">Không áp dụng</span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+        <SigningSteps current={currentStep} editable={isEditMode}
+          placementUnavailable={effectiveWorkflowSteps.length > 0 && !workflowProfile.has_signing}
+          disabled={submissionLocked || createMutation.isPending || sendMutation.isPending}
+          onNavigate={navigateToWizardStep} />
         {currentStep === 1 && (
-          <Card>
-            <CardContent className="space-y-4 p-4 sm:p-6">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(360px,1fr)]">
+            <Card className="flex min-w-0 flex-col gap-4 p-4 shadow-sm sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 font-semibold"><FileText className="h-5 w-5 text-blue-600" />Tài liệu trình ký</h3>
+                {!isEditMode && !isReplacementDraft && dynamicFormCapabilities.capabilities.dynamic_forms && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => router.push("/requests/create")}>
+                    <Braces className="mr-2 h-4 w-4" />Tạo từ Dynamic Form
+                  </Button>
+                )}
+              </div>
+              {isEditMode ? (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
+                  <FileText className="mx-auto mb-3 h-10 w-10 text-slate-400" />
+                  <p className="break-all font-medium text-slate-900">
+                    {existingSignRequestData?.sign_request?.document
+                      ?.original_file_name ||
+                      existingSignRequestData?.sign_request?.document?.title ||
+                      "Tài liệu hiện tại"}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Tài liệu nguồn đã được chốt. Nếu cần đổi file, hãy tạo một
+                    hồ sơ mới.
+                  </p>
+                </div>
+              ) : (
+                <PdfFilePicker large id="file-upload" file={file} disabled={submissionLocked || createMutation.isPending}
+                  onChange={next => {
+                    setFile(next);
+                    setHasUnsavedChanges(true);
+                    setStepErrors(previous => ({ ...previous, file: "" }));
+                  }}
+                />
+              )}
+              {file && !isEditMode && <FilePreview file={file} />}
+              {stepErrors.file && <p className="text-sm text-destructive" role="alert">{stepErrors.file}</p>}
+            </Card>
+            <Card className="min-w-0 shadow-sm">
+              <CardContent className="space-y-4 p-4 sm:p-5">
+                <h3 className="flex items-center gap-2 font-semibold"><FolderOpen className="h-5 w-5 text-blue-600" />Thông tin văn bản</h3>
               {isEditMode && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                   Bạn đang chỉnh một bản nháp. Quy trình có bước ký sẽ mở màn
@@ -957,17 +971,6 @@ export default function CreateSignRequestPage() {
                   tra.
                 </div>
               )}
-
-              <div>
-                <h3 className="text-lg font-semibold">
-                  1. Tài liệu và loại văn bản
-                </h3>
-                <p className="mt-1 text-sm text-slate-500">
-                  {isEditMode
-                    ? "Kiểm tra lại tài liệu và quy trình trước khi tiếp tục."
-                    : "Chọn PDF và loại văn bản để xem quy trình duyệt, ký."}
-                </p>
-              </div>
 
               {!isEditMode && (
                 <div className="space-y-2">
@@ -1141,38 +1144,15 @@ export default function CreateSignRequestPage() {
                 </div>
               )}
 
-              {isEditMode ? (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-center">
-                  <FileText className="mx-auto mb-3 h-10 w-10 text-slate-400" />
-                  <p className="text-lg font-medium text-slate-900">
-                    {existingSignRequestData?.sign_request?.document
-                      ?.original_file_name ||
-                      existingSignRequestData?.sign_request?.document?.title ||
-                      "Tài liệu hiện tại"}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Tài liệu nguồn đã được chốt. Nếu cần đổi file, hãy tạo một
-                    hồ sơ mới.
-                  </p>
-                </div>
-              ) : (
-                <PdfFilePicker id="file-upload" file={file} disabled={submissionLocked || createMutation.isPending}
-                  onChange={next => {
-                    setFile(next);
-                    setHasUnsavedChanges(true);
-                    setStepErrors(previous => ({ ...previous, file: "" }));
-                  }}
-                />
-              )}
-
               <div className="space-y-2">
-                <Label>Loại văn bản *</Label>
+                <Label htmlFor="sign-document-type">Loại văn bản *</Label>
                 <Select
                   value={documentTypeId?.toString() || ""}
                   onValueChange={(value) => {
                     // Radix can emit an empty value while async options mount inside the form.
                     if (!activeDocumentTypes.some(type => String(type.id) === value)) return;
                     setDocumentTypeId(Number(value));
+                    setStepErrors(previous => ({ ...previous, documentType: "" }));
                     setHasUnsavedChanges(true);
                   }}
                   disabled={
@@ -1180,7 +1160,7 @@ export default function CreateSignRequestPage() {
                     (intakeMode === "revision" && !!revisionSource)
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="sign-document-type">
                     <SelectValue placeholder="Chọn loại văn bản" />
                   </SelectTrigger>
                   <SelectContent>
@@ -1194,11 +1174,6 @@ export default function CreateSignRequestPage() {
                 {intakeMode === "revision" && revisionSource && (
                   <p className="text-xs text-muted-foreground">
                     Loại văn bản được kế thừa từ bản gốc và không thể thay đổi.
-                  </p>
-                )}
-                {stepErrors.file && (
-                  <p className="text-sm text-destructive" role="alert">
-                    {stepErrors.file}
                   </p>
                 )}
                 {stepErrors.documentType && (
@@ -1247,19 +1222,31 @@ export default function CreateSignRequestPage() {
                   )}
                 </div>
               )}
-            </CardContent>
-          </Card>
+              <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4 text-sm">
+                <h4 className="flex items-center gap-2 font-semibold text-blue-800"><GitBranch size={16} />Quy trình áp dụng</h4>
+                <p className="mt-2 break-words text-slate-700">
+                  {!selectedDocType ? "Chọn loại văn bản để xem quy trình."
+                    : activeWorkflows.find(item => item.id === selectedWorkflowId)?.name ||
+                      (workflowMode === "adhoc" ? "Chọn hoặc tạo quy trình ở bước tiếp theo." : "Kiểm tra quy trình ở bước tiếp theo.")}
+                </p>
+                {effectiveWorkflowSteps.length > 0 && <p className="mt-1 text-xs text-slate-600">
+                  {effectiveWorkflowSteps.length} bước · {workflowProfile.has_signing ? "Có bước ký" : "Chỉ phê duyệt"}
+                </p>}
+              </div>
+              </CardContent>
+            </Card>
+          </div>
         )}
 
         {currentStep === 2 && selectedDocType && (
-          <Card>
-            <CardContent className="min-w-0 space-y-5 p-4 sm:p-6">
+          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+          <Card className="min-w-0 shadow-sm">
+            <CardContent className="min-w-0 space-y-5 p-4 sm:p-5">
               <div>
-                <h3 className="text-lg font-semibold">2. Workflow áp dụng</h3>
+                <h3 className="flex items-center gap-2 text-lg font-semibold"><GitBranch size={20} className="text-blue-600" />2. Quy trình áp dụng</h3>
                 <p className="mt-1 text-sm text-slate-500">
-                  Nếu loại văn bản đã gắn workflow mặc định thì hệ thống sẽ tự
-                  load workflow đó. Nếu workflow cho phép tùy chỉnh, anh sửa
-                  trực tiếp ngay trên danh sách bước được load ra.
+                  {workflowMode === "strict" ? "Kiểm tra các bước và người xử lý theo loại văn bản."
+                    : "Kiểm tra thứ tự xử lý và thông tin người tham gia trước khi tiếp tục."}
                 </p>
               </div>
 
@@ -1347,14 +1334,22 @@ export default function CreateSignRequestPage() {
               )}
             </CardContent>
           </Card>
+          <Card className="min-w-0 space-y-3 p-5 shadow-sm">
+            <h4 className="flex items-center gap-2 font-semibold"><FileText size={18} className="text-blue-600" />Tài liệu trình ký</h4>
+            <p className="break-all text-sm">{file?.name || existingSignRequestData?.sign_request?.document?.original_file_name}</p>
+            <p className="border-t pt-3 text-sm text-slate-600">{selectedDocType.name}</p>
+            {effectiveWorkflowSteps.length > 0 && <p className="text-sm text-slate-600">{effectiveWorkflowSteps.length} bước xử lý</p>}
+          </Card>
+          </div>
         )}
 
         {currentStep === 3 && (
-          <Card>
-            <CardContent className="space-y-6 p-6">
+          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)]">
+          <Card className="min-w-0 shadow-sm">
+            <CardContent className="space-y-5 p-4 sm:p-5">
               <div>
-                <h3 className="text-lg font-semibold">
-                  3. Thông báo và đính kèm
+                <h3 className="flex items-center gap-2 text-lg font-semibold">
+                  <Mail size={20} className="text-blue-600" />3. Thông báo và đính kèm
                 </h3>
                 <p className="mt-1 text-sm text-slate-500">
                   Thêm lời nhắn cho người xử lý, người nhận bản sao và tài liệu
@@ -1390,7 +1385,11 @@ export default function CreateSignRequestPage() {
                 />
               </div>
 
-              <div className="border-t pt-5">
+            </CardContent>
+          </Card>
+          <Card className="min-w-0 shadow-sm">
+              <CardContent className="space-y-4 p-4 sm:p-5">
+                <h4 className="flex items-center gap-2 font-semibold"><Paperclip size={18} className="text-blue-600" />Tài liệu tham khảo</h4>
                 {isEditMode &&
                   existingAttachments &&
                   existingAttachments.length > 0 && (
@@ -1423,14 +1422,14 @@ export default function CreateSignRequestPage() {
                     setHasUnsavedChanges(true);
                   }}
                 />
-              </div>
             </CardContent>
           </Card>
+          </div>
         )}
 
         {currentStep === 5 && (
-          <Card>
-            <CardContent className="space-y-5 p-6">
+          <Card className="min-w-0 shadow-sm">
+            <CardContent className="space-y-4 break-words p-4 sm:p-5 [overflow-wrap:anywhere]">
               <div>
                 <h3 className="text-lg font-semibold">5. Kiểm tra và gửi</h3>
                 <p className="mt-1 text-sm text-slate-500">
@@ -1466,7 +1465,8 @@ export default function CreateSignRequestPage() {
                   )}
                 </div>
               </div>
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+              <div className="min-w-0 space-y-4">
                 <div className="rounded-xl border p-4 text-sm">
                   <h4 className="mb-3 font-semibold">Tài liệu</h4>
                   <p>
@@ -1496,6 +1496,7 @@ export default function CreateSignRequestPage() {
                   </p>
                 </div>
               </div>
+              <div className="min-w-0 space-y-4">
               <div className="rounded-xl border p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h4 className="font-semibold">Quy trình xử lý</h4>
@@ -1559,6 +1560,8 @@ export default function CreateSignRequestPage() {
                   )}
                 </div>
               </div>
+              </div>
+              </div>
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-slate-50 p-4 text-sm">
                 <input
                   type="checkbox"
@@ -1580,12 +1583,14 @@ export default function CreateSignRequestPage() {
           </Card>
         )}
 
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-4 sm:flex sm:border-0 sm:pt-0">
+        </div>
+        <div className="flex shrink-0 min-w-0 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
           <Button
             type="button"
             variant="outline"
+            disabled={submissionLocked || createMutation.isPending || sendMutation.isPending}
             onClick={goBackInWizard}
-            className="min-w-0 w-full sm:w-auto"
+            className="shrink-0 px-3 sm:px-4"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
             {currentStep > 1 ? "Quay lại" : "Hủy"}
@@ -1595,7 +1600,7 @@ export default function CreateSignRequestPage() {
               type="button"
               disabled={submissionLocked || createMutation.isPending}
               onClick={continueWizard}
-              className="min-w-0 w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
+              className="h-auto min-h-10 min-w-0 whitespace-normal bg-blue-600 px-3 hover:bg-blue-700 sm:px-5"
             >
               {currentStep === 3 && workflowProfile.has_signing
                 ? "Lưu và đặt trường ký"
@@ -1612,7 +1617,7 @@ export default function CreateSignRequestPage() {
                 sendMutation.isPending ||
                 (isEditMode && isLoadingExisting)
               }
-              className="min-w-0 w-full bg-blue-600 hover:bg-blue-700 sm:w-auto"
+              className="h-auto min-h-10 min-w-0 whitespace-normal bg-blue-600 px-3 hover:bg-blue-700 sm:px-5"
             >
               {createMutation.isPending || sendMutation.isPending
                 ? "Đang gửi..."

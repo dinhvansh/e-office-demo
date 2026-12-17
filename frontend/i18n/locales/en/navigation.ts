@@ -4,6 +4,7 @@ import { navigation as vi } from "../vi/navigation";
 export const navigation = {
   "home.workspace": "Workspace",
   "home.stats": "Statistics",
+  "pdf.previewLocal": "Preview the PDF on your device",
   "pdf.drop": "Drop one PDF here",
   "pdf.select": "Select a PDF",
   "pdf.upload": "Upload file",

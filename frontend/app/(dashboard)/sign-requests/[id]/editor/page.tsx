@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers/auth-provider";
+import { SigningSteps } from "@/features/signing/SigningSteps";
 import { PDFCanvasViewer } from "@/components/pdf/PDFCanvasViewer";
 import { Button } from "@/components/ui/button";
 import {
@@ -517,46 +518,15 @@ export default function SignRequestEditorPage() {
             )}
           </div>
           {isEditable && (
-            <nav
-              aria-label="Các bước tạo trình ký"
-              className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5"
-            >
-              {[
-                { label: "Tài liệu", target: "document" as const },
-                { label: "Quy trình", target: "workflow" as const },
-                {
-                  label: "Thông báo & đính kèm",
-                  target: "notification" as const,
-                },
-              ].map((step, index) => (
-                <button
-                  key={step.target}
-                  type="button"
-                  onClick={() => handleReturnToWizard(step.target)}
-                  disabled={saveFieldsMutation.isPending}
-                  className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span className="mr-2">✓</span>
-                  {index + 1}. {step.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-current="step"
-                disabled
-                className="rounded-lg border border-blue-600 bg-blue-50 p-3 text-left text-sm font-semibold"
-              >
-                <span className="mr-2">4.</span>Đặt vị trí ký
-              </button>
-              <button
-                type="button"
-                onClick={handleContinueReview}
-                disabled={saveFieldsMutation.isPending}
-                className="rounded-lg border p-3 text-left text-sm text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="mr-2">5.</span>Kiểm tra và gửi
-              </button>
-            </nav>
+            <div className="mt-3">
+              <SigningSteps current={4} editable disabled={saveFieldsMutation.isPending}
+                onNavigate={step => {
+                  if (step === 5) handleContinueReview();
+                  else if (step === 1) handleReturnToWizard("document");
+                  else if (step === 2) handleReturnToWizard("workflow");
+                  else if (step === 3) handleReturnToWizard("notification");
+                }} />
+            </div>
           )}
         </div>
       </div>
@@ -968,12 +938,12 @@ export default function SignRequestEditorPage() {
           </aside>
         </div>
         {isEditable ? (
-          <div className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-200 pt-4 sm:flex sm:justify-end sm:border-0 sm:pt-0 xl:mt-6">
+          <div className="sticky bottom-0 z-20 mt-4 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-sm backdrop-blur">
             <Button
               variant="outline"
               onClick={handleSave}
               disabled={saveFieldsMutation.isPending}
-              className="min-w-0 w-full sm:w-auto"
+              className="min-w-0 px-3"
             >
               <Save className="mr-2 h-4 w-4" />
               Lưu nháp
@@ -981,7 +951,7 @@ export default function SignRequestEditorPage() {
             <Button
               onClick={handleContinueReview}
               disabled={saveFieldsMutation.isPending}
-              className="min-w-0 w-full bg-green-600 hover:bg-green-700 sm:w-auto"
+              className="min-w-0 bg-blue-600 px-3 hover:bg-blue-700"
             >
               <Send className="mr-2 h-4 w-4" />
               Tiếp tục kiểm tra
