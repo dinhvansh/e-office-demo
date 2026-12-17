@@ -87,3 +87,21 @@ is required to enable the Builder. DOCX generation, workflow conditions and ERP
 still require their respective runtime capabilities. Disabling Dynamic Form
 blocks its API operations but does not remove stored forms/documents; already
 queued DOCX work drains while DOCX is enabled.
+
+## Wave 3 retained deployment check
+
+For the production wrapper, deploy.sh production enforces Secure cookies even
+on older HTTPS installs. Keep AUTH_COOKIE_SECURE=true in the VPS environment
+for direct Compose commands too. Demo installs retain loopback settings.
+After build, both service schemas must pass before backup, migration or
+container replacement. A rejected check leaves existing containers running.
+Correct the reported fields on the VPS and retry the same reviewed SHA.
+Inspect full startup logs only in a private operator session.
+
+Execution record (Wave 3 operations, base 5556605): no API, tenant,
+storage, workflow, outbox delivery or schema changes. Local Bash syntax and
+HTTPS configuration checks passed. Installation Smoke exercises both images
+with valid and rejected origins and checks output redaction. Require CI,
+Docker Storage E2E, installation smoke and public HTTPS verification before
+declaring the incident resolved. Roll back application code only to e3951f3
+if necessary. Preserve the database and backups.
