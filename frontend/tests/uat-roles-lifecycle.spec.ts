@@ -32,20 +32,28 @@ test("UAT roles: admin creates a custom role in UI and its permissions persist",
   await page.getByLabel("Email").fill(credentials.email);
   await page.locator('input[type="password"]').fill(credentials.password);
   await page.locator('button[type="submit"]').click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/$/, { timeout: 25000 });
+  await expect(page.getByRole('tab', { name: 'Bàn làm việc' })).toBeVisible({ timeout: 25000 });
 
   await page.goto("/roles");
   await page.getByRole("tab", { name: "Vai trò hệ thống" }).click();
   await page.getByRole("button", { name: "Tạo vai trò mới" }).click();
   await page.locator("#name").fill(name);
   await page.locator("#description").fill("UAT custom role lifecycle");
-  await page.getByRole("dialog").getByRole("button", { name: "Tạo" }).click();
+  const grant = page.getByRole("dialog").getByRole("switch", { name: "Vai trò · Xem", exact: true });
+  await grant.click();
+  await expect(grant).toBeChecked();
+  await page.getByRole("dialog").getByRole("button", { name: "Tạo", exact: true }).click();
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 
   const roles = await callApi(page, "/roles");
   expect(roles.status).toBe(200);
   const role = roles.body.data.find((item: { name: string }) => item.name === name);
   expect(role).toMatchObject({ name, description: "UAT custom role lifecycle", is_system: false });
+
+  expect(role.role_permissions).toEqual([
+    expect.objectContaining({ permission: expect.objectContaining({ resource: "roles", action: "read" }) }),
+  ]);
 
   const duplicate = await callApi(page, "/roles", {
     method: "POST",
@@ -70,6 +78,7 @@ test("UAT RBAC: Viewer may read Roles but cannot manage them through direct URL 
   // suite; wait for the completed redirect rather than treating a busy test
   // backend as a failed RBAC assertion.
   await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+  await expect(page.getByRole('tab', { name: 'Bàn làm việc' })).toBeVisible({ timeout: 25000 });
 
   await page.goto("/roles");
   await expect(page).toHaveURL(/\/roles$/);

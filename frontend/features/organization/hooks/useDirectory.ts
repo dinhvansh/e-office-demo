@@ -74,7 +74,7 @@ export function useUsers(search: string, status: string, editing: boolean) {
     queryKey: ['positions', ...scope, 'all'], enabled: lookups && canReadPositions, retry: false, queryFn: () => api.positions(),
   });
   const saved = async (message: string) => {
-    await refresh(['users', 'departments', 'departments-tree', 'positions']);
+    await refresh(['users', 'departments', 'departments-tree', 'positions', 'roles', 'role-users']);
     toast.success(message);
   };
   const save = useMutation({
@@ -87,11 +87,5 @@ export function useUsers(search: string, status: string, editing: boolean) {
     onSuccess: () => saved('Xóa người dùng thành công!'),
     onError: error => toast.error(error.message || 'Không thể xóa người dùng'),
   });
-  const decision = useMutation({
-    mutationFn: ({ id, action, reason }: { id: number; action: 'approve' | 'reject'; reason?: string }) =>
-      action === 'approve' ? api.approve(id) : api.reject(id, reason || ''),
-    onSuccess: (_, { action }) => saved(action === 'approve' ? 'Phê duyệt người dùng thành công!' : 'Từ chối người dùng thành công!'),
-    onError: error => toast.error(error.message || 'Không thể cập nhật tài khoản'),
-  });
-  return { query, canRead, canCreate, canUpdate, canDelete, save, remove, decision, canReadDepartments, canReadPositions, canReadRoles, managers, departments, positions, roles };
+  return { query, canRead, canCreate, canUpdate, canDelete, save, remove, canReadDepartments, canReadPositions, canReadRoles, managers, departments, positions, roles };
 }
