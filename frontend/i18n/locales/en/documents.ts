@@ -3,6 +3,7 @@ import { documents as vi } from "../vi/documents";
 
 export const documents = {
   "documents.library.empty": "No matching documents are available to you.",
+  "documents.library.shortTitle": "Library",
   "documents.library.title": "Document library",
   "documents.library.description": "Find documents and track current revisions",
   "documents.library.unit": "documents",

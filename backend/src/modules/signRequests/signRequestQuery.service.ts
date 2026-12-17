@@ -52,13 +52,14 @@ class SignRequestQueryService {
       ];
     }
     if (filters?.createdFrom || filters?.createdTo) where.created_at = { gte: filters.createdFrom, lte: filters.createdTo };
-    const [total, allCount, draftCount, activeCount, completedCount, artifactFailedCount, awaitingMeCount] = await Promise.all([
+    const [total, allCount, draftCount, activeCount, completedCount, artifactFailedCount, rejectedCount, awaitingMeCount] = await Promise.all([
       prisma.sign_requests.count({ where }),
       prisma.sign_requests.count({ where: baseWhere }),
       prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: 'draft' } }),
       prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: { in: activeRequestStatuses } } }),
       prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: 'completed' } }),
       prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: 'artifact_failed' } }),
+      prisma.sign_requests.count({ where: { ...baseWhere, status: 'rejected' } }),
       prisma.workflow_tasks.count({ where: { tenant_id: tenantId, status: 'ACTIVE', participant: { user_id: userId } } }),
     ]);
     const totalPages = Math.ceil(total / limit);
@@ -127,6 +128,7 @@ class SignRequestQueryService {
       active: activeCount,
       completed: completedCount,
       artifact_failed: artifactFailedCount,
+      rejected: rejectedCount,
       awaiting_me: awaitingMeCount,
     }, pagination: { page, limit, total, totalPages, hasNext: page < totalPages, hasPrev: page > 1 } };
   }

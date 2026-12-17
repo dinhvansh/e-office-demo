@@ -44,9 +44,9 @@ export function useRequestList(filters: RequestFilters) {
     mutationFn: (id: number) => retryRequestArtifact(fetchJson, id),
     onSuccess: async () => {
       await refresh();
-      toast.success("Đã yêu cầu tạo lại bản hoàn tất");
+      toast.success("Đã yêu cầu xuất lại PDF");
     },
-    onError: error => toast.error(error.message || "Không thể tạo lại bản hoàn tất"),
+    onError: error => toast.error(error.message || "Không thể xuất lại PDF"),
   });
   return { query, documentTypes, cancel, remove, remind, retryArtifact };
 }

@@ -38,6 +38,7 @@ export type ListResponse = {
     active: number;
     completed: number;
     artifact_failed: number;
+    rejected: number;
     awaiting_me: number;
   };
   pagination: {

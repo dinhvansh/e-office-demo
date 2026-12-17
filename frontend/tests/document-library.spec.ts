@@ -39,15 +39,23 @@ test('read-only library respects per-file decisions across widths and keyboard a
   const state = await library(page);
   await expect(page.locator('#file-upload-input')).toHaveCount(0);
   const buttons = page.getByRole('button', { name: 'Tải xuống', exact: true });
-  for (const width of [1366, 768, 390, 1920]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const [width, height] of [[1366,768],[768,1024],[390,844],[360,800],[430,932],[1024,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
     await expect(buttons).toHaveCount(2);
     await expect(buttons.first()).toBeInViewport();
     await expect(page.getByText('4 tài liệu', { exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Xem', exact: true })).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await page.screenshot({ animations: 'disabled', style: 'nextjs-portal { visibility:hidden }',
       path: 'test-results/request-picker-library-' + width + '.png' });
+    if (width === 390 || width === 1366) {
+      const type = page.getByRole('combobox', { name: 'Lọc loại văn bản' });
+      await type.click();
+      await expect(page.getByRole('listbox')).toBeInViewport({ ratio: 0.98 });
+      await page.keyboard.press('Escape');
+      await expect(type).toBeFocused();
+    }
     const index = width === 390 ? 1 : 0;
     const saved = page.waitForEvent('download');
     await buttons.nth(index).press('Enter');
@@ -55,6 +63,16 @@ test('read-only library respects per-file decisions across widths and keyboard a
     expect(state.downloads.at(-1)).toBe(index ? '/documents/14/download' : '/documents/11/download');
     await expect(page).toHaveURL(/\/documents$/);
   }
+  const search = page.getByRole('textbox', { name: 'Tìm tài liệu' });
+  const requested = page.waitForRequest(r => new URL(r.url()).searchParams.get('search') === 'Quy chế & mẫu');
+  await search.fill('Quy chế & mẫu');
+  expect(new URL((await requested).url()).searchParams.get('current_only')).toBe('true');
+  await page.getByRole('combobox', { name: 'Lọc loại văn bản' }).click();
+  const filtered = page.waitForRequest(r => new URL(r.url()).searchParams.get('document_type_id') === '7');
+  await page.getByRole('option', { name: 'Quy chế', exact: true }).click();
+  expect(new URL((await filtered).url()).searchParams.get('page')).toBe('1');
+  await page.getByRole('button', { name: 'Đặt lại bộ lọc' }).click();
+  await expect(search).toHaveValue('');
   state.revoke();
   await buttons.first().click();
   await expect(page.getByText('Không thể tải tệp. Hãy kiểm tra quyền truy cập và thử lại.').first()).toBeVisible();
