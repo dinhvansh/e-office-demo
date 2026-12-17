@@ -57,19 +57,21 @@ export function useUsers(search: string, status: string, editing: boolean) {
     queryKey: ['users', ...scope, search, status], enabled: canRead, retry: false,
     queryFn: () => api.users(search, status), refetchOnMount: 'always', refetchOnWindowFocus: true,
   });
+  const canReadDepartments = hasPermission('departments:read');
+  const canReadPositions = hasPermission('positions:read');
   const canReadRoles = hasPermission('roles:read');
   const lookups = editing && canRead && (canCreate || canUpdate);
   const managers = useQuery({
     queryKey: ['users', ...scope, '', ''], enabled: lookups, retry: false, queryFn: () => api.users('', ''),
   });
   const departments = useQuery({
-    queryKey: ['departments', ...scope], enabled: lookups, retry: false, queryFn: api.departments,
+    queryKey: ['departments', ...scope], enabled: lookups && canReadDepartments, retry: false, queryFn: api.departments,
   });
   const roles = useQuery({
     queryKey: ['roles', ...scope], enabled: lookups && canReadRoles, retry: false, queryFn: api.roles,
   });
   const positions = useQuery({
-    queryKey: ['positions', ...scope, 'all'], enabled: lookups, retry: false, queryFn: () => api.positions(),
+    queryKey: ['positions', ...scope, 'all'], enabled: lookups && canReadPositions, retry: false, queryFn: () => api.positions(),
   });
   const saved = async (message: string) => {
     await refresh(['users', 'departments', 'departments-tree', 'positions']);
@@ -91,5 +93,5 @@ export function useUsers(search: string, status: string, editing: boolean) {
     onSuccess: (_, { action }) => saved(action === 'approve' ? 'Phê duyệt người dùng thành công!' : 'Từ chối người dùng thành công!'),
     onError: error => toast.error(error.message || 'Không thể cập nhật tài khoản'),
   });
-  return { query, canRead, canCreate, canUpdate, canDelete, save, remove, decision, canReadRoles, managers, departments, positions, roles };
+  return { query, canRead, canCreate, canUpdate, canDelete, save, remove, decision, canReadDepartments, canReadPositions, canReadRoles, managers, departments, positions, roles };
 }

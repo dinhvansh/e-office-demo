@@ -1,5 +1,6 @@
 'use client';
 
+import { changedUserFields } from '@/features/organization/model/directory';
 import { useState } from 'react';
 import { DirectoryList } from '@/features/organization/components/DirectoryList';
 import { useUsers } from '@/features/organization/hooks/useDirectory';
@@ -49,13 +50,14 @@ function Users() {
     role_ids: [] as number[],
   });
   const confirmDestructive = useDestructiveConfirmation();
-  const { query, canRead, canCreate, canUpdate, canDelete, save, remove, decision, canReadRoles, managers,
+  const { query, canRead, canCreate, canUpdate, canDelete, save, remove, decision, canReadDepartments, canReadPositions, canReadRoles, managers,
     roles: roleQuery, positions: positionQuery, departments: departmentQuery } = useUsers(search, statusFilter, showCreateModal);
   const users = [...(query.data ?? [])].sort((a, b) => b.id - a.id);
   const departments = (departmentQuery.data ?? []).filter(item => item.is_active);
   const roles = roleQuery.data ?? [];
   const positions = (positionQuery.data?.positions ?? []).filter(item => item.is_active);
-  const lookups = [...(canReadRoles ? [roleQuery] : []), departmentQuery, positionQuery, managers];
+  const lookups = [managers, ...(canReadRoles ? [roleQuery] : []),
+    ...(canReadDepartments ? [departmentQuery] : []), ...(canReadPositions ? [positionQuery] : [])];
   const lookupFailed = lookups.some(item => item.isError);
   const resetForm = () => {
     setShowCreateModal(false);
@@ -87,7 +89,7 @@ function Users() {
     <div className="min-w-0 space-y-4">
       <PageHeader title="Quản lý người dùng" mobileTitle="Người dùng" icon={UsersIcon} iconColor="text-indigo-600"
         description="Tài khoản, vai trò và phòng ban"
-        actions={canCreate && <Button onClick={() => setShowCreateModal(true)}><Plus size={16} />Thêm người dùng</Button>} />
+        actions={canCreate && canReadDepartments && canReadPositions && <Button onClick={() => setShowCreateModal(true)}><Plus size={16} />Thêm người dùng</Button>} />
       <DirectoryList label="Tìm theo email hoặc tên" search={search} onSearch={setSearch}
         filter={statusFilter} onFilter={value => setStatusFilter(value === 'all' ? '' : value)} options={statuses}
         loading={query.isLoading} error={query.isError} retry={() => void query.refetch()}
@@ -131,24 +133,21 @@ function Users() {
             onSubmit={(e) => {
               e.preventDefault();
               if (save.isPending || lookupFailed || !(editingUser ? canUpdate : canCreate)) return;
-              if (!formData.department_id) {
+              if (!editingUser && !formData.department_id) {
                 toast.error('Vui lòng chọn phòng ban');
                 return;
               }
-              if (!formData.position_id) {
+              if (!editingUser && !formData.position_id) {
                 toast.error('Vui lòng chọn chức danh');
                 return;
               }
               const submitData: UserWrite = {
                 ...formData,
-                department_id: Number(formData.department_id),
-                position_id: Number(formData.position_id),
+                department_id: canReadDepartments && formData.department_id ? Number(formData.department_id) : undefined,
+                position_id: canReadPositions && formData.position_id ? Number(formData.position_id) : undefined,
                 manager_id: formData.manager_id ? Number(formData.manager_id) : editingUser ? null : undefined,
               };
-              if (!canReadRoles || (editingUser && editingUser.user_roles.length === formData.role_ids.length &&
-                  editingUser.user_roles.every(({ role }) => formData.role_ids.includes(role.id)))) {
-                delete submitData.role_ids;
-              }
+              if (!canReadRoles) delete submitData.role_ids;
               if (!editingUser && !submitData.password) {
                 toast.error('Vui lòng nhập mật khẩu');
                 return;
@@ -160,7 +159,7 @@ function Users() {
               if (editingUser && !submitData.password) {
                 delete submitData.password;
               }
-              save.mutate({ id: editingUser?.id ?? null, data: submitData }, { onSuccess: resetForm });
+              save.mutate({ id: editingUser?.id ?? null, data: editingUser ? changedUserFields(submitData, editingUser) : submitData }, { onSuccess: resetForm });
             }}
             className="space-y-4"
           >
@@ -228,9 +227,9 @@ function Users() {
               />
             </div>
 
-            <div className="space-y-2">
+            {canReadDepartments && <div className="space-y-2">
               <Label htmlFor="department_id">Phòng ban</Label>
-              <Select value={formData.department_id || undefined} onValueChange={(department_id) => setFormData({ ...formData, department_id })} required>
+              <Select value={formData.department_id || undefined} onValueChange={(department_id) => setFormData({ ...formData, department_id })} required={!editingUser}>
                 <SelectTrigger id="department_id"><SelectValue placeholder="-- Chọn phòng ban --" /></SelectTrigger>
                 <SelectContent>
                 {departments.map((dept) => (
@@ -238,11 +237,11 @@ function Users() {
                 ))}
                 </SelectContent>
               </Select>
-            </div>
+            </div>}
 
-            <div className="space-y-2">
+            {canReadPositions && <div className="space-y-2">
               <Label htmlFor="position_id">Chức danh</Label>
-              <Select value={formData.position_id || undefined} onValueChange={(position_id) => setFormData({ ...formData, position_id })} required>
+              <Select value={formData.position_id || undefined} onValueChange={(position_id) => setFormData({ ...formData, position_id })} required={!editingUser}>
                 <SelectTrigger id="position_id"><SelectValue placeholder="-- Chọn chức danh --" /></SelectTrigger>
                 <SelectContent>
                 {positions.map((pos) => (
@@ -253,7 +252,7 @@ function Users() {
               <p className="text-xs text-muted-foreground">
                 Chức danh công việc của nhân viên
               </p>
-            </div>
+            </div>}
 
             <div className="space-y-2">
               <Label htmlFor="manager_id">Quản lý trực tiếp</Label>

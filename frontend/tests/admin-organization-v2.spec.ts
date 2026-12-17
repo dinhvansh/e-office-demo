@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function setup(page: Page, extra: string[] = []) {
-  const permissions = ['departments:read', 'positions:read', 'users:read', ...extra];
+async function setup(page: Page, extra: string[] = [], directory = true) {
+  const permissions = ['users:read', ...(directory ? ['departments:read', 'positions:read'] : []), ...extra];
   const tenant = { id: 2, name: 'Văn phòng' };
   await page.addInitScript(auth => localStorage.setItem('esign.auth', JSON.stringify(auth)), {
     tokens: { accessToken: 'fixture' }, tenant, permissions,
@@ -95,7 +95,7 @@ test('editing contact data leaves membership, credentials and email untouched', 
   await dialog.getByLabel('Số điện thoại').fill('0912345678');
   await dialog.getByRole('button', { name: 'Cập nhật', exact: true }).click();
   await expect(page.locator('main table')).toContainText('0912345678');
-  expect(writes).toEqual([{ full_name: 'Trần Minh Anh', phone: '0912345678', department_id: 1, position_id: 2, manager_id: null }]);
+  expect(writes).toEqual([{ phone: '0912345678' }]);
 });
 
 test('editors without role access can change contact details without assigning roles', async ({ page }) => {
@@ -109,4 +109,22 @@ test('editors without role access can change contact details without assigning r
   await expect(page.locator('main table')).toContainText('0912345678');
   expect(writes).toHaveLength(1);
   expect(writes[0]).not.toHaveProperty('role_ids');
+});
+
+test('contact-only editors skip restricted directory lookups', async ({ page }) => {
+  const blocked: string[] = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (/\/api\/v1\/(departments|positions|roles)$/.test(path)) blocked.push(path);
+  });
+  const writes = await setup(page, ['users:update'], false);
+  await page.goto('/users');
+  await page.getByRole('button', { name: 'Chỉnh sửa Trần Minh Anh' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('#department_id, #position_id')).toHaveCount(0);
+  await dialog.getByLabel('Số điện thoại').fill('0912345678');
+  await dialog.getByRole('button', { name: 'Cập nhật', exact: true }).click();
+  await expect(page.locator('main table')).toContainText('0912345678');
+  expect(writes).toEqual([{ phone: '0912345678' }]);
+  expect(blocked).toEqual([]);
 });
