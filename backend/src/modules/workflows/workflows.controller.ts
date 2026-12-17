@@ -51,6 +51,7 @@ const createStepSchema = z.object({
     role_label: z.string().min(1).nullable().optional(),
     quantity: z.coerce.number().int().positive().nullable().optional(),
   })).min(1).optional(),
+  description: z.string().nullable().optional().transform(value => value ?? undefined),
   due_in_days: z.coerce.number().int().positive().optional(),
   is_required: z.boolean().optional(),
   conditions: z.any().optional(),
@@ -71,6 +72,7 @@ const updateStepSchema = z.object({
     role_label: z.string().min(1).nullable().optional(),
     quantity: z.coerce.number().int().positive().nullable().optional(),
   })).min(1).optional(),
+  description: z.string().nullable().optional().transform(value => value ?? undefined),
   due_in_days: z.coerce.number().int().positive().optional(),
   is_required: z.boolean().optional(),
   conditions: z.any().optional(),
@@ -117,7 +119,8 @@ export class WorkflowsController {
     const workflow = await workflowsService.getWorkflow(
       id, 
       req.auth!.tenantId,
-      req.auth!.userId // Pass userId for manager preview
+      req.auth!.userId,
+      req.query.review === '1',
     );
     res.json(ok({ workflow }));
   };
@@ -215,18 +218,7 @@ export class WorkflowsController {
 
   createStep = async (req: Request, res: Response): Promise<void> => {
     const workflowId = idSchema.parse(req.params.id);
-    const body = createStepSchema.parse(req.body) as unknown as {
-      step_name: string;
-      step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
-      workflow_block_id?: number;
-      order_in_block?: number;
-      completion_mode?: 'ALL' | 'ANY' | 'MINIMUM_N';
-      minimum_required?: number | null;
-      assignments?: Array<{ assignment_type: 'USER' | 'MANAGER' | 'DEPARTMENT' | 'POSITION' | 'EXTERNAL_PLACEHOLDER'; user_id?: number | null; department_id?: number | null; position_id?: number | null; role_label?: string | null; quantity?: number | null }>;
-      due_in_days?: number;
-      is_required?: boolean;
-      conditions?: unknown;
-    };
+    const body = createStepSchema.parse(req.body) as Parameters<typeof workflowsService.createWorkflowStep>[1];
     const step = await workflowsService.createWorkflowStep(
       workflowId,
       body,

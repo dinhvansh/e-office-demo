@@ -72,6 +72,7 @@ export function StepProperties({
               setSelected({
                 ...selected,
                 step_type: type,
+                ...(type === "EXTERNAL_SIGN" ? { completion_mode: "ALL" as const, minimum_required: null } : {}),
                 assignments: type === "EXTERNAL_SIGN" || selected.step_type === "EXTERNAL_SIGN"
                   ? [emptyAssignment(type)] : selected.assignments,
               });
@@ -105,6 +106,7 @@ export function StepProperties({
             onValueChange={(value) =>
               setSelected({
                 ...selected,
+                order_in_block: undefined,
                 workflow_block_id:
                   value === "new" ? undefined : Number(value),
               })
@@ -172,7 +174,8 @@ export function StepProperties({
           )}
         </div>
         {(selected.assignments.length ? selected.assignments : [undefined]).map((assignment, index) => (
-          <AssignmentProperties key={index} {...sources}
+          <div key={index} className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <AssignmentProperties {...sources}
             suffix={selected.assignments.length > 1 ? " " + (index + 1) : ""}
             assignment={assignment} external={selected.step_type === "EXTERNAL_SIGN"}
             setAssignment={(next) => {
@@ -181,9 +184,19 @@ export function StepProperties({
               setSelected({ ...selected, assignments });
             }}
           />
+          {selected.assignments.length > 1 && <Button type="button" variant="ghost" size="sm"
+            aria-label={`Bỏ người xử lý ${index + 1}`} className="text-red-700"
+            onClick={() => setSelected({ ...selected, assignments: selected.assignments.filter((_, i) => i !== index) })}>
+            Bỏ người xử lý
+          </Button>}
+          </div>
         ))}
+        {selected.step_type !== "EXTERNAL_SIGN" && <Button type="button" variant="outline" className="w-full"
+          onClick={() => setSelected({ ...selected, assignments: [...selected.assignments, emptyAssignment(selected.step_type)] })}>
+          Thêm người xử lý
+        </Button>}
         <div className="space-y-2">
-          <Label htmlFor="step-sla">SLA (ngày)</Label>
+          <Label htmlFor="step-sla">Thời hạn (ngày)</Label>
           <Input id="step-sla"
             type="number"
             min="1"

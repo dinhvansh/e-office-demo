@@ -1,5 +1,6 @@
 "use client";
 
+import { loadStudioWorkflow } from '../api/workflow';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -9,40 +10,37 @@ import {
   type WorkflowPosition, type WorkflowUser,
 } from "../model/configuration";
 
-export function useWorkflowData(workflowId: number, releaseContextId: number) {
-  const { fetchJson } = useAuth();
+export function useWorkflowData(workflowId: number, conditionsEnabled: boolean) {
+  const { fetchJson, user, tenant } = useAuth();
   const {
     data: flow,
     isLoading,
-    isError,
+    isError, refetch, isFetching,
   } = useQuery({
-    queryKey: ["workflow", workflowId],
+    queryKey: ["workflow", workflowId, tenant?.id, user?.id],
     enabled: Number.isInteger(workflowId),
-    queryFn: async () => {
-      const response = await fetchJson<Flow | { workflow: Flow }>(`/workflows/${workflowId}`);
-      return "workflow" in response ? response.workflow : response;
-    },
+    queryFn: () => loadStudioWorkflow(fetchJson, workflowId),
   });
   const { data: users = [] } = useQuery({
-    queryKey: ["workflow-assignees", workflowId],
+    queryKey: ["workflow-assignees", workflowId, tenant?.id, user?.id],
     queryFn: () => fetchJson<WorkflowUser[]>("/users/active"),
   });
   const { data: departmentsResponse = [] } = useQuery({
-    queryKey: ["departments"],
+    queryKey: ["departments", tenant?.id, user?.id],
     queryFn: () => fetchJson<WorkflowDepartment[] | { departments: WorkflowDepartment[] }>("/departments"),
   });
   const { data: positionsResponse = [] } = useQuery({
-    queryKey: ["positions"],
+    queryKey: ["positions", tenant?.id, user?.id],
     queryFn: () => fetchJson<WorkflowPosition[] | { positions: WorkflowPosition[] }>("/positions"),
   });
   const { data: documentTypes = [] } = useQuery({
-    queryKey: ["document-types"],
+    queryKey: ["document-types", tenant?.id, user?.id],
     queryFn: () => fetchJson<DocumentType[]>("/document-types"),
   });
   const { data: releaseContext = [] } = useQuery({
-    queryKey: ["document-type-releases", flow?.document_type_id, releaseContextId],
+    queryKey: ["document-type-releases", flow?.document_type_id, tenant?.id, user?.id],
     queryFn: () => fetchJson<Array<{ id: number; version_no: number; status: "DRAFT" | "PUBLISHED" | "RETIRED"; lock_version: number; base_workflow_id?: number | null; form_schema_version_id?: number | null; form_workflow_plan_version_id?: number | null }>>(`/document-types/${flow!.document_type_id}/releases`),
-    enabled: Number.isInteger(releaseContextId) && releaseContextId > 0 && Boolean(flow?.document_type_id),
+    enabled: conditionsEnabled && Boolean(flow?.document_type_id),
   });
   const departments = (
     Array.isArray(departmentsResponse)
@@ -54,7 +52,7 @@ export function useWorkflowData(workflowId: number, releaseContextId: number) {
       ? positionsResponse
       : positionsResponse?.positions || []
   );
-  return { flow, isLoading, isError, users, departments, positions, documentTypes, releaseContext };
+  return { flow, isLoading, isError, refetch, isFetching, users, departments, positions, documentTypes, releaseContext };
 }
 
 type Callbacks = {
@@ -68,7 +66,7 @@ type Callbacks = {
 };
 
 export function useWorkflowMutations(workflowId: number, steps: Step[], blocks: WorkflowBlock[], callbacks: Callbacks) {
-  const { fetchJson } = useAuth();
+  const { fetchJson, user, tenant } = useAuth();
   const queryClient = useQueryClient();
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["workflow", workflowId] });
@@ -87,6 +85,7 @@ export function useWorkflowMutations(workflowId: number, steps: Step[], blocks: 
       }),
     onSuccess: async (_, meta) => {
       callbacks.metadataSaved(meta);
+      await queryClient.invalidateQueries({ queryKey: ["document-types"] });
       await refresh();
       toast.success("Đã lưu bản nháp");
     },
@@ -101,7 +100,7 @@ export function useWorkflowMutations(workflowId: number, steps: Step[], blocks: 
     onSuccess: async (result, mode) => {
       const workflow = "workflow" in result ? result.workflow : result;
       if (workflow?.id) {
-        queryClient.setQueryData(["workflow", workflowId], workflow);
+        queryClient.setQueryData(["workflow", workflowId, tenant?.id, user?.id], workflow);
       }
       callbacks.layoutApplied((workflow?.steps?.length || 0) <= 1 ? mode : null);
       await refresh();
@@ -141,7 +140,7 @@ export function useWorkflowMutations(workflowId: number, steps: Step[], blocks: 
     },
     onSuccess: async (result, { selected, insertAt }) => {
       const created = "step" in result ? result.step : result;
-      if (!selected?.id && insertAt !== null && created?.id) {
+      if (!selected?.id && insertAt !== null && insertAt < steps.length && created?.id) {
         const next = [...steps];
         next.splice(insertAt, 0, created);
         try {

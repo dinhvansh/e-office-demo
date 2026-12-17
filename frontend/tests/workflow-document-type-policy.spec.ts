@@ -100,7 +100,7 @@ test('dirty workflow stays editable on cancel and wizard navigation saves before
   await page.getByRole('button', { name: 'Thiết kế luồng' }).click();
   await expect(page.getByRole('heading', { name: 'Thêm bước' })).toBeVisible();
   expect(saved).toEqual([expect.objectContaining({ name: 'Quy trình mới', document_type_id: 3 })]);
-  await expect(page.getByText(/Release context/)).toHaveCount(0);
+  await expect(page.getByText(/Điều kiện xử lý theo biểu mẫu/)).toHaveCount(0);
 });
 
 
@@ -124,7 +124,7 @@ for (const enabled of [true, false]) {
     });
     await page.goto('/workflows/77/configure?releaseId=91');
     await expect(page.getByLabel('Tên quy trình *')).toHaveValue('Đúng ngữ cảnh');
-    const summary = page.getByText(/Release context #91/);
+    const summary = page.getByText(/Điều kiện xử lý theo biểu mẫu · Phiên bản #91/);
     if (enabled) {
       await expect(summary).toBeVisible();
       await expect.poll(() => reads).toContain('/api/v1/document-types/3/releases/91');

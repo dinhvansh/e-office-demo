@@ -103,7 +103,7 @@ async function cleanup(fixture: Awaited<ReturnType<typeof createFixture>>) {
   await prisma.workflow_step_assignments.deleteMany({ where: { tenant_id: fixture.tenant.id } });
   await prisma.workflow_steps.deleteMany({ where: { tenant_id: fixture.tenant.id } });
   await prisma.workflow_blocks.deleteMany({ where: { tenant_id: fixture.tenant.id } });
-  await prisma.workflows.deleteMany({ where: { id: fixture.workflow.id } });
+  await prisma.workflows.deleteMany({ where: { tenant_id: fixture.tenant.id } });
   await prisma.documents.updateMany({
     where: { tenant_id: fixture.tenant.id, sign_request_id: { not: null } },
     data: { sign_request_id: null },
@@ -394,6 +394,51 @@ test('workflow layout preset atomically round-trips sequential and parallel bloc
     assert.equal(sequentialBlocks[2].steps[0].completion_mode, WorkflowCompletionMode.MINIMUM_N);
     assert.equal(sequentialBlocks[2].steps[0].assignments.length, 3);
   } finally {
+    await cleanup(fixture);
+  }
+});
+
+test('Studio preserves first-step policy, reviews distinct active assignees and runs the saved template', { skip: !enabled }, async () => {
+  const fixture = await createFixture();
+  const { tenant, owner, one, two, three, document } = fixture;
+  const id = tenant.id;
+  const template = await workflowsService.createWorkflow({ name: 'Studio' }, id, owner.id);
+  try {
+    const input = {
+      step_type: WorkflowStepType.APPROVAL, step_name: 'Review', description: 'Compare amounts',
+      completion_mode: WorkflowCompletionMode.MINIMUM_N, minimum_required: 2,
+      assignments: [one, two, three].map(user => ({ assignment_type: 'USER' as const, user_id: user.id })),
+    };
+    const created = await workflowsService.createWorkflowStep(template.id, input, id);
+    assert.ok(created);
+    assert.equal(created.description, input.description);
+    assert.equal(created.completion_mode, 'MINIMUM_N');
+    assert.equal(created.minimum_required, 2);
+    await assert.rejects(workflowsService.getWorkflow(template.id, id + 1000000, owner.id, true), /not found/);
+    const details = await workflowsService.getWorkflow(template.id, id, owner.id, true);
+    assert.deepEqual(details.review?.steps, [
+      { id: created.id, eligible: 3, required: 2, manager: false, external: false, error: null },
+    ]);
+    assert.equal(await prisma.workflow_tasks.count({ where: { tenant_id: id } }), 0);
+    await prisma.users.update({ where: { id: three.id }, data: { status: 'inactive' } });
+    await assert.rejects(workflowsService.updateWorkflow(template.id, { is_active: true }, id), /ngừng hoạt động/);
+    await prisma.users.update({ where: { id: three.id }, data: { status: 'active' } });
+    await workflowsService.updateWorkflowStep(created.id, { assignments: [input.assignments[0], input.assignments[0]] }, id);
+    await assert.rejects(workflowsService.updateWorkflow(template.id, { is_active: true }, id), /tối thiểu/);
+    await workflowsService.updateWorkflowStep(created.id, { assignments: input.assignments }, id);
+    await workflowsService.updateWorkflow(template.id, { is_active: true }, id);
+    const instance = await workflowRuntimeService.submit({
+      tenantId: id, documentId: document.id, workflowId: template.id, userId: owner.id,
+    });
+    const approvals = await prisma.document_approvals.findMany({ where: { workflow_instance_id: instance.id } });
+    assert.equal(approvals.length, 3);
+    for (const approval of approvals.slice(0, 2)) {
+      await workflowRuntimeService.completeApproval({ approvalId: approval.id, tenantId: id, userId: approval.approver_user_id! });
+    }
+    const tasks = await prisma.workflow_tasks.findMany({ where: { workflow_instance_id: instance.id } });
+    assert.deepEqual(tasks.map(task => task.status).sort(), ['COMPLETED', 'COMPLETED', 'SKIPPED']);
+  } finally {
+    // Cleanup handles runtime references before the tenant's templates.
     await cleanup(fixture);
   }
 });

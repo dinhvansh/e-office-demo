@@ -18,6 +18,7 @@ type Props = {
   viewport: ReturnType<typeof useCanvasViewport>;
   blocks: WorkflowBlock[];
   steps: Step[];
+  actor: (step: Step) => string;
   selectedBlockId: number | null;
   selectedStepId?: number;
   selectBlock: (block: WorkflowBlock) => void;
@@ -40,7 +41,7 @@ function reorderByKey(
 }
 
 export function WorkflowCanvas({
-  viewport, blocks, steps, selectedBlockId, selectedStepId,
+  viewport, blocks, steps, actor, selectedBlockId, selectedStepId,
   selectBlock, selectStep, addBranch, moveBlock, moveStepInBlock,
 }: Props) {
   const {
@@ -59,19 +60,22 @@ export function WorkflowCanvas({
       onPointerUp={stopCanvasPan}
       onPointerCancel={stopCanvasPan}
       onLostPointerCapture={stopCanvasPan}
-      className={`relative min-h-[590px] touch-none overflow-hidden bg-slate-50 ${isCanvasPanning ? "cursor-grabbing select-none" : "cursor-grab"}`}
+      className={`relative h-[460px] min-w-0 lg:h-full lg:min-h-0 touch-none overflow-hidden bg-slate-50 ${isCanvasPanning ? "cursor-grabbing select-none" : "cursor-grab"}`}
       style={{
         backgroundImage: "radial-gradient(#cbd5e1 1px, transparent 1px)",
         backgroundSize: "22px 22px",
       }}
     >
       <div
-        className="flex min-h-full min-w-full w-max items-center justify-center px-10 py-10"
+        className="flex min-h-full min-w-full w-max items-center justify-center px-6 pb-20 pt-14"
         style={{
           transform: `translate3d(${canvasOffset.x}px, ${canvasOffset.y}px, 0) scale(${zoom})`,
           transformOrigin: "center center",
         }}
       >
+        {!blocks.length && <p className="max-w-60 rounded-xl border border-dashed bg-white p-5 text-center text-sm text-slate-600">
+          Chọn loại bước để bắt đầu thiết kế quy trình.
+        </p>}
         {blocks.map((block, blockIndex) => (
           <div key={block.id} className="flex items-center">
             <section
@@ -96,7 +100,7 @@ export function WorkflowCanvas({
                 void moveBlock(Number(raw), blockIndex);
               }}
               onDragEnd={() => setBlockDragIndex(null)}
-              className={`min-w-[210px] rounded-xl border-2 bg-white/90 p-3 shadow-sm transition ${blockDragIndex === blockIndex ? "scale-95 opacity-60" : ""} ${selectedBlockId === block.id ? "border-blue-500 ring-2 ring-blue-100" : "border-slate-200"}`}
+              className={`w-[242px] rounded-xl border-2 bg-white/90 p-3 shadow-sm transition ${blockDragIndex === blockIndex ? "scale-95 opacity-60" : ""} ${selectedBlockId === block.id ? "border-blue-500 ring-2 ring-blue-100" : "border-slate-200"}`}
             >
               <button
                 type="button"
@@ -170,7 +174,7 @@ export function WorkflowCanvas({
                             {step.step_name}
                           </b>
                           <small className="block truncate text-[10px] text-slate-500">
-                            {getWorkflowAssignmentLabel(step)}
+                            {actor(step) || getWorkflowAssignmentLabel(step)}{step.assignments.length > 1 ? ` +${step.assignments.length - 1}` : ''}
                           </small>
                         </span>
                       </span>
@@ -231,7 +235,7 @@ export function WorkflowCanvas({
         aria-label="Đưa canvas về trung tâm"
         title="Bấm để đưa canvas về trung tâm"
         onClick={resetViewport}
-        className="absolute bottom-5 right-5 z-10 hidden h-28 w-56 overflow-hidden rounded-lg border bg-white/95 p-3 text-left shadow-md md:block"
+        className="absolute bottom-4 right-4 z-10 hidden h-20 w-40 overflow-hidden rounded-lg border bg-white/95 p-3 text-left shadow-sm xl:block"
       >
         <span className="absolute left-3 top-2 text-[10px] font-medium uppercase tracking-wide text-slate-500">
           Vị trí trên canvas
@@ -267,9 +271,8 @@ export function WorkflowCanvas({
           </span>
         </span>
       </button>
-      <div className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 rounded-full border bg-white/90 px-3 py-1 text-[11px] text-slate-500 shadow-sm">
-        Kéo khối để đổi thứ tự · Kéo nền để di chuyển · Ctrl + lăn để thu
-        phóng
+      <div className="pointer-events-none absolute inset-x-2 top-3 text-center text-xs text-slate-500">
+        Kéo khối để đổi thứ tự · Kéo nền để di chuyển
       </div>
     </main>
   );

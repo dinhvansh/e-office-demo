@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -83,14 +83,19 @@ export function WorkflowUserCombobox({
   onChange: (userId: number) => void;
   fetchMedia: (path: string) => Promise<Blob>;
 }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const selectedUser = users.find((user) => user.id === value);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={next => {
+      if (next) trigger.current?.scrollIntoView({ block: "center", behavior: "instant" });
+      setOpen(next);
+    }}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
           role="combobox"
+          ref={trigger}
           aria-expanded={open}
           aria-label={label}
           className="h-auto min-h-12 w-full justify-between px-3 py-2 font-normal"
@@ -118,7 +123,6 @@ export function WorkflowUserCombobox({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        portalled={false}
         className="w-[var(--radix-popover-trigger-width)] p-0 sm:min-w-[350px]"
       >
         <Command>

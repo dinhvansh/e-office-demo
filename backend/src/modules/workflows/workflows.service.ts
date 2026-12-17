@@ -1,3 +1,4 @@
+import { reviewWorkflow } from './workflowReview';
 import { ApiError } from '../../core/errors/api-error';
 import { workflowsRepository } from './workflows.repository';
 import { prisma } from '../../config/prisma';
@@ -46,7 +47,7 @@ class WorkflowsService {
     return workflowsRepository.findAll(tenantId);
   }
 
-  async getWorkflow(id: number, tenantId: number, userId?: number) {
+  async getWorkflow(id: number, tenantId: number, userId?: number, review = false) {
     const workflow = await workflowsRepository.findById(id, tenantId);
     if (!workflow) throw ApiError.notFound('Workflow not found', 'WORKFLOW_NOT_FOUND');
     const steps = await Promise.all(workflow.steps.map(async (step) => ({ ...step, ...(await this.buildStepPreview(step.assignments, tenantId, userId)) })));
@@ -54,6 +55,7 @@ class WorkflowsService {
     return {
       ...workflow,
       steps,
+      ...(review ? { review: await reviewWorkflow(workflow, tenantId) } : {}),
       allow_workflow_override: isDefaultForDocumentType
         ? workflow.document_type?.allow_workflow_override ?? false
         : false,
@@ -185,6 +187,9 @@ class WorkflowsService {
           catch (error) { throw ApiError.badRequest(error instanceof Error ? error.message : 'Invalid step policy', 'WORKFLOW_STEP_POLICY_INVALID'); }
         }
       }
+      const review = await reviewWorkflow(workflow, tenantId);
+      const invalid = review.steps.find(step => step.error);
+      if (invalid) throw ApiError.badRequest(invalid.error!, 'WORKFLOW_PARTICIPANT_INVALID');
     }
     if (data.name && data.name !== workflow.name) {
       const existing = await prisma.workflows.findFirst({ where: { tenant_id: tenantId, name: data.name, id: { not: id } } });
@@ -268,40 +273,46 @@ class WorkflowsService {
     await this.validateAssignments(assignments, tenantId);
     const existingSteps = await workflowsRepository.findSteps(workflowId);
     const stepOrder = existingSteps.length ? Math.max(...existingSteps.map((item) => item.step_order)) + 1 : 1;
-    let step;
-    if (data.workflow_block_id) {
-      const block = await prisma.workflow_blocks.findFirst({ where: { id: data.workflow_block_id, tenant_id: tenantId, workflow_id: workflowId } });
-      if (!block) throw ApiError.notFound('Workflow block not found', 'WORKFLOW_BLOCK_NOT_FOUND');
-      const orderInBlock = data.order_in_block ?? ((await prisma.workflow_steps.aggregate({ where: { workflow_block_id: block.id, tenant_id: tenantId }, _max: { order_in_block: true } }))._max.order_in_block ?? 0) + 1;
-      step = await prisma.workflow_steps.create({ data: {
-        tenant_id: tenantId,
-        workflow_id: workflowId,
-        workflow_block_id: block.id,
-        step_order: stepOrder,
-        order_in_block: orderInBlock,
-        step_name: data.step_name,
-        step_type: data.step_type,
-        completion_mode: data.completion_mode ?? WorkflowCompletionMode.ALL,
-        minimum_required: data.minimum_required ?? null,
-        description: data.description,
-        due_in_days: data.due_in_days,
-        is_required: data.is_required,
-        conditions: toInputJsonValue(data.conditions),
-      } });
-    } else {
-      step = await workflowsRepository.createStep({
-        workflow_id: workflowId,
-        tenant_id: tenantId,
-        block_order: ((await prisma.workflow_blocks.aggregate({ where: { workflow_id: workflowId, tenant_id: tenantId }, _max: { block_order: true } }))._max.block_order ?? 0) + 1,
-        step_order: stepOrder,
-        step_name: data.step_name,
-        step_type: data.step_type,
-        due_in_days: data.due_in_days,
-        is_required: data.is_required,
-        conditions: toInputJsonValue(data.conditions),
-      });
-    }
-    await this.replaceStepAssignments(step.id, tenantId, assignments);
+    const step = await prisma.$transaction(async tx => {
+      let step;
+      if (data.workflow_block_id) {
+        const block = await tx.workflow_blocks.findFirst({ where: { id: data.workflow_block_id, tenant_id: tenantId, workflow_id: workflowId } });
+        if (!block) throw ApiError.notFound('Workflow block not found', 'WORKFLOW_BLOCK_NOT_FOUND');
+        const orderInBlock = data.order_in_block ?? ((await tx.workflow_steps.aggregate({ where: { workflow_block_id: block.id, tenant_id: tenantId }, _max: { order_in_block: true } }))._max.order_in_block ?? 0) + 1;
+        step = await tx.workflow_steps.create({ data: {
+          tenant_id: tenantId,
+          workflow_id: workflowId,
+          workflow_block_id: block.id,
+          step_order: stepOrder,
+          order_in_block: orderInBlock,
+          step_name: data.step_name,
+          step_type: data.step_type,
+          completion_mode: data.completion_mode ?? WorkflowCompletionMode.ALL,
+          minimum_required: data.minimum_required ?? null,
+          description: data.description,
+          due_in_days: data.due_in_days,
+          is_required: data.is_required,
+          conditions: toInputJsonValue(data.conditions),
+        } });
+      } else {
+        step = await workflowsRepository.createStep(tx, {
+          workflow_id: workflowId,
+          tenant_id: tenantId,
+          block_order: ((await tx.workflow_blocks.aggregate({ where: { workflow_id: workflowId, tenant_id: tenantId }, _max: { block_order: true } }))._max.block_order ?? 0) + 1,
+          step_order: stepOrder,
+          step_name: data.step_name,
+          step_type: data.step_type,
+          description: data.description,
+          completion_mode: data.completion_mode,
+          minimum_required: data.minimum_required,
+          due_in_days: data.due_in_days,
+          is_required: data.is_required,
+          conditions: toInputJsonValue(data.conditions),
+        });
+      }
+      await this.replaceStepAssignments(tx, step.id, tenantId, assignments);
+      return step;
+    });
     return workflowsRepository.findStepById(step.id);
   }
 
@@ -315,6 +326,7 @@ class WorkflowsService {
     this.validatePolicyShape(completionMode, minimumRequired);
     const assignments = data.assignments === undefined ? undefined : this.normalizeAssignments(stepType, data.assignments, data.step_name ?? step.step_name);
     if (assignments) await this.validateAssignments(assignments, tenantId);
+    else if (stepType !== step.step_type) this.normalizeAssignments(stepType, step.assignments, step.step_name);
     let targetBlockId: number | undefined;
     let targetOrderInBlock: number | undefined;
     if (data.workflow_block_id && data.workflow_block_id !== step.workflow_block_id) {
@@ -323,19 +335,22 @@ class WorkflowsService {
       targetBlockId = target.id;
       targetOrderInBlock = data.order_in_block ?? ((await prisma.workflow_steps.aggregate({ where: { workflow_block_id: target.id, tenant_id: tenantId }, _max: { order_in_block: true } }))._max.order_in_block ?? 0) + 1;
     }
-    const updated = await workflowsRepository.updateStep(stepId, {
-      step_name: data.step_name,
-      step_type: stepType,
-      due_in_days: data.due_in_days,
-      is_required: data.is_required,
-      conditions: toInputJsonValue(data.conditions),
-      description: data.description,
-      completion_mode: completionMode,
-      minimum_required: minimumRequired,
-      workflow_block_id: targetBlockId,
-      order_in_block: targetOrderInBlock ?? data.order_in_block,
+    const updated = await prisma.$transaction(async tx => {
+      const updated = await workflowsRepository.updateStep(tx, tenantId, stepId, {
+        step_name: data.step_name,
+        step_type: stepType,
+        due_in_days: data.due_in_days,
+        is_required: data.is_required,
+        conditions: toInputJsonValue(data.conditions),
+        description: data.description,
+        completion_mode: completionMode,
+        minimum_required: minimumRequired,
+        workflow_block_id: targetBlockId,
+        order_in_block: targetOrderInBlock ?? data.order_in_block,
+      });
+      if (assignments) await this.replaceStepAssignments(tx, stepId, tenantId, assignments);
+      return updated;
     });
-    if (assignments) await this.replaceStepAssignments(stepId, tenantId, assignments);
     return workflowsRepository.findStepById(updated.id);
   }
 
@@ -618,6 +633,11 @@ class WorkflowsService {
   private normalizeAssignments(stepType: WorkflowStepType, assignments: WorkflowAssignmentInput[] | undefined, stepName: string) {
     if (stepType === WorkflowStepType.EXTERNAL_SIGN && !assignments?.length) return [{ assignment_type: WorkflowAssignmentType.EXTERNAL_PLACEHOLDER, role_label: stepName, quantity: 1 }];
     if (!assignments?.length) throw ApiError.badRequest('Workflow assignment is required', 'WORKFLOW_ASSIGNMENT_REQUIRED');
+    if (stepType === WorkflowStepType.EXTERNAL_SIGN
+      ? assignments.length !== 1 || assignments[0].assignment_type !== WorkflowAssignmentType.EXTERNAL_PLACEHOLDER
+      : assignments.some(item => item.assignment_type === WorkflowAssignmentType.EXTERNAL_PLACEHOLDER)) {
+      throw ApiError.badRequest('Assignment does not match the workflow step type', 'WORKFLOW_ASSIGNMENT_INVALID');
+    }
     try { return assignments.map(normalizeWorkflowAssignment); } catch (error) { throw ApiError.badRequest(error instanceof Error ? error.message : 'Invalid workflow assignment', 'WORKFLOW_ASSIGNMENT_INVALID'); }
   }
 
@@ -629,11 +649,9 @@ class WorkflowsService {
     if (minimumRequired != null) throw ApiError.badRequest('minimum_required is only valid for MINIMUM_N', 'WORKFLOW_STEP_POLICY_INVALID');
   }
 
-  private async replaceStepAssignments(stepId: number, tenantId: number, assignments: WorkflowAssignmentInput[]) {
-    await prisma.$transaction(async (tx) => {
-      await tx.workflow_step_assignments.deleteMany({ where: { workflow_step_id: stepId, tenant_id: tenantId } });
-      await tx.workflow_step_assignments.createMany({ data: assignments.map((assignment) => ({ tenant_id: tenantId, workflow_step_id: stepId, ...assignment })) });
-    });
+  private async replaceStepAssignments(tx: Prisma.TransactionClient, stepId: number, tenantId: number, assignments: WorkflowAssignmentInput[]) {
+    await tx.workflow_step_assignments.deleteMany({ where: { workflow_step_id: stepId, tenant_id: tenantId } });
+    await tx.workflow_step_assignments.createMany({ data: assignments.map(assignment => ({ tenant_id: tenantId, workflow_step_id: stepId, ...assignment })) });
   }
 
   private async validateAssignments(assignments: WorkflowAssignmentInput[], tenantId: number) {
