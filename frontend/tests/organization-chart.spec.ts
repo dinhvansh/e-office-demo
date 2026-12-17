@@ -15,7 +15,7 @@ function dept(i: number, children: unknown[] = []) {
 const tree = [dept(0, [dept(1), dept(2, [dept(5), dept(6)]), dept(3), dept(4)])];
 
 async function open(page: Page, fail = false, edit = false, team = people) {
-  const permissions = ['departments:read', 'positions:read', 'users:read', ...(edit ? ['users:update', 'departments:update'] : [])];
+  const permissions = ['departments:read', 'positions:read', 'users:read', ...(edit ? ['users:update', 'departments:update', 'users:create'] : [])];
   await page.addInitScript(permissions => localStorage.setItem('esign.auth', JSON.stringify({
     tokens: { accessToken: 'chart-test' }, user: { id: 1, role: 'user', full_name: 'Minh Anh', email: 'test@example.test' },
     permissions, tenant: { id: 1, name: 'Công ty Minh An' },
@@ -194,4 +194,30 @@ test('long teams can be panned and multiple departments can stay open', async ({
   await list.getByRole('button', { name: 'Hiện cấp dưới của Trần Thu Hà' }).click();
   await list.getByText('Employee 11', { exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Employee 11');
+});
+
+test('saved directory users appear in both charts without resetting a pending edit', async ({ page }) => {
+  await open(page, false, true);
+  await page.route('**/api/v1/users', route => route.fulfill({ json: { ...people[0], id: 88,
+    full_name: 'Mai Anh', email: 'mai@example.test' } }));
+  await page.getByRole('tab', { name: 'Danh sách' }).click();
+  await page.getByRole('combobox', { name: 'Chưa chỉ định', exact: true }).first().click();
+  await page.getByRole('option', { name: 'Chưa chỉ định', exact: true }).click();
+  await page.getByRole('button', { name: 'Tạo nhân sự mới' }).click();
+  const modal = page.getByRole('dialog');
+  await modal.locator('input').first().fill('Mai Anh');
+  await modal.locator('input[type=email]').fill('mai@example.test');
+  await modal.locator('input[type=password]').fill('Test-only-2026');
+  await modal.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: 'Giám đốc' }).click();
+  await modal.getByRole('button', { name: 'Tạo mới' }).click();
+  await expect(modal).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Sơ đồ' }).click();
+  const chart = page.getByRole('region', { name: 'Sơ đồ tổ chức' });
+  await chart.getByText('Ban điều hành', { exact: true }).click();
+  await expect(chart.getByText('Mai Anh', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Nhân sự', exact: true }).click();
+  await expect(chart.getByText('Mai Anh', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Danh sách' }).click();
+  await expect(page.getByText('Có thay đổi chưa lưu')).toBeVisible();
 });

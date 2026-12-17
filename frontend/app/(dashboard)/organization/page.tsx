@@ -155,6 +155,7 @@ function Organization() {
   }
 
   const peopleById = useMemo(() => new Map([...(structure?.available_users ?? []), ...createdPeople].map((person) => [person.id, person])), [createdPeople, structure]);
+  const chartPeople = useMemo(() => structure ? Array.from(peopleById.values()) : undefined, [structure, peopleById]);
   const visibleMembers = members.filter((member) => {
     const person = peopleById.get(member.user_id);
     return `${person?.full_name ?? ''} ${person?.email ?? ''}`.toLowerCase().includes(memberSearch.toLowerCase());
@@ -430,7 +431,7 @@ function Organization() {
         {treeQuery.isLoading ? <Skeleton className="h-96" /> : treeQuery.isError ?
           <AsyncErrorState message={en ? 'Could not load departments' : 'Không thể tải phòng ban'} retryLabel={en ? 'Retry' : 'Thử lại'} onRetry={() => void treeQuery.refetch()} /> :
           !allDepartments.length ? <p className="rounded-xl border bg-white p-10 text-center">{en ? 'No departments yet' : 'Chưa có phòng ban'}</p> :
-          <OrganizationChart departments={treeQuery.data ?? []} people={structureQuery.isError ? undefined : structure?.available_users}
+          <OrganizationChart departments={treeQuery.data ?? []} people={structureQuery.isError ? undefined : chartPeople}
             company={tenant?.name ?? t('organization.title')} onOpen={selectDepartment} en={en}
             loading={structureQuery.isLoading} retry={() => void structureQuery.refetch()} />}
       </TabsContent>
