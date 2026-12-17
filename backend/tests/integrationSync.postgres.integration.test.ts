@@ -16,11 +16,12 @@ import { integrationSyncService } from "../src/modules/dynamicForms/integrationS
 
 const enabled = process.env.RUN_POSTGRES_INTEGRATION === "1";
 
-for (const scenario of ["success", "tampered", "ambiguous", "uploadRetry", "missingReference", "changedMapping", "expiredWorker", "unkeyedLookup", "base64"] as const) {
+for (const scenario of ["success", "rateLimited", "tampered", "ambiguous", "uploadRetry", "missingReference", "changedMapping", "expiredWorker", "unkeyedLookup", "base64"] as const) {
 test("ERP sync verifies pinned artifacts and reconciles without duplicate writes: " + scenario, { skip: !enabled }, async t => {
   const prefix = `erp-sync-${process.pid}-${Date.now()}`;
   let createCalls = 0; let uploadCalls = 0; let receivedIdempotency = "";
   let lookupCalls = 0;
+  const createKeys: string[] = [];
   const uploadKeys: string[] = [];
   const uploadHashes: string[] = [];
   const isPurchase = scenario === "ambiguous";
@@ -34,6 +35,12 @@ test("ERP sync verifies pinned artifacts and reconciles without duplicate writes
     if (request.url === "/create") {
       createCalls += 1;
       receivedIdempotency = String(request.headers["idempotency-key"] || "");
+      createKeys.push(receivedIdempotency);
+      if (scenario === "rateLimited" && createCalls === 1) {
+        response.statusCode = 429;
+        response.end("{}");
+        return;
+      }
       if (isPurchase) {
         request.setEncoding("utf8");
         request.on("data", chunk => { receivedPurchase += chunk; });
@@ -46,8 +53,8 @@ test("ERP sync verifies pinned artifacts and reconciles without duplicate writes
     }
     if (request.method === "GET" && request.url === "/lookup/" + encodeURIComponent(receivedIdempotency)) {
       lookupCalls++;
-      if (scenario === "ambiguous" && lookupCalls < 3) {
-        response.statusCode = lookupCalls === 1 ? 503 : 404;
+      if (scenario === "ambiguous" && lookupCalls < 4) {
+        response.statusCode = lookupCalls === 1 ? 503 : lookupCalls === 2 ? 429 : 404;
         response.end("{}");
         return;
       }
@@ -125,6 +132,13 @@ test("ERP sync verifies pinned artifacts and reconciles without duplicate writes
       assert.equal(await prisma.outbox_events.count({ where: { tenant_id: tenant.id, deduplication_key: { startsWith: `erp-retry:${record.id}:PROCESSING:` } } }), 1);
     }
     await Promise.all([processSync(), processSync()]);
+    if (scenario === "rateLimited") {
+      assert.equal((await readRecord()).status, "RETRYABLE_FAILED");
+      await integrationAdminService.retry(tenant.id, record.id, owner.id);
+      await processSync();
+      assert.equal(lookupCalls, 0);
+      assert.deepEqual(createKeys, [record.idempotency_key, record.idempotency_key]);
+    }
     if (scenario === "expiredWorker") assert.equal(lookupCalls, 1);
     if (scenario === "ambiguous" || scenario === "missingReference") {
       if (scenario === "ambiguous") {
@@ -134,6 +148,8 @@ test("ERP sync verifies pinned artifacts and reconciles without duplicate writes
         assert.equal((await readRecord()).status, "UNKNOWN_COMMIT");
         await processSync();
         assert.equal(lookupCalls, 2);
+        assert.equal((await readRecord()).status, "UNKNOWN_COMMIT");
+        await processSync();
       }
       assert.equal((await readRecord()).status, "RECONCILIATION_REQUIRED");
       await processSync();
@@ -142,7 +158,7 @@ test("ERP sync verifies pinned artifacts and reconciles without duplicate writes
       const attempts = await Promise.allSettled([0, 1].map(() => integrationAdminService.reconcile(tenant.id, record.id, owner.id)));
       assert.equal(attempts.filter(result => result.status === "fulfilled").length, 1);
       await processSync(true);
-      assert.equal(lookupCalls, scenario === "ambiguous" ? 3 : 1);
+      assert.equal(lookupCalls, scenario === "ambiguous" ? 4 : 1);
     }
     if (scenario === "uploadRetry") {
       assert.equal((await readRecord()).status, "RETRYABLE_FAILED");
@@ -167,9 +183,9 @@ test("ERP sync verifies pinned artifacts and reconciles without duplicate writes
       vendor: purchase.sample.purchase.vendor, budget: purchase.sample.purchase.budget,
       items: purchase.sample.purchase.lines, total: 1_400_000,
     });
-    assert.deepEqual(references.map((item) => [item.reference_key, item.reference_value]), isPurchase ? [["PURCHASE_ID", "epicor-1"]] : [["EPICOR_ID", "epicor-1"], ["ERP_DOCUMENT_NUMBER", "ERP-001"]]); assert.equal(createCalls, scenario === "expiredWorker" ? 0 : 1); assert.equal(uploadCalls, scenario === "uploadRetry" ? 2 : 1); assert.equal(receivedIdempotency, record!.idempotency_key);
+    assert.deepEqual(references.map((item) => [item.reference_key, item.reference_value]), isPurchase ? [["PURCHASE_ID", "epicor-1"]] : [["EPICOR_ID", "epicor-1"], ["ERP_DOCUMENT_NUMBER", "ERP-001"]]); assert.equal(createCalls, scenario === "expiredWorker" ? 0 : scenario === "rateLimited" ? 2 : 1); assert.equal(uploadCalls, scenario === "uploadRetry" ? 2 : 1); assert.equal(receivedIdempotency, record!.idempotency_key);
     assert.deepEqual(webhookIntents.map((event) => event.event_type), ["ERP_REFERENCES_UPDATED", "ERP_SYNC_COMPLETED"]);
-    await integrationSyncService.process(tenant.id, record!.id); assert.equal(createCalls, scenario === "expiredWorker" ? 0 : 1); assert.equal(uploadCalls, scenario === "uploadRetry" ? 2 : 1);
+    await integrationSyncService.process(tenant.id, record!.id); assert.equal(createCalls, scenario === "expiredWorker" ? 0 : scenario === "rateLimited" ? 2 : 1); assert.equal(uploadCalls, scenario === "uploadRetry" ? 2 : 1);
   } finally {
     server.close(); await once(server, "close"); await storageService.delete(storageKey).catch(() => undefined);
     await prisma.outbox_events.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.dynamic_form_audit_events.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.integration_external_references.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.integration_sync_steps.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.integration_sync_records.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.form_instances.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.documents.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.document_type_configurations.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.document_type_releases.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.integration_mapping_versions.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.integration_connections.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.document_template_versions.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.document_templates.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.form_definition_versions.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.form_definitions.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.document_types.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.users.deleteMany({ where: { tenant_id: tenant.id } }); await prisma.tenants.delete({ where: { id: tenant.id } });

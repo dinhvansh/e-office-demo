@@ -27,3 +27,5 @@ node --env-file=tests/.env.test.example -r ts-node/register/transpile-only --tes
 Typecheck passed. 34 tests passed, zero skipped. Coverage includes unbounded chunked and oversized declared responses, invalid operation configuration, concurrent enqueue, duplicate deliveries, changed mapping hash, different PDF bytes, tenant isolation, dropped create response followed by 503 and 404 lookup, delayed resolution, missing reference, stale worker, unkeyed lookup rejection, binary/Base64 upload hashes and audited concurrent operator commands. The provider must honor idempotency keys for attachment retries. Provider behavior has not been verified outside the sandbox.
 
 Status IN_REVIEW. Exact-commit CI, owner acceptance and release evidence belong to the parent batch. Revert the scoped changes with ERP workers disabled. Drain and review pending or uncertain operations before enabling a previous version.
+
+An explicit HTTP 429 on create permits a retry with the identical request hash and idempotency key. A 429 during lookup leaves the result uncertain and cannot permit a second create. Both paths passed in the isolated ten-scenario PostgreSQL suite.

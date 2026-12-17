@@ -249,6 +249,7 @@ export const integrationSyncService = {
     const createStep = loaded.steps.find(step => step.step_type === "CREATE_EXTERNAL_DOCUMENT")!;
     let step = createStep.status === "SUCCEEDED" ? "UPLOAD_FINAL_PDF" : "CREATE_EXTERNAL_DOCUMENT";
     let uncertain = false;
+    let creating = false;
     try {
       if (document.status !== "completed" || !document.signed_file_path || !document.hash) throw ApiError.conflict("Final artifact is not ready", "FINAL_ARTIFACT_NOT_READY");
       if (connection.status !== "ACTIVE" || !connection.base_url) throw new ConnectorError("Integration connection is not active", "INTEGRATION_CONNECTION_NOT_ACTIVE", "PERMANENT");
@@ -274,9 +275,10 @@ export const integrationSyncService = {
       if (createStep.status !== "SUCCEEDED") {
         const createBody = renderIntegrationRequest(requestConfig.create ?? requestConfig, { form, system, externalReferences: refs });
         const requestHash = hashJson(createBody);
-        // A persisted request hash survives a worker crash or a failed lookup. A
-        // prior send can only be resolved via a read bound to the original key.
-        const mustLookup = reconcile || !!createStep.request_hash || ["UNKNOWN_COMMIT", "RECONCILIATION_REQUIRED"].includes(record.status)
+        // Only an explicit rate-limit rejection of the POST permits resending the same payload.
+        // A worker crash or failed GET must never grant that permission.
+        const rejected = createStep.status === "RETRYABLE_FAILED" && createStep.last_error_code === "INTEGRATION_HTTP_429";
+        const mustLookup = reconcile || (!!createStep.request_hash && !rejected) || ["UNKNOWN_COMMIT", "RECONCILIATION_REQUIRED"].includes(record.status)
           || ["PROCESSING", "UNKNOWN_COMMIT", "RECONCILIATION_REQUIRED"].includes(createStep.status);
         if (createStep.request_hash && createStep.request_hash !== requestHash) {
           throw new ConnectorError("Create payload changed", "INTEGRATION_REQUEST_MISMATCH", "PERMANENT");
@@ -290,10 +292,12 @@ export const integrationSyncService = {
         }
         await startStep(loaded, lease, createStep.id, requestHash);
         uncertain = true;
+        creating = !mustLookup;
         const response = mustLookup
           ? await callConnector({ ...destination, operation: lookup, fallbackMethod: "GET", refs, idempotencyKey: record.idempotency_key })
           : await callConnector({ ...destination, operation: { ...operations.create, idempotency_header: operations.create.idempotency_header || "Idempotency-Key" },
               fallbackMethod: "POST", refs, idempotencyKey: record.idempotency_key, body: createBody, createCall: true });
+        creating = false;
         await persistCreateResult(loaded, lease, response);
         uncertain = false;
         step = "UPLOAD_FINAL_PDF";
@@ -328,7 +332,8 @@ export const integrationSyncService = {
       if (error instanceof ApiError && error.code === "INTEGRATION_LEASE_EXPIRED") return;
       const referenceError = error instanceof ApiError && (error.code?.startsWith("INTEGRATION_REFERENCE") ||
         error.code === "INTEGRATION_REQUIRED_REFERENCE_MISSING");
-      const ambiguous = uncertain && !referenceError && (!(error instanceof ConnectorError) || error.kind === "RETRYABLE");
+      const rejected = creating && error instanceof ConnectorError && error.status === 429;
+      const ambiguous = uncertain && !rejected && !referenceError && (!(error instanceof ConnectorError) || error.kind === "RETRYABLE");
       await markFailure(loaded, lease, step, ambiguous
         ? new ConnectorError("ERP create outcome is unknown", "INTEGRATION_CREATE_UNKNOWN_COMMIT", "UNKNOWN_COMMIT") : error);
     }

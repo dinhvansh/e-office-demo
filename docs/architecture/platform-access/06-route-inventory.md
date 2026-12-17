@@ -1,7 +1,7 @@
 # 06 — REST surface inventory and audit queue
-The original baseline was 7b9d90b. Wave 3B adds two form instance reads scoped to the authenticated tenant and creator. The original scan missed 16 calls sharing lines with router declarations in integrationAdmin.routes.ts. Two static inventories cover 26 route source files and 289 literal registrations. Public sign mounted separately under /public/sign, internal provisioning under /api/v1/internal/provisioning. These are source hints, not full OpenAPI or authorization verification. No route exposure approved.
+The original baseline was 7b9d90b. Wave 4 adds an authenticated, operator-bound sandbox health probe under integration_mapping:manage. Wave 3B adds two form instance reads scoped to the authenticated tenant and creator. The original scan missed 16 calls sharing lines with router declarations in integrationAdmin.routes.ts. Two static inventories cover 26 route source files and 290 literal registrations. Public sign mounted separately under /public/sign, internal provisioning under /api/v1/internal/provisioning. These are source hints, not full OpenAPI or authorization verification. No route exposure approved.
 
-- [Part 1: identity, docs, forms and integrations](route-inventory.part1.json) — 155 registrations, 13 source files.
+- [Part 1: identity, docs, forms and integrations](route-inventory.part1.json) — 156 registrations, 13 source files.
 - [Part 2: signing, users, roles, workflows and other modules](route-inventory.part2.json) — 134 registrations, 13 source files.
 
 ## Audit per route
