@@ -106,6 +106,8 @@ test('library opens from a mobile row and a keyboard-focused desktop row', async
   await expect(page).toHaveURL(/\/documents\/12\/flow$/, { timeout: 25000 });
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/documents');
-  await page.getByRole('row').filter({ hasText: 'QC-11' }).press('Enter');
+  const title = page.getByRole('link', { name: 'Quy chế làm việc.pdf', exact: true });
+  await expect(title).toHaveAttribute('href', '/documents/11/flow');
+  await title.press('Enter');
   await expect(page).toHaveURL(/\/documents\/11\/flow$/, { timeout: 25000 });
 });

@@ -1,3 +1,4 @@
+import { RowTitleLink } from "@/components/ui/row-title-link";
 import { rowNavigation } from "@/lib/row-navigation";
 import { useRef } from "react";
 import { Archive, CheckCircle2, Eye, FilePenLine, FileText, MoreVertical, RefreshCw, Send, Signature, Trash2, XCircle } from "lucide-react";
@@ -166,7 +167,7 @@ export function RequestList({ items, runAction, busy }: { items: SignRequestList
                 <div className="flex w-full items-start gap-2.5 text-left">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600"><Icon size={20} /></span>
                   <span className="min-w-0">
-                    <span className="block font-semibold">{doc.title || doc.original_file_name}</span>
+                    <RowTitleLink href={`/sign-requests/${request.id}`} title={doc.title || doc.original_file_name || "#" + request.id} />
                     <span className="mt-1 block text-xs text-slate-500">{[doc.document_number || '#' + request.id, doc.document_type].filter(Boolean).join(" · ")}</span>
                   </span>
                 </div>

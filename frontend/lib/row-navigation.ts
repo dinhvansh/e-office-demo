@@ -2,7 +2,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 
 export function rowNavigation(open: () => void) {
   return {
-    tabIndex: 0,
+    tabIndex: -1,
     onClick(event: MouseEvent<HTMLTableRowElement>) {
       const target = event.target;
       // Portal menu events bubble through React even outside the row DOM.

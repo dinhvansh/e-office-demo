@@ -38,6 +38,8 @@ test("approval-only completed request displays latest workflow run progress", as
   await expect(page).toHaveURL(/\/sign-requests\/91$/, { timeout: 25000 });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/sign-requests");
-  await row.press("Space");
+  const title = row.getByRole("link", { name: "Approval only" });
+  await expect(title).toHaveAttribute("href", "/sign-requests/91");
+  await title.press("Space");
   await expect(page).toHaveURL(/\/sign-requests\/91$/, { timeout: 25000 });
 });

@@ -1,3 +1,4 @@
+import { RowTitleLink } from "@/components/ui/row-title-link";
 import { rowNavigation } from "@/lib/row-navigation";
 import dayjs from "dayjs";
 import { Archive, Download, FileText, Trash2, XCircle } from "lucide-react";
@@ -60,7 +61,7 @@ export function LibraryRows({ documents, canDownload, onDownload, onView, onDele
                 <div className="flex items-start gap-2.5">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600"><FileText size={20} /></span>
                   <div className="min-w-0">
-                    <p className="font-semibold">{doc.original_file_name || doc.title || "#" + doc.id}</p>
+                    <RowTitleLink href={`/documents/${doc.id}/flow`} title={doc.original_file_name || doc.title || "#" + doc.id} />
                     <p className="mt-1 text-xs text-slate-500">{[doc.document_number || "#" + doc.id, type, "v" + (doc.revision_no || 1)].filter(Boolean).join(" · ")}</p>
                     {doc.is_current_revision && <Badge variant="outline" className="mr-1 mt-1 text-emerald-700">Bản hiện hành</Badge>}
                     {doc.is_superseded && <Badge variant="secondary" className="mt-1">Đã thay thế</Badge>}
