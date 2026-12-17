@@ -137,6 +137,8 @@ test('inbox keeps scoped filters on return and honors the server action on mobil
     await expect(page.getByLabel('Tìm công việc')).toHaveValue('Hợp đồng');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     if (width === 390 || width === 1366) {
+      // Wait until the resized trigger is stable before opening the Radix menu.
+      await type.click({ trial: true });
       await type.focus();
       await page.keyboard.press('Enter');
       const menu = page.getByRole('listbox');
