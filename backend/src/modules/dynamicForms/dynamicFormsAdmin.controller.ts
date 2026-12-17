@@ -208,6 +208,8 @@ export const dynamicFormsAdminController = {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="template-${req.params.id}-preview.pdf"`);
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Artifact-Purpose", "PREVIEW");
     res.setHeader("X-Preview-SHA256", data.sha256);
     res.setHeader("X-Preview-Page-Count", String(data.pageCount));
     res.setHeader("X-Canonical-Data-Hash", data.canonicalDataHash);
@@ -297,6 +299,13 @@ export const dynamicFormsAdminController = {
     res.setHeader("Content-Disposition", `inline; filename="form-${req.params.id}-${data.purpose.toLowerCase()}.pdf"`);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("ETag", `"${data.sha256}"`);
+    if (data.purpose === "PREVIEW") {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("X-Artifact-Purpose", "PREVIEW");
+    } else {
+      res.setHeader("Cache-Control", "private, max-age=0, must-revalidate");
+      res.setHeader("X-Artifact-Purpose", "OFFICIAL");
+    }
     res.send(data.bytes);
   },
   async retryFormInstanceGeneration(req: Request, res: Response) {
