@@ -186,6 +186,14 @@ jobs:
           npx prisma migrate deploy
           node --test --test-concurrency=1 .test-dist/tests/{archive.response-safety,docx-preview-purpose.contract,formWorkflowPlan.compiler,workflowCompletionPolicy,workflowParallelBlocks.postgres.integration,workflowRuntimeV2.postgres.integration,documentLifecycle.postgres.integration,usbTokenFinalize.postgres.integration,publicSigning.response,approvalTasks.service}.test.js
 
+      - name: Verify real DOCX conversion and preview watermark
+        env:
+          RUN_DOCX_CONVERSION: "1"
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils fonts-dejavu-core
+          node --test .test-dist/tests/documentGeneration.contract.test.js .test-dist/tests/publicSigningCommand.order.test.js
+
       - name: Verify document classification and resource permissions
         run: |
           node --test .test-dist/tests/documentTypeAuthorization.hardening.test.js \
