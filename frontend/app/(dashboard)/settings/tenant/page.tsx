@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Building2, Shield, Calendar, Users, HardDrive, CheckCircle, Edit, Key } from 'lucide-react';
+import { Building2, Shield, Calendar, Users, FileText, CheckCircle, Edit, Key } from 'lucide-react';
 import { toast } from 'sonner';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -23,25 +23,25 @@ dayjs.locale('vi');
 
 export default function TenantSettingsPage() {
   const showLicenseSection = false;
-  const { fetchJson } = useAuth();
+  const { fetchJson, user, tenant, hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showLicenseDialog, setShowLicenseDialog] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', domain: '' });
   const [licenseKey, setLicenseKey] = useState('');
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['tenant'],
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ['tenant', tenant?.id, user?.id],
     queryFn: async () => {
       const payload = await fetchJson<{ tenant: TenantProfile }>('/tenants/me');
       return payload.tenant;
     },
   });
 
-  const { data: stats } = useQuery({
-    queryKey: ['tenant-stats'],
+  const { data: stats, isError: statsFailed, refetch: retryStats } = useQuery({
+    queryKey: ['tenant-stats', tenant?.id, user?.id],
     queryFn: async () => {
-      const payload = await fetchJson<{ stats: any }>('/tenants/me/stats');
+      const payload = await fetchJson<{ stats: { users: { active: number; total: number }; documents: { total: number } } }>('/tenants/me/stats');
       return payload.stats;
     },
   });
@@ -82,7 +82,7 @@ export default function TenantSettingsPage() {
       suspended: { color: 'bg-yellow-100 text-yellow-700', label: 'Tạm ngưng' },
       inactive: { color: 'bg-gray-100 text-gray-700', label: 'Không hoạt động' },
     };
-    const variant = (status && variants[status]) || variants.active;
+    const variant = (status && variants[status]) || { color: 'bg-slate-100 text-slate-700', label: status || 'Chưa xác định' };
     return <Badge className={variant.color}>{variant.label}</Badge>;
   };
 
@@ -111,6 +111,7 @@ export default function TenantSettingsPage() {
       <Card>
         <CardContent className="p-8 text-center">
           <p className="text-red-500">Không thể tải thông tin doanh nghiệp</p>
+          <Button variant="outline" onClick={() => void refetch()}>Thử lại</Button>
         </CardContent>
       </Card>
     );
@@ -120,10 +121,10 @@ export default function TenantSettingsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Building2}
-        title="Thông tin Doanh nghiệp"
+        title="Thông tin doanh nghiệp" mobileTitle="Doanh nghiệp"
         description="Quản lý thông tin và cấu hình tổ chức"
         iconColor="text-blue-600"
-        actions={
+        actions={hasPermission("settings:update") &&
           <Button onClick={handleEdit}>
             <Edit className="w-4 h-4 mr-2" />
             Chỉnh sửa
@@ -134,9 +135,9 @@ export default function TenantSettingsPage() {
       {/* Main Info Card */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="text-2xl">{data.name}</CardTitle>
+              <CardTitle className="text-2xl [overflow-wrap:anywhere]">{data.name}</CardTitle>
               <CardDescription className="mt-1">
                 {data.domain || 'Chưa cấu hình domain'}
               </CardDescription>
@@ -148,27 +149,26 @@ export default function TenantSettingsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             <div className="bg-blue-50 rounded-lg p-4">
               <div className="flex items-center gap-2 text-blue-600 mb-2">
                 <Users className="w-5 h-5" />
                 <span className="text-sm font-medium">Người dùng</span>
               </div>
               <div className="text-2xl font-bold text-blue-900">
-                {stats?.users?.active || 0}
+                {stats?.users?.active ?? '—'}
               </div>
               <div className="text-xs text-blue-600 mt-1">
-                Đang hoạt động / {stats?.users?.total || 0} tổng
+                Đang hoạt động / {stats?.users?.total ?? '—'} tổng
               </div>
             </div>
 
-            <div className="bg-green-50 rounded-lg p-4">
-              <div className="flex items-center gap-2 text-green-600 mb-2">
-                <HardDrive className="w-5 h-5" />
-                <span className="text-sm font-medium">Dung lượng</span>
+            <div className="rounded-lg bg-emerald-50 p-4">
+              <div className="mb-2 flex items-center gap-2 text-sm font-medium text-emerald-700">
+                <FileText className="h-5 w-5" />Tài liệu
               </div>
-              <div className="text-2xl font-bold text-green-900">Unlimited</div>
-              <div className="text-xs text-green-600 mt-1">On-Premise</div>
+              <p className="text-2xl font-bold text-emerald-900">{stats?.documents?.total ?? '—'}</p>
+              <p className="mt-1 text-xs text-emerald-700">Tổng số tài liệu của doanh nghiệp</p>
             </div>
 
             <div className="bg-purple-50 rounded-lg p-4">
@@ -184,25 +184,17 @@ export default function TenantSettingsPage() {
               </div>
             </div>
 
-            <div className="bg-orange-50 rounded-lg p-4">
-              <div className="flex items-center gap-2 text-orange-600 mb-2">
-                <Shield className="w-5 h-5" />
-                <span className="text-sm font-medium">Bảo mật</span>
-              </div>
-              <div className="flex items-center gap-1 text-orange-900">
-                <CheckCircle className="w-5 h-5" />
-                <span className="text-lg font-bold">Cao</span>
-              </div>
-              <div className="text-xs text-orange-600 mt-1">SSL/TLS</div>
-            </div>
           </div>
+          {statsFailed && <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+            Không thể tải số liệu. <Button variant="outline" onClick={() => void retryStats()}>Thử lại</Button>
+          </div>}
         </CardContent>
       </Card>
 
       {/* License Card */}
       {showLicenseSection && <Card className="border-2 border-purple-200 bg-gradient-to-br from-purple-50 to-white">
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Key className="w-5 h-5 text-purple-600" />

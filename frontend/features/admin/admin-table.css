@@ -1,0 +1,25 @@
+/* Use the available panel width, including with the desktop sidebar open. */
+.admin-table-panel { container-type: inline-size; }
+.admin-table-panel table { width: 100%; font-size: .875rem; }
+.admin-table-panel td { overflow-wrap: anywhere; }
+@container (max-width: 980px) {
+  .admin-table-panel table, .admin-table-panel tbody { display: block; }
+  .admin-table-panel colgroup { display: none; }
+  .admin-table-panel thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-table-panel tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 1rem;
+    padding: 1rem;
+  }
+  .admin-table-panel td { min-width: 0; padding: 0; white-space: normal; }
+  .admin-table-panel td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: .25rem;
+    font: 500 .75rem/1rem system-ui, sans-serif;
+    color: #475569;
+  }
+  .admin-table-panel td:last-child { grid-column: 1 / -1; }
+  .admin-table-panel td:last-child:not([colspan]) { border-top: 1px solid #f1f5f9; padding-top: .5rem; }
+}

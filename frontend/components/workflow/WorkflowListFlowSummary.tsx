@@ -1,9 +1,7 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Eye, ListTree } from "lucide-react";
+import { ArrowRight, Check, KeyRound, PenLine, Send, Split } from "lucide-react";
 import { useI18n } from "@/components/providers/i18n-provider";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { WORKFLOW_STEP_UX, type WorkflowRuntimeStepType } from '@/lib/workflow-runtime-ux';
 
 type FlowStep = {
@@ -18,103 +16,53 @@ type WorkflowListFlowSummaryProps = {
   workflowName: string;
   steps: FlowStep[];
   blocks?: Array<{ id: number; steps: Array<{ id: number }> }>;
-  documentTypeName?: string | null;
   onViewFlow: () => void;
 };
 
 const MAX_VISIBLE_STEPS = 5;
+const stepIcons = { APPROVAL: Check, INTERNAL_ELECTRONIC_SIGN: PenLine, USB_TOKEN_SIGN: KeyRound, EXTERNAL_SIGN: Send };
 
 export function WorkflowListFlowSummary({
   workflowId,
   workflowName,
   steps,
   blocks,
-  documentTypeName,
   onViewFlow,
 }: WorkflowListFlowSummaryProps) {
   const { t } = useI18n();
-  const visibleSteps = steps.slice(0, MAX_VISIBLE_STEPS);
-  const remainingSteps = Math.max(0, steps.length - visibleSteps.length);
-  const blockStepCounts = blocks?.length ? blocks.map((block) => block.steps.length) : steps.map(() => 1);
-  const flowType = blockStepCounts.length === 1 && (blockStepCounts[0] || 0) > 1
-    ? 'Song song'
-    : blockStepCounts.some((count) => count > 1)
-      ? 'Kết hợp'
-      : 'Tuần tự';
+  const byId = new Map(steps.map(step => [step.id, step]));
+  const groups = blocks?.map(block => block.steps.flatMap(item => byId.get(item.id) ?? [])) ?? [];
+  const groupedIds = groups.flat().map(step => step.id);
+  const complete = groups.every(group => group.length) && groupedIds.length === steps.length &&
+    new Set(groupedIds).size === steps.length;
+  const stages = complete ? groups : steps.map(step => [step]);
+  const parallel = stages.some(stage => stage.length > 1);
+  const flowType = parallel ? (stages.length === 1 ? 'Song song' : 'Kết hợp') : 'Tuần tự';
+  const visible = stages.slice(0, MAX_VISIBLE_STEPS);
 
   return (
-    <div className="min-w-0 space-y-2" data-testid={`workflow-flow-${workflowId}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge
-          variant="outline"
-          className="border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950/50 dark:text-blue-200"
-        >
-          <ListTree className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-          {flowType}
-        </Badge>
-        <span className="text-xs text-muted-foreground">
-          {t("workflow.flow.stepCount", { count: steps.length })}
-        </span>
-        {documentTypeName && (
-          <span className="max-w-48 truncate text-xs text-muted-foreground" title={documentTypeName}>
-            {t("workflow.flow.documentType", { name: documentTypeName })}
-          </span>
-        )}
-      </div>
-
-      {steps.length === 0 ? (
-        <div className="flex items-center gap-2 text-xs font-medium text-amber-700">
-          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{t("workflow.flow.empty")}</span>
-        </div>
-      ) : (
-        <div className="flex max-w-full items-center gap-1 overflow-hidden" data-testid="sequential-flow">
-          {visibleSteps.map((step, index) => (
-            <div key={step.id} className="contents">
-              <span
-                className={`min-w-0 max-w-36 truncate rounded-md border px-2 py-1 text-xs ${WORKFLOW_STEP_UX[step.stepType].badgeClassName}`}
-                title={`${index + 1}. ${step.label} · ${step.assignmentLabel}`}
-              >
-                <span className="mr-1 font-semibold">{index + 1}</span>
-                {WORKFLOW_STEP_UX[step.stepType].shortLabel}
+    <button type="button" onClick={onViewFlow} aria-label={t("workflow.flow.viewFor", { name: workflowName })}
+      data-testid={`workflow-flow-${workflowId}`}
+      className="flex max-w-full flex-col items-start gap-1.5 rounded-md text-left focus-visible:ring-2 focus-visible:ring-blue-500">
+      {steps.length === 0 ? <span className="text-sm text-slate-500">{t("workflow.flow.empty")}</span> : <>
+        <span className="flex items-center gap-1" data-testid="sequential-flow">
+          {visible.map((stage, index) => {
+            const first = stage[0];
+            const Icon = stage.length > 1 ? Split : stepIcons[first.stepType];
+            const label = stage.map(step => `${step.label} · ${WORKFLOW_STEP_UX[step.stepType].shortLabel} · ${step.assignmentLabel}`).join(' / ');
+            return <span className="contents" key={first.id}>
+              {index > 0 && <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" data-testid="sequential-connector" />}
+              <span title={label} className={`inline-flex h-6 min-w-6 items-center justify-center gap-1 rounded-md px-1 text-xs font-medium ${stage.length > 1 ? 'bg-indigo-50 text-indigo-700' : WORKFLOW_STEP_UX[first.stepType].badgeClassName}`}>
+                <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+                {stage.length > 1 && stage.length}
+                <span className="sr-only">{label}</span>
               </span>
-              {index < visibleSteps.length - 1 && (
-                <ArrowRight
-                  className="h-3.5 w-3.5 shrink-0 text-blue-500"
-                  aria-hidden="true"
-                  data-testid="sequential-connector"
-                />
-              )}
-            </div>
-          ))}
-          {remainingSteps > 0 && (
-            <span className="shrink-0 rounded-md border border-dashed border-blue-300 px-2 py-1 text-xs text-blue-700">
-              +{remainingSteps}
-            </span>
-          )}
-        </div>
-      )}
-
-      {steps.length > 0 && (
-        <p className="truncate text-xs text-muted-foreground" title={steps.map((step) => WORKFLOW_STEP_UX[step.stepType].shortLabel).join(' → ')}>
-          {steps.map((step) => WORKFLOW_STEP_UX[step.stepType].shortLabel).join(' → ')}
-        </p>
-      )}
-
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="h-7 px-2 text-xs"
-        onClick={(event) => {
-          event.stopPropagation();
-          onViewFlow();
-        }}
-        aria-label={t("workflow.flow.viewFor", { name: workflowName })}
-      >
-        <Eye className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-        {t("workflow.flow.view")}
-      </Button>
-    </div>
+            </span>;
+          })}
+          {stages.length > visible.length && <span className="text-xs text-slate-600">+{stages.length - visible.length}</span>}
+        </span>
+        <span className="text-xs text-slate-600">{t("workflow.flow.stepCount", { count: steps.length })} · {flowType}</span>
+      </>}
+    </button>
   );
 }

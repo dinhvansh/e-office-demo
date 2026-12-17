@@ -1,8 +1,9 @@
 "use client";
 
+import { useAuth } from "@/components/providers/auth-provider";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import NextImage from "next/image";
-import { Image as ImageIcon, Loader2, Mail, Save, Settings, TestTube } from "lucide-react";
+import { Image as ImageIcon, Loader2, Mail, Save, TestTube } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
 import { DashboardHeaderPortal as PageHeader } from "@/components/ui/dashboard-header-portal";
@@ -156,6 +157,9 @@ const statusMeta: Record<WatermarkStatusKey, { title: string; description: strin
 };
 
 export default function SystemSettingsPage() {
+  const { hasPermission } = useAuth();
+  const canEdit = hasPermission("settings:update");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -174,20 +178,19 @@ export default function SystemSettingsPage() {
   async function loadSettings() {
     try {
       setLoading(true);
+      setLoadFailed(false);
       const [emailRes, watermarkRes] = await Promise.all([
         api.get("/settings/email"),
         api.get("/settings/watermark"),
       ]);
 
-      if (emailRes.data.success && emailRes.data.data) {
-        setEmailConfig((current) => ({ ...current, ...emailRes.data.data }));
+      if (!emailRes.data.success || emailRes.data.data === undefined || !watermarkRes.data.success || watermarkRes.data.data === undefined) {
+        throw new Error("Incomplete settings");
       }
-
-      if (watermarkRes.data.success && watermarkRes.data.data) {
-        setWatermarkConfig((current) => ({ ...current, ...watermarkRes.data.data }));
-      }
-    } catch (error) {
-      console.error("Failed to load settings:", error);
+      setEmailConfig({ ...defaultEmailConfig, ...(emailRes.data.data ?? {}) });
+      setWatermarkConfig({ ...defaultWatermarkConfig, ...(watermarkRes.data.data ?? {}) });
+    } catch {
+      setLoadFailed(true);
       toast.error("Không thể tải cài đặt");
     } finally {
       setLoading(false);
@@ -320,12 +323,16 @@ export default function SystemSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        icon={Settings}
-        title="Cài đặt hệ thống"
+        icon={Mail}
+        title="Cài đặt hệ thống" mobileTitle="Cài đặt"
         description="Cấu hình email và watermark"
-        iconColor="text-blue-600"
+        iconColor="text-emerald-600"
       />
 
+      {loadFailed ? <div role="alert" className="flex flex-wrap items-center gap-4 rounded-xl border bg-white p-6">
+        Không thể tải cài đặt. <Button variant="outline" onClick={() => void loadSettings()}>Thử lại</Button>
+      </div> : <>
+      {!canEdit && <p className="text-sm text-slate-600">Bạn chỉ có quyền xem cài đặt.</p>}
       <Tabs defaultValue="email" className="space-y-6">
         <TabsList>
           <TabsTrigger value="email">
@@ -339,6 +346,7 @@ export default function SystemSettingsPage() {
         </TabsList>
 
         <TabsContent value="email">
+          <fieldset disabled={!canEdit} className="min-w-0">
           <Card>
             <CardHeader>
               <CardTitle>Cấu hình Email SMTP</CardTitle>
@@ -447,9 +455,11 @@ export default function SystemSettingsPage() {
               </div>
             </CardContent>
           </Card>
+          </fieldset>
         </TabsContent>
 
         <TabsContent value="watermark">
+          <fieldset disabled={!canEdit} className="min-w-0">
           <Card>
             <CardHeader>
               <CardTitle>Cấu hình watermark PDF</CardTitle>
@@ -504,7 +514,7 @@ export default function SystemSettingsPage() {
                                   )}
                                 </div>
 
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                   <Input type="file" accept="image/png,image/jpeg" onChange={(event) => void handleStatusImageChange(status, event)} className="bg-white" />
                                   {imageData && (
                                     <Button type="button" variant="outline" onClick={() => removeStatusImage(status)}>
@@ -576,7 +586,7 @@ export default function SystemSettingsPage() {
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor="watermark_color">Màu sắc chữ</Label>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <input id="watermark_color" type="color" value={watermarkConfig.color} onChange={(e) => updateWatermark("color", e.target.value)} className="h-10 w-16 rounded border" />
                           <Input value={watermarkConfig.color} onChange={(e) => updateWatermark("color", e.target.value)} placeholder="#DC2626" />
                         </div>
@@ -655,8 +665,10 @@ export default function SystemSettingsPage() {
               </div>
             </CardContent>
           </Card>
+          </fieldset>
         </TabsContent>
       </Tabs>
+      </>}
     </div>
   );
 }

@@ -99,7 +99,7 @@ export default function RolesPage() {
     can_delete: false,
   });
   const queryClient = useQueryClient();
-  const { fetchJson, user, permissions } = useAuth();
+  const { fetchJson, user, tenant, permissions } = useAuth();
   const canCreateRoles = user?.role === 'super_admin' || permissions.includes('roles:create');
   const canUpdateRoles = user?.role === 'super_admin' || permissions.includes('roles:update');
   const canDeleteRoles = user?.role === 'super_admin' || permissions.includes('roles:delete');
@@ -133,15 +133,15 @@ export default function RolesPage() {
     },
   });
 
-  const { data: rolesData, isLoading } = useQuery({
-    queryKey: ['roles'],
+  const { data: rolesData, isLoading, isError: rolesFailed, refetch: retryRoles } = useQuery({
+    queryKey: ['roles', tenant?.id, user?.id],
     queryFn: () => fetchJson<any>('/roles'),
     staleTime: 0, // Always refetch
     refetchOnMount: 'always', // Always refetch on mount
   });
 
   const { data: allPermissions } = useQuery({
-    queryKey: ['all-permissions'],
+    queryKey: ['all-permissions', tenant?.id, user?.id],
     queryFn: () => fetchJson<any>('/roles/permissions'),
   });
 
@@ -198,7 +198,7 @@ export default function RolesPage() {
 
   // Fetch users for a specific role
   const { data: roleUsers, isLoading: isLoadingUsers } = useQuery({
-    queryKey: ['role-users', viewingRoleUsers?.id],
+    queryKey: ['role-users', tenant?.id, user?.id, viewingRoleUsers?.id],
     queryFn: async () => {
       if (!viewingRoleUsers) return [];
       const response = await fetchJson<any>(`/roles/${viewingRoleUsers.id}/users`);
@@ -308,7 +308,11 @@ export default function RolesPage() {
   });
 
   // Sort by ID descending (newest first)
-  const roles: Role[] = ((rolesData as any) || []).sort((a: Role, b: Role) => b.id - a.id);
+  const [roleSearch, setRoleSearch] = useState('');
+  const roles: Role[] = Array.isArray(rolesData) ? [...rolesData].sort((a, b) => b.id - a.id) : [];
+  const visibleRoles = roles.filter(role =>
+    [role.name, role.description].some(value => value?.toLocaleLowerCase('vi').includes(roleSearch.trim().toLocaleLowerCase('vi')))
+  );
 
   // Group permissions by resource
   const groupPermissions = (role: Role) => {
@@ -372,7 +376,7 @@ export default function RolesPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Shield}
-        title="Vai trò & Quyền"
+        title="Vai trò & Quyền" mobileTitle="Phân quyền"
         description="Tra cứu quyền tài liệu và quản trị vai trò hệ thống"
         iconColor="text-rose-600"
         actions={
@@ -401,8 +405,11 @@ export default function RolesPage() {
         </TabsContent>
 
         <TabsContent value="system-roles" className="space-y-6">
-      {/* Roles Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <Input className="max-w-md" aria-label="Tìm vai trò" placeholder="Tìm theo tên hoặc mô tả vai trò" value={roleSearch} onChange={event => setRoleSearch(event.target.value)} />
+            <span role="status" className="text-sm text-slate-600">{visibleRoles.length} vai trò</span>
+          </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
         {isLoading ? (
           <>
             <Card className="p-6 space-y-4">
@@ -424,6 +431,8 @@ export default function RolesPage() {
               <Skeleton className="h-4 w-2/3" />
             </Card>
           </>
+        ) : rolesFailed ? (
+          <div className="col-span-full" role="alert">Không thể tải vai trò. <Button variant="outline" onClick={() => void retryRoles()}>Thử lại</Button></div>
         ) : roles.length === 0 ? (
           <div className="col-span-full">
             <EmptyState
@@ -442,7 +451,8 @@ export default function RolesPage() {
             />
           </div>
         ) : (
-          roles.map((role) => {
+          visibleRoles.length === 0 ? <div className="col-span-full">Không tìm thấy vai trò. <Button variant="outline" onClick={() => setRoleSearch('')}>Xóa bộ lọc</Button></div> :
+          visibleRoles.map((role) => {
             const permissions = groupPermissions(role);
             return (
               <Card key={role.id} className="hover:shadow-lg hover:border-primary/50 transition-all duration-200">
@@ -452,7 +462,7 @@ export default function RolesPage() {
                       <Shield className="w-6 h-6 text-primary" />
                     </div>
                     <div className="flex-1">
-                      <CardTitle className="text-lg flex items-center gap-2">
+                      <CardTitle className="text-lg flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
                         {role.name}
                         {role.is_system && (
                           <StatusTag 
@@ -495,6 +505,7 @@ export default function RolesPage() {
                   <div className="space-y-2">
                     <div className="text-sm font-medium">Quyền:</div>
                     <div className="flex flex-wrap gap-1">
+                      {Object.keys(permissions).length === 0 && <span className="text-xs text-slate-500">Chưa gán quyền</span>}
                       {Object.entries(permissions).slice(0, 3).map(([resource, actions]) => (
                         <Badge key={resource} variant="outline" className="text-xs">
                           {resourceLabels[resource] || resource}
@@ -502,14 +513,14 @@ export default function RolesPage() {
                       ))}
                       {Object.entries(permissions).length > 3 && (
                         <Badge className="text-xs bg-blue-50 text-blue-600 border-blue-100 hover:bg-blue-100">
-                          +{Object.entries(permissions).length - 3} more
+                          +{Object.entries(permissions).length - 3} nhóm khác
                         </Badge>
                       )}
                     </div>
                   </div>
                 </CardContent>
 
-                <CardFooter className="flex gap-2 pt-4 border-t">
+                <CardFooter className="flex flex-wrap gap-2 pt-4 border-t">
                   <Button
                     variant="outline"
                     size="sm"

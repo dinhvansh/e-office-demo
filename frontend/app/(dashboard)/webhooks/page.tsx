@@ -1,5 +1,6 @@
 "use client";
 
+import '@/features/admin/admin-table.css';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Braces, Copy, Edit, History, KeyRound, Plus, RefreshCw, Search, Send, Trash2, Webhook } from "lucide-react";
 import Link from "next/link";
@@ -197,7 +198,10 @@ const formatDate = (value?: string | null) => {
 };
 
 export default function WebhooksPage() {
-  const { fetchJson } = useAuth();
+  const { fetchJson, user, tenant, hasPermission } = useAuth();
+  const canCreate = hasPermission("webhooks:create");
+  const canUpdate = hasPermission("webhooks:update");
+  const canDelete = hasPermission("webhooks:delete");
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -218,23 +222,23 @@ export default function WebhooksPage() {
   const [selectedWebhookLog, setSelectedWebhookLog] = useState<WebhookLogItem | null>(null);
   const [activeTab, setActiveTab] = useState("webhooks");
 
-  const { data: webhooks = [] } = useQuery<WebhookItem[]>({
-    queryKey: ["webhooks"],
+  const { data: webhooks = [], isError: hooksFailed, isLoading: loadingHooks, refetch: retryHooks } = useQuery<WebhookItem[]>({
+    queryKey: ["webhooks", tenant?.id, user?.id],
     queryFn: () => fetchJson("/webhooks"),
   });
 
-  const { data: apiTokens = [] } = useQuery<ApiTokenItem[]>({
-    queryKey: ["webhooks", "api-tokens"],
+  const { data: apiTokens = [], isError: tokensFailed, isLoading: loadingTokens, refetch: retryTokens } = useQuery<ApiTokenItem[]>({
+    queryKey: ["webhooks", tenant?.id, user?.id, "api-tokens"],
     queryFn: () => fetchJson("/webhooks/api-tokens"),
   });
 
   const { data: webhookEvents = AVAILABLE_EVENTS.map((event) => event.value) } = useQuery<string[]>({
-    queryKey: ["webhooks", "events"],
+    queryKey: ["webhooks", tenant?.id, user?.id, "events"],
     queryFn: () => fetchJson("/webhooks/events"),
   });
 
-  const { data: webhookLogs = [], isFetching: isLoadingLogs, refetch: refetchWebhookLogs } = useQuery<WebhookLogItem[]>({
-    queryKey: ["webhooks", selectedLogWebhookId, "logs"],
+  const { data: webhookLogs = [], isError: logsFailed, isFetching: isLoadingLogs, refetch: refetchWebhookLogs } = useQuery<WebhookLogItem[]>({
+    queryKey: ["webhooks", tenant?.id, user?.id, selectedLogWebhookId, "logs"],
     queryFn: () => fetchJson(`/webhooks/${selectedLogWebhookId}/logs?limit=100`),
     enabled: selectedLogWebhookId !== null,
     refetchInterval: selectedLogWebhookId !== null ? 5000 : false,
@@ -254,7 +258,7 @@ export default function WebhooksPage() {
       toast.success(editingWebhook ? "Đã cập nhật webhook." : "Đã tạo webhook.");
       resetForm();
       setIsDialogOpen(false);
-      queryClient.invalidateQueries({ queryKey: ["webhooks"] });
+      queryClient.invalidateQueries({ queryKey: ["webhooks", tenant?.id, user?.id] });
     },
     onError: (error: Error) => {
       toast.error(error.message || "Không thể lưu webhook.");
@@ -266,7 +270,7 @@ export default function WebhooksPage() {
     onSuccess: (_response, id) => {
       setSelectedLogWebhookId(id);
       setActiveTab("logs");
-      queryClient.invalidateQueries({ queryKey: ["webhooks", id, "logs"] });
+      queryClient.invalidateQueries({ queryKey: ["webhooks", tenant?.id, user?.id, id, "logs"] });
       toast.success("Đã xếp hàng gửi thử. Nhật ký sẽ tự cập nhật.");
     },
     onError: (error: Error) => toast.error(error.message || "Không thể gửi thử webhook."),
@@ -280,7 +284,7 @@ export default function WebhooksPage() {
     },
     onSuccess: (_response, id) => {
       if (selectedLogWebhookId === id) setSelectedLogWebhookId(null);
-      queryClient.invalidateQueries({ queryKey: ["webhooks"] });
+      queryClient.invalidateQueries({ queryKey: ["webhooks", tenant?.id, user?.id] });
       toast.success("Đã xóa webhook.");
     },
     onError: (error: Error) => {
@@ -297,7 +301,7 @@ export default function WebhooksPage() {
     onSuccess: (response) => {
       setLatestToken(response.token);
       setApiTokenName("");
-      queryClient.invalidateQueries({ queryKey: ["webhooks", "api-tokens"] });
+      queryClient.invalidateQueries({ queryKey: ["webhooks", tenant?.id, user?.id, "api-tokens"] });
       toast.success("Đã tạo API token. Token đầy đủ chỉ hiển thị một lần.");
     },
     onError: (error: Error) => {
@@ -311,7 +315,7 @@ export default function WebhooksPage() {
         method: "DELETE",
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["webhooks", "api-tokens"] });
+      queryClient.invalidateQueries({ queryKey: ["webhooks", tenant?.id, user?.id, "api-tokens"] });
       toast.success("Đã thu hồi API token.");
     },
     onError: (error: Error) => {
@@ -435,7 +439,7 @@ export default function WebhooksPage() {
 
   return (
     <div className="space-y-6">
-      <DashboardHeaderPortal icon={Webhook} title="Webhooks và API Token" description="Kết nối E-Office với các hệ thống bên ngoài" iconColor="text-orange-600" />
+      <DashboardHeaderPortal icon={Webhook} title="Webhooks và API Token" mobileTitle="Webhooks" description="Kết nối E-Office với các hệ thống bên ngoài" iconColor="text-amber-600" />
       <div className="flex flex-wrap justify-between items-start gap-4">
         <div className="space-y-1">
           <Link
@@ -443,16 +447,16 @@ export default function WebhooksPage() {
             target="_blank"
             className="inline-flex pt-2 text-sm font-medium text-sky-700 hover:text-sky-800"
           >
-            Mở documentation public
+            Tài liệu API
           </Link>
         </div>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
+          {canCreate && <DialogTrigger asChild>
             <Button onClick={() => handleOpenDialog()}>
               <Plus className="h-4 w-4 mr-2" />
               Thêm webhook
             </Button>
-          </DialogTrigger>
+          </DialogTrigger>}
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>{editingWebhook ? "Chỉnh sửa webhook" : "Thêm webhook mới"}</DialogTitle>
@@ -599,7 +603,7 @@ export default function WebhooksPage() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap">
           <TabsTrigger value="webhooks">Webhooks</TabsTrigger>
           <TabsTrigger value="api-token">API Token</TabsTrigger>
           <TabsTrigger value="logs">Nhật ký gửi</TabsTrigger>
@@ -616,8 +620,9 @@ export default function WebhooksPage() {
             />
           </div>
 
-          <div className="rounded-lg border overflow-hidden">
-            <table className="w-full table-fixed">
+          <div className="rounded-xl border bg-white overflow-hidden">
+            <div className="admin-table-panel">
+              <table className="w-full table-fixed">
               <thead className="bg-muted/50">
                 <tr>
                   <th className="w-[115px] px-4 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -632,13 +637,13 @@ export default function WebhooksPage() {
                   <th className="w-[150px] px-4 py-4 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     Sự kiện
                   </th>
-                  <th className="w-[255px] px-4 py-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                  <th className="w-[232px] px-4 py-4 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     Hành động
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {filteredWebhooks.length === 0 ? (
+                {hooksFailed ? <tr><td colSpan={5} className="p-5 text-center"><span role="alert">Không thể tải webhook.</span> <Button variant="outline" onClick={() => void retryHooks()}>Thử lại</Button></td></tr> : loadingHooks ? <tr><td colSpan={5} className="p-5 text-center">Đang tải…</td></tr> : filteredWebhooks.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-6 py-12 text-center">
                       <Webhook className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
@@ -649,10 +654,10 @@ export default function WebhooksPage() {
                 ) : (
                   filteredWebhooks.map((webhook) => (
                     <tr key={webhook.id} className="hover:bg-muted/50">
-                      <td className="px-4 py-4 align-top">
+                      <td data-label="Trạng thái" className="px-4 py-4 align-top">
                         <Badge variant={webhook.active && webhook.consecutive_failures === 0 ? "default" : "secondary"}>
                           <span className={`w-2 h-2 mr-2 rounded-full ${webhook.active ? "bg-green-500" : "bg-gray-500"}`} />
-                          {webhook.active ? "Active" : "Inactive"}
+                          {webhook.active ? "Bật" : "Tắt"}
                         </Badge>
                         {webhook.consecutive_failures > 0 ? (
                           <p className="mt-1 text-xs text-red-600" title={webhook.last_error || undefined}>
@@ -660,21 +665,21 @@ export default function WebhooksPage() {
                           </p>
                         ) : null}
                       </td>
-                      <td className="px-4 py-4 align-top">
+                      <td data-label="Tên webhook" className="px-4 py-4 align-top">
                         <p className="truncate text-sm font-medium" title={webhook.name}>{webhook.name}</p>
                         <p className="mt-1 text-xs text-muted-foreground">{formatDate(webhook.created_at)}</p>
                       </td>
-                      <td className="px-4 py-4 align-top text-sm font-mono" title={maskWebhookUrl(webhook.url)}>
+                      <td data-label="Endpoint URL" className="px-4 py-4 align-top text-sm font-mono" title={maskWebhookUrl(webhook.url)}>
                         <p className="truncate">{maskWebhookUrl(webhook.url)}</p>
                       </td>
-                      <td className="px-4 py-4 align-top text-sm">
+                      <td data-label="Sự kiện" className="px-4 py-4 align-top text-sm">
                         {webhook.events.length > 2
                           ? `${webhook.events.slice(0, 2).join(", ")}...`
                           : webhook.events.join(", ")}
                       </td>
                       <td className="px-4 py-4 align-top text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          {canUpdate && <Button
                             variant="outline"
                             size="sm"
                             onClick={() => testWebhookMutation.mutate(webhook.id)}
@@ -682,7 +687,7 @@ export default function WebhooksPage() {
                             title="Gửi thử"
                           >
                             <Send className="mr-1.5 h-4 w-4" /> Gửi thử
-                          </Button>
+                          </Button>}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -691,22 +696,22 @@ export default function WebhooksPage() {
                           >
                             <History className="h-4 w-4" />
                           </Button>
-                          <Button
+                          {canUpdate && <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => handleOpenDialog(webhook)}
                             title="Chỉnh sửa"
                           >
                             <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
+                          </Button>}
+                          {canDelete && <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => setDeletingWebhook(webhook)}
                             title="Xóa"
                           >
                             <Trash2 className="h-4 w-4" />
-                          </Button>
+                          </Button>}
                         </div>
                       </td>
                     </tr>
@@ -715,10 +720,11 @@ export default function WebhooksPage() {
               </tbody>
             </table>
           </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="api-token" className="space-y-4">
-          <div className="rounded-lg border p-4 space-y-4">
+          {canCreate && <div className="rounded-lg border p-4 space-y-4">
             <div className="space-y-1">
               <h2 className="text-lg font-semibold">Tạo API token</h2>
               <p className="text-sm text-muted-foreground">
@@ -749,7 +755,7 @@ export default function WebhooksPage() {
 
             {latestToken ? (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-medium text-amber-900">Token mới tạo</p>
                     <p className="text-sm text-amber-800">
@@ -764,10 +770,10 @@ export default function WebhooksPage() {
                 <pre className="overflow-x-auto rounded-md bg-white p-3 text-xs border">{latestToken}</pre>
               </div>
             ) : null}
-          </div>
+          </div>}
 
           <div className="rounded-lg border p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold">Danh sách token</h2>
                 <p className="text-sm text-muted-foreground">
@@ -788,7 +794,8 @@ export default function WebhooksPage() {
               </Button>
             </div>
 
-            <div className="rounded-lg border overflow-hidden">
+            <div className="rounded-xl border bg-white overflow-hidden">
+              <div className="admin-table-panel">
               <table className="w-full">
                 <thead className="bg-muted/50">
                   <tr>
@@ -810,7 +817,7 @@ export default function WebhooksPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {apiTokens.length === 0 ? (
+                  {tokensFailed ? <tr><td colSpan={5} className="p-5 text-center"><span role="alert">Không thể tải token.</span> <Button variant="outline" onClick={() => void retryTokens()}>Thử lại</Button></td></tr> : loadingTokens ? <tr><td colSpan={5} className="p-5 text-center">Đang tải…</td></tr> : apiTokens.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-6 py-12 text-center">
                         <KeyRound className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
@@ -820,16 +827,16 @@ export default function WebhooksPage() {
                   ) : (
                     apiTokens.map((token) => (
                       <tr key={token.id} className="hover:bg-muted/50">
-                        <td className="px-6 py-4 text-sm font-medium">{token.name}</td>
-                        <td className="px-6 py-4 text-sm font-mono">{token.token_prefix}</td>
-                        <td className="px-6 py-4 text-sm text-muted-foreground">
+                        <td data-label="Tên token" className="px-6 py-4 text-sm font-medium">{token.name}</td>
+                        <td data-label="Tiền tố" className="px-6 py-4 text-sm font-mono">{token.token_prefix}</td>
+                        <td data-label="Người tạo" className="px-6 py-4 text-sm text-muted-foreground">
                           {token.created_by_email || "N/A"}
                         </td>
-                        <td className="px-6 py-4 text-sm text-muted-foreground">
+                        <td data-label="Lần dùng cuối" className="px-6 py-4 text-sm text-muted-foreground">
                           {token.revoked_at ? "Đã thu hồi" : formatDate(token.last_used_at)}
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <Button
+                          {canDelete && <Button
                             variant="ghost"
                             size="icon"
                             onClick={() => setDeletingApiToken(token)}
@@ -837,13 +844,14 @@ export default function WebhooksPage() {
                             title="Thu hồi"
                           >
                             <Trash2 className="h-4 w-4" />
-                          </Button>
+                          </Button>}
                         </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
+          </div>
             </div>
 
             <div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-2">
@@ -912,14 +920,15 @@ export default function WebhooksPage() {
             ) : null}
           </div>
           <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
-            <table className="w-full min-w-[1050px] table-fixed">
+            <div className="admin-table-panel">
+              <table className="w-full table-fixed">
               <colgroup>
                 <col className="w-[145px]" />
-                <col className="w-[190px]" />
+                <col className="w-[135px]" />
                 <col className="w-[145px]" />
                 <col className="w-[75px]" />
                 <col className="w-[105px]" />
-                <col className="w-[255px]" />
+                <col className="w-[156px]" />
                 <col />
               </colgroup>
               <thead className="bg-muted/50">
@@ -934,7 +943,7 @@ export default function WebhooksPage() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {selectedLogWebhookId === null || webhookLogs.length === 0 ? (
+                {logsFailed ? <tr><td colSpan={7} className="p-5 text-center"><span role="alert">Không thể tải nhật ký.</span> <Button variant="outline" onClick={() => void refetchWebhookLogs()}>Thử lại</Button></td></tr> : selectedLogWebhookId === null || webhookLogs.length === 0 ? (
                   <tr><td colSpan={7} className="px-4 py-14 text-center text-muted-foreground">
                     <History className="mx-auto mb-3 h-9 w-9 opacity-40" />
                     <p className="font-medium text-foreground">{isLoadingLogs ? "Đang tải nhật ký..." : selectedLogWebhookId !== null ? "Chưa có lần gửi nào" : "Chưa chọn webhook"}</p>
@@ -942,12 +951,12 @@ export default function WebhooksPage() {
                   </td></tr>
                 ) : webhookLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-muted/30">
-                    <td className="whitespace-nowrap px-4 py-3 text-sm">{formatDate(log.sent_at)}</td>
-                    <td className="px-4 py-3 text-sm"><span className="block truncate" title={log.event}>{webhookEventLabel(log.event)}</span></td>
-                    <td className="px-4 py-3"><Badge variant="outline" className={WEBHOOK_OUTCOME_STYLES[log.outcome]}>{WEBHOOK_OUTCOME_LABELS[log.outcome]}</Badge></td>
-                    <td className="px-4 py-3 text-sm font-medium">{log.status_code ?? "—"}</td>
-                    <td className="px-4 py-3 whitespace-nowrap text-sm">{log.duration_ms === null ? "—" : `${log.duration_ms} ms`}</td>
-                    <td className="px-4 py-3 text-xs font-mono">
+                    <td data-label="Thời gian" className="whitespace-nowrap px-4 py-3 text-sm">{formatDate(log.sent_at)}</td>
+                    <td data-label="Sự kiện" className="px-4 py-3 text-sm"><span className="block truncate" title={log.event}>{webhookEventLabel(log.event)}</span></td>
+                    <td data-label="Kết quả" className="px-4 py-3"><Badge variant="outline" className={WEBHOOK_OUTCOME_STYLES[log.outcome]}>{WEBHOOK_OUTCOME_LABELS[log.outcome]}</Badge></td>
+                    <td data-label="HTTP" className="px-4 py-3 text-sm font-medium">{log.status_code ?? "—"}</td>
+                    <td data-label="Thời lượng" className="px-4 py-3 whitespace-nowrap text-sm">{log.duration_ms === null ? "—" : `${log.duration_ms} ms`}</td>
+                    <td data-label="Delivery / lần thử" className="px-4 py-3 text-xs font-mono">
                       <span className="block truncate" title={`${log.delivery_id} / lần ${log.attempt_no}`}>{log.delivery_id} / #{log.attempt_no}</span>
                     </td>
                     <td className="px-4 py-3 text-xs">
@@ -964,6 +973,7 @@ export default function WebhooksPage() {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </TabsContent>
       </Tabs>
@@ -995,7 +1005,7 @@ export default function WebhooksPage() {
               </div>
 
               <Tabs defaultValue="response" className="space-y-3">
-                <TabsList>
+                <TabsList className="h-auto max-w-full flex-wrap">
                   <TabsTrigger value="response">Dữ liệu phản hồi</TabsTrigger>
                   <TabsTrigger value="payload">Payload nghiệp vụ</TabsTrigger>
                 </TabsList>
