@@ -1,3 +1,4 @@
+import { validateCompletionPolicy, workflowCompletionModes } from "../workflows/workflowCompletionPolicy";
 import { Prisma } from "@prisma/client";
 import { ApiError } from "../../core/errors/api-error";
 import { canonicalizeJson, type CanonicalJson } from "./canonicalJson";
@@ -45,10 +46,16 @@ function assignmentPolicy(value: unknown, block: BaseBlock) {
     if (!types.length || types.some((type) => !["USER", "DEPARTMENT", "POSITION"].includes(type))) fail("Assignment policy has unsupported assignment types");
     const minimum = Number(raw.minimum_assignees); const maximum = Number(raw.maximum_assignees);
     if (!Number.isInteger(minimum) || !Number.isInteger(maximum) || minimum < 1 || maximum < minimum || maximum > 50) fail("Assignment policy min/max is invalid");
-    const ids = (source: unknown) => Array.isArray(source) ? [...new Set(source.map(Number))].filter((id) => Number.isInteger(id) && id > 0) : [];
+    const ids = (source: unknown) => {
+      if (source === undefined) return [];
+      if (!Array.isArray(source) || source.some(id => !Number.isSafeInteger(id) || id < 1)) fail("Invalid department restriction");
+      return [...new Set(source)];
+    };
+    const roles = raw.allowed_role_codes === undefined ? [] : raw.allowed_role_codes;
+    if (!Array.isArray(roles) || roles.some(code => typeof code !== "string" || !code.trim())) fail("Invalid role restriction");
     normalized[String(step.id)] = {
       allowed_assignment_types: types, allowed_department_ids: ids(raw.allowed_department_ids),
-      allowed_role_codes: Array.isArray(raw.allowed_role_codes) ? [...new Set(raw.allowed_role_codes.map((item) => String(item).trim().toUpperCase()).filter(Boolean))] : [],
+      allowed_role_codes: [...new Set(roles.map(code => code.trim().toUpperCase()))],
       allow_self: raw.allow_self === true, minimum_assignees: minimum, maximum_assignees: maximum,
     };
   }
@@ -67,7 +74,7 @@ function validateConstant(type: string, operator: string, value: unknown) {
   const values = between || ["IN", "NOT_IN"].includes(operator) ? (Array.isArray(value) ? value : [value]) : [value];
   for (const item of values) {
     if (["NUMBER", "MONEY"].includes(type) && (typeof item !== "number" || !Number.isFinite(item))) fail(`${type} comparison requires finite numbers`);
-    if (["DATE", "DATETIME"].includes(type) && Number.isNaN(new Date(String(item)).getTime())) fail(`${type} comparison requires ISO-compatible dates`);
+    if (["DATE", "DATETIME"].includes(type) && (typeof item !== "string" || Number.isNaN(Date.parse(item)))) fail(`${type} comparison requires ISO-compatible dates`);
     if (type === "BOOLEAN" && typeof item !== "boolean") fail("Boolean comparison requires a Boolean constant");
     if (["TEXT", "LONG_TEXT", "CHOICE", "REFERENCE", "USER", "DEPARTMENT", "POSITION"].includes(type) && !["string", "number"].includes(typeof item)) fail(`${type} comparison requires a scalar constant`);
   }
@@ -98,6 +105,7 @@ export function compileFormWorkflowPlan(input: { definition: unknown; fieldCatal
       if (!object(item.right) || !["FIELD", "CONSTANT"].includes(String(item.right.kind))) fail(`${item.operator} requires a right operand`);
       const right = item.right as unknown as Operand;
       if (right.kind === "FIELD") {
+        if (item.operator === "BETWEEN") fail("BETWEEN requires two constant bounds");
         const rightField = fields.get(right.field); if (!rightField || !compatible(field.type, rightField.type)) fail("Condition field operands have incompatible types");
         dependencies.add(right.field);
       } else validateConstant(field.type === "ARRAY" ? "NUMBER" : field.type, item.operator, right.value);
@@ -135,10 +143,16 @@ export function compileFormWorkflowPlan(input: { definition: unknown; fieldCatal
   }, [[]]);
   const possiblePaths = paths(compiledActions);
   if (!possiblePaths.length || possiblePaths.some((path) => path.length === 0 || new Set(path).size !== path.length)) fail("Every resolution path must contain unique Workflow blocks");
-  for (const path of possiblePaths) for (const blockId of path) {
+  function validatePolicy(target: Pick<BaseBlock, "id" | "completion_mode" | "minimum_required">, count: number) {
+    const mode = workflowCompletionModes.find(value => value === target.completion_mode);
+    if (!mode) fail("Unknown completion mode");
+    try { validateCompletionPolicy(mode, target.minimum_required, count); }
+    catch { fail(`Invalid completion policy for workflow element ${target.id}`); }
+  }
+  for (const blockId of new Set(possiblePaths.flat())) {
     const block = blocks.get(blockId)!;
-    if (block.completion_mode === "MINIMUM_N" && (!block.minimum_required || block.minimum_required > block.steps.length)) fail(`Block ${blockId} has an impossible MINIMUM_N policy`);
-    for (const step of block.steps) if (step.completion_mode === "MINIMUM_N" && (!step.minimum_required || step.minimum_required > step.assignments.length)) fail(`Step ${step.id} has an impossible MINIMUM_N policy`);
+    validatePolicy(block, block.steps.length);
+    for (const step of block.steps) validatePolicy(step, step.assignments.length);
   }
   const compiled = canonicalizeJson({ schema: "form-workflow-plan/v1", compiler_version: COMPILER_VERSION, actions: compiledActions });
   const manifest = canonicalizeJson({ field_keys: [...dependencies].sort(), source_block_ids: [...new Set(possiblePaths.flat())].sort((a, b) => a - b), condition_ids: [...conditionIds].sort() });
@@ -170,7 +184,17 @@ export function evaluateCompiledCondition(group: Group, snapshot: unknown) {
         case "IS_TRUE": result = left === true; break; case "IS_FALSE": result = left === false; break;
         case "EQ": result = ["number", "bigint"].includes(typeof left) && ["number", "bigint"].includes(typeof right) ? decimal(left).eq(decimal(right)) : left === right; break;
         case "NE": result = left !== right; break; case "GT": result = decimal(left).gt(decimal(right)); break; case "GTE": result = decimal(left).gte(decimal(right)); break; case "LT": result = decimal(left).lt(decimal(right)); break; case "LTE": result = decimal(left).lte(decimal(right)); break;
-        case "BETWEEN": result = Array.isArray(right) && decimal(left).gte(decimal(right[0])) && decimal(left).lte(decimal(right[1])); break;
+        case "BETWEEN": {
+          if (!Array.isArray(right) || right.length !== 2) throw ApiError.badRequest("Invalid condition bounds", "FORM_WORKFLOW_CONDITION_ERROR");
+          // Compiled date bounds are ISO strings. Numeric bounds are finite numbers.
+          if (typeof right[0] === "string") {
+            const time = Date.parse(String(left));
+            result = time >= Date.parse(right[0]) && time <= Date.parse(right[1]);
+          } else {
+            result = decimal(left).gte(decimal(right[0])) && decimal(left).lte(decimal(right[1]));
+          }
+          break;
+        }
         case "CONTAINS": result = typeof left === "string" ? left.includes(String(right)) : Array.isArray(left) && left.includes(right); break;
         case "STARTS_WITH": result = typeof left === "string" && left.startsWith(String(right)); break; case "ENDS_WITH": result = typeof left === "string" && left.endsWith(String(right)); break;
         case "IN": result = Array.isArray(right) && right.includes(left); break; case "NOT_IN": result = Array.isArray(right) && !right.includes(left); break;
