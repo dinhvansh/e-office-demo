@@ -9,7 +9,9 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
-  ChevronDown,
+  GitBranch,
+  MessageSquare,
+  Layers,
   Circle,
   Copy,
   Clock3,
@@ -28,6 +30,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { RequestSummary } from "@/features/signing/RequestSummary";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +67,7 @@ type Signer = {
 type SignRequestDetail = {
   id: number;
   title: string | null;
+  flow_state?: string;
   message: string | null;
   status: string;
   created_at: string;
@@ -229,7 +233,7 @@ export default function SignRequestDetailPage() {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(request.created_at));
-  const headerDescription = `${request.document.document_number || `#${request.document.id}`} · Tạo ${createdAt}`;
+  const headerDescription = `Tạo ${createdAt}`;
   const isCompleted = request.status === "completed";
   const completedSignerIds = new Set(
     request.signers
@@ -338,49 +342,35 @@ export default function SignRequestDetailPage() {
     >
       <PageHeader
         icon={FileText}
-        title={title}
+        title="Chi tiết trình ký"
         description={headerDescription}
         actions={headerActions}
       />
 
-      <Tabs defaultValue="overview" className="min-w-0 space-y-4 sm:space-y-6">
-        <TabsList className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-b bg-transparent p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <TabsTrigger
-            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
-            value="overview"
-          >
-            Tổng quan
-          </TabsTrigger>
-          <TabsTrigger
-            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
-            value="workflow"
-          >
-            Quy trình
-          </TabsTrigger>
-          <TabsTrigger
-            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
-            value="versions"
-          >
-            Phiên bản
-          </TabsTrigger>
-          <TabsTrigger
-            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
-            value="discussion"
-          >
-            Thảo luận
-          </TabsTrigger>
-          <TabsTrigger
-            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-3 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-blue-50/70 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-5 sm:py-4 sm:text-sm"
-            value="history"
-          >
-            Lịch sử
-          </TabsTrigger>
+      <RequestSummary title={title} number={request.document.document_number || `#${request.document.id}`}
+        status={request.status} flowState={request.flow_state} execution={request.runtime_execution} deadline={request.deadline} />
+
+      <Tabs defaultValue="overview" className="min-w-0 space-y-3">
+        <TabsList aria-label="Chi tiết trình ký" className="h-auto w-full justify-start gap-1 overflow-x-auto max-sm:grid max-sm:grid-cols-5 max-sm:gap-0 rounded-xl border border-slate-200 bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {([
+            ["overview", "Tổng quan", FileText],
+            ["workflow", "Quy trình", GitBranch],
+            ["versions", "Phiên bản", Layers],
+            ["discussion", "Thảo luận", MessageSquare],
+            ["history", "Lịch sử", History],
+          ] as const).map(([value, label, Icon]) => (
+            <TabsTrigger key={value} value={value}
+              onFocus={event => event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })}
+              className="min-h-10 shrink-0 gap-2 rounded-lg px-3 max-sm:min-h-14 max-sm:flex-col max-sm:gap-1 max-sm:whitespace-normal max-sm:px-0.5 max-sm:text-[11px] text-xs text-slate-600 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-4 sm:text-sm">
+              <Icon size={16} aria-hidden />{label}
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent
           value="overview"
-          className="grid min-w-0 gap-4 xl:grid-cols-12"
+          className="grid min-w-0 items-start gap-4 xl:grid-cols-12"
         >
-          <div className="order-2 min-w-0 xl:order-none xl:col-span-8">
+          <div className="order-2 min-w-0 xl:order-none xl:col-span-8 xl:sticky xl:top-0">
             {awaitingSignedArtifact ? (
               <div
                 className="flex h-[62dvh] min-h-[420px] max-h-[620px] items-center justify-center rounded-xl border border-slate-200 bg-white p-6 sm:h-[calc(100vh-180px)] sm:min-h-[640px] sm:max-h-[900px]"
@@ -450,7 +440,7 @@ export default function SignRequestDetailPage() {
                 onResend={(signerId) => resendExternalInvite.mutate(signerId)}
               />
             </div>
-            <Card className="order-5 xl:order-none">
+            <Card className="order-5 min-w-0 shadow-sm xl:order-none">
               <CardHeader>
                 <CardTitle className="text-base">Thông tin yêu cầu</CardTitle>
               </CardHeader>
@@ -469,20 +459,11 @@ export default function SignRequestDetailPage() {
                   label="Số lần chạy"
                   value={String(request.runtime_execution?.run_number || 0)}
                 />
-                <Info
-                  label="Hạn xử lý"
-                  value={
-                    request.deadline
-                      ? new Intl.DateTimeFormat("vi-VN", {
-                          dateStyle: "medium",
-                        }).format(new Date(request.deadline))
-                      : "Chưa đặt"
-                  }
-                />
+                <Info label="Ngày tạo" value={createdAt} />
                 {request.message && (
                   <div>
                     <p className="text-slate-500">Lời nhắn</p>
-                    <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 p-3">
+                    <p className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-slate-50 p-3">
                       {request.message}
                     </p>
                   </div>
@@ -538,7 +519,7 @@ export default function SignRequestDetailPage() {
             </CardContent>
           </Card>
         </TabsContent>
-        <TabsContent value="discussion">
+        <TabsContent value="discussion" className="min-w-0 [overflow-wrap:anywhere]">
           <SignRequestDiscussion signRequestId={signRequestId} />
         </TabsContent>
         <TabsContent value="history">
@@ -546,24 +527,35 @@ export default function SignRequestDetailPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <History className="h-5 w-5" />
-                Lịch sử run
+                Lịch sử xử lý
               </CardTitle>
             </CardHeader>
             <CardContent>
               {request.runtime_execution ? (
-                <p className="text-sm text-slate-600">
-                  Đang hiển thị run #{request.runtime_execution.run_number}. Các
-                  run cũ tiếp tục được giữ trong hồ sơ tài liệu.
-                </p>
+                <div className="space-y-4">
+                  <p className="text-sm font-medium">Lần xử lý #{request.runtime_execution.run_number}</p>
+                  <ol className="space-y-4 border-l border-slate-200 pl-4 text-sm">
+                    <li>Đã bắt đầu · {new Date(request.runtime_execution.started_at).toLocaleString("vi-VN")}</li>
+                    {request.runtime_execution.steps.flatMap(step => step.participants
+                      .filter(person => person.acted_at)
+                      .map(person => ({ id: person.id, step: step.name, person: person.name, at: person.acted_at! })))
+                      .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+                      .map(item => <li key={item.id} className="[overflow-wrap:anywhere]">
+                        <p className="font-medium">{item.step} · {item.person}</p>
+                        <time dateTime={item.at} className="text-xs text-slate-500">{new Date(item.at).toLocaleString("vi-VN")}</time>
+                      </li>)}
+                    {request.runtime_execution.completed_at && <li>Đã kết thúc · {new Date(request.runtime_execution.completed_at).toLocaleString("vi-VN")}</li>}
+                  </ol>
+                </div>
               ) : (
-                <p className="text-sm text-slate-500">Chưa có runtime run.</p>
+                <p className="text-sm text-slate-500">Chưa có lần xử lý nào.</p>
               )}
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
       {mainHeaderActions.length ? (
-        <div className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">
+        <div className="fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex gap-2 overflow-x-auto rounded-xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">
           {mainHeaderActions.map((action) => (
             <Button
               key={action}
@@ -609,13 +601,15 @@ function ModernRuntimeTimeline({
     return (
       <Card>
         <CardContent className="p-10 text-center text-slate-500">
-          Yêu cầu chưa được gửi nên chưa có lịch sử xử lý.
+          Chưa có dữ liệu quy trình.
         </CardContent>
       </Card>
     );
   const completed = execution.completed_tasks;
   const total = execution.total_tasks;
   const finished = execution.runtime_status === "COMPLETED";
+  const stopped = ["REJECTED", "CANCELLED", "FAILED"].includes(execution.runtime_status);
+  const RunIcon = finished ? CheckCircle2 : stopped ? XCircle : Clock3;
   const endTime = execution.completed_at
     ? new Date(execution.completed_at)
     : new Date();
@@ -627,9 +621,9 @@ function ModernRuntimeTimeline({
   );
   return (
     <Card className="overflow-hidden border-slate-200 shadow-sm">
-      <CardHeader className="space-y-4 border-b p-6 md:p-8">
+      <CardHeader className="space-y-3 border-b p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-4">
-          <CardTitle className="text-2xl">
+          <CardTitle className="text-lg">
             Quy trình xử lý · Lần #{execution.run_number}
           </CardTitle>
           <Badge
@@ -637,15 +631,17 @@ function ModernRuntimeTimeline({
             className={
               finished
                 ? "border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-700"
-                : "border-blue-200 bg-blue-50 px-3 py-1.5 text-blue-700"
+                : stopped
+                  ? "border-red-200 bg-red-50 px-3 py-1.5 text-red-700"
+                  : "border-blue-200 bg-blue-50 px-3 py-1.5 text-blue-700"
             }
           >
-            <CheckCircle2 className="mr-1.5 h-4 w-4" />
-            {finished ? "Đã hoàn thành" : "Đang xử lý"}
+            <RunIcon className="mr-1.5 h-4 w-4" />
+            {runLabel(execution.runtime_status)}
           </Badge>
         </div>
         <p className="text-sm text-slate-500">
-          {completed}/{total} bước hoàn thành · Tổng thời gian{" "}
+          {completed}/{total} tác vụ hoàn thành · Tổng thời gian{" "}
           {formatMinutes(totalMinutes)}
         </p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100">
@@ -657,10 +653,10 @@ function ModernRuntimeTimeline({
           />
         </div>
       </CardHeader>
-      <CardContent className="p-6 md:p-8">
+      <CardContent className="p-3 sm:p-5">
         <ol className="space-y-5">
           {execution.steps.map((step, index) => {
-            const participant = step.participants[0];
+            const participant = step.participants.length === 1 ? step.participants[0] : undefined;
             const isDone = step.status === "COMPLETED";
             const isRejected = step.status === "REJECTED";
             const actedAt = participant?.acted_at || step.completed_at;
@@ -675,13 +671,6 @@ function ModernRuntimeTimeline({
                   ),
                 )
               : null;
-            const initials = (participant?.name || "?")
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(-2)
-              .map((part) => part[0])
-              .join("")
-              .toUpperCase();
             return (
               <li
                 key={step.id}
@@ -699,7 +688,7 @@ function ModernRuntimeTimeline({
                   )}
                 </span>
                 <div
-                  className={`grid gap-5 rounded-xl border bg-white p-5 shadow-sm lg:grid-cols-[minmax(260px,1fr)_minmax(260px,0.9fr)_220px_24px] lg:items-center ${step.status === "ACTIVE" ? "border-blue-300 ring-2 ring-blue-50" : "border-slate-200"}`}
+                  className={`grid min-w-0 gap-3 rounded-xl border bg-white p-3 shadow-sm [overflow-wrap:anywhere] sm:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center ${step.status === "ACTIVE" ? "border-blue-300 ring-2 ring-blue-50" : "border-slate-200"}`}
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-blue-600">
@@ -708,27 +697,21 @@ function ModernRuntimeTimeline({
                     <h3 className="mt-1 text-lg font-semibold text-slate-900">
                       {step.name}
                     </h3>
-                    {participant?.comment && (
-                      <p className="mt-2 inline-block max-w-full rounded-md bg-slate-100 px-3 py-1.5 text-sm text-slate-600">
-                        Ý kiến: {participant.comment}
-                      </p>
-                    )}
                   </div>
-                  <div className="flex min-w-0 items-center gap-3 border-slate-200 lg:border-l lg:pl-7">
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 font-semibold text-blue-700">
-                      {initials}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-slate-900">
-                        {participant?.name || "Chưa phân công"}
-                      </p>
-                      <p className="truncate text-sm text-slate-500">
-                        {participant?.role_label
-                          ? `${participant.role_label} · `
-                          : ""}
-                        {participant?.email || participant?.organization || ""}
-                      </p>
-                    </div>
+                  <div className="min-w-0 space-y-3 border-slate-200 lg:border-l lg:pl-4">
+                    {step.participants.length === 0 && <p className="text-sm text-slate-500">Chưa phân công</p>}
+                    {step.participants.map(person => (
+                      <div key={person.id} className="flex min-w-0 items-start gap-2">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700">
+                          {(person.name || "?").split(/\s+/).filter(Boolean).slice(-2).map(part => part[0]).join("").toUpperCase()}
+                        </span>
+                        <div className="min-w-0 text-sm">
+                          <p className="font-semibold">{person.name}</p>
+                          <p className="text-xs text-slate-500">{[person.role_label, person.email || person.organization].filter(Boolean).join(" · ")}</p>
+                          {person.comment && <p className="mt-1 rounded-lg bg-slate-50 p-2">{person.comment}</p>}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                   <div className="border-slate-200 lg:border-l lg:pl-7">
                     <Badge
@@ -741,13 +724,7 @@ function ModernRuntimeTimeline({
                             : "border-blue-200 bg-blue-50 text-blue-700"
                       }
                     >
-                      {isRejected
-                        ? "Đã từ chối"
-                        : isDone
-                          ? "Đã phê duyệt"
-                          : step.status === "ACTIVE"
-                            ? "Đang xử lý"
-                            : "Chờ xử lý"}
+                      {runLabel(step.status)}
                     </Badge>
                     {actedAt && (
                       <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-500">
@@ -762,7 +739,7 @@ function ModernRuntimeTimeline({
                       </p>
                     )}
                   </div>
-                  <ChevronDown className="h-5 w-5 text-slate-500" />
+
                 </div>
               </li>
             );
@@ -771,6 +748,16 @@ function ModernRuntimeTimeline({
       </CardContent>
     </Card>
   );
+}
+
+function runLabel(status?: string | null) {
+  if (!status) return "Chưa có trạng thái";
+  const labels: Record<string, string> = {
+    COMPLETED: "Đã hoàn thành", REJECTED: "Đã từ chối", CANCELLED: "Đã hủy", SKIPPED: "Đã bỏ qua",
+    ACTIVE: "Đang xử lý", IN_PROGRESS: "Đang xử lý", RUNNING: "Đang xử lý", PENDING: "Chờ xử lý",
+    APPROVED: "Đã duyệt", SIGNED: "Đã ký", FAILED: "Thất bại", INFO_REQUESTED: "Cần bổ sung",
+  };
+  return labels[status.toUpperCase()] || status;
 }
 
 function formatMinutes(minutes: number) {
@@ -806,27 +793,27 @@ function CurrentStepCard({
 }: {
   execution: RuntimeExecutionView | null;
 }) {
-  const step = execution?.current_step;
+  const activeSteps = execution?.steps.filter(step => step.status === "ACTIVE") ?? [];
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Bước đang xử lý</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {step ? (
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
-              Bước {step.order}
-            </p>
-            <p className="mt-1 font-semibold text-slate-900">{step.name}</p>
-            <p className="mt-1 text-sm text-blue-700">
-              {runtimeStepLabel[step.step_type]}
-            </p>
-          </div>
-        ) : (
-          <p className="text-sm text-slate-500">Không có bước active.</p>
-        )}
-      </CardContent>
+    <Card className="min-w-0 divide-y divide-blue-100 border-blue-100 bg-blue-50/60 px-4 shadow-sm">
+      {activeSteps.length ? activeSteps.map(step => {
+        const actors = step.participants.filter(person => person.task_status === "ACTIVE");
+        return (
+          <section key={step.id} aria-label={step.name} className="py-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-blue-700">
+              <GitBranch size={17} />Bước đang xử lý · {step.order}
+            </div>
+            <p className="mt-2 font-semibold text-slate-900 [overflow-wrap:anywhere]">{step.name}</p>
+            <p className="mt-1 text-sm text-slate-600">{runtimeStepLabel[step.step_type]}</p>
+            {actors.length > 0 && <p className="mt-2 border-t border-blue-100 pt-2 text-sm [overflow-wrap:anywhere]">
+              {actors.map(actor => actor.name).join(", ")}
+            </p>}
+          </section>
+        );
+      }) : <div className="py-4">
+        <p className="text-sm font-semibold text-blue-700">Quy trình xử lý</p>
+        <p className="mt-2 text-sm text-slate-600">{execution ? runLabel(execution.runtime_status) : "Chưa có bước đang xử lý."}</p>
+      </div>}
     </Card>
   );
 }
@@ -842,19 +829,20 @@ function ParticipantCard({
       step.participants.map((participant) => ({ ...participant, step })),
     ) || [];
   return (
-    <Card>
-      <CardHeader>
+    <Card className="min-w-0 shadow-sm">
+      <CardHeader className="p-4">
         <CardTitle className="flex items-center gap-2 text-base">
           <UsersRound className="h-5 w-5" />
           Người tham gia ({participants.length || signers.length})
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="divide-y divide-slate-100 px-4 pb-3">
+        {!participants.length && !signers.length && <p className="text-sm text-slate-500">Chưa có người tham gia.</p>}
         {participants.length
           ? participants.map(({ step, ...participant }) => (
               <div
                 key={participant.id}
-                className="flex items-start gap-3 rounded-lg border p-3"
+                className="flex min-w-0 items-start gap-3 py-3"
               >
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700">
                   <UserRound className="h-4 w-4" />
@@ -871,13 +859,13 @@ function ParticipantCard({
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     {runtimeStepLabel[step.step_type]} ·{" "}
-                    {participant.task_status}
+                    {participant.task_status ? runLabel(participant.task_status) : "Chưa có tác vụ"}
                   </p>
                 </div>
               </div>
             ))
           : signers.map((signer) => (
-              <div key={signer.id} className="rounded-lg border p-3">
+              <div key={signer.id} className="py-3 [overflow-wrap:anywhere]">
                 <p className="text-sm font-semibold">{signer.name}</p>
                 <p className="text-xs text-slate-500">{signer.email}</p>
               </div>
@@ -989,7 +977,7 @@ function RuntimeTimeline({
     return (
       <Card>
         <CardContent className="p-8 text-center text-slate-500">
-          Yêu cầu chưa được gửi nên chưa có lịch sử xử lý.
+          Chưa có dữ liệu quy trình.
         </CardContent>
       </Card>
     );
@@ -1041,7 +1029,7 @@ function RuntimeTimeline({
                           participant.role_label}
                       </p>
                       <p className="mt-2 text-xs font-medium text-blue-700">
-                        Trạng thái: {participant.task_status}
+                        Trạng thái: {participant.task_status ? runLabel(participant.task_status) : "Chưa có tác vụ"}
                       </p>
                     </div>
                   ))}
