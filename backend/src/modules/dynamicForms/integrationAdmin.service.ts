@@ -1,3 +1,4 @@
+import { connectionView, validateConnectionInput } from "./integrationConnection.policy";
 import { approvedDestination } from "./integrationDestination";
 import { ConfigVersionStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
@@ -28,25 +29,50 @@ function assertConnectionReady(baseUrl: string | null | undefined, credentialRef
 export const integrationAdminService = {
   async createConnection(input: { tenantId: number; actorId: number; name: string; connectorType: string; baseUrl?: string; credentialReference: string; config?: unknown }) {
     enabled();
-    if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(input.connectorType) || !/^[A-Za-z0-9_./:-]{4,300}$/.test(input.credentialReference)) throw ApiError.badRequest("Connector type or credential reference is invalid", "INTEGRATION_CONNECTION_INVALID");
-    if (input.baseUrl && new URL(input.baseUrl).protocol !== "https:" && env.NODE_ENV === "production") throw ApiError.badRequest("Production integration URL must use HTTPS", "INTEGRATION_CONNECTION_INVALID");
-    return prisma.integration_connections.create({ data: { tenant_id: input.tenantId, name: input.name.trim(), connector_type: input.connectorType, base_url: input.baseUrl, credential_reference: input.credentialReference, config_json: asInputJson(canonicalizeJson(input.config ?? {}).value), created_by: input.actorId } });
+    validateConnectionInput(input.baseUrl, input.credentialReference);
+    if (!input.name.trim() || !/^[A-Z][A-Z0-9_]{1,63}$/.test(input.connectorType)) throw ApiError.badRequest("Invalid connector name or type", "INTEGRATION_CONNECTION_INVALID");
+    const row = await prisma.integration_connections.create({ data: {
+      tenant_id: input.tenantId, name: input.name.trim(), connector_type: input.connectorType, status: "DISABLED",
+      base_url: input.baseUrl, credential_reference: input.credentialReference,
+      config_json: asInputJson(canonicalizeJson(input.config ?? {}).value), created_by: input.actorId,
+    } });
+    return connectionView(row);
   },
-  listConnections(tenantId: number) { return prisma.integration_connections.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: "desc" } }); },
+  async listConnections(tenantId: number) {
+    const rows = await prisma.integration_connections.findMany({ where: { tenant_id: tenantId }, orderBy: { created_at: "desc" } });
+    return rows.map(connectionView);
+  },
   async updateConnection(input: { tenantId: number; id: number; status?: "DISABLED" | "ACTIVE"; name?: string; baseUrl?: string | null; credentialReference?: string; config?: unknown }) {
     enabled();
     const connection = await prisma.integration_connections.findFirst({ where: { id: input.id, tenant_id: input.tenantId } });
     if (!connection) throw ApiError.notFound("Integration Connection not found", "INTEGRATION_CONNECTION_NOT_FOUND");
-    const baseUrl = input.baseUrl === undefined ? undefined : input.baseUrl;
-    if (baseUrl && new URL(baseUrl).protocol !== "https:" && env.NODE_ENV === "production") throw ApiError.badRequest("Production integration URL must use HTTPS", "INTEGRATION_CONNECTION_INVALID");
-    if (input.credentialReference && !/^(?:none|env:[A-Z][A-Z0-9_]{2,100})$/.test(input.credentialReference)) throw ApiError.badRequest("Credential reference is invalid", "INTEGRATION_CONNECTION_INVALID");
-    const nextBaseUrl = baseUrl === undefined ? connection.base_url : baseUrl; const nextCredential = input.credentialReference ?? connection.credential_reference; const nextConfig = input.config ?? connection.config_json;
+    const baseUrl = input.baseUrl;
+    validateConnectionInput(baseUrl, input.credentialReference);
+    if (input.name !== undefined && !input.name.trim()) throw ApiError.badRequest("Invalid connection name", "INTEGRATION_CONNECTION_INVALID");
+    const nextBaseUrl = baseUrl === undefined ? connection.base_url : baseUrl;
+    const nextCredential = input.credentialReference ?? connection.credential_reference;
+    const nextConfig = input.config === undefined ? connection.config_json : input.config;
     if ((input.status ?? connection.status) === "ACTIVE") {
       assertConnectionReady(nextBaseUrl, nextCredential, nextConfig);
       approvedDestination({ tenantId: input.tenantId, connectionId: connection.id,
         baseUrl: nextBaseUrl!, credentialReference: nextCredential });
     }
-    return prisma.integration_connections.update({ where: { id: connection.id }, data: { ...(input.status ? { status: input.status } : {}), ...(input.name ? { name: input.name.trim() } : {}), ...(baseUrl !== undefined ? { base_url: baseUrl } : {}), ...(input.credentialReference ? { credential_reference: input.credentialReference } : {}), ...(input.config !== undefined ? { config_json: asInputJson(canonicalizeJson(input.config).value) } : {}) } });
+    try {
+      const row = await prisma.integration_connections.update({
+        where: { id: connection.id, tenant_id: input.tenantId, updated_at: connection.updated_at },
+        data: {
+          status: input.status, name: input.name?.trim(), base_url: baseUrl,
+          credential_reference: input.credentialReference,
+          ...(input.config !== undefined ? { config_json: asInputJson(canonicalizeJson(input.config).value) } : {}),
+        },
+      });
+      return connectionView(row);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+        throw ApiError.conflict("Connection changed. Reload before editing", "INTEGRATION_CONNECTION_CHANGED");
+      }
+      throw error;
+    }
   },
   async createMapping(input: { tenantId: number; actorId: number; documentTypeId: number; connectionId: number; requestMapping: unknown; responseMapping: unknown; contractVersion: string }) {
     enabled();
