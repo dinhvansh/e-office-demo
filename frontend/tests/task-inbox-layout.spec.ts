@@ -22,6 +22,8 @@ test('mixed task inbox keeps filters, deadlines and assigned actions usable at e
   await page.route('**/api/v1/**', route => {
     const { pathname, searchParams } = new URL(route.request().url());
     if (pathname.endsWith('/document-types')) return route.fulfill({ json: [{ id: 3, name: 'Hợp đồng dịch vụ' }] });
+    if (pathname.endsWith('/documents/88/attachments')) return route.fulfill({ json: { attachments: [], can_upload: true } });
+    if (pathname.endsWith('/comments')) return route.fulfill({ json: { comments: [] } });
     if (pathname.endsWith('/sign-requests/76')) return route.fulfill({ json: { sign_request: {
       id: 76, title: rows[1].document_title, status: 'in_progress', workflow_type: 'sequential',
       document: { id: 88, title: rows[1].document_title, document_number: rows[1].document_number, original_file_name: 'bien-ban.pdf' },
@@ -63,6 +65,7 @@ test('mixed task inbox keeps filters, deadlines and assigned actions usable at e
   await expect(page.getByRole('button', { name: 'Phê duyệt', exact: true })).toHaveCount(0);
   await sign.click();
   await expect(page).toHaveURL(/\/sign-requests\/76\/internal-sign$/, { timeout: 25000 });
+  await expect(page.getByRole('button', { name: 'Thêm tệp', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Xác nhận và hoàn tất' })).toBeVisible();
 });
 
