@@ -23,7 +23,7 @@ const statusMeta: Record<string, { label: string; className: string }> = {
     className: "bg-violet-100 text-violet-800",
   },
   artifact_failed: {
-    label: "Lỗi bản hoàn tất",
+    label: "Lỗi xuất PDF",
     className: "bg-red-100 text-red-800",
   },
   completed: {
@@ -59,6 +59,7 @@ function ProgressBar({ request }: { request: SignRequestListItem }) {
 }
 
 function runtimeStepFallback(request: SignRequestListItem) {
+  if (request.status === "artifact_failed") return "Chưa tạo được tệp PDF";
   const runtimeStatus =
     request.execution_summary?.runtime_status?.toUpperCase();
   if (request.status === "completed" || runtimeStatus === "COMPLETED")
@@ -68,7 +69,6 @@ function runtimeStepFallback(request: SignRequestListItem) {
   if (request.status === "cancelled" || runtimeStatus === "CANCELLED")
     return "Quy trình đã hủy";
   if (request.status === "generating_artifact") return "Đang tạo bản hoàn tất";
-  if (request.status === "artifact_failed") return "Chưa tạo được PDF";
   if (request.execution_summary) return "Không có bước đang chờ";
   return request.status === "draft"
     ? "Chưa gửi yêu cầu"
@@ -81,7 +81,7 @@ function ActionMenu({ request, runAction, busy }: { request: SignRequestListItem
   const trigger = useRef<HTMLButtonElement>(null);
   const openingDialog = useRef(false);
   const allowed = request.available_actions ?? [];
-  const actions = allowed.filter(action => action !== "VIEW"
+  const actions = allowed.filter(action => action !== "VIEW" && action !== "RETRY_ARTIFACT"
     && !(action === "REJECT" && allowed.includes("APPROVE"))
     && !(action === "DELETE_DRAFT" && allowed.includes("ARCHIVE")));
   if (!actions.length) return null;
@@ -99,7 +99,6 @@ function ActionMenu({ request, runAction, busy }: { request: SignRequestListItem
     REJECT: { label: "Mở phê duyệt", icon: XCircle },
     INTERNAL_SIGN: { label: "Ký điện tử", icon: Signature },
     USB_TOKEN_SIGN: { label: "Ký bằng USB Token", icon: Signature },
-    RETRY_ARTIFACT: { label: "Tạo lại bản hoàn tất", icon: RefreshCw },
   };
   return (
     <DropdownMenu modal={false}>
@@ -176,6 +175,12 @@ export function RequestList({ items, runAction, busy }: { items: SignRequestList
                 <p className="mt-1 text-xs text-slate-600">
                   {step ? step.order + ". " + step.name : runtimeStepFallback(request)}
                 </p>
+                {allowed.includes("RETRY_ARTIFACT") && (
+                  <Button size="sm" variant="outline" disabled={busy} className="mt-2 gap-1.5"
+                    onClick={() => runAction(request, "RETRY_ARTIFACT")}>
+                    <RefreshCw size={14} />Thử lại
+                  </Button>
+                )}
                 {step && runtimeStepLabel[step.step_type] !== step.name && (
                   <p className="text-xs text-slate-500">{runtimeStepLabel[step.step_type]}</p>
                 )}

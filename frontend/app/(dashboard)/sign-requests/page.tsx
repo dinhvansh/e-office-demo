@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Clock3, FilePenLine, FileText, PenTool, Plus, RotateCcw, Search, SlidersHorizontal, UserRoundCheck } from "lucide-react";
+import { AlertTriangle, XCircle, CheckCircle2, ChevronLeft, ChevronRight, Clock3, FilePenLine, FileText, PenTool, Plus, RotateCcw, Search, SlidersHorizontal, UserRoundCheck } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useRequestList } from "@/features/signing/hooks/useRequestList";
 import { RequestList } from "@/features/signing/components/RequestList";
@@ -87,6 +87,7 @@ function RequestWorkspace() {
     active: 0,
     completed: 0,
     artifact_failed: 0,
+    rejected: 0,
     awaiting_me: 0,
   };
 
@@ -109,7 +110,11 @@ function RequestWorkspace() {
       setTarget({ request, action });
     }
     else if (action === "REMIND") remind.mutate(request.id);
-    else if (action === "RETRY_ARTIFACT") retryArtifact.mutate(request.id);
+    else if (action === "RETRY_ARTIFACT") retryArtifact.mutate(request.id, {
+      onSuccess: () => {
+        if (filter === "artifact_failed" && items.length === 1 && page > 1) setPage(page - 1);
+      },
+    });
     else if (action === "SEND")
       router.push(
         `/sign-requests/create?signRequestId=${request.id}&step=review`,
@@ -121,7 +126,7 @@ function RequestWorkspace() {
     ["draft", "Bản nháp", summary.draft, FilePenLine, "text-slate-600"],
     ["pending", "Đang xử lý", summary.active, Clock3, "text-amber-600"],
     ["completed", "Hoàn tất", summary.completed, CheckCircle2, "text-emerald-600"],
-    ["artifact_failed", "Lỗi bản hoàn tất", summary.artifact_failed, AlertTriangle, "text-red-600"],
+    ["rejected", "Bị từ chối", summary.rejected ?? "—", XCircle, "text-red-600"],
   ] as const;
   const confirmLabel = target?.action === "CANCEL" ? "Hủy luồng" : target?.action === "ARCHIVE" ? "Lưu trữ" : "Xóa bản nháp";
   return (
@@ -141,13 +146,26 @@ function RequestWorkspace() {
           <button type="button" key={value} aria-pressed={filter === value}
             className={"flex min-w-0 flex-col items-start justify-center gap-1 rounded-xl border px-2.5 py-2 text-left text-xs transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 xl:px-4 xl:py-3 " +
               (filter === value ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:border-blue-200") +
-              (value === "artifact_failed" ? " col-span-2 sm:col-span-1" : "")}
+              (value === "rejected" ? " col-span-2 sm:col-span-1" : "")}
             onClick={() => { setFilter(value); setPage(1); }}>
             <span className="flex items-center gap-1.5"><Icon className={"hidden h-4 w-4 shrink-0 xl:block " + tone} />{label}</span>
             <strong className="text-lg tabular-nums sm:text-xl">{query.data?.summary && !query.isError ? count : "—"}</strong>
           </button>
         ))}
       </section>
+      {summary.artifact_failed > 1 && filter !== "artifact_failed" && (
+        <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <AlertTriangle size={16} />
+          <span>{summary.artifact_failed} tài liệu chưa xuất được PDF</span>
+          <Button size="sm" variant="outline" className="ml-auto" onClick={() => { reset(); setFilter("artifact_failed"); }}>Xem tài liệu lỗi</Button>
+        </div>
+      )}
+      {filter === "artifact_failed" && (
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <strong>Lỗi xuất PDF</strong>
+          <Button variant="outline" size="sm" onClick={reset}>Xem tất cả</Button>
+        </div>
+      )}
       <section className="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-slate-100 p-3 sm:p-4">
           <div className="relative min-w-0 flex-1">

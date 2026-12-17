@@ -3,9 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import dayjs from "dayjs";
-import { Suspense, KeyboardEvent, MouseEvent, useState, useEffect, useMemo } from "react";
+import { Suspense, useState, useMemo } from "react";
 import { PdfFilePicker } from "@/components/ui/pdf-file-picker";
-import { Archive, Download, Eye, FileText, FileType2, FolderArchive, Search, Send, Trash2, Upload, XCircle, GitBranch } from "lucide-react";
+import { FileText, Search, Send, Upload, GitBranch, RotateCcw } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { DocumentRecord, DocumentType } from "@/lib/types";
 import { DashboardHeaderPortal as PageHeader } from "@/components/ui/dashboard-header-portal";
@@ -18,7 +18,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { StatusTag } from "@/components/ui/status-tag";
+import { useLibraryList } from "@/features/documents/hooks/useLibraryList";
+import { LibraryRows } from "@/features/documents/components/LibraryRows";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { SelectWithIcon } from "@/components/ui/select-with-icon";
@@ -27,33 +28,14 @@ import { AddRecipientsDialog } from "@/components/sign-requests/AddRecipientsDia
 import { CCEmailsSection } from "@/components/documents/CCEmailsSection";
 import { AttachmentsSection } from "@/components/documents/AttachmentsSection";
 import { DepartmentMultiSelect } from "@/components/documents/department-multi-select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { MoreVertical } from "lucide-react";
 import { useDestructiveConfirmation } from "@/components/providers/destructive-confirmation-provider";
 import { AsyncErrorState } from "@/components/ui/async-state";
-import { getDocumentLifecycleActions } from "@/lib/document-lifecycle";
-import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/providers/i18n-provider";
-import { getDocumentStatusMeta } from "@/lib/status-localization";
+
 
 const getDocumentTypeName = (document: DocumentRecord): string | null => {
   if (typeof document.document_type === "string") return document.document_type;
   return document.document_type?.name || null;
-};
-
-const getExpirationLabel = (document: DocumentRecord) => {
-  if (!document.expiration_date) {
-    return { label: 'Không thời hạn', className: 'text-muted-foreground' };
-  }
-
-  const formattedDate = dayjs(document.expiration_date).format('DD/MM/YYYY');
-  if (document.validity_status === 'expired') {
-    return { label: `Đã hết hạn · ${formattedDate}`, className: 'font-medium text-destructive' };
-  }
-  if (document.validity_status === 'expiring_soon') {
-    return { label: `Sắp hết · ${formattedDate}`, className: 'font-medium text-amber-700' };
-  }
-  return { label: formattedDate, className: 'text-foreground' };
 };
 
 export default function DocumentsPage() {
@@ -63,7 +45,7 @@ export default function DocumentsPage() {
 
 function DocumentLibrary() {
   const searchParams = useSearchParams();
-  const { fetchJson, fetchMedia, hasPermission, tenant, user } = useAuth();
+  const { fetchJson, hasPermission, tenant, user } = useAuth();
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -97,38 +79,11 @@ function DocumentLibrary() {
   const [limit, setLimit] = useState(10);
   
   // Filter and search state
-  // Repository documents are normally ACTIVE; signed/approved documents are
-  // COMPLETED. Showing both is necessary to make a revision chain visible.
-  const statusFilter = '';
   const [searchQuery, setSearchQuery] = useState('');
   const [documentTypeFilter, setDocumentTypeFilter] = useState<string>('all');
 
-  const { data: documentsData, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["documents", tenant?.id, user?.id, page, limit, statusFilter, searchQuery, documentTypeFilter],
-    enabled: canReadDocuments,
-    queryFn: async () => {
-      let url = `/documents?page=${page}&limit=${limit}&current_only=true`;
-      if (searchQuery) {
-        url += `&search=${encodeURIComponent(searchQuery)}`;
-      }
-      if (documentTypeFilter && documentTypeFilter !== 'all') {
-        url += `&document_type_id=${documentTypeFilter}`;
-      }
-      const data = await fetchJson<{ 
-        documents: DocumentRecord[];
-        pagination?: {
-          page: number;
-          limit: number;
-          total: number;
-          totalPages: number;
-        };
-      }>(url);
-      return data;
-    },
-  });
-
-  const documents = documentsData?.documents || [];
-  const pagination = documentsData?.pagination;
+  const { documents, pagination, isLoading, isError, refetch, canDownload, handleDownload } =
+    useLibraryList({ page, limit, searchQuery, documentTypeFilter });
 
   const { data: documentTypesData } = useQuery({
     queryKey: ["document-types", tenant?.id, user?.id],
@@ -352,42 +307,6 @@ function DocumentLibrary() {
     router.push(`/documents/${id}/flow`);
   };
 
-  const stopRowNavigation = (event: MouseEvent<HTMLElement>) => {
-    event.stopPropagation();
-  };
-
-  const handleDocumentRowKeyDown = (event: KeyboardEvent<HTMLElement>, documentId: number) => {
-    if (event.target !== event.currentTarget) return;
-    if (event.key !== "Enter" && event.key !== " ") {
-      return;
-    }
-
-    event.preventDefault();
-    handleView(documentId);
-  };
-
-  const canDownload = (doc: DocumentRecord) =>
-    canReadDocuments && doc.can_download === true && !["archived", "cancelled"].includes((doc.status || "").toLowerCase());
-
-  const handleDownload = async (doc: DocumentRecord) => {
-    if (!canDownload(doc)) return;
-    try {
-      // The server chooses the signed artifact or the approval-only original.
-      const blob = await fetchMedia("/documents/" + doc.id + "/download");
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = doc.original_file_name || (doc.title || "document-" + doc.id) + ".pdf";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      toast.error(t("documents.library.downloadError"));
-      void refetch();
-    }
-  };
-
   const submitApprovalMutation = useMutation({
     mutationFn: async ({ documentId, workflowId }: { documentId: number; workflowId: number }) => {
       await fetchJson("/approvals/submit", {
@@ -482,27 +401,19 @@ function DocumentLibrary() {
   };
 
   return (
-    <div className="space-y-6 w-full min-w-0 overflow-x-hidden">
+    <div className="space-y-3 w-full min-w-0">
       <PageHeader
         icon={FileText}
         title={t("documents.library.title")}
+        mobileTitle={t("documents.library.shortTitle")}
         description={t("documents.library.description")}
         iconColor="text-purple-600"
       />
 
       {/* Catalog uploads must stay reachable at phone widths. */}
       {canCreateDocuments && (
-      <Card className="min-w-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Upload className="w-5 h-5 text-primary" />
-            {t("documents.library.upload")}
-          </CardTitle>
-          <CardDescription>
-            {catalogType && selectedDocumentTypeId === catalogType.id ? "Tải PDF · " + catalogType.name : "Chọn tệp, sau đó thiết lập loại văn bản và quyền xem."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section aria-label={t("documents.library.upload")} className="min-w-0 space-y-3">
+          {catalogType && selectedDocumentTypeId === catalogType.id && <p className="text-sm font-medium">Tải PDF · {catalogType.name}</p>}
           <PdfFilePicker id="file-upload-input" file={selectedFile} disabled={uploadMutation.isPending}
             onChange={next => {
               setSelectedFile(next);
@@ -511,9 +422,9 @@ function DocumentLibrary() {
             }}
           />
 
-          <div className="space-y-3 border-t pt-4">
-            <Label>Tạo tài liệu</Label>
-            <div className="flex w-fit max-w-full flex-wrap rounded-lg border bg-slate-50 p-1">
+          <div className="space-y-3">
+            <Label className="sr-only">Tạo tài liệu</Label>
+            <div className="flex w-fit max-w-full flex-wrap rounded-lg border bg-white p-1">
               <Button type="button" size="sm" variant={intakeMode === 'new' ? 'default' : 'ghost'} onClick={() => {
                 if (intakeMode === 'revision' && revisionSource) {
                   confirmDestructive({ title: 'Chuyển sang tài liệu mới?', targetName: revisionSource.title || revisionSource.original_file_name || `Tài liệu #${revisionSource.id}`, description: 'Tài liệu gốc sẽ không còn được chọn. File và các thông tin đã nhập vẫn được giữ lại.', confirmLabel: 'Chuyển', destructive: false }, async () => {
@@ -635,15 +546,14 @@ function DocumentLibrary() {
               </div>
             </>
           )}
-        </CardContent>
-      </Card>
+      </section>
       )}
 
       {/* Documents List */}
       <Card className="min-w-0">
-        <CardHeader>
+        <CardHeader className="p-3 pb-0 sm:p-4 sm:pb-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-lg sm:text-2xl">Danh sách tài liệu</CardTitle>
+            <CardTitle className="text-base">Danh sách tài liệu</CardTitle>
             {canReadDocuments && !isLoading && !isError && (
               <Badge variant="outline" className="shrink-0 whitespace-nowrap">
                 {pagination?.total ?? documents.length} {t("documents.library.unit")}
@@ -652,7 +562,7 @@ function DocumentLibrary() {
           </div>
           <CardDescription>{t("documents.library.current")}</CardDescription>
         </CardHeader>
-        <CardContent className="min-w-0">
+        <CardContent className="min-w-0 p-0">
           {!canReadDocuments ? (
             <EmptyState
               icon={FileText}
@@ -662,20 +572,20 @@ function DocumentLibrary() {
           ) : (
             <>
           {/* Filter and Search Section */}
-          <div className="mb-4 flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
+          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3 sm:p-4">
+            <div className="relative min-w-0 basis-full sm:flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Tìm theo tên hoặc số văn bản"
+                aria-label="Tìm tài liệu" placeholder="Tìm theo tên hoặc số văn bản"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setPage(1); // Reset to first page
                 }}
-                className="w-full pl-9"
+                className="h-10 w-full rounded-lg pl-9"
               />
             </div>
-            <div className="sm:w-48">
+            <div className="min-w-0 flex-1 sm:max-w-56">
               <Select
                 value={documentTypeFilter}
                 onValueChange={(documentType) => {
@@ -683,8 +593,8 @@ function DocumentLibrary() {
                   setPage(1);
                 }}
               >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger aria-label="Lọc loại văn bản" className="h-10 rounded-lg"><SelectValue /></SelectTrigger>
+                <SelectContent collisionPadding={12} className="max-w-[calc(100vw-1.5rem)] [overflow-wrap:anywhere]">
                 <SelectItem value="all">Tất cả loại văn bản</SelectItem>
                 {documentTypesData?.map((type) => (
                   <SelectItem key={type.id} value={String(type.id)}>{type.name}</SelectItem>
@@ -692,219 +602,34 @@ function DocumentLibrary() {
                 </SelectContent>
               </Select>
             </div>
+            {(searchQuery || documentTypeFilter !== "all") && (
+              <Button variant="ghost" size="icon" aria-label="Đặt lại bộ lọc" onClick={() => {
+                setSearchQuery(""); setDocumentTypeFilter("all"); setPage(1);
+              }}><RotateCcw size={16} /></Button>
+            )}
           </div>
           {isLoading ? (
-            <>
-              <div className="rounded-lg border hidden xl:block">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-muted/50 border-b">
-                      <tr>
-                        <th className="px-4 py-3 text-left font-medium">ID</th>
-                        <th className="px-4 py-3 text-left font-medium">Tên file</th>
-                        <th className="px-4 py-3 text-left font-medium">Loại</th>
-                        <th className="px-4 py-3 text-left font-medium">Người tạo</th>
-                        <th className="px-4 py-3 text-left font-medium">Số văn bản</th>
-                        <th className="px-4 py-3 text-left font-medium">Trạng thái</th>
-                        <th className="px-4 py-3 text-left font-medium">Hết hiệu lực</th>
-                        <th className="px-4 py-3 text-left font-medium">Ngày tạo</th>
-                        <th className="px-4 py-3 text-right font-medium">Thao tác</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[1, 2, 3, 4, 5].map((i) => (
-                        <tr key={i} className="border-b">
-                          <td className="px-4 py-3"><Skeleton className="h-5 w-12" /></td>
-                          <td className="px-4 py-3"><Skeleton className="h-5 w-48" /></td>
-                          <td className="px-4 py-3"><Skeleton className="h-5 w-32" /></td>
-                          <td className="px-4 py-3"><Skeleton className="h-5 w-32" /></td>
-                          <td className="px-4 py-3"><Skeleton className="h-5 w-24" /></td>
-                          <td className="px-4 py-3"><Skeleton className="h-6 w-20" /></td>
-                          <td className="px-4 py-3"><Skeleton className="h-5 w-28" /></td>
-                          <td className="px-4 py-3"><Skeleton className="h-5 w-32" /></td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-end gap-2">
-                              <Skeleton className="h-8 w-8 rounded" />
-                              <Skeleton className="h-8 w-8 rounded" />
-                              <Skeleton className="h-8 w-16 rounded" />
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-              <div className="grid gap-3 md:grid-cols-2 xl:hidden">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="rounded-lg border p-3">
-                    <Skeleton className="h-5 w-3/4 mb-2" />
-                    <Skeleton className="h-4 w-1/2 mb-3" />
-                    <div className="grid grid-cols-2 gap-2 mb-3">
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-4 w-full" />
-                    </div>
-                    <div className="flex gap-2">
-                      <Skeleton className="h-8 flex-1" />
-                      <Skeleton className="h-8 flex-1" />
-                      <Skeleton className="h-8 w-8" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+            <div role="status" aria-label="Đang tải tài liệu" className="space-y-3 p-4">
+              {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)}
+            </div>
           ) : isError ? (
             <AsyncErrorState message="Không thể tải tài liệu. Vui lòng thử lại." onRetry={() => void refetch()} />
           ) : documents && documents.length > 0 ? (
             <>
-            <div className="rounded-lg border hidden xl:block overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[920px]">
-                  <thead className="bg-muted/50 border-b">
-                    <tr>
-                      <th className="px-2 py-2 text-left text-xs font-medium">ID</th>
-                      <th className="px-2 py-2 text-left text-xs font-medium">Tên file</th>
-                      <th className="px-2 py-2 text-left text-xs font-medium">Số VB</th>
-                      <th className="w-40 px-2 py-2 text-left text-xs font-medium">Loại</th>
-                      <th className="px-2 py-2 text-left text-xs font-medium">Trạng thái</th>
-                      <th className="px-2 py-2 text-left text-xs font-medium">Hết hiệu lực</th>
-                      <th className="px-2 py-2 text-left text-xs font-medium">Ngày tạo</th>
-                      <th className="px-2 py-2 text-right text-xs font-medium">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {documents.map((doc) => (
-                      <tr
-                        key={doc.id}
-                        className="border-b last:border-0 cursor-pointer hover:bg-muted/50 transition-colors"
-                        onClick={() => handleView(doc.id)}
-                        onKeyDown={(event) => handleDocumentRowKeyDown(event, doc.id)}
-                        tabIndex={0}
-                      >
-                        <td className="px-2 py-3 font-semibold text-xs">#{doc.id}</td>
-                        <td className="px-2 py-3">
-                          <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <FileText className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
-                            <span className="truncate text-sm">
-                              {doc.original_file_name || doc.title || `Document #${doc.id}`}
-                            </span>
-                          </div>
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            {(doc.revision_no || 1) > 1 ? <Badge variant="secondary" className="h-5 text-[10px]">Phiên bản v{doc.revision_no}</Badge> : null}
-                            {doc.is_current_revision ? <Badge variant="outline" className="h-5 border-emerald-300 text-[10px] text-emerald-700">Bản hiện hành</Badge> : null}
-                            {doc.is_superseded ? <Badge variant="outline" className="h-5 border-slate-300 text-[10px] text-slate-600">Đã thay thế</Badge> : null}
-                            {doc.source_kind === 'external_signed_import' ? <Badge variant="outline" className="h-5 border-amber-300 text-[10px] text-amber-800">Ký ngoài hệ thống</Badge> : null}
-                            {doc.validity_status === 'expired' ? <Badge variant="destructive" className="h-5 text-[10px]">Đã hết hiệu lực</Badge> : doc.validity_status === 'expiring_soon' ? <Badge variant="outline" className="h-5 border-amber-300 text-[10px] text-amber-800">Sắp hết hiệu lực</Badge> : null}
-                          </div>
-                          </div>
-                        </td>
-                        <td className="px-2 py-3">
-                          {doc.document_number ? (
-                            <Badge variant="secondary" className="font-mono text-xs whitespace-nowrap">
-                              {doc.document_number}
-                            </Badge>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </td>
-                        <td className="px-2 py-3">
-                          {getDocumentTypeName(doc) ? (
-                            <span className="inline-flex max-w-[152px] items-center gap-1.5 truncate text-xs text-slate-700"><FileType2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />{getDocumentTypeName(doc)}</span>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </td>
-                        <td className="px-2 py-3">
-                          <StatusTag status={getDocumentStatusMeta(doc.status, t).label} variant={getDocumentStatusMeta(doc.status, t).variant} className="whitespace-nowrap" />
-                        </td>
-                        <td className={cn("px-2 py-3 text-xs whitespace-nowrap", getExpirationLabel(doc).className)}>
-                          {getExpirationLabel(doc).label}
-                        </td>
-                        <td className="px-2 py-3 text-muted-foreground text-xs whitespace-nowrap">
-                          {dayjs(doc.created_at).format("DD/MM/YY")}
-                        </td>
-                        <td className="px-2 py-3">
-                          <div className="flex items-center justify-end gap-1" onClick={stopRowNavigation}>
-                            {/* Always show View button */}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7"
-                              aria-label={t("common.view")}
-                              title={t("common.view")}
-                              onClick={() => handleView(doc.id)}
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </Button>
-                            
-                            {canDownload(doc) && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7"
-                                title={t("common.download")}
-                                aria-label={t("common.download")}
-                                onClick={() => handleDownload(doc)}
-                              >
-                                <Download className="w-3.5 h-3.5" />
-                              </Button>
-                            )}
-                            
-                            {canDeleteDocuments && getDocumentLifecycleActions(doc.status).canDelete && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive"
-                                onClick={() => handleDelete(doc.id)}
-                                title={t("common.delete")}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            )}
-                            
-                            {canUpdateDocuments && getDocumentLifecycleActions(doc.status).canArchive && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 px-2 text-xs hover:bg-orange-50 whitespace-nowrap"
-                                onClick={() => handleArchiveDocument(doc.id)}
-                                title={t("common.archive")}
-                              >
-                                <Archive className="w-3 h-3 text-orange-600 mr-1" />
-                                {t("common.archive")}
-                              </Button>
-                            )}
-                            {canUpdateDocuments && getDocumentLifecycleActions(doc.status).canCancel && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 px-2 text-xs hover:bg-red-50 whitespace-nowrap"
-                                onClick={() => handleCancelDocument(doc.id)}
-                                title={t("documents.actions.cancel")}
-                              >
-                                <XCircle className="w-3 h-3 text-red-600 mr-1" />
-                                {t("common.cancel")}
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
+            <LibraryRows documents={documents} canDownload={canDownload} onDownload={handleDownload} onView={handleView}
+              onDelete={canDeleteDocuments ? handleDelete : undefined}
+              onArchive={canUpdateDocuments ? handleArchiveDocument : undefined}
+              onCancel={canUpdateDocuments ? handleCancelDocument : undefined} />
               {/* Pagination Controls */}
               {pagination && pagination.totalPages > 1 && (
-                <div className="flex items-center justify-between px-4 py-3 border-t">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t p-3">
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-muted-foreground">
                       Hiển thị {(pagination.page - 1) * pagination.limit + 1} - {Math.min(pagination.page * pagination.limit, pagination.total)} trong tổng số {pagination.total} tài liệu
                     </span>
                   </div>
                   
-                  <div className="flex items-center gap-4">
+                  <div className="flex flex-wrap items-center gap-3">
                     {/* Items per page selector */}
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-muted-foreground">Số dòng:</span>
@@ -915,7 +640,7 @@ function DocumentLibrary() {
                           setPage(1); // Reset to first page
                         }}
                       >
-                        <SelectTrigger className="h-8 w-20"><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label="Số dòng mỗi trang" className="h-9 w-20"><SelectValue /></SelectTrigger>
                         <SelectContent>{[10, 20, 30, 50].map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
@@ -925,7 +650,7 @@ function DocumentLibrary() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setPage(1)}
+                        aria-label="Trang đầu" onClick={() => setPage(1)}
                         disabled={pagination.page === 1}
                       >
                         ««
@@ -933,7 +658,7 @@ function DocumentLibrary() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setPage(pagination.page - 1)}
+                        aria-label="Trang trước" onClick={() => setPage(pagination.page - 1)}
                         disabled={pagination.page === 1}
                       >
                         ‹
@@ -946,7 +671,7 @@ function DocumentLibrary() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setPage(pagination.page + 1)}
+                        aria-label="Trang sau" onClick={() => setPage(pagination.page + 1)}
                         disabled={pagination.page === pagination.totalPages}
                       >
                         ›
@@ -954,7 +679,7 @@ function DocumentLibrary() {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => setPage(pagination.totalPages)}
+                        aria-label="Trang cuối" onClick={() => setPage(pagination.totalPages)}
                         disabled={pagination.page === pagination.totalPages}
                       >
                         »»
@@ -963,104 +688,12 @@ function DocumentLibrary() {
                   </div>
                 </div>
               )}
-            </div>
-
-            {/* Mobile Card View */}
-            <div className="grid gap-3 md:grid-cols-2 xl:hidden">
-              {documents.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="rounded-lg border bg-card hover:shadow-md transition-shadow p-3 cursor-pointer"
-                  onClick={() => handleView(doc.id)}
-                  onKeyDown={(event) => handleDocumentRowKeyDown(event, doc.id)}
-                  tabIndex={0}
-                >
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm truncate">
-                        {doc.title || doc.original_file_name}
-                      </p>
-                      <p className="text-xs text-muted-foreground font-mono">
-                        {doc.document_number || `#${doc.id}`}
-                        {" · v"}{doc.revision_no || 1}
-                      </p>
-                    </div>
-                    <StatusTag status={getDocumentStatusMeta(doc.status, t).label} variant={getDocumentStatusMeta(doc.status, t).variant} />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs mb-3">
-                    <div>
-                      <span className="text-muted-foreground">Loại:</span>
-                      <p className="font-medium truncate">{getDocumentTypeName(doc) || '—'}</p>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Ngày tạo:</span>
-                      <p className="font-medium">{dayjs(doc.created_at).format('DD/MM/YY')}</p>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Hết hiệu lực:</span>
-                      <p className={cn('font-medium', getExpirationLabel(doc).className)}>{getExpirationLabel(doc).label}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2" onClick={stopRowNavigation}>
-                    <Button size="sm" variant="outline" onClick={() => router.push(`/documents/${doc.id}/flow`)} className="flex-1 text-xs h-8">
-                      <Eye className="w-3.5 h-3.5 mr-1" />{t("common.view")}
-                    </Button>
-                    {canDownload(doc) && <Button size="sm" variant="outline" aria-label={t("common.download")} onClick={() => handleDownload(doc)} className="flex-1 text-xs h-8">
-                      <Download className="w-3.5 h-3.5 mr-1" />{t("common.downloadShort")}
-                    </Button>}
-                    {((canUpdateDocuments && (getDocumentLifecycleActions(doc.status).canCancel || getDocumentLifecycleActions(doc.status).canArchive)) ||
-                      (canDeleteDocuments && getDocumentLifecycleActions(doc.status).canDelete)) && <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button size="sm" variant="ghost" aria-label={t("documents.library.actions")} className="h-8 w-8 p-0">
-                          <MoreVertical className="w-4 h-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        {canUpdateDocuments && getDocumentLifecycleActions(doc.status).canCancel && (
-                          <DropdownMenuItem onClick={() => handleCancelDocument(doc.id)} className="text-red-600">
-                            <XCircle className="w-4 h-4 mr-2" />{t("common.cancel")}
-                          </DropdownMenuItem>
-                        )}
-                        {canDeleteDocuments && getDocumentLifecycleActions(doc.status).canDelete && (
-                          <DropdownMenuItem onClick={() => handleDelete(doc.id)} className="text-red-600">
-                            <Trash2 className="w-4 h-4 mr-2" />{t("common.delete")}
-                          </DropdownMenuItem>
-                        )}
-                        {canUpdateDocuments && getDocumentLifecycleActions(doc.status).canArchive && (
-                          <DropdownMenuItem onClick={() => handleArchiveDocument(doc.id)} className="text-orange-600">
-                            <Archive className="w-4 h-4 mr-2" />{t("common.archive")}
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>}
-                  </div>
-                </div>
-              ))}
-
-              {/* Mobile Pagination */}
-              {pagination && pagination.totalPages > 1 && (
-                <div className="col-span-full flex flex-wrap items-center justify-between gap-2 px-2 py-3">
-                  <span className="text-xs text-muted-foreground">
-                    {(pagination.page - 1) * pagination.limit + 1}-{Math.min(pagination.page * pagination.limit, pagination.total)} / {pagination.total}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <Button variant="outline" size="sm" onClick={() => setPage(1)} disabled={pagination.page === 1} className="h-8 w-8 p-0">««</Button>
-                    <Button variant="outline" size="sm" onClick={() => setPage(pagination.page - 1)} disabled={pagination.page === 1} className="h-8 w-8 p-0">‹</Button>
-                    <span className="text-xs px-2">{pagination.page}/{pagination.totalPages}</span>
-                    <Button variant="outline" size="sm" onClick={() => setPage(pagination.page + 1)} disabled={pagination.page === pagination.totalPages} className="h-8 w-8 p-0">›</Button>
-                    <Button variant="outline" size="sm" onClick={() => setPage(pagination.totalPages)} disabled={pagination.page === pagination.totalPages} className="h-8 w-8 p-0">»»</Button>
-                  </div>
-                </div>
-              )}
-            </div>
             </>
           ) : (
             <EmptyState
               icon={FileText}
-              title="Chưa có tài liệu"
-              description={canCreateDocuments ? "Tải tài liệu đầu tiên lên hệ thống để bắt đầu" : t("documents.library.empty")}
+              title={searchQuery || documentTypeFilter !== "all" ? "Không có tài liệu phù hợp" : "Chưa có tài liệu"}
+              description={searchQuery || documentTypeFilter !== "all" ? "Thử thay đổi từ khóa hoặc loại văn bản." : canCreateDocuments ? "Tải tài liệu đầu tiên lên hệ thống để bắt đầu" : t("documents.library.empty")}
             />
           )}
             </>
