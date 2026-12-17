@@ -14,7 +14,7 @@ test("sign-request detail keeps mobile navigation and primary actions usable", (
   expect(detail).toContain("order-2 min-w-0 xl:order-none xl:col-span-8");
   expect(detail).toContain("contents xl:col-span-4 xl:block xl:space-y-5");
   expect(detail).toContain(
-    "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]",
+    "bottom-[calc(5.25rem+env(safe-area-inset-bottom))]",
   );
   expect(detail).toContain("hidden h-9 shadow-sm md:inline-flex");
 });
