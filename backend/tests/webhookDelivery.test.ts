@@ -92,7 +92,8 @@ test("Node 24 Undici connects through the pinned resolver without ERR_INVALID_IP
 });
 
 test("public webhook DTO never exposes the signing secret", () => {
-  const result = toPublicWebhook(webhook(1));
+  const result = toPublicWebhook({ ...webhook(1), last_error: "legacy-private" });
+  assert.equal(JSON.stringify(result).includes("legacy-private"), false);
   assert.equal("secret" in result, false);
   assert.equal(result.has_secret, true);
 });
@@ -116,6 +117,7 @@ test("delivery signs the exact body, includes stable id and records success", as
     await service.emit(7, "sign.completed", { document_id: 9 }, { sourceEventId: "outbox-1", emittedAt: "2026-08-20T00:00:00.000Z" });
     assert.equal(logs.length, 1);
     assert.equal(logs[0].deliveryId, "outbox-1:1");
+    for (const key of ["payload", "requestUrl", "response", "error"]) assert.equal(key in logs[0], false);
     assert.equal(logs[0].outcome, "SUCCEEDED");
     const body = requestOptions?.body || "";
     const timestamp = requestOptions?.headers?.["X-EOffice-Timestamp"] || "";

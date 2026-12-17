@@ -56,9 +56,9 @@ const validateDestination = async (url: string): Promise<void> => {
   }
 };
 
-export const toPublicWebhook = <T extends { secret: string | null }>(webhook: T) => {
+export const toPublicWebhook = <T extends { secret: string | null; last_error?: string | null }>(webhook: T) => {
   const { secret, ...safe } = webhook;
-  return { ...safe, has_secret: Boolean(secret) };
+  return { ...safe, last_error: webhook.last_error ? "Webhook delivery failed" : null, has_secret: Boolean(secret) };
 };
 
 export class WebhooksController {
