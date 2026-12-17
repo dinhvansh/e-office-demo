@@ -6,7 +6,6 @@ import { resolveSafeWebhookUrl, WebhookUrlSafetyError } from "./webhookUrlSafety
 import { webhooksRepository } from "./webhooks.repository";
 
 const RESPONSE_LIMIT_BYTES = 64 * 1024;
-const RESPONSE_LOG_LIMIT = 4_000;
 const DELIVERY_TIMEOUT_MS = 10_000;
 
 type DeliveryContext = {
@@ -41,22 +40,14 @@ const errorCode = (error: unknown): string | undefined => {
   return undefined;
 };
 
-const publicError = (error: unknown): string => error instanceof DeliveryError
-  ? error.message
-  : "Webhook delivery network error";
-
-const readLimitedResponse = async (body: AsyncIterable<Uint8Array>): Promise<string> => {
-  const chunks: Buffer[] = [];
+const readLimitedResponse = async (body: AsyncIterable<Uint8Array>): Promise<void> => {
   let size = 0;
   for await (const chunk of body) {
-    const buffer = Buffer.from(chunk);
-    size += buffer.byteLength;
+    size += chunk.byteLength;
     if (size > RESPONSE_LIMIT_BYTES) {
       throw new WebhookAttemptError("Webhook response exceeded the size limit", false, "RESPONSE_TOO_LARGE");
     }
-    chunks.push(buffer);
   }
-  return Buffer.concat(chunks).toString("utf8").slice(0, RESPONSE_LOG_LIMIT);
 };
 
 export class WebhookService {
@@ -101,7 +92,6 @@ export class WebhookService {
       : undefined;
     const started = Date.now();
     let statusCode: number | undefined;
-    let response: string | undefined;
     let failure: unknown;
     let dispatcher: Agent | undefined;
 
@@ -135,7 +125,7 @@ export class WebhookService {
         },
       });
       statusCode = result.statusCode;
-      response = await readLimitedResponse(result.body);
+      await readLimitedResponse(result.body);
       if (statusCode < 200 || statusCode >= 300) {
         const retryable = statusCode === 408 || statusCode === 425 || statusCode === 429 || statusCode >= 500;
         throw new WebhookAttemptError(
@@ -153,8 +143,8 @@ export class WebhookService {
     const durationMs = Date.now() - started;
     if (!failure) {
       await webhooksRepository.createLog({
-        tenantId: webhook.tenant_id, webhookId: webhook.id, deliveryId, attemptNo, event, payload,
-        requestUrl: webhook.url, outcome: "SUCCEEDED", statusCode, durationMs, response,
+        tenantId: webhook.tenant_id, webhookId: webhook.id, deliveryId, attemptNo, event,
+        outcome: "SUCCEEDED", statusCode, durationMs,
       });
       await webhooksRepository.recordSuccess(webhook.id, webhook.tenant_id, new Date());
       return;
@@ -173,11 +163,11 @@ export class WebhookService {
       );
     const outcome = normalized.retryable ? "RETRYABLE_FAILURE" : "PERMANENT_FAILURE";
     await webhooksRepository.createLog({
-      tenantId: webhook.tenant_id, webhookId: webhook.id, deliveryId, attemptNo, event, payload,
-      requestUrl: webhook.url, outcome, statusCode, durationMs, response,
-      errorCode: errorCode(normalized), error: publicError(normalized),
+      tenantId: webhook.tenant_id, webhookId: webhook.id, deliveryId, attemptNo, event,
+      outcome, statusCode, durationMs,
+      errorCode: errorCode(normalized),
     });
-    await webhooksRepository.recordFailure(webhook.id, webhook.tenant_id, new Date(), publicError(normalized));
+    await webhooksRepository.recordFailure(webhook.id, webhook.tenant_id, new Date());
     if (normalized.retryable) throw normalized;
   }
 }

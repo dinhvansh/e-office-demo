@@ -1,6 +1,9 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
+
+const safeCode = (code?: string | null) => !code ? null :
+  /^(?:HTTP_[1-5][0-9]{2}|RESPONSE_TOO_LARGE|ERR_INVALID_IP_ADDRESS|NETWORK_ERROR|WEBHOOK_URL_(?:INVALID|PROTOCOL_BLOCKED|CREDENTIALS_BLOCKED|NETWORK_BLOCKED))$/.test(code)
+    ? code : "NETWORK_ERROR";
 
 export interface CreateWebhookDto {
   tenant_id: number;
@@ -27,14 +30,10 @@ export type CreateWebhookLogDto = {
   deliveryId: string;
   attemptNo: number;
   event: string;
-  payload: unknown;
-  requestUrl: string;
   outcome: WebhookDeliveryOutcome;
   statusCode?: number;
   durationMs?: number;
-  response?: string;
   errorCode?: string;
-  error?: string;
 };
 
 class WebhooksRepository {
@@ -111,14 +110,14 @@ class WebhooksRepository {
         delivery_id: data.deliveryId,
         attempt_no: data.attemptNo,
         event: data.event,
-        payload: data.payload as Prisma.InputJsonValue,
-        request_url: data.requestUrl,
+        payload: { redacted: true },
+        request_url: "[redacted]",
         outcome: data.outcome,
         status_code: data.statusCode,
         duration_ms: data.durationMs,
-        response: data.response,
-        error_code: data.errorCode,
-        error: data.error,
+        response: null,
+        error_code: safeCode(data.errorCode),
+        error: null,
       },
     });
   }
@@ -130,19 +129,28 @@ class WebhooksRepository {
     });
   }
 
-  async recordFailure(webhookId: number, tenantId: number, at: Date, error: string) {
+  async recordFailure(webhookId: number, tenantId: number, at: Date) {
     await prisma.webhooks.updateMany({
       where: { id: webhookId, tenant_id: tenantId, deleted_at: null },
-      data: { consecutive_failures: { increment: 1 }, last_failure_at: at, last_error: error.slice(0, 500) },
+      data: { consecutive_failures: { increment: 1 }, last_failure_at: at, last_error: "Webhook delivery failed" },
     });
   }
 
   async findLogsByWebhookId(webhookId: number, tenantId: number, limit = 100) {
-    return prisma.webhook_logs.findMany({
+    // Legacy rows may contain endpoint credentials, business data and free-form errors.
+    const rows = await prisma.webhook_logs.findMany({
+      select: {
+        id: true, webhook_id: true, delivery_id: true, attempt_no: true, event: true,
+        outcome: true, status_code: true, duration_ms: true, error_code: true, sent_at: true,
+      },
       where: { webhook_id: webhookId, tenant_id: tenantId },
       orderBy: { sent_at: "desc" },
       take: limit,
     });
+    return rows.map(row => ({
+      ...row, error_code: safeCode(row.error_code), error: null,
+      payload: { redacted: true }, response: "[Đã ẩn nội dung phản hồi]", request_url: "[redacted]",
+    }));
   }
 }
 
