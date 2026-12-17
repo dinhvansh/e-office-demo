@@ -91,6 +91,15 @@ test('user directory creates and edits a member while preserving the selected ro
     await page.getByText(email, { exact: true }).click();
     await expect(dialog).toContainText('0901234567');
     await expect(dialog).toContainText('User');
+    await page.keyboard.press('Escape');
+    await page.goto('/organization');
+    const chart = page.getByRole('region', { name: 'Sơ đồ tổ chức' });
+    await chart.getByText('Dept ' + suffix, { exact: true }).click();
+    const team = chart.getByRole('group', { name: 'Nhân sự phòng Dept ' + suffix });
+    await expect(team).toContainText('Job ' + suffix);
+    await team.getByText(name, { exact: true }).click();
+    await expect(dialog).toContainText(email);
+    await page.keyboard.press('Escape');
     const result = await callApi(page, directory);
     expect(result.body.data[0]).toMatchObject({ email, phone: '0901234567', department_id: department.body.data.id,
       position_id: position.body.data.position.id, user_roles: [{ role: { name: 'User' } }] });

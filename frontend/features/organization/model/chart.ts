@@ -67,33 +67,84 @@ export const cardWidth = 226;
 export const cardHeight = 118;
 export const levelGap = 54;
 
-export function layoutChart(roots: Branch[], query: string, folded: Set<number>, expanded: boolean) {
+export const personWidth = 196;
+export const personHeight = 78;
+const teamHeader = 44;
+export function layoutTeam(people: Person[], collapsed: Set<number>) {
+  const boxes: Array<{ node: Branch; left: number; top: number; open: boolean }> = [];
+  const lines: string[] = [];
+  let cursor = 0;
+  let height = 110;
+  function place(node: Branch, depth: number): number {
+    const top = teamHeader + 14 + depth * (personHeight + 42);
+    const open = !collapsed.has(node.id);
+    const children = open ? node.children.map(child => place(child, depth + 1)) : [];
+    const x = children.length ? (children[0] + children[children.length - 1]) / 2 : cursor + personWidth / 2 + 14;
+    if (!children.length) cursor += personWidth + 16;
+    height = Math.max(height, top + personHeight + 28);
+    boxes.push({ node, left: x - personWidth / 2, top, open });
+    if (children.length) {
+      const mid = top + personHeight + 24;
+      lines.push('M' + x + ' ' + (top + personHeight) + 'V' + mid + ' M' + children[0] + ' ' + mid +
+        'H' + children[children.length - 1] + children.map(cx => ' M' + cx + ' ' + mid + 'v18').join(''));
+    }
+    return x;
+  }
+  const roots = reportingTree(people);
+  roots.forEach(root => place(root, 0));
+  const width = Math.max(cardWidth, cursor + 12);
+  return { boxes: boxes.sort((a,b) => a.top - b.top || a.left - b.left), width, height, lines, count: people.length };
+}
+
+export function layoutChart(roots: Branch[], query: string, folded: Set<number>, expanded: boolean,
+  teams = new Map<number, ReturnType<typeof layoutTeam>>()) {
   const term = normalize(query);
   let matches = 0;
   let cursor = 0;
   let height = 0;
   const boxes: Array<{ node: Branch; left: number; top: number; open: boolean; hit: boolean }> = [];
   const lines: string[] = [];
-  function place(node: Branch, depth: number): number | null {
+  const links = new Map<number, number[]>();
+  function place(node: Branch, depth: number, top: number): number | null {
     const hit = !!term && normalize(node.search).includes(term);
     const open = !!term || ((expanded || depth < 2) !== folded.has(node.id));
-    const children = open ? node.children.map(child => place(child, depth + 1)).filter((x): x is number => x !== null) : [];
+    const team = teams.get(node.id);
+    const start = cursor;
+    const firstBox = boxes.length;
+    const bottom = top + cardHeight + (team ? team.height + 20 : 0);
+    const children = open ? node.children.map(child => place(child, depth + 1, bottom + levelGap)).filter((x): x is number => x !== null) : [];
     if (term && !hit && !children.length) return null;
     if (hit) matches++;
-    const center = children.length ? (children[0] + children[children.length - 1]) / 2 : cursor + cardWidth / 2 + 24;
     if (!children.length) cursor += cardWidth + 22;
-    const top = 106 + depth * (cardHeight + levelGap);
-    height = Math.max(height, top + cardHeight + 38);
+    // Reserve the entire team width, including when its subdepartments are narrower.
+    const span = cursor - start;
+    const needed = (team?.width ?? cardWidth) + 22;
+    if (span < needed) {
+      const shift = (needed - span) / 2;
+      for (let i = firstBox; i < boxes.length; i++) boxes[i].left += shift;
+      cursor += needed - span;
+    }
+    const center = start + (cursor - start) / 2 + 13;
+    height = Math.max(height, bottom + 38);
     boxes.push({ node, left: center - cardWidth / 2, top, open, hit });
-    if (children.length) connect(center, top + cardHeight, children, top + cardHeight + levelGap);
-    return center;
+    if (children.length) links.set(node.id, children);
+    return node.id;
   }
   function connect(x: number, y: number, children: number[], end: number) {
     const mid = end - 21;
-    lines.push('M' + x + ' ' + y + 'V' + mid + ' M' + children[0] + ' ' + mid + 'H' + children[children.length - 1]
+    lines.push('M' + x + ' ' + y + 'V' + mid + ' M' + Math.min(x, children[0]) + ' ' + mid + 'H' + Math.max(x, children[children.length - 1])
       + children.map(child => ' M' + child + ' ' + mid + 'V' + end).join(''));
   }
-  const centers = roots.map(root => place(root, 0)).filter((x): x is number => x !== null);
+  const rootIds = roots.map(root => place(root, 0, 106)).filter((x): x is number => x !== null);
+  const centerById = new Map(boxes.map(box => [box.node.id, box.left + cardWidth / 2]));
+  const centers = rootIds.map(id => centerById.get(id)!);
+  for (const box of boxes) {
+    const ids = links.get(box.node.id);
+    if (!ids) continue;
+    const team = teams.get(box.node.id);
+    const y = box.top + cardHeight + (team ? team.height + 20 : 0);
+    connect(centerById.get(box.node.id)!, y, ids.map(id => centerById.get(id)!), y + levelGap);
+  }
   const width = cursor + 26;
   const center = centers.length ? (centers[0] + centers[centers.length - 1]) / 2 : width / 2;
   if (centers.length) connect(center, 66, centers, 106);

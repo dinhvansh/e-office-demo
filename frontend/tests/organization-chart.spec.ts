@@ -14,7 +14,7 @@ function dept(i: number, children: unknown[] = []) {
 }
 const tree = [dept(0, [dept(1), dept(2, [dept(5), dept(6)]), dept(3), dept(4)])];
 
-async function open(page: Page, fail = false, edit = false) {
+async function open(page: Page, fail = false, edit = false, team = people) {
   const permissions = ['departments:read', 'positions:read', 'users:read', ...(edit ? ['users:update', 'departments:update'] : [])];
   await page.addInitScript(permissions => localStorage.setItem('esign.auth', JSON.stringify({
     tokens: { accessToken: 'chart-test' }, user: { id: 1, role: 'user', full_name: 'Minh Anh', email: 'test@example.test' },
@@ -30,11 +30,13 @@ async function open(page: Page, fail = false, edit = false) {
     }) } });
     if (path.endsWith('/departments/tree')) {
       if (fail) return route.fulfill({ status: 500, json: {} });
-      return route.fulfill({ json: tree });
+      const data = structuredClone(tree);
+      if (team.length > people.length) (data[0].children[1] as ReturnType<typeof dept>)._count.users += team.length - people.length;
+      return route.fulfill({ json: data });
     }
     const id = Number(path.match(/departments\/(\d+)\/organization/)?.[1]);
     if (id) return route.fulfill({ json: { department: { ...dept(id - 1), users: [people[id - 1]], support_managers: [] },
-      available_users: people, positions: people.map(person => person.position) } });
+      available_users: team, positions: people.map(person => person.position) } });
     return route.fulfill({ json: { count: 0, notifications: [] } });
   });
   await page.goto('/organization');
@@ -130,4 +132,66 @@ test('tree errors offer retry and empty search is recoverable', async ({ page })
   await expect(page.getByText('Không có kết quả phù hợp')).toBeVisible();
   await page.getByRole('button', { name: 'Xóa tìm kiếm' }).click();
   await expect(page.getByText('Ban điều hành', { exact: true })).toBeVisible();
+});
+
+test('a department expands in place with direct members and individual details', async ({ page }) => {
+  const extra = ['Phan Khánh An', 'Đặng Hoài Thu', 'Đào Ngọc Minh'].map((full_name, i) => ({
+    ...people[2], id: 50 + i, full_name, email: 'staff' + i + '@example.test', manager_id: i === 1 ? 50 : 3,
+    position: { id: 42, name: i === 0 ? 'Tổ trưởng vận hành' : 'Chuyên viên vận hành', code: 'CV' },
+  }));
+  const { writes } = await open(page, false, false, [...extra, ...people]);
+  const chart = page.getByRole('region', { name: 'Sơ đồ tổ chức' });
+  const card = chart.getByText('Vận hành', { exact: true });
+  const team = chart.getByRole('group', { name: 'Nhân sự phòng Vận hành' });
+  for (const [width, height] of [[1366,768],[390,844],[360,800],[430,932],[768,1024],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await card.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const lead = team.getByText('Trần Thu Hà', { exact: true });
+    const supervisor = team.getByText('Phan Khánh An', { exact: true });
+    const report = team.getByText('Đặng Hoài Thu', { exact: true });
+    const sibling = team.getByText('Đào Ngọc Minh', { exact: true });
+    await expect(lead).toBeInViewport();
+    await expect(team.getByText('Báo cáo ngoài phòng')).toHaveCount(1);
+    const row = (await supervisor.boundingBox())!.y;
+    expect(row).toBeGreaterThan((await lead.boundingBox())!.y);
+    expect((await report.boundingBox())!.y).toBeGreaterThan(row);
+    expect((await sibling.boundingBox())!.y).toBeCloseTo(row, 0);
+    await expect(team.getByText('Đỗ Văn Hùng')).toHaveCount(0);
+    const rect = await team.boundingBox();
+    const child = await chart.getByText('Kho vận', { exact: true }).boundingBox();
+    expect(child!.y).toBeGreaterThan(rect!.y + rect!.height);
+    if (width === 1366 || width === 390) await page.screenshot({ path: 'test-results/department-team-' + width + '.png',
+      animations: 'disabled', style: 'nextjs-portal {visibility:hidden}' });
+    await team.getByRole('button', { name: 'Ẩn cấp dưới của Phan Khánh An' }).click();
+    await expect(report).toHaveCount(0);
+    await expect(sibling).toBeVisible();
+    await team.getByRole('button', { name: 'Hiện cấp dưới của Phan Khánh An' }).click();
+    await expect(report).toBeVisible();
+    const employee = team.getByRole('button').filter({ hasText: 'Phan Khánh An' });
+    await employee.click();
+    await expect(page.getByRole('dialog')).toContainText('staff0@example.test');
+    await expect(page.getByRole('dialog')).toContainText('Quản lý trực tiếp · Trần Thu Hà');
+    await page.keyboard.press('Escape');
+    await expect(employee).toBeFocused();
+    await card.click();
+    await expect(team).toHaveCount(0);
+  }
+  expect(writes).toEqual([]);
+});
+
+test('long teams can be panned and multiple departments can stay open', async ({ page }) => {
+  const team = Array.from({ length: 12 }, (_, i) => ({ ...people[2], id: i + 100, manager_id: 3, full_name: 'Employee ' + i }));
+  await open(page, false, false, [...people, ...team]);
+  const chart = page.getByRole('region', { name: 'Sơ đồ tổ chức' });
+  await chart.getByText('Vận hành', { exact: true }).click();
+  await chart.getByText('Kinh doanh', { exact: true }).click();
+  await expect(chart.getByRole('group')).toHaveCount(2);
+  const list = chart.getByRole('group', { name: 'Nhân sự phòng Vận hành' });
+  expect(await chart.evaluate(el => el.scrollWidth > el.clientWidth)).toBeTruthy();
+  await list.getByRole('button', { name: 'Ẩn cấp dưới của Trần Thu Hà' }).click();
+  await expect(list.getByText('Employee 11')).toHaveCount(0);
+  await list.getByRole('button', { name: 'Hiện cấp dưới của Trần Thu Hà' }).click();
+  await list.getByText('Employee 11', { exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('Employee 11');
 });

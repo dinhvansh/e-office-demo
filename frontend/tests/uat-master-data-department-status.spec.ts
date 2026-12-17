@@ -54,6 +54,8 @@ test("UAT master data: department lifecycle is reflected in the organization UI"
   await expect(page).toHaveURL(/\/organization$/);
   const chart = page.getByRole('region', { name: 'Sơ đồ tổ chức' });
   await chart.getByText(name, { exact: true }).click();
+  await expect(chart.getByRole('group', { name: 'Nhân sự phòng ' + name })).toContainText('Chưa có thành viên hoạt động');
+  await chart.getByRole('button', { name: 'Chi tiết phòng ' + name }).click();
   await expect(page.getByRole('dialog')).toContainText(name);
   await page.keyboard.press('Escape');
   await page.getByRole("tab", { name: "Danh sách" }).click();
@@ -68,7 +70,7 @@ test("UAT master data: department lifecycle is reflected in the organization UI"
   await expect.poll(async () => (await callApi(page, `/departments/${departmentId}`)).body.data.is_active).toBe(false);
   await page.reload();
   // Inactive departments remain visible in both views.
-  await expect(chart.getByRole('button', { name: new RegExp(name) })).toContainText('Tạm dừng');
+  await expect(chart.getByText(name, { exact: true }).locator('xpath=ancestor::button')).toContainText('Tạm dừng');
   await page.getByRole("tab", { name: "Danh sách" }).click();
   await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
   await page.screenshot({ path: "test-results/uat-master-data-department-disabled.png", fullPage: true });
