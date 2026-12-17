@@ -10,7 +10,7 @@ Hai danh sách dùng chung `components/DirectoryList.tsx` và `DirectoryPager.ts
 
 ## Giới hạn đã biết
 
-Màn hình người dùng cũ có các thao tác duyệt và từ chối tài khoản ở trạng thái `pending`. Giao diện vẫn gọi `POST /users/:id/approve` và `POST /users/:id/reject`, nhưng `backend/src/modules/users/users.routes.ts` chưa đăng ký hai đường dẫn này. Không tính hai thao tác này là đã nghiệm thu đầu cuối. Cần thống nhất quy tắc nghiệp vụ và quyền cấp duyệt trước khi bổ sung API.
+Tài khoản chờ duyệt chỉ hiển thị trạng thái. Máy chủ chưa có API phê duyệt hoặc từ chối. Không dùng thao tác sửa trạng thái để thay thế quyết định duyệt. Khi sửa vai trò, bộ lọc không làm mất lựa chọn đang ẩn. Quản lý trực tiếp phải là tài khoản hoạt động khác người đang sửa.
 
 ## Kiểm tra
 

@@ -23,7 +23,5 @@ export function directoryApi(fetchJson: FetchJson) {
       return fetchJson('/users/' + id, { method: 'PUT', body: JSON.stringify(patch) });
     },
     deleteUser: (id: number) => fetchJson('/users/' + id, { method: 'DELETE' }),
-    approve: (id: number) => fetchJson('/users/' + id + '/approve', { method: 'POST' }),
-    reject: (id: number, reason: string) => fetchJson('/users/' + id + '/reject', { method: 'POST', body: JSON.stringify({ reason }) }),
   };
 }

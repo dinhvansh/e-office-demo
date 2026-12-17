@@ -8,6 +8,7 @@ import { DirectoryPager } from './DirectoryPager';
 type Props<T extends { id: number }> = {
   label: string; search: string; onSearch: (value: string) => void;
   filter: string; onFilter: (value: string) => void; options: Record<string, string>;
+  openRow?: (row: T, element: HTMLTableRowElement) => void;
   rows: T[]; columns: string[]; render: (row: T) => ReactNode;
   loading: boolean; error: boolean; retry: () => void;
 };
@@ -42,7 +43,20 @@ export function DirectoryList<T extends { id: number }>(props: Props<T>) {
             </thead>
             <tbody className="block divide-y divide-slate-100 lg:table-row-group">
               {rows.slice((page - 1) * size, page * size).map(row =>
-                <tr key={row.id} className="grid grid-cols-1 gap-2 p-4 hover:bg-slate-50 sm:grid-cols-2 lg:table-row lg:[&>td]:p-3">
+                <tr key={row.id}
+                  tabIndex={props.openRow ? 0 : undefined}
+                  aria-haspopup={props.openRow ? 'dialog' : undefined}
+                  onClick={event => {
+                    if ((event.target as Element).closest('button,a,input,select,textarea') || window.getSelection()?.toString()) return;
+                    props.openRow?.(row, event.currentTarget);
+                  }}
+                  onKeyDown={event => {
+                    if (props.openRow && event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
+                      event.preventDefault();
+                      props.openRow(row, event.currentTarget);
+                    }
+                  }}
+                  className="grid grid-cols-1 gap-2 p-4 hover:bg-slate-50 [&[tabindex]]:cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 sm:grid-cols-2 lg:table-row lg:[&>td]:p-3">
                   {render(row)}
                 </tr>)}
             </tbody>

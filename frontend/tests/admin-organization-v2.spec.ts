@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-async function setup(page: Page, extra: string[] = [], directory = true) {
+async function setup(page: Page, extra: string[] = [], directory = true, status = 'active') {
   const permissions = ['users:read', ...(directory ? ['departments:read', 'positions:read'] : []), ...extra];
   const tenant = { id: 2, name: 'Văn phòng' };
   await page.addInitScript(auth => localStorage.setItem('esign.auth', JSON.stringify(auth)), {
@@ -11,7 +11,7 @@ async function setup(page: Page, extra: string[] = [], directory = true) {
   const position = { id: 2, code: 'CV', name: 'Chuyên viên điều phối', is_active: true, _count: { users: 1 } };
   const person = {
     id: 5, full_name: 'Trần Minh Anh', tenant, department, department_id: 1, position, position_id: 2,
-    email: 'minhanh.' + 'a'.repeat(45) + '@example.test', status: 'active', created_at: '2026-12-01',
+    email: 'minhanh.' + 'a'.repeat(45) + '@example.test', status, created_at: '2026-12-01',
     user_roles: [{ role: { id: 1, name: 'Nhân viên' } }],
   };
   const writes: unknown[] = [];
@@ -25,7 +25,7 @@ async function setup(page: Page, extra: string[] = [], directory = true) {
     }) } });
     if (path === '/departments') return route.fulfill({ json: [{ ...department, is_active: true }] });
     if (path === '/roles' && !permissions.includes('roles:read')) return route.fulfill({ status: 403, json: {} });
-    if (path === '/roles') return route.fulfill({ json: person.user_roles.map(item => item.role) });
+    if (path === '/roles') return route.fulfill({ json: [{ id: 1, name: 'Nhân viên' }, { id: 2, name: 'Điều phối viên' }] });
     if (path === '/users/5' && request.method() === 'PUT') {
       writes.push(request.postDataJSON());
       Object.assign(person, request.postDataJSON());
@@ -127,4 +127,52 @@ test('contact-only editors skip restricted directory lookups', async ({ page }) 
   await expect(page.locator('main table')).toContainText('0912345678');
   expect(writes).toEqual([{ phone: '0912345678' }]);
   expect(blocked).toEqual([]);
+});
+
+test('account rows open with click and keyboard and pending accounts stay read-only', async ({ page }) => {
+  const writes = await setup(page, ['users:update', 'users:delete'], true, 'pending');
+  await page.goto('/users');
+  const row = page.locator('main tbody tr').first();
+  await row.getByText('Chờ duyệt').click();
+  await expect(page.getByRole('dialog')).toContainText('Chưa hỗ trợ duyệt tài khoản');
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  await row.press('Enter');
+  await expect(page.getByRole('dialog')).toContainText('Phòng điều phối');
+  await page.keyboard.press('Escape');
+  await expect(row.getByRole('button')).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('membership selection survives filtering and user editor fits compact screens', async ({ page }) => {
+  test.setTimeout(90000);
+  const writes = await setup(page, ['users:update', 'roles:read']);
+  await page.goto('/users');
+  const edit = page.getByRole('button', { name: 'Chỉnh sửa Trần Minh Anh' });
+  await edit.click();
+  const dialog = page.getByRole('dialog');
+  const submit = dialog.getByRole('button', { name: 'Cập nhật', exact: true });
+  await expect(submit).toBeDisabled();
+  for (const [width, height] of [[360,640],[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (width === 390 || width === 1366) await page.screenshot({
+      path: 'test-results/account-editor-' + width + '.png', animations: 'disabled', style: 'nextjs-portal {visibility:hidden}',
+    });
+  }
+  const search = dialog.getByPlaceholder('Tìm vai trò');
+  await search.fill('điều');
+  await dialog.getByRole('checkbox', { name: 'Điều phối viên' }).check();
+  await dialog.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Tiếp tục sửa' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'Điều phối viên' })).toBeChecked();
+  expect(writes).toEqual([]);
+  await search.fill('zzz');
+  await expect(dialog.getByText('Không tìm thấy vai trò')).toBeVisible();
+  await expect(dialog.getByText('Vai trò · Đã chọn 2')).toBeVisible();
+  await submit.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  expect(writes).toEqual([{ role_ids: [1, 2] }]);
 });
