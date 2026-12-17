@@ -194,12 +194,14 @@ export default function DocumentFlowPage() {
   });
 
   // Fetch flow data with auto-refresh to show new signatures
-  const { data: flowData, isLoading, isError, refetch, dataUpdatedAt } = useQuery<any>({
+  const { data: flowData, isLoading, isError, error: flowError, isFetching, refetch, dataUpdatedAt } = useQuery<any>({
     queryKey: ['document-flow', documentId, tenant?.id, user?.id],
     queryFn: async () => {
       try {
         return await fetchJson(`/documents/${documentId}/flow`);
-      } catch {
+      } catch (error) {
+        const status = (error as { status?: number })?.status;
+        if (!status || status >= 500 || status === 429) throw error;
         // archive:view grants read-only access to retained evidence even when
         // the role does not also carry operational documents:read.
         return fetchJson(`/archive/documents/${documentId}/flow`);
@@ -489,7 +491,9 @@ export default function DocumentFlowPage() {
     );
   }
 
-  if (isError) return <AsyncErrorState message="Không thể tải tài liệu" onRetry={() => void refetch()} />;
+  const errorStatus = (flowError as { status?: number } | null)?.status;
+  const lostAccess = errorStatus === 401 || errorStatus === 403 || errorStatus === 404;
+  if (isError && (!flowData?.document || lostAccess)) return <AsyncErrorState message="Không thể tải tài liệu" onRetry={() => void refetch()} />;
   if (!flowData?.document) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen">
@@ -549,6 +553,12 @@ export default function DocumentFlowPage() {
   return (
     <div className="space-y-3">
       <PageHeader icon={FileText} iconColor="text-purple-600" mobileTitle="Tài liệu" title={document.title || document.original_file_name || 'Tài liệu'} description={`${document.document_number || `#${document.id}`} · ${document.document_type || 'Chưa phân loại'}`} actions={flowHeaderActions} />
+      {isError && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <span>Chưa thể cập nhật tài liệu. Bạn đang xem dữ liệu đã tải trước đó.</span>
+        <Button size="sm" variant="outline" className="ml-auto" disabled={isFetching} onClick={() => void refetch()}>
+          {isFetching ? 'Đang cập nhật…' : 'Thử lại'}
+        </Button>
+      </div>}
       <section aria-label="Thông tin tài liệu" className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-sm sm:px-4">
         <div className="w-full font-semibold [overflow-wrap:anywhere] sm:hidden">{document.title || document.original_file_name}</div>
         <StatusTag status={status.label} variant={status.variant} />

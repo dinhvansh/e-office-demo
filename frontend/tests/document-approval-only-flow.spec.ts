@@ -126,10 +126,15 @@ test("approval-only completed document keeps flow history, progress and download
 
 test("discussion draft survives panel changes and archived evidence stays read only", async ({ page }) => {
   await page.addInitScript(auth => localStorage.setItem('esign.auth', JSON.stringify(auth)), session);
+  test.setTimeout(90000);
+  let refreshStatus = 200;
   const requested: string[] = [];
   await page.route('**/api/v1/**', route => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
     requested.push(path);
+    if (path.endsWith('/documents/3/flow') && refreshStatus !== 200) {
+      return route.fulfill({ status: refreshStatus, json: { error: 'fixture' } });
+    }
     if (path === '/documents/4/flow') return route.fulfill({ status: 403, json: { error: 'denied' } });
     if (path.endsWith('/flow')) {
       const archived = path.startsWith('/archive/');
@@ -154,6 +159,21 @@ test("discussion draft survives panel changes and archived evidence stays read o
   await expect(draft).toBeHidden();
   await page.getByRole('tab', { name: 'Thông tin' }).click();
   await expect(draft).toHaveValue('Cần bổ sung phụ lục');
+  await page.locator('#discussion input[type=file]').setInputFiles({
+    name: 'phu-luc.pdf', mimeType: 'application/pdf', buffer: Buffer.from(validPdf, 'base64'),
+  });
+  await expect(page.getByText('phu-luc.pdf')).toBeVisible();
+  refreshStatus = 503;
+  await expect(page.getByText(/Chưa thể cập nhật tài liệu/)).toBeVisible({ timeout: 30000 });
+  await expect(draft).toHaveValue('Cần bổ sung phụ lục');
+  refreshStatus = 200;
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  await expect(page.getByText(/Chưa thể cập nhật tài liệu/)).toHaveCount(0);
+  await expect(draft).toHaveValue('Cần bổ sung phụ lục');
+  await expect(page.getByText('phu-luc.pdf')).toBeVisible();
+  refreshStatus = 403;
+  await expect(page.getByText('Không thể tải tài liệu', { exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(draft).toHaveCount(0);
   await page.goto('/documents/4/flow');
   await expect(page.getByText(/Tài liệu đã thanh lý/)).toBeVisible();
   await expect(draft).toHaveCount(0);
