@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkflowRehearsal } from '@/features/workflows/components/WorkflowRehearsal';
+import { reviewProblem } from '@/features/workflows/model/rehearsal';
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useWorkflowData, useWorkflowMutations } from "@/features/workflows/hooks/useWorkflowData";
@@ -9,16 +11,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
   FileText,
   Focus,
   Plus,
   Save,
   ShieldCheck,
-  UsersRound,
-  Workflow,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -67,16 +64,18 @@ export default function ConfigureWorkflowPage() {
   const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const requestedReleaseId = Number(searchParams.get("releaseId"));
-  const { capabilities } = useDynamicFormCapabilities(Number.isInteger(requestedReleaseId) && requestedReleaseId > 0);
-  const releaseContextId = capabilities.dynamic_forms && capabilities.form_workflow_conditions
-    ? requestedReleaseId : 0;
+  const { fetchMedia, hasPermission } = useAuth();
+  const canReadPlans = hasPermission(['document_type_release:read', 'form_definition:read', 'form_workflow_plan:read']);
+  const { capabilities } = useDynamicFormCapabilities(canReadPlans);
+  const [pickedRelease, setPickedRelease] = useState<number | null>(null);
+  const conditionsEnabled = canReadPlans && capabilities.dynamic_forms === true && capabilities.form_workflow_conditions === true;
+  const releaseContextId = conditionsEnabled ? pickedRelease ?? requestedReleaseId : 0;
   const workflowId = Number(id);
   const router = useRouter();
-  const { fetchMedia } = useAuth();
-  const { flow, isLoading, isError, users, departments, positions, documentTypes, releaseContext } = useWorkflowData(workflowId, releaseContextId);
-  const activeRelease = releaseContext.find(release =>
-    release.id === releaseContextId && release.base_workflow_id === workflowId &&
+  const { flow, isLoading, isError, refetch, isFetching, users, departments, positions, documentTypes, releaseContext } = useWorkflowData(workflowId, conditionsEnabled);
+  const drafts = (conditionsEnabled && Array.isArray(releaseContext) ? releaseContext : []).filter(release => release.base_workflow_id === workflowId &&
     release.status === "DRAFT" && Boolean(release.form_schema_version_id));
+  const activeRelease = drafts.find(release => release.id === releaseContextId);
   const [stage, setStage] = useState<WizardStep>(1);
   const [selected, setSelected] = useState<Step | null>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<number | null>(null);
@@ -139,11 +138,14 @@ export default function ConfigureWorkflowPage() {
     PARALLEL: "Song song",
     HYBRID: "Kết hợp",
   }[flowLayoutMode];
+  const firstBlock = blocks[0];
   const workflowCompletionSummary = {
     SEQUENTIAL: "Lần lượt hoàn thành từng khối",
-    PARALLEL: "Tất cả bước hoàn tất",
+    PARALLEL: firstBlock?.completion_mode === "ANY" ? "Một bước bất kỳ hoàn tất"
+      : firstBlock?.completion_mode === "MINIMUM_N" ? `Tối thiểu ${firstBlock.minimum_required} bước` : "Tất cả bước hoàn tất",
     HYBRID: "Theo chính sách của từng khối",
   }[flowLayoutMode];
+  const problem = reviewProblem(blocks, flow?.review?.steps);
   const allValid =
     blocks.length > 0 &&
     blocks.every((block) => block.steps.length > 0 && validBlockPolicy(block)) &&
@@ -154,8 +156,15 @@ export default function ConfigureWorkflowPage() {
     document_type_id: flow?.document_type_id || flow?.document_type?.id || null,
     allow_workflow_override: flow?.allow_workflow_override ?? false,
   };
-  const dirty = Boolean(metadata || selected || blockDraft);
-  const code = `WF-${String(workflowId).padStart(4, "0")}`;
+  const stepChanged = selected && (!selected.id || JSON.stringify(selected) !== JSON.stringify(steps.find(step => step.id === selected.id)));
+  const dirty = Boolean(metadata || stepChanged || blockDraft);
+  const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
+  function switchSelection(change: () => void) {
+    if (saving) return;
+    if (stepChanged || blockDraft) setPendingSwitch(() => change);
+    else change();
+  }
+  const code = `WF-PR-${String(workflowId).padStart(3, "0")}`;
 
   const {
     saveMetadata, applyLayoutMode, saveStep, activate, createBlock, saveBlock,
@@ -176,6 +185,7 @@ export default function ConfigureWorkflowPage() {
     blockCreated: (id) => {
       setSelected(null);
       setSelectedBlockId(id);
+      revealProperties();
       setBlockDraft(null);
     },
     blockSaved: (snapshot) => setBlockDraft(current => current === snapshot ? null : current),
@@ -191,6 +201,10 @@ export default function ConfigureWorkflowPage() {
 
   function chooseLayoutMode(mode: FlowLayoutMode) {
     if (mode === flowLayoutMode) return;
+    if (stepChanged || blockDraft) {
+      toast.info("Hãy lưu thay đổi trong phần thiết kế trước khi đổi loại luồng.");
+      return;
+    }
     if (mode === "HYBRID") {
       setLayoutPreference(steps.length <= 1 ? mode : null);
       setStage(2);
@@ -205,11 +219,22 @@ export default function ConfigureWorkflowPage() {
     }
     setPendingLayoutMode(mode);
   }
+  function revealProperties() {
+    window.requestAnimationFrame(() => {
+      const panel = document.getElementById("workflow-properties");
+      if (!panel) return;
+      panel.scrollTop = 0;
+      if (window.innerWidth < 1024) panel.scrollIntoView({ block: "start" });
+    });
+  }
   function addStep(
     type: WorkflowRuntimeStepType,
     at = steps.length,
     blockId?: number,
   ) {
+    switchSelection(() => {
+    setBlockDraft(null);
+    revealProperties();
     setInsertAt(at);
     setSelected({
       step_name: WORKFLOW_STEP_UX[type].label,
@@ -221,6 +246,7 @@ export default function ConfigureWorkflowPage() {
       workflow_block_id: blockId,
       completion_mode: "ALL",
       minimum_required: null,
+    });
     });
   }
   function getActorDetails(step: Step) {
@@ -283,7 +309,7 @@ export default function ConfigureWorkflowPage() {
   }
   async function persistPendingChanges() {
     if (metadata) await saveMetadata.mutateAsync(metadata);
-    if (selected) await saveStep.mutateAsync({ selected, insertAt });
+    if (selected && stepChanged) await saveStep.mutateAsync({ selected, insertAt });
     if (blockDraft) await saveBlock.mutateAsync(blockDraft);
   }
   async function saveDraft() {
@@ -297,6 +323,7 @@ export default function ConfigureWorkflowPage() {
     try {
       await persistPendingChanges();
       setActivationConfirmed(false);
+      await refetch();
       setStage(3);
     } catch {
       // Keep the user in the editor when pending changes cannot be saved.
@@ -310,7 +337,8 @@ export default function ConfigureWorkflowPage() {
   }
   async function continueToNextStage() {
     if (stage === 1) {
-      saveMetadata.mutate(meta, { onSuccess: () => setStage(2) });
+      if (metadata) saveMetadata.mutate(meta, { onSuccess: () => setStage(2) });
+      else setStage(2);
       return;
     }
     await openPreview();
@@ -379,7 +407,7 @@ export default function ConfigureWorkflowPage() {
           {stage === 3 ? (
             <Button
               onClick={() => setActivationOpen(true)}
-              disabled={!allValid || !activationConfirmed || activate.isPending || dirty}
+              disabled={!!problem || isFetching || !allValid || !activationConfirmed || activate.isPending || dirty}
             >
               Kích hoạt
             </Button>
@@ -402,13 +430,24 @@ export default function ConfigureWorkflowPage() {
         if (nextStage === 3 && stage !== 3) void openPreview();
         else if (nextStage === 2 && stage === 1 && metadata) void continueToNextStage();
         else setStage(nextStage); }} />
+      {conditionsEnabled && flow.document_type_id && !requestedReleaseId && !activeRelease && drafts.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 border-b bg-slate-50 px-5 py-3">
+          <Label htmlFor="workflow-release">Điều kiện theo biểu mẫu</Label>
+          <Select value="" onValueChange={value => setPickedRelease(Number(value))}>
+            <SelectTrigger id="workflow-release" className="w-60"><SelectValue placeholder="Chọn phiên bản nháp" /></SelectTrigger>
+            <SelectContent>{drafts.map(draft => <SelectItem key={draft.id} value={String(draft.id)}>
+              Bản nháp v{draft.version_no} · #{draft.id}
+            </SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      )}
       {flow.document_type_id && activeRelease && (
-        <details className="border-b bg-slate-50">
+        <details className="border-b bg-slate-50" open={Boolean(pickedRelease)}>
           <summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">
             Điều kiện xử lý theo biểu mẫu · Phiên bản #{releaseContextId}
           </summary>
           <div className="mx-auto max-w-[1600px] p-5">
-            <FormWorkflowPlanEditor documentTypeId={flow.document_type_id} releases={[activeRelease]} />
+            <FormWorkflowPlanEditor embedded key={activeRelease.id} documentTypeId={flow.document_type_id} releases={[activeRelease]} />
           </div>
         </details>
       )}
@@ -617,13 +656,13 @@ export default function ConfigureWorkflowPage() {
       )}
 
       {stage === 2 && (
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)_390px]">
-          <aside className="border-r bg-white p-5">
+        <div className="grid min-h-0 grid-cols-1 lg:h-[max(520px,calc(100dvh-156px))] lg:grid-cols-[220px_minmax(0,1fr)_340px] xl:grid-cols-[236px_minmax(0,1fr)_370px]">
+          <aside className="min-h-0 border-r bg-white p-4 lg:overflow-y-auto">
             <h2 className="text-lg font-semibold">Thêm bước</h2>
             <p className="mt-1 text-xs text-slate-500">
               Chọn bước để thêm vào sơ đồ.
             </p>
-            <div className="mt-5 space-y-3">
+            <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-1">
               {stepTypes.map((type) => {
                 const theme = typeTheme(type);
                 const Icon = theme.icon;
@@ -638,7 +677,7 @@ export default function ConfigureWorkflowPage() {
                           (flowLayoutMode === "PARALLEL" ? blocks[0]?.id : undefined),
                       )
                     }
-                    className="flex w-full items-center gap-3 rounded-lg border p-3 text-left transition hover:border-blue-300 hover:shadow-sm"
+                    className="flex w-full items-center gap-2 rounded-lg border p-2 text-left transition hover:border-blue-300 hover:bg-blue-50/40"
                   >
                     <span className={`rounded-lg border p-2 ${theme.box}`}>
                       <Icon className="h-5 w-5" />
@@ -658,7 +697,7 @@ export default function ConfigureWorkflowPage() {
             <Button
               variant="outline"
               className="mt-5 w-full border-dashed"
-              onClick={() => createBlock.mutate()}
+              onClick={() => switchSelection(() => createBlock.mutate())}
               disabled={saving}
             >
               <Plus className="mr-2 h-4 w-4" />
@@ -673,28 +712,31 @@ export default function ConfigureWorkflowPage() {
             viewport={viewport}
             blocks={blocks}
             steps={steps}
+            actor={step => getActorDetails(step).primary}
             selectedBlockId={selectedBlockId}
             selectedStepId={selected?.id}
-            selectBlock={(block) => {
+            selectBlock={(block) => switchSelection(() => {
               setSelected(null);
+              revealProperties();
               setSelectedBlockId(block.id);
               setBlockDraft(null);
-            }}
-            selectStep={(blockId, step) => {
+            })}
+            selectStep={(blockId, step) => switchSelection(() => {
+              revealProperties();
               setSelectedBlockId(blockId);
               setBlockDraft(null);
               setSelected(step);
-            }}
+            })}
             addBranch={(blockId) => addStep("APPROVAL", steps.length, blockId)}
             moveBlock={flow.blocks?.length ? moveBlock : move}
             moveStepInBlock={moveStepInBlock}
           />
-          <aside inert={saving} aria-busy={saving} className="border-l bg-white p-5">
+          <aside inert={saving} aria-busy={saving} className="min-h-0 scroll-mt-32 border-l bg-white p-4 lg:overflow-y-auto" id="workflow-properties">
             {selected ? (
               <StepProperties
                 selected={selected} steps={steps} blocks={blocks} stepTypes={stepTypes}
                 sources={{ users, departments, positions, fetchMedia }}
-                setSelected={setSelected} saving={saving}
+                setSelected={step => step ? setSelected(step) : switchSelection(() => setSelected(null))} saving={saving}
                 save={() => saveStep.mutate({ selected, insertAt })}
                 remove={() => {
                   if (selected.id) setPendingDeletion({ kind: "step", id: selected.id, name: selected.step_name });
@@ -704,14 +746,14 @@ export default function ConfigureWorkflowPage() {
               <BlockProperties
                 selectedBlock={selectedBlock} setBlockDraft={setBlockDraft}
                 saving={saving} save={() => saveBlock.mutate(selectedBlock)}
-                close={() => { setSelectedBlockId(null); setBlockDraft(null); }}
+                close={() => switchSelection(() => { setSelectedBlockId(null); setBlockDraft(null); })}
                 remove={() => setPendingDeletion({ kind: "block", id: selectedBlock.id, name: selectedBlock.name })}
               />
             ) : (
               <div className="flex h-full items-center justify-center text-center text-sm text-slate-500">
-                Chọn một node hoặc thêm bước
+                Chọn một bước trên sơ đồ
                 <br />
-                để cấu hình thuộc tính.
+                hoặc thêm bước mới để cấu hình.
               </div>
             )}
           </aside>
@@ -719,142 +761,49 @@ export default function ConfigureWorkflowPage() {
       )}
 
       {stage === 3 && (
-        <div className="grid flex-1 grid-cols-1 bg-slate-50/40 lg:grid-cols-[420px_minmax(0,1fr)]">
-          <aside className="border-r bg-white p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-semibold">Xem trước quy trình</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {steps.length} bước · {blocks.length} khối · {flowType}
-                </p>
-              </div>
-              <Button variant="outline" size="icon" onClick={() => setStage(2)}>
-                <Workflow className="h-4 w-4" />
-              </Button>
+        <div className="mx-auto grid w-full max-w-[1440px] items-start gap-5 p-3 sm:p-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <WorkflowRehearsal
+            key={JSON.stringify([blocks, flow.review])}
+            blocks={blocks} review={flow.review?.steps ?? []} problem={problem}
+            actor={step => {
+              const actor = getActorDetails(step);
+              return { name: actor.primary, detail: actor.secondary };
+            }}
+            refreshing={isFetching}
+            retry={() => { setActivationConfirmed(false); void refetch(); }}
+            edit={(block, step) => {
+              setActivationConfirmed(false);
+              revealProperties();
+              setSelectedBlockId(block.id);
+              setBlockDraft(null);
+              setSelected(step ?? null);
+              setStage(2);
+            }}
+          />
+          <main className="min-w-0 space-y-4">
+            <div className="space-y-2 rounded-xl border bg-white p-5">
+              <h3 className="font-semibold [overflow-wrap:anywhere]">{flow.name}</h3>
+              {activeRelease?.form_workflow_plan_version_id && <p className="text-sm text-amber-800">Đây là luồng gốc. Mở phần điều kiện theo biểu mẫu để thử từng nhánh với dữ liệu mẫu.</p>}
+              <p className="text-sm text-slate-600">{flowType} · {blocks.length} khối · {steps.length} bước</p>
+              <p className="text-sm text-slate-600">{flow.document_type?.name || "Chưa gán loại văn bản"}</p>
+              <Button variant="outline" onClick={() => setStage(2)}>Chỉnh sửa luồng</Button>
             </div>
-            <ol className="mt-6 space-y-6">
-              {steps.map((step, index) => {
-                const Icon = typeTheme(step.step_type).icon;
-                const actor = getActorDetails(step);
-                return (
-                  <li
-                    key={step.id}
-                    className="relative flex gap-3 before:absolute before:left-[15px] before:top-9 before:h-[calc(100%+12px)] before:w-px before:bg-slate-200 last:before:hidden"
-                  >
-                    <span className="z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700">
-                      {index + 1}
-                    </span>
-                    <div className="min-w-0 flex-1 rounded-lg border bg-white p-4">
-                      <div className="flex items-start gap-3">
-                        <span
-                          className={`shrink-0 rounded-md border p-2 ${typeTheme(step.step_type).box}`}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <b className="block text-sm">
-                            {step.step_name ||
-                              WORKFLOW_STEP_UX[step.step_type].label}
-                          </b>
-                          <p className="mt-1 truncate text-xs font-semibold text-slate-700">
-                            {actor.primary}
-                          </p>
-                          <p className="mt-0.5 break-words text-[11px] leading-4 text-slate-500">
-                            {actor.secondary}
-                          </p>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-1 text-[11px] text-emerald-700">
-                          ✓ Hợp lệ
-                        </span>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-            <button
-              onClick={() => setStage(2)}
-              className="mt-6 w-full rounded-lg border border-dashed p-3 text-sm text-slate-600"
-            >
-              <Plus className="mr-2 inline h-4 w-4" />
-              Thêm bước
-            </button>
-            <div className="mt-8 rounded-lg border border-blue-100 bg-blue-50 p-4 text-xs text-blue-700">
-              Các khối chạy tuần tự; các bước trong cùng một khối chạy song song
-              theo chính sách đã chọn.
-            </div>
-          </aside>
-          <main className="space-y-5 p-6">
-            <div className="grid gap-4 xl:grid-cols-4">
-              <SummaryCard icon={FileText} title="Loại văn bản áp dụng">
-                <b>{flow.document_type?.name || "Chưa gán"}</b>
-                <p className="mt-4 text-slate-500">Định dạng</p>
-                <b>PDF, DOCX</b>
-              </SummaryCard>
-              <SummaryCard icon={UsersRound} title="Phạm vi sử dụng">
-                <p className="text-slate-500">Áp dụng cho</p>
-                <b>Đơn vị hiện tại</b>
-                <p className="mt-4 text-slate-500">Hiệu lực</p>
-                <b>Từ khi kích hoạt</b>
-              </SummaryCard>
-              <SummaryCard
-                icon={ShieldCheck}
-                title="Cảnh báo & kiểm tra hợp lệ"
-              >
-                {[
-                  "Thứ tự bước hợp lệ",
-                  "Người thực hiện đã được phân quyền",
-                  "Loại chữ ký phù hợp",
-                  "Không có cấu hình thiếu",
-                ].map((x) => (
-                  <p key={x} className="mb-3 flex gap-2 text-sm">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    {x}
-                  </p>
-                ))}
-              </SummaryCard>
-              <SummaryCard icon={CheckCircle2} title="Trạng thái workflow">
-                <div className="rounded-lg bg-emerald-50 p-4 text-emerald-700">
-                  <b>✓ Sẵn sàng kích hoạt</b>
-                  <p className="mt-2 text-xs">
-                    Workflow đã sẵn sàng để áp dụng và sử dụng.
-                  </p>
-                </div>
-              </SummaryCard>
-            </div>
-            <section className="rounded-xl border bg-white p-5">
-              <h3 className="font-semibold">Tóm tắt kích hoạt</h3>
-              <div className="mt-4 grid gap-3 md:grid-cols-5">
-                {[
-                  ["Tên quy trình", flow.name],
-                  ["Mã quy trình", code],
-                  ["Số bước", `${steps.length} bước`],
-                  ["Áp dụng cho", "Đơn vị hiện tại"],
-                  ["Hiệu lực", "Từ khi kích hoạt"],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border p-4">
-                    <p className="text-xs text-slate-500">{label}</p>
-                    <b className="mt-2 block text-sm">{value}</b>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section className="flex flex-col justify-between gap-5 rounded-xl border border-blue-200 bg-blue-50/50 p-6 md:flex-row md:items-center">
-              <div className="flex gap-4">
+            <section className="flex flex-col justify-between gap-5 rounded-xl border border-blue-200 bg-blue-50/50 p-5">
+              <div className="flex items-start gap-4">
                 <span className="rounded-xl bg-blue-100 p-3 text-blue-600">
                   <ShieldCheck className="h-6 w-6" />
                 </span>
                 <div>
                   <h3 className="font-semibold">Xác nhận kích hoạt workflow</h3>
                   <p className="mt-1 text-sm text-slate-600">
-                    Sau khi kích hoạt, quy trình sẽ được áp dụng cho các văn bản
-                    thuộc phạm vi đã chọn.
+                    {problem ? "Hãy sửa lỗi trước khi kích hoạt." : "Quy trình áp dụng cho các yêu cầu mới. Những yêu cầu đang chạy giữ nguyên các bước."}
                   </p>
                 </div>
               </div>
               <label className="flex max-w-md gap-3 text-sm">
                 <input
                   type="checkbox"
+                  disabled={!!problem || isFetching || !allValid}
                   checked={activationConfirmed}
                   onChange={(e) => setActivationConfirmed(e.target.checked)}
                 />
@@ -866,6 +815,12 @@ export default function ConfigureWorkflowPage() {
         </div>
       )}
 
+      <ConfirmDialog
+        open={Boolean(pendingSwitch)} onOpenChange={open => { if (!open) setPendingSwitch(null); }}
+        title="Bỏ thay đổi chưa lưu?" description="Bạn có thể ở lại để lưu trước khi chuyển sang mục khác."
+        confirmText="Bỏ thay đổi" cancelText="Ở lại" variant="warning" icon="warning"
+        onConfirm={() => { pendingSwitch?.(); setPendingSwitch(null); }}
+      />
       <ConfirmDialog
         open={leaveOpen} onOpenChange={setLeaveOpen}
         title="Rời quy trình?" description="Các thay đổi chưa lưu sẽ bị mất."
@@ -911,35 +866,13 @@ export default function ConfigureWorkflowPage() {
       <ConfirmDialog
         open={activationOpen}
         onOpenChange={setActivationOpen}
-        onConfirm={() => { if (activationConfirmed && allValid && !dirty && !activate.isPending) activate.mutate(); }}
+        onConfirm={() => { if (activationConfirmed && !problem && !isFetching && allValid && !dirty && !activate.isPending) activate.mutate(); }}
         title="Kích hoạt quy trình?"
-        description="Quy trình sẽ sẵn sàng được sử dụng để tạo Runtime V2 mới."
+        description="Các yêu cầu mới có thể sử dụng quy trình này."
         confirmText="Kích hoạt"
         variant="warning"
         icon="warning"
       />
     </div>
-  );
-}
-
-function SummaryCard({
-  icon: Icon,
-  title,
-  children,
-}: {
-  icon: typeof FileText;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="rounded-xl border bg-white p-4">
-      <div className="mb-5 flex items-center gap-3">
-        <span className="rounded-lg bg-blue-50 p-2 text-blue-600">
-          <Icon className="h-5 w-5" />
-        </span>
-        <h3 className="text-sm font-semibold">{title}</h3>
-      </div>
-      <div className="text-sm">{children}</div>
-    </section>
   );
 }

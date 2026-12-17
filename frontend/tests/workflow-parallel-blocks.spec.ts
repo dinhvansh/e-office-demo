@@ -22,7 +22,7 @@ const step = (id: number, order: number, blockId: number, name: string) => ({
   is_required: true,
 });
 
-async function openStudio(page: Page, withBlocks = true, multiple = false) {
+async function openStudio(page: Page, withBlocks = true, multiple = false, conditions = false) {
   await page.addInitScript((value) => localStorage.setItem('esign.auth', JSON.stringify(value)), session);
   const steps = [step(701, 1, 501, 'Pháp chế'), step(702, 2, 501, 'Tài chính'), step(703, 3, 502, 'Giám đốc')];
   if (multiple) steps[0].assignments = [
@@ -39,6 +39,17 @@ async function openStudio(page: Page, withBlocks = true, multiple = false) {
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
+    if (conditions) {
+      const draft = { id: 99, status: 'DRAFT', version_no: 3, base_workflow_id: 88, form_schema_version_id: 66, form_workflow_plan_version_id: 77 };
+      if (url.pathname.endsWith('/dynamic-form-capabilities')) return route.fulfill({ json: { dynamic_forms: true, form_workflow_conditions: true } });
+      if (url.pathname.endsWith('/55/releases')) return route.fulfill({ json: [draft, { ...draft, id: 100, base_workflow_id: 89 }, { ...draft, id: 101, status: 'PUBLISHED' }] });
+      if (url.pathname.endsWith('/55/releases/99')) return route.fulfill({ json: draft });
+      if (url.pathname.endsWith('/form-workflow-plan-versions/77')) return route.fulfill({ json: { id: 77, version_no: 1, lock_version: 1, definition_json: { version: 1, actions: [] } } });
+      if (url.pathname.endsWith('/77/test')) {
+        const result = route.request().postDataJSON().sample_data.user_input.amount > 100;
+        return route.fulfill({ json: { result_summary: [{ condition_id: 'budget', result }], resolved_block_ids: [result ? 501 : 502] } });
+      }
+    }
     if (method === 'PUT' && url.pathname.endsWith('/workflows/steps/701')) {
       writes.push({ path: url.pathname, body: route.request().postDataJSON() });
       return route.fulfill({ json: { step: { ...steps[0], ...route.request().postDataJSON() } } });
@@ -49,13 +60,15 @@ async function openStudio(page: Page, withBlocks = true, multiple = false) {
     }
     if (url.pathname.endsWith('/roles/my-permissions')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) });
     if (url.pathname.endsWith('/workflows/88') && method === 'GET') {
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 88, name: 'Luồng hỗn hợp', description: '', is_active: false, steps, blocks: withBlocks ? blocks : [] } }) });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ workflow: { id: 88, document_type_id: conditions ? 55 : null, name: 'Luồng hỗn hợp', description: '', is_active: false, steps, review: { steps: steps.map(step => ({
+        id: step.id, eligible: step.assignments.length, required: step.assignments.length, manager: false, external: false, error: null,
+      })) }, blocks: withBlocks ? blocks : [] } }) });
     }
     if (url.pathname.endsWith('/workflows/blocks/501') && method === 'PUT') {
       savedBlock = route.request().postDataJSON() as Record<string, unknown>;
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ block: { ...blocks[0], ...savedBlock } }) });
     }
-    if (url.pathname.endsWith('/users/active')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 1, full_name: 'Admin User', email: 'admin@example.test' }]) });
+    if (url.pathname.endsWith('/users/active')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ id: 1, full_name: 'Admin User', email: 'admin@example.test' }, { id: 2, full_name: 'Lê Anh', email: 'anh@example.test' }]) });
     if (url.pathname.endsWith('/departments') || url.pathname.endsWith('/document-types')) return route.fulfill({ contentType: 'application/json', body: '[]' });
     if (url.pathname.endsWith('/positions')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ positions: [] }) });
     return route.fulfill({ contentType: 'application/json', body: '{}' });
@@ -117,7 +130,7 @@ test('canvas pans, clamps zoom and resets without persisting geometry', async ({
     await canvas.getByRole('button', { name: 'Thu nhỏ' }).click();
     await expect(canvas.getByText('100%', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: 'test-results/workflow-canvas-' + width + '.png', animations: 'disabled' });
+    await page.screenshot({ path: 'test-results/workflow-canvas-' + width + '.png', animations: 'disabled', style: 'nextjs-portal {visibility:hidden}' });
   }
   expect(writes).toEqual([]);
 });
@@ -196,7 +209,7 @@ test('step type dropdown fits seven viewports and external signing saves only th
     const menu = page.getByRole('listbox');
     await expect(menu.getByRole('option')).toHaveCount(4);
     await expect(menu).toBeInViewport({ ratio: 0.99 });
-    await page.screenshot({ path: 'test-results/step-properties-' + width + '.png', animations: 'disabled' });
+    await page.screenshot({ path: 'test-results/step-properties-' + width + '.png', animations: 'disabled', style: 'nextjs-portal {visibility:hidden}' });
     await page.keyboard.press('Escape');
     await expect(type).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -251,4 +264,76 @@ test('activation requires review and cancelling the dialog sends no activation',
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(activations).toEqual([]);
+});
+
+test('rehearsal skips the losing branch, advances and resets without creating tasks', async ({ page }) => {
+  await openStudio(page, true, true);
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/api/v1/') && request.method() !== 'GET') writes.push(request.url());
+  });
+  await page.getByRole('button', { name: 'Xem trước' }).click();
+  const vote = (name: string) => page.getByRole('button', { name: 'Mô phỏng một lượt tại ' + name });
+  await expect(vote('Giám đốc')).toHaveCount(0);
+  await vote('Pháp chế').click();
+  await expect(page.getByText(/1\/2 lượt cần thiết/)).toBeVisible();
+  await vote('Tài chính').click();
+  await expect(page.getByText('Bỏ qua', { exact: true })).toBeVisible();
+  await vote('Giám đốc').click();
+  await expect(page.getByText('Đã hoàn thành lần chạy thử')).toBeVisible();
+  await page.getByRole('button', { name: 'Chạy lại' }).click();
+  await expect(vote('Pháp chế')).toBeEnabled();
+  await expect(vote('Giám đốc')).toHaveCount(0);
+  for (const [width, height] of [[1366,768],[390,844],[360,800],[768,1024]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    if (width === 1366 || width === 390) await page.screenshot({ path: 'test-results/studio-review-' + width + '.png', animations: 'disabled', style: 'nextjs-portal {visibility:hidden}' });
+  }
+  await page.getByRole('button', { name: 'Sửa bước Pháp chế' }).click();
+  await expect(page.getByLabel('Tên bước *')).toHaveValue('Pháp chế');
+  expect(writes).toEqual([]);
+});
+
+test('review blocks activation if an assignee became inactive', async ({ page }) => {
+  await openStudio(page);
+  await page.route('**/workflows/88?review=1', async route => {
+    const steps = [step(701, 1, 501, 'Pháp chế')];
+    const blocks = [{ id: 501, block_order: 1, name: 'Kiểm tra', completion_mode: 'ALL', steps }];
+    await route.fulfill({ json: { workflow: { id: 88, name: 'Thẩm định', is_active: false, steps, blocks,
+      review: { steps: [{ id: 701, eligible: 0, required: 0, error: 'Người xử lý đã ngừng hoạt động.' }] } } } });
+  });
+  await page.getByRole('button', { name: 'Xem trước' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Pháp chế' })).toContainText('ngừng hoạt động');
+  await expect(page.getByRole('checkbox', { name: /Tôi đã kiểm tra/ })).toBeDisabled();
+  await expect(page.locator('header').getByRole('button', { name: 'Kích hoạt' })).toBeDisabled();
+});
+
+test('switching branches keeps an unsaved edit until explicitly discarded', async ({ page }) => {
+  const { writes } = await openStudio(page);
+  await page.getByText('Pháp chế', { exact: true }).click();
+  const input = page.getByLabel('Tên bước *');
+  await input.fill('Đang sửa');
+  await page.getByText('Tài chính', { exact: true }).click();
+  await page.getByRole('button', { name: 'Ở lại' }).click();
+  await expect(input).toHaveValue('Đang sửa');
+  await page.getByText('Tài chính', { exact: true }).click();
+  await page.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
+  await expect(input).toHaveValue('Tài chính');
+  expect(writes).toEqual([]);
+});
+
+test('only pinned drafts allow condition tests and edits clear stale results', async ({ page }) => {
+  await openStudio(page, true, false, true);
+  await page.locator('#workflow-release').click();
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await page.getByRole('option', { name: /#99/ }).click();
+  const run = page.getByRole('button', { name: 'Thử điều kiện', exact: true });
+  for (const amount of [200, 50]) {
+    await page.getByLabel('Dữ liệu mẫu', { exact: true }).fill(JSON.stringify({ user_input: { amount } }));
+    await run.click();
+    await expect(page.getByText(amount > 100 ? 'budget: Đúng' : 'budget: Sai')).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Khối xử lý', exact: true }).click();
+  await expect(run).toBeDisabled();
+  await expect(page.getByText('Kết quả điều kiện')).toHaveCount(0);
 });

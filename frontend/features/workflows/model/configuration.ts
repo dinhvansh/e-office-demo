@@ -26,7 +26,11 @@ export type WorkflowBlock = {
   minimum_required?: number | null;
   steps: Step[];
 };
+export type StepReview = {
+  id: number; eligible: number; required: number; manager: boolean; external: boolean; error: string | null;
+};
 export type Flow = {
+  review?: { steps: StepReview[] };
   id: number;
   name: string;
   description?: string | null;
@@ -86,8 +90,11 @@ export function validStep(step: Step) {
       default: return false;
     }
   });
+  const distinct = new Set(step.assignments.map(item =>
+    [item.assignment_type, item.user_id, item.department_id, item.position_id].join(':')));
   return Boolean(
-    step.step_name.trim() && assigned &&
+    step.step_name.trim() && assigned && distinct.size === step.assignments.length &&
+    (step.step_type !== 'EXTERNAL_SIGN' || step.assignments.length === 1) &&
     (step.due_in_days == null || isPositiveInteger(step.due_in_days)) &&
     (step.completion_mode !== "MINIMUM_N" ||
       (Number.isInteger(step.minimum_required) &&

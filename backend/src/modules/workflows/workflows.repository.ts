@@ -116,18 +116,21 @@ export class WorkflowsRepository {
     });
   }
 
-  async createStep(data: {
+  async createStep(tx: Prisma.TransactionClient, data: {
     workflow_id: number;
     tenant_id: number;
     block_order: number;
     step_order: number;
     step_name: string;
     step_type: WorkflowStepType;
+    description?: string;
+    completion_mode?: WorkflowCompletionMode;
+    minimum_required?: number | null;
     due_in_days?: number;
     is_required?: boolean;
     conditions?: Prisma.InputJsonValue;
   }) {
-    return prisma.$transaction((tx) => createBlockStep(tx, {
+    return createBlockStep(tx, {
       tenantId: data.tenant_id,
       workflowId: data.workflow_id,
       blockOrder: data.block_order,
@@ -136,14 +139,16 @@ export class WorkflowsRepository {
       stepOrder: data.step_order,
       stepName: data.step_name,
       stepType: data.step_type,
-      description: undefined,
+      stepCompletionMode: data.completion_mode,
+      stepMinimumRequired: data.minimum_required,
+      description: data.description,
       dueInDays: data.due_in_days,
       isRequired: data.is_required,
       conditions: data.conditions,
-    }));
+    });
   }
 
-  async updateStep(stepId: number, data: {
+  async updateStep(tx: Prisma.TransactionClient, tenantId: number, stepId: number, data: {
     step_order?: number;
     step_name?: string;
     step_type?: WorkflowStepType | null;
@@ -156,8 +161,8 @@ export class WorkflowsRepository {
     workflow_block_id?: number;
     order_in_block?: number;
   }) {
-    return prisma.workflow_steps.update({
-      where: { id: stepId },
+    return tx.workflow_steps.update({
+      where: { id: stepId, tenant_id: tenantId },
       data: {
         ...data,
       },
