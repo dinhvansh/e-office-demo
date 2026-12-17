@@ -53,6 +53,7 @@ for (const route of ['organization', 'users', 'positions']) {
     test.setTimeout(90000);
     await setup(page);
     await page.goto('/' + route);
+    if (route === 'organization') await page.getByRole('tab', { name: 'Danh sách' }).click();
     const table = page.locator('main table').first();
     await expect(table).toContainText(route === 'positions' ? 'Chuyên viên điều phối' : 'Trần Minh Anh');
     await expect(table.locator('button:not([disabled])')).toHaveCount(0);
