@@ -9,9 +9,10 @@ const subscribeToHeaderSlot = () => () => undefined;
 const getHeaderSlot = () => document.getElementById('dashboard-page-header');
 const getServerHeaderSlot = () => null;
 
-export function DashboardHeaderPortal({ icon: Icon, title, description, iconColor = 'text-blue-600', actions }: {
+export function DashboardHeaderPortal({ icon: Icon, title, mobileTitle, description, iconColor = 'text-blue-600', actions }: {
   icon: LucideIcon;
   title: string;
+  mobileTitle?: string;
   description?: string;
   iconColor?: string;
   actions?: React.ReactNode;
@@ -28,7 +29,9 @@ export function DashboardHeaderPortal({ icon: Icon, title, description, iconColo
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">{title}</h1>
+            <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base" aria-label={mobileTitle ? title : undefined}>
+              {mobileTitle ? <><span className="sm:hidden">{mobileTitle}</span><span className="hidden sm:inline">{title}</span></> : title}
+            </h1>
             {description && <p className="hidden truncate text-xs text-slate-500 lg:block">{description}</p>}
           </div>
         </div>
