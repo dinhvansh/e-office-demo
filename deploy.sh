@@ -14,6 +14,11 @@ if grep -q '^AUTO_INIT_DB=true$' .env && [[ "${ALLOW_DEMO_AUTO_INIT:-false}" != 
   exit 1
 fi
 
+# Retained HTTPS deployments may predate the secure cookie setting.
+if [[ "${1:-}" == production ]]; then
+  export AUTH_COOKIE_SECURE=true
+fi
+
 compose=(docker compose)
 if grep -q '^S3_ENDPOINT=http://minio:9000$' .env; then
   compose+=(-f docker-compose.yml -f docker-compose.minio.yml)
@@ -31,12 +36,30 @@ fi
 "${compose[@]}" version >/dev/null
 "${compose[@]}" config --quiet
 
+# Validate both effective service environments without migrating or starting workers.
+"${compose[@]}" build
+for service in backend outbox-worker; do
+  echo "Validating $service configuration"
+  "${compose[@]}" run --rm --no-deps -T --entrypoint node "$service" scripts/check-deploy-env.cjs
+done
+
 if [[ "${SKIP_BACKUP:-false}" != "true" ]] &&
   "${compose[@]}" ps --status running --services | grep -qx db; then
   ./scripts/backup.sh
 fi
 
-"${compose[@]}" up -d --build
+diagnose() {
+  "${compose[@]}" ps -a --format '{{.Service}} {{.State}} {{.Health}} {{.ExitCode}}' >&2 || true
+  # Never forward application logs or complete exception messages to public CI.
+  "${compose[@]}" logs --no-color --tail=100 backend outbox-worker 2>&1 |
+    grep -Eo 'P[1-5][0-9]{3}|ECONNREFUSED|ENOTFOUND|EACCES|ENOSPC|MODULE_NOT_FOUND|ZodError' |
+    sort -u >&2 || true
+}
+
+if ! "${compose[@]}" up -d --no-build; then
+  diagnose
+  exit 1
+fi
 
 BACKEND_PORT_VALUE="$(sed -n 's/^BACKEND_PORT=//p' .env | tail -n 1)"
 BACKEND_PORT_VALUE="${BACKEND_PORT_VALUE:-4000}"
@@ -50,6 +73,5 @@ for _ in $(seq 1 90); do
 done
 
 echo "Backend did not become healthy after deployment." >&2
-"${compose[@]}" ps >&2 || true
-"${compose[@]}" logs --tail=200 backend frontend outbox-worker >&2 || true
+diagnose
 exit 1

@@ -53,6 +53,15 @@ trap cleanup EXIT
 
 ./install.sh demo
 
+for service in backend outbox-worker; do
+  check=(docker compose run --rm --no-deps -T --entrypoint node)
+  "${check[@]}" "$service" scripts/check-deploy-env.cjs
+  if result="$("${check[@]}" -e CORS_ORIGIN=http://invalid.example.test "$service" scripts/check-deploy-env.cjs 2>&1)"; then
+    exit 1
+  fi
+  [[ "$result" == *CORS_ORIGIN* && "$result" != *invalid.example.test* ]]
+done
+
 curl --fail --silent "http://localhost:${BACKEND_PORT}/health" >/dev/null
 curl --fail --silent "http://localhost:${FRONTEND_PORT}/" >/dev/null
 
