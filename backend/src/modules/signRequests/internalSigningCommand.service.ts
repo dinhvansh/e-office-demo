@@ -12,7 +12,7 @@ interface PersistInternalSignatureInput {
   signRequestId: number;
   tenantId: number;
   userId: number;
-  signer: { id: number; signing_order: number | null; signing_method?: string | null; workflow_task_id?: number | null };
+  signer: { id: number; email?: string | null; signing_order: number | null; signing_method?: string | null; workflow_task_id?: number | null };
   signRequest: { document_id: number; workflow_type: string };
   completionConfig: { completionMode: "all" | "any_one" | "min_n"; minRequired: number } | null;
   signatureData: string | Record<string, string>;
@@ -35,7 +35,19 @@ class InternalSigningCommandService {
         throw ApiError.conflict("This workflow task requires USB Token signing", "SIGNING_METHOD_MISMATCH");
       }
       const signed = await tx.signers.updateMany({
-        where: { id: signer.id, sign_request_id: signRequestId, status: "pending" },
+        where: {
+          id: signer.id, sign_request_id: signRequestId, status: "pending", is_internal: true,
+          sign_request: { tenant_id: tenantId, document_id: signRequest.document_id, ...(runtimeBound ? {} : { workflow_tasks: { none: {} } }) },
+          workflow_task_id: signer.workflow_task_id ?? null,
+          ...(runtimeBound ? {
+            workflow_task: {
+              tenant_id: tenantId, sign_request_id: signRequestId, status: "ACTIVE",
+              participant: { user_id: userId, user: { tenant_id: tenantId, status: "active" } },
+            },
+          } : {
+            OR: [{ user_id: userId }, ...(signer.email ? [{ user_id: null, email: signer.email }] : [])],
+          }),
+        },
         data: { status: "signed", signing_method: "electronic", signed_at: new Date(), signature_data: finalSignatureData, signature_type: signatureType, ip_address: ipAddress, user_agent: userAgent, ...(typeof signatureData === "object" ? { position_data: signatureData as Prisma.InputJsonValue } : {}) },
       });
       if (signed.count !== 1) throw ApiError.conflict("Signer is no longer active", "CONCURRENT_MODIFICATION");

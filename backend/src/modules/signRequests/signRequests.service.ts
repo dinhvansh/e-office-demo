@@ -1065,22 +1065,24 @@ class SignRequestsService {
     // Get sign request
     const signRequest = await this.getSignRequest(signRequestId, tenantId);
 
-    // Find signer for this user
+    const actor = await prisma.users.findUnique({
+      where: { id: userId, tenant_id: tenantId, status: "active" },
+      select: { email: true },
+    });
+    if (!actor) throw ApiError.forbidden("Active signer required", "SIGNER_NOT_FOUND");
     const candidateSigners = await prisma.signers.findMany({
       where: {
-        sign_request_id: signRequestId,
-        is_internal: true,
-        email: {
-          in: await prisma.users.findUnique({
-            where: { id: userId },
-            select: { email: true }
-          }).then(u => u?.email ? [u.email] : [])
-        }
-      }
+        sign_request_id: signRequestId, sign_request: { tenant_id: tenantId },
+        is_internal: true, status: "pending",
+        OR: [
+          { workflow_task: { tenant_id: tenantId, sign_request_id: signRequestId, status: "ACTIVE", participant: { user_id: userId } } },
+          { workflow_task_id: null, user_id: userId, sign_request: { workflow_tasks: { none: {} } } },
+          { workflow_task_id: null, user_id: null, email: actor.email, sign_request: { workflow_tasks: { none: {} } } },
+        ],
+      },
+      orderBy: [{ signing_order: "asc" }, { id: "asc" }],
     });
-    const signer = candidateSigners.find((candidate) =>
-      candidate.workflow_task_id !== null && !['signed', 'completed', 'rejected'].includes(candidate.status)
-    ) ?? candidateSigners.find((candidate) => !['signed', 'completed', 'rejected'].includes(candidate.status));
+    const signer = candidateSigners.find(candidate => candidate.workflow_task_id != null) ?? candidateSigners[0];
 
     if (!signer) {
       throw ApiError.notFound(
