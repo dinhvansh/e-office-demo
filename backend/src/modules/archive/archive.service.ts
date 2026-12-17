@@ -28,7 +28,7 @@ class ArchiveService {
   }
   async restore(tenantId: number, id: number, userId: number) {
     const document = await this.get(tenantId, id);
-    await documentLifecycleService.restore(document, userId);
+    await documentLifecycleService.restore(document as any, userId);
     return { status: document.previous_status === "completed" ? "completed" : "cancelled" };
   }
 
