@@ -50,6 +50,7 @@ test('sender list shows active actors, scoped filters, progress, menus and activ
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await expect(list.getByText('Trần Lan')).toBeVisible();
     await expect(button('Ký ngay')).toBeVisible();
+    await expect(button('Xem')).toHaveCount(0);
     if (width === 1366 || width === 390) {
       const capture = (suffix: string) => page.screenshot({ path: 'test-results/requests-' + width + suffix + '.png',
         animations: 'disabled', style: 'nextjs-portal {visibility:hidden}' });

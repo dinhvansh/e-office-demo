@@ -1,3 +1,5 @@
+import { RowTitleLink } from "@/components/ui/row-title-link";
+import { rowNavigation } from "@/lib/row-navigation";
 import dayjs from "dayjs";
 import { Archive, Download, FileText, Trash2, XCircle } from "lucide-react";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -43,7 +45,7 @@ export function LibraryRows({ documents, canDownload, onDownload, onView, onDele
           <th className="w-[17%] px-2 font-medium">Trạng thái</th>
           <th className="w-[19%] px-2 font-medium">Hết hiệu lực</th>
           <th className="w-[15%] px-2 font-medium">Ngày tạo</th>
-          <th className="w-44 px-4 text-right font-medium">Thao tác</th>
+          <th className="w-28 px-4 text-right font-medium">Thao tác</th>
         </tr>
       </thead>
       <tbody className="block divide-y divide-slate-100 lg:table-row-group">
@@ -53,19 +55,13 @@ export function LibraryRows({ documents, canDownload, onDownload, onView, onDele
           const expiration = getExpirationLabel(doc);
           const actions = getDocumentLifecycleActions(doc.status);
           return (
-            <tr key={doc.id} tabIndex={0} onClick={() => onView(doc.id)}
-              onKeyDown={event => {
-                if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                  event.preventDefault();
-                  onView(doc.id);
-                }
-              }}
+            <tr key={doc.id} {...rowNavigation(() => onView(doc.id))}
               className="grid cursor-pointer grid-cols-2 items-center gap-3 p-3 [overflow-wrap:anywhere] hover:bg-blue-50/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 sm:p-4 lg:table-row">
               <td className="col-span-2 lg:p-4">
                 <div className="flex items-start gap-2.5">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-600"><FileText size={20} /></span>
                   <div className="min-w-0">
-                    <p className="font-semibold">{doc.original_file_name || doc.title || "#" + doc.id}</p>
+                    <RowTitleLink href={`/documents/${doc.id}/flow`} title={doc.original_file_name || doc.title || "#" + doc.id} />
                     <p className="mt-1 text-xs text-slate-500">{[doc.document_number || "#" + doc.id, type, "v" + (doc.revision_no || 1)].filter(Boolean).join(" · ")}</p>
                     {doc.is_current_revision && <Badge variant="outline" className="mr-1 mt-1 text-emerald-700">Bản hiện hành</Badge>}
                     {doc.is_superseded && <Badge variant="secondary" className="mt-1">Đã thay thế</Badge>}
@@ -76,9 +72,8 @@ export function LibraryRows({ documents, canDownload, onDownload, onView, onDele
               <td className="col-start-1 row-start-3 lg:px-2"><StatusTag status={status.label} variant={status.variant} /></td>
               <td className="text-xs lg:px-2"><span className="mb-1 block text-slate-500 lg:hidden">Hết hiệu lực</span><span className={expiration.className}>{expiration.label}</span></td>
               <td className="text-xs lg:px-2"><span className="mb-1 block text-slate-500 lg:hidden">Ngày tạo</span>{dayjs(doc.created_at).format("DD/MM/YYYY")}</td>
-              <td className="col-start-2 row-start-3 lg:pr-4" onClick={event => event.stopPropagation()}>
+              <td className="col-start-2 row-start-3 lg:pr-4">
                 <div className="flex flex-wrap justify-end gap-1">
-                  <Button size="sm" variant="outline" className="h-9" onClick={() => onView(doc.id)}>{t("common.view")}</Button>
                   {canDownload(doc) && <Button size="icon" variant="outline" title={t("common.download")} aria-label={t("common.download")} onClick={() => onDownload(doc)}><Download size={16} /></Button>}
                   {actions.canDelete && onDelete && <Button size="icon" variant="ghost" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => onDelete(doc.id)}><Trash2 size={16} /></Button>}
                   {actions.canArchive && onArchive && <Button size="icon" variant="ghost" title={t("common.archive")} aria-label={t("common.archive")} onClick={() => onArchive(doc.id)}><Archive size={16} /></Button>}
