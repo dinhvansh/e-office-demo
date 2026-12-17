@@ -66,16 +66,16 @@ export class DocumentLifecycleService {
     });
   }
 
-  async restore(document: documents, userId: number): Promise<void> {
+  async restore(document: Pick<documents, "id" | "tenant_id" | "status" | "previous_status">, userId: number): Promise<void> {
     if (document.status !== "archived") throw ApiError.badRequest("Document is not archived", "DOCUMENT_NOT_ARCHIVED");
     await this.database.$transaction(async (tx) => {
       const documentStatus = document.previous_status === "completed" ? "completed" : "cancelled";
       const archivedRequests = await tx.sign_requests.findMany({
-        where: { document_id: document.id, status: "archived" },
+        where: { document_id: document.id, tenant_id: document.tenant_id, status: "archived" },
         select: { id: true, previous_status: true },
       });
       await tx.documents.update({
-        where: { id: document.id },
+        where: { id: document.id, tenant_id: document.tenant_id, status: "archived" },
         data: {
           status: documentStatus,
           archived_at: null,
@@ -86,7 +86,7 @@ export class DocumentLifecycleService {
       });
       for (const request of archivedRequests) {
         await tx.sign_requests.update({
-          where: { id: request.id },
+          where: { id: request.id, tenant_id: document.tenant_id, status: "archived" },
           data: {
             status: request.previous_status === "completed" ? "completed" : "cancelled",
             archived_at: null,
