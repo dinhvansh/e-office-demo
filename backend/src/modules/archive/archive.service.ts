@@ -2,33 +2,46 @@ import { prisma } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { documentLifecycleService } from "../documents/documentLifecycle.service";
 
-export function sanitizeArchiveDocument(document: Record<string, any>): Record<string, any> {
-  const { file_path: _filePath, signed_file_path: _signedPath, hash: _hash, artifact_metadata: _metadata, ...safe }: any = document;
-  if (safe.sign_request && Array.isArray(safe.sign_request.signers)) {
-    safe.sign_request = {
-      ...safe.sign_request,
-      signers: safe.sign_request.signers.map(({ signing_token: _token, otp_code: _otp, otp_hash: _otpHash, ...signer }: any) => signer),
-    };
-  }
-  return safe;
-}
-
+const archiveFields = {
+  id: true, tenant_id: true, owner_id: true, document_type_id: true, department_id: true,
+  original_file_name: true, status: true, version: true, root_document_id: true,
+  supersedes_document_id: true, revision_no: true, revision_comment: true, source_kind: true,
+  external_signature_status: true, document_number: true, numbering_rule_id: true,
+  title: true, summary: true, priority_level: true, confidential_level: true,
+  visibility_scope: true, effective_date: true, expiration_date: true, issued_date: true,
+  sign_request_id: true, created_at: true, archived_at: true, archived_by: true,
+  archive_reason: true, previous_status: true,
+} as const;
 class ArchiveService {
   async list(tenantId: number, search?: string) {
     return prisma.documents.findMany({
       where: { tenant_id: tenantId, status: "archived", ...(search ? { OR: [{ title: { contains: search, mode: "insensitive" } }, { document_number: { contains: search, mode: "insensitive" } }] } : {}) },
-      include: { sign_request: { select: { id: true, status: true } } },
+      select: { ...archiveFields, sign_request: { select: { id: true, status: true } } },
       orderBy: { archived_at: "desc" },
-    }).then(documents => documents.map(document => sanitizeArchiveDocument(document as unknown as Record<string, any>)));
+    });
   }
   async get(tenantId: number, id: number) {
-    const document = await prisma.documents.findFirst({ where: { id, tenant_id: tenantId, status: "archived" }, include: { sign_request: { include: { signers: true } }, approvals: true, workflow_instances: true } });
+    const document = await prisma.documents.findFirst({
+      where: { id, tenant_id: tenantId, status: "archived" },
+      select: {
+        ...archiveFields,
+        sign_request: { select: {
+          id: true, title: true, status: true, created_at: true, deadline: true,
+          signers: { select: {
+            id: true, name: true, email: true, role: true, signing_order: true,
+            is_internal: true, status: true, signed_at: true, signing_method: true,
+          } },
+        } },
+        approvals: true,
+        workflow_instances: { where: { tenant_id: tenantId } },
+      },
+    });
     if (!document) throw ApiError.notFound("Archived document not found", "ARCHIVE_NOT_FOUND");
-    return sanitizeArchiveDocument(document as unknown as Record<string, any>);
+    return document;
   }
   async restore(tenantId: number, id: number, userId: number) {
     const document = await this.get(tenantId, id);
-    await documentLifecycleService.restore(document as any, userId);
+    await documentLifecycleService.restore(document, userId);
     return { status: document.previous_status === "completed" ? "completed" : "cancelled" };
   }
 
