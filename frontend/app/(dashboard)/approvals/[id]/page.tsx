@@ -1,175 +1,45 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, CheckCircle, FileText, MoreHorizontal, PanelRightClose, PanelRightOpen, RefreshCw, XCircle } from 'lucide-react';
-import { toast } from 'sonner';
+import { StatusTag } from '@/components/ui/status-tag';
 
-import { useAuth } from '@/components/providers/auth-provider';
+import { useApprovalDetail } from '@/features/approvals/hooks/useApprovalDetail';
+import { actionLabels, type ApprovalAction } from '@/features/approvals/model/approval';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import SimplePDFViewer from '@/components/pdf/SimplePDFViewer';
 import { getApiBaseUrl } from '@/lib/env';
-import type { WorkflowStatusSummary } from '@/components/workflow/WorkflowStatusPanel';
 import { DossierAttachments } from '@/components/documents/dossier-attachments';
 import { SignRequestDiscussion } from '@/components/sign-requests/sign-request-discussion';
 import { DocumentDownloadMenu } from '@/components/documents/document-download-menu';
 import { FlowTimeline } from '@/components/flow/FlowTimeline';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
-interface ApprovalDetail {
-  id: number;
-  action: string;
-  comment: string | null;
-  created_at: string;
-  acted_at: string | null;
-  workflow: {
-    id: number;
-    name: string;
-    description: string | null;
-  };
-  document: {
-    id: number;
-    title: string | null;
-    original_file_name: string | null;
-    tenant_id: number;
-    document_number?: string | null;
-    status?: string | null;
-    signed_file_path?: string | null;
-    sign_request_id?: number | null;
-    revision_no?: number | null;
-    revision_comment?: string | null;
-    owner: {
-      id: number;
-      full_name: string | null;
-      email: string;
-    };
-  };
-  approver: {
-    id: number;
-    full_name: string | null;
-    email: string;
-  };
-  workflow_step: {
-    id: number;
-    step_order: number;
-    step_name: string;
-    step_type: 'APPROVAL' | 'INTERNAL_ELECTRONIC_SIGN' | 'USB_TOKEN_SIGN' | 'EXTERNAL_SIGN';
-  };
-  status_summary?: WorkflowStatusSummary;
-}
-
-type ApprovalAction = 'approve' | 'reject';
-
-const actionLabels: Record<ApprovalAction, string> = {
-  approve: 'Phê duyệt',
-  reject: 'Từ chối',
-};
-
-interface WorkflowFlowStep {
-  id: string;
-  type: 'approval' | 'signing';
-  order: number;
-  sign_request_id?: number;
-  user: { id: number; name: string; email: string } | null;
-  status: 'pending' | 'in_progress' | 'approved' | 'rejected' | 'signed' | 'info_requested' | 'skipped' | 'cancelled' | 'failed';
-  started_at?: string;
-  completed_at?: string;
-  comment?: string;
-  signer_kind?: 'internal' | 'external';
-}
-
-interface WorkflowFlowData {
-  steps: WorkflowFlowStep[];
-  can_approve: boolean;
-  can_sign: boolean;
-}
-
 export default function ApprovalDetailPage() {
-  const params = useParams();
-  const router = useRouter();
-  const { fetchJson, user } = useAuth();
-  const approvalId = Number(params.id);
+  const { id } = useParams<{ id: string }>();
+  return <ApprovalWorkspace key={id} approvalId={Number(id)} />;
+}
 
-  const [loading, setLoading] = useState(true);
-  const [approval, setApproval] = useState<ApprovalDetail | null>(null);
+function ApprovalWorkspace({ approvalId }: { approvalId: number }) {
+  const router = useRouter();
+  const { detail, flow, decision, refresh, user } = useApprovalDetail(approvalId);
+  const approval = detail.data;
+  const workflowFlow = flow.data;
   const [selectedAction, setSelectedAction] = useState<ApprovalAction | null>(null);
   const [actionComment, setActionComment] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [workflowFlow, setWorkflowFlow] = useState<WorkflowFlowData | null>(null);
   const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
-
-  const fileUrl = useMemo(() => `${getApiBaseUrl()}/approvals/${approvalId}/document/view`, [approvalId]);
-  const isProcessed = approval ? approval.action !== 'pending' : false;
-
-  const fetchApprovalDetail = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await fetchJson<ApprovalDetail>(`/approvals/${approvalId}`);
-      setApproval(data);
-    } catch (error: any) {
-      toast.error(error.message || 'Không thể tải thông tin phê duyệt');
-      router.push('/my-tasks');
-    } finally {
-      setLoading(false);
-    }
-  }, [approvalId, fetchJson, router]);
-
-  const fetchWorkflowFlow = useCallback(async (documentId: number) => {
-    try {
-      const data = await fetchJson<WorkflowFlowData>(`/documents/${documentId}/flow`);
-      setWorkflowFlow(data);
-    } catch {
-      // The approval itself remains usable if a legacy document cannot expose
-      // its full flow. Do not turn a supplemental panel into a blocking error.
-      setWorkflowFlow(null);
-    }
-  }, [fetchJson]);
-
-  useEffect(() => {
-    void Promise.resolve().then(fetchApprovalDetail);
-  }, [fetchApprovalDetail]);
-
-  useEffect(() => {
-    const documentId = approval?.document.id;
-    if (documentId) {
-      void Promise.resolve().then(() => fetchWorkflowFlow(documentId));
-    }
-  }, [approval?.document.id, fetchWorkflowFlow]);
-
-  const handleActionClick = (actionType: ApprovalAction) => {
-    setSelectedAction(actionType);
-  };
-
-  const handleSubmitAction = async () => {
-    if (!selectedAction) return;
-
-    if (selectedAction === 'reject' && !actionComment.trim()) {
-      toast.error('Vui lòng nhập lý do');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const endpoint = `/approvals/${approvalId}/${selectedAction.replace('_', '-')}`;
-      const body = { comment: actionComment.trim() || undefined };
-
-      await fetchJson(endpoint, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      });
-
-      toast.success(`${actionLabels[selectedAction]} thành công`);
-      router.push('/my-tasks');
-    } catch (error: any) {
-      toast.error(error.message || 'Không thể xử lý phê duyệt');
-    } finally {
-      setSubmitting(false);
-    }
+  const submitting = decision.isPending || decision.isSuccess;
+  const fileUrl = `${getApiBaseUrl()}/approvals/${approvalId}/document/view`;
+  const isProcessed = approval?.action !== 'pending';
+  const reject = selectedAction === 'reject';
+  const handleSubmitAction = () => {
+    if (!selectedAction || isProcessed || submitting || (reject && !actionComment.trim())) return;
+    decision.mutate({ action: selectedAction, comment: actionComment });
   };
 
   const resetAction = () => {
@@ -177,7 +47,7 @@ export default function ApprovalDetailPage() {
     setActionComment('');
   };
 
-  if (loading) {
+  if (detail.isPending) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-blue-600" />
@@ -185,7 +55,7 @@ export default function ApprovalDetailPage() {
     );
   }
 
-  if (!approval) {
+  if (!approval || detail.isError) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <p className="text-red-600">Không tìm thấy yêu cầu phê duyệt</p>
@@ -202,92 +72,105 @@ export default function ApprovalDetailPage() {
       <DropdownMenuContent align="end" className="w-56">
         <DocumentDownloadMenu documentId={approval.document.id} documentNumber={approval.document.document_number} originalFileName={approval.document.original_file_name} status={approval.document.status} signedFilePath={approval.document.signed_file_path} itemsOnly />
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => void fetchApprovalDetail()}><RefreshCw className="mr-2 h-4 w-4" />Làm mới dữ liệu</DropdownMenuItem>
+        <DropdownMenuItem disabled={detail.isFetching || submitting} onClick={() => void refresh()}><RefreshCw className="mr-2 h-4 w-4" />Làm mới dữ liệu</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   </div>;
 
+  const document = approval.document;
+  const title = document.title || document.original_file_name || 'Phê duyệt tài liệu';
+  const status = ({
+    approved: 'Đã phê duyệt', rejected: 'Đã từ chối', request_info: 'Đã yêu cầu bổ sung',
+    info_requested: 'Đã yêu cầu bổ sung', skipped: 'Đã bỏ qua', cancelled: 'Đã hủy', pending: 'Chờ duyệt',
+  } as Record<string, string>)[approval.action] || 'Đã xử lý';
   return (
-    <div className="space-y-5">
-      <PageHeader
-        icon={FileText}
-        title="Phê duyệt tài liệu"
-        description={`${approval.workflow.name} · Bước ${approval.workflow_step.step_order}: ${approval.workflow_step.step_name}`}
-        actions={approvalHeaderActions}
-      />
-      {approval.document.revision_comment ? <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm text-blue-900"><strong>Ghi chú thay thế: </strong>{approval.document.revision_comment}</div> : null}
-      <div className={cn("grid grid-cols-1 overflow-hidden rounded-xl border bg-white shadow-sm", rightPanelCollapsed ? "xl:grid-cols-[minmax(0,1fr)_48px]" : "xl:grid-cols-[minmax(0,1fr)_380px]")}>
-        <main className="min-w-0 bg-slate-100 p-3">
+    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+      <PageHeader icon={FileText} title={title}
+        description={document.document_number || `Yêu cầu #${approval.id}`} actions={approvalHeaderActions} />
+      {document.revision_comment && <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+        <strong>Ghi chú thay thế: </strong>{document.revision_comment}
+      </p>}
+      <div className={cn('grid min-w-0 grid-cols-1 items-start gap-4',
+        rightPanelCollapsed ? 'lg:grid-cols-[minmax(0,1fr)_48px]' : 'lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_minmax(340px,32%)]')}>
+        <div className="order-2 min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:sticky lg:top-0 lg:order-1">
           <SimplePDFViewer pdfUrl={fileUrl} />
-        </main>
-
-        <aside className="min-w-0 border-t bg-white xl:border-l xl:border-t-0">
-          {rightPanelCollapsed ? <div className="flex h-full min-h-16 justify-center p-2"><Button variant="ghost" size="icon" onClick={() => setRightPanelCollapsed(false)} aria-label="Mở bảng xử lý"><PanelRightOpen className="h-4 w-4" /></Button></div> : <Tabs defaultValue={isProcessed && hasWorkflowSteps ? 'workflow' : 'action'} className="flex h-full min-h-[640px] flex-col">
-          <div className="flex items-center border-b px-2"><TabsList className={cn("grid h-12 flex-1 rounded-none bg-transparent p-0", hasWorkflowSteps ? "grid-cols-4" : "grid-cols-3")}>
-            <TabsTrigger value="action" className="h-12 rounded-none border-b-2 border-transparent px-2 data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none">Xử lý</TabsTrigger>
-            {hasWorkflowSteps ? <TabsTrigger value="workflow" className="h-12 rounded-none border-b-2 border-transparent px-2 data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none">Quy trình</TabsTrigger> : null}
-            <TabsTrigger value="discussion" className="h-12 rounded-none border-b-2 border-transparent px-2 data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none">Thảo luận</TabsTrigger>
-            <TabsTrigger value="attachments" className="h-12 rounded-none border-b-2 border-transparent px-2 data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none">Bổ sung</TabsTrigger>
-          </TabsList><Button variant="ghost" size="icon" onClick={() => setRightPanelCollapsed(true)} aria-label="Thu gọn bảng xử lý"><PanelRightClose className="h-4 w-4" /></Button></div>
-          <TabsContent value="action" className="m-0 flex-1 overflow-y-auto p-5">
-          <section>
-            <h2 className="mb-4 font-semibold text-slate-950">Hành động phê duyệt</h2>
-
-            {!isProcessed && !selectedAction && (
-              <div className="space-y-2">
-                <Button onClick={() => handleActionClick('approve')} className="h-10 w-full">
-                  <CheckCircle className="mr-2 h-4 w-4" />
-                  Phê duyệt
-                </Button>
-                <Button onClick={() => handleActionClick('reject')} variant="outline" className="h-10 w-full border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive">
-                  <XCircle className="mr-2 h-4 w-4" />
-                  Từ chối
-                </Button>
+        </div>
+        {rightPanelCollapsed && (
+          <Button variant="outline" size="icon" onClick={() => setRightPanelCollapsed(false)}
+            aria-label="Mở bảng xử lý" className="order-2 hidden lg:flex"><PanelRightOpen className="h-4 w-4" /></Button>
+        )}
+        <aside aria-label="Bảng xử lý" className={cn('contents min-w-0 lg:order-2 lg:block lg:space-y-4', rightPanelCollapsed && 'lg:hidden')}>
+          <section className="order-1 min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center gap-3 border-b border-slate-100 p-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                <CheckCircle className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold text-slate-900"><span className="lg:hidden">{title}</span><span className="hidden lg:inline">Phê duyệt tài liệu</span></h2>
+                <p className="mt-0.5 text-sm text-slate-500">{approval.workflow.name}</p>
               </div>
-            )}
-
-            {!isProcessed && selectedAction && (
-              <div className="space-y-4">
-                <div className="rounded-xl bg-slate-50 p-3 text-sm">
-                  <span className="text-slate-500">Đang chọn:</span>{' '}
-                  <span className="font-medium text-slate-950">{actionLabels[selectedAction]}</span>
+              <Button variant="ghost" size="icon" className="hidden shrink-0 lg:flex" aria-label="Thu gọn bảng xử lý"
+                onClick={() => setRightPanelCollapsed(true)}><PanelRightClose className="h-4 w-4" /></Button>
+            </div>
+            <div className="space-y-4 p-4">
+              <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-blue-700">Bước {approval.workflow_step.step_order}</span>
+                  <StatusTag status={status} variant={approval.action === 'approved' ? 'success' : approval.action === 'rejected' ? 'danger' : isProcessed ? 'default' : 'info'} />
                 </div>
-
-                <div>
-                  <Label>Nhận xét</Label>
-                  <Textarea
-                    value={actionComment}
-                    onChange={(event) => setActionComment(event.target.value)}
-                    rows={4}
-                    className="mt-1"
-                    placeholder="Nhập nhận xét hoặc lý do xử lý..."
-                  />
+                <p className="mt-2 font-semibold text-slate-900">{approval.workflow_step.step_name}</p>
+              </div>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+                <dt className="text-slate-500">Chủ tài liệu</dt>
+                <dd className="text-right font-medium">{document.owner?.full_name || document.owner?.email || 'Chưa cập nhật'}</dd>
+                <dt className="text-slate-500">Mã tài liệu</dt>
+                <dd className="text-right font-medium">{document.document_number || '#' + document.id}</dd>
+                {approval.due_date && <><dt className="text-slate-500">Hạn xử lý</dt>
+                  <dd className="text-right font-medium">{new Date(approval.due_date).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</dd></>}
+              </dl>
+              {isProcessed ? (
+                <div className="space-y-2 border-t pt-3 text-sm">
+                  {approval.acted_at && <p className="text-slate-500">Đã xử lý lúc {new Date(approval.acted_at).toLocaleString('vi-VN')}</p>}
+                  {approval.comment && <p className="whitespace-pre-wrap">{approval.comment}</p>}
                 </div>
-
-                <div className="flex gap-2">
-                  <Button onClick={handleSubmitAction} disabled={submitting} className="flex-1">
-                    {submitting ? 'Đang xử lý...' : 'Xác nhận'}
+              ) : selectedAction ? (
+                <div className="space-y-3 border-t pt-3">
+                  <Label htmlFor="decision-comment">{reject ? 'Lý do từ chối (bắt buộc)' : 'Nhận xét phê duyệt (không bắt buộc)'}</Label>
+                  <Textarea id="decision-comment" rows={3} required={reject} disabled={submitting} value={actionComment}
+                    onChange={event => setActionComment(event.target.value)} placeholder="Nhập nhận xét hoặc lý do xử lý..." />
+                  <div className="flex gap-2">
+                    <Button variant={reject ? 'destructive' : 'default'} className="h-11 flex-1" onClick={handleSubmitAction}
+                      disabled={submitting || detail.isFetching || (reject && !actionComment.trim())}>
+                      {submitting ? 'Đang xử lý...' : 'Xác nhận'}
+                    </Button>
+                    <Button className="h-11" disabled={submitting} variant="outline" onClick={resetAction}>Hủy</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 border-t pt-3">
+                  <Button className="h-11" onClick={() => setSelectedAction('approve')}>
+                    <CheckCircle className="mr-2 h-4 w-4" />{actionLabels.approve}
                   </Button>
-                  <Button onClick={resetAction} variant="outline" disabled={submitting}>Hủy</Button>
+                  <Button variant="outline" className="h-11 text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setSelectedAction('reject')}>
+                    <XCircle className="mr-2 h-4 w-4" />{actionLabels.reject}
+                  </Button>
                 </div>
-              </div>
-            )}
-
-            {isProcessed && (
-              <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
-                <div>Trạng thái: <strong>{approval.action === 'approved' ? 'Đã phê duyệt' : approval.action === 'rejected' ? 'Đã từ chối' : 'Đã xử lý'}</strong></div>
-                {approval.comment && <div className="mt-2">Nhận xét: {approval.comment}</div>}
-              </div>
-            )}
+              )}
+            </div>
           </section>
-          </TabsContent>
-          {hasWorkflowSteps ? <TabsContent value="workflow" className="m-0 flex-1 overflow-y-auto"><FlowTimeline steps={workflowSteps} canApprove={Boolean(workflowFlow?.can_approve)} canSign={Boolean(workflowFlow?.can_sign)} currentUserId={user?.id} embedded /></TabsContent> : null}
-          <TabsContent value="discussion" className="m-0 flex-1 overflow-y-auto p-4">{approval.document.sign_request_id ? <SignRequestDiscussion signRequestId={approval.document.sign_request_id} activeApprovalId={approval.id} documentId={approval.document.id} readOnly={isProcessed} embedded /> : <p className="text-sm text-slate-500">Tài liệu này chưa có thảo luận chung.</p>}</TabsContent>
-          <TabsContent value="attachments" className="m-0 flex-1 overflow-y-auto p-4"><DossierAttachments documentId={approval.document.id} readOnly={isProcessed} embedded /></TabsContent>
-          </Tabs>}
+          <div className="order-3 min-w-0 space-y-4">
+            {document.sign_request_id ? (
+              <SignRequestDiscussion signRequestId={document.sign_request_id} activeApprovalId={approval.id} documentId={document.id} readOnly={isProcessed} />
+            ) : <p className="rounded-xl border bg-white p-4 text-sm text-slate-500">Tài liệu này chưa có thảo luận chung.</p>}
+            <DossierAttachments documentId={document.id} readOnly={isProcessed} />
+            {hasWorkflowSteps && <div className="rounded-xl border bg-white shadow-sm">
+              <FlowTimeline steps={workflowSteps} canApprove={Boolean(workflowFlow?.can_approve)}
+                canSign={Boolean(workflowFlow?.can_sign)} currentUserId={user?.id} currentApprovalId={approval.id} embedded />
+            </div>}
+            {flow.isError && <Button variant="outline" onClick={() => void flow.refetch()} disabled={flow.isFetching}>Tải lại quy trình</Button>}
+          </div>
         </aside>
       </div>
-
     </div>
   );
 }

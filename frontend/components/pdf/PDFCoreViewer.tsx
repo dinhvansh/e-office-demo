@@ -215,7 +215,7 @@ export default function PDFCoreViewer({
       resizeObserver.disconnect();
       window.removeEventListener('resize', triggerAutoFit);
     };
-  }, [isAutoFitEnabled]);
+  }, [isAutoFitEnabled, loading, pdfUrl, error, viewerError]);
 
   useEffect(() => {
     if (!pdfDoc || !containerRef.current || !isAutoFitEnabled) return;

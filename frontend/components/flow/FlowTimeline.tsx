@@ -27,10 +27,11 @@ interface FlowTimelineProps {
   canApprove: boolean;
   canSign: boolean;
   currentUserId?: number;
+  currentApprovalId?: number;
   embedded?: boolean;
 }
 
-export function FlowTimeline({ steps, canApprove, canSign, currentUserId, embedded = false }: FlowTimelineProps) {
+export function FlowTimeline({ steps, canApprove, canSign, currentUserId, currentApprovalId, embedded = false }: FlowTimelineProps) {
   const router = useRouter();
 
   const getStatusIcon = (status: FlowStep['status']) => {
@@ -184,7 +185,7 @@ export function FlowTimeline({ steps, canApprove, canSign, currentUserId, embedd
                 )}
 
                 {/* Action Button */}
-                {isCurrentUserStep && (
+                {isCurrentUserStep && !(currentApprovalId && step.type === 'approval' && step.id === `approval-${currentApprovalId}`) && (
                   <Button
                     size="sm"
                     className="w-full mt-3"

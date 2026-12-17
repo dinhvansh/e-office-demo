@@ -81,11 +81,13 @@ test("sign-request detail uses the internal PDF.js viewer without browser downlo
     path.join(process.cwd(), "app/(dashboard)/approvals/[id]/page.tsx"),
     "utf8",
   );
-  expect(approvalDetail).toContain("xl:grid-cols-[minmax(0,1fr)_380px]");
-  expect(approvalDetail).toContain("xl:grid-cols-[minmax(0,1fr)_48px]");
-  expect(approvalDetail).toContain('<TabsTrigger value="action"');
-  expect(approvalDetail).toContain('<TabsTrigger value="workflow"');
-  expect(approvalDetail).toContain('<TabsTrigger value="discussion"');
-  expect(approvalDetail).toContain('<TabsTrigger value="attachments"');
+  expect(approvalDetail).toContain("xl:grid-cols-[minmax(0,1fr)_minmax(340px,32%)]");
+  expect(approvalDetail).toContain("lg:grid-cols-[minmax(0,1fr)_48px]");
+  expect(approvalDetail).toContain("setRightPanelCollapsed(true)");
+  expect(approvalDetail).toContain("<FlowTimeline");
+  expect(approvalDetail).toContain("activeApprovalId={approval.id}");
+  expect(approvalDetail).toContain("<DossierAttachments");
+  expect(approvalDetail).toContain("readOnly={isProcessed}");
+  expect(approvalDetail).not.toContain("fetchJson");
   expect(approvalDetail).not.toContain("<WorkflowStatusPanel");
 });
