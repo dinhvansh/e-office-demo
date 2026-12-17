@@ -558,7 +558,7 @@ export default function PDFCoreViewer({
     <div ref={viewerRef} className="flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-white shadow-sm">
       <div className={`shrink-0 flex items-center justify-between ${compactMobileToolbar ? 'flex-nowrap gap-1 overflow-x-auto p-2 sm:gap-3 sm:p-4' : 'flex-wrap gap-3 p-3 sm:p-4'} ${toolbarClassName}`}>
         <div className={`flex min-w-0 items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
-          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước" className={compactMobileToolbar ? 'hidden sm:inline-flex' : undefined}>
+          <Button type="button" variant="outline" size="sm" onClick={() => goToPage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang trước" className={compactMobileToolbar ? 'hidden sm:inline-flex' : undefined}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <label className="flex items-center gap-1 text-sm text-slate-600">
@@ -581,20 +581,20 @@ export default function PDFCoreViewer({
             />
             <span>/ {totalPages || 1}</span>
           </label>
-          <Button variant="outline" size="sm" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Trang sau" className={compactMobileToolbar ? 'hidden sm:inline-flex' : undefined}>
+          <Button type="button" variant="outline" size="sm" onClick={() => goToPage(currentPage + 1)} disabled={currentPage >= totalPages} aria-label="Trang sau" className={compactMobileToolbar ? 'hidden sm:inline-flex' : undefined}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
 
         <div className={`flex shrink-0 items-center ${compactMobileToolbar ? 'gap-1 sm:gap-2' : 'gap-2'}`}>
-          <Button variant="outline" size="sm" onClick={handleZoomOut} aria-label="Thu nhỏ PDF" className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
+          <Button type="button" variant="outline" size="sm" onClick={handleZoomOut} aria-label="Thu nhỏ PDF" className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
             <ZoomOut className="h-4 w-4" />
           </Button>
           <span className={`${compactMobileToolbar ? 'min-w-10 sm:min-w-[56px]' : 'min-w-[56px]'} text-center text-sm`}>{Math.round(scale * 100)}%</span>
-          <Button variant="outline" size="sm" onClick={handleZoomIn} aria-label="Phóng to PDF" className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
+          <Button type="button" variant="outline" size="sm" onClick={handleZoomIn} aria-label="Phóng to PDF" className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
             <ZoomIn className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" onClick={handleFit} aria-label={fitMode === 'page' ? 'Vừa một trang' : 'Vừa chiều ngang'} title={fitMode === 'page' ? 'Vừa một trang' : 'Vừa chiều ngang'} className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
+          <Button type="button" variant="outline" size="sm" onClick={handleFit} aria-label={fitMode === 'page' ? 'Vừa một trang' : 'Vừa chiều ngang'} title={fitMode === 'page' ? 'Vừa một trang' : 'Vừa chiều ngang'} className={compactMobileToolbar ? 'h-9 w-9 shrink-0 p-0' : undefined}>
             <Maximize2 className="h-4 w-4" />
           </Button>
         </div>
