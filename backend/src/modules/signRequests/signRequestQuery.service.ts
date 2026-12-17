@@ -8,6 +8,8 @@ import { buildSignRequestProgress } from "./signRequestProgress.policy";
 import { buildWorkflowProfile } from './workflowProfile.policy';
 import { buildAvailableActions, loadLatestRuntimeExecutions } from './signRequestExecution.view';
 
+const activeRequestStatuses = ['pending_approval', 'pending', 'pending_signature', 'in_progress', 'generating_artifact'];
+
 class SignRequestQueryService {
   async listSignRequests(tenantId: number, userId: number) {
     const signRequests = await signRequestsRepository.listByTenant(tenantId);
@@ -39,7 +41,7 @@ class SignRequestQueryService {
       };
     }
     const where: Prisma.sign_requestsWhereInput = { ...baseWhere, document: { is: documentWhere } };
-    if (status === "pending") where.status = { in: ["pending_approval", "pending", "in_progress"] };
+    if (status === "pending") where.status = { in: activeRequestStatuses };
     else if (status) where.status = status;
     if (filters?.search) {
       where.OR = [
@@ -54,7 +56,7 @@ class SignRequestQueryService {
       prisma.sign_requests.count({ where }),
       prisma.sign_requests.count({ where: baseWhere }),
       prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: 'draft' } }),
-      prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: { in: ['pending_approval', 'pending', 'pending_signature', 'in_progress', 'generating_artifact'] } } }),
+      prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: { in: activeRequestStatuses } } }),
       prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: 'completed' } }),
       prisma.sign_requests.count({ where: { tenant_id: tenantId, document: { owner_id: userId, status: { not: 'archived' } }, status: 'artifact_failed' } }),
       prisma.workflow_tasks.count({ where: { tenant_id: tenantId, status: 'ACTIVE', participant: { user_id: userId } } }),
