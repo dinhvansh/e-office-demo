@@ -83,13 +83,13 @@ test('the signer chooses a structured appearance at signing time and media remai
     expect(picker).toContain(layout);
   expect(picker).not.toContain('<select');
   expect(picker).toContain('<SelectTrigger');
-  expect(picker).toContain('stroke-[3]');
+  expect(picker).toContain('checked={value[key]}');
   expect(editor).not.toContain('SignatureAppearanceEditor');
   expect(signingPage).toContain('<SignatureModal');
   expect(signingPage).toContain('appearance={appearance}');
   expect(signingPage).toContain('appearance,');
-  expect(editor).toContain('Người ký sẽ chọn mẫu và cách hiển thị chữ ký khi thực hiện ký');
-  expect(signingPage).toContain('Xác nhận và ký');
+  expect(editor.replace(/\s+/g, ' ')).toContain('Người ký sẽ chọn mẫu và cách hiển thị chữ ký khi thực hiện ký');
+  expect(signingPage).toContain('Xác nhận ký');
   expect(profile).toContain('/users/profile/signature');
   expect(profile).toContain('/users/profile/seal');
   expect(profile).toContain("['image/png', 'image/jpeg']");

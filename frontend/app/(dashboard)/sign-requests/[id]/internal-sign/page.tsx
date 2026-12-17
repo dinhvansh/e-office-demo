@@ -26,7 +26,6 @@ import {
   CheckSquare2,
   ChevronRight,
   FileText,
-  Lightbulb,
   ListChecks,
   LoaderCircle,
   MessagesSquare,
@@ -132,6 +131,16 @@ export default function InternalSigningPage() {
   const [pdfLoading, setPdfLoading] = useState(false);
   const [awaitingSignedArtifact, setAwaitingSignedArtifact] = useState(false);
   const [guidedMode, setGuidedMode] = useState(true); // Enable guided mode
+  const [requestedField, setRequestedField] = useState<SignatureField | null>(null);
+  const focusRequestedField = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const frame = requestAnimationFrame(() => {
+      setRequestedField(null);
+      node.scrollIntoView({ block: 'center', inline: 'nearest' });
+      node.click();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
   const [completedFields, setCompletedFields] = useState<number[]>([]);
   const [fieldSignatures, setFieldSignatures] = useState<Record<number, string>>({});
@@ -429,9 +438,7 @@ export default function InternalSigningPage() {
 
   const openFieldEditor = (field: SignatureField, index: number) => {
     setCurrentFieldIndex(index);
-    const element = document.getElementById(`field-${field.id}`);
-    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    element?.click();
+    setRequestedField(field);
   };
 
   const documentTitle = data.sign_request.document.title || data.sign_request.document.original_file_name;
@@ -505,7 +512,7 @@ export default function InternalSigningPage() {
   );
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-gray-50 md:block md:h-auto md:min-h-screen md:overflow-visible">
+    <div className="flex h-[100dvh] min-w-0 flex-col overflow-hidden bg-slate-50 md:block md:h-auto md:overflow-visible">
       {mobileHeader}
       <div className="hidden md:block">
         <PageHeader
@@ -516,27 +523,11 @@ export default function InternalSigningPage() {
         />
       </div>
 
-      {/* Main Content */}
-      <div className="mx-auto min-h-0 w-full max-w-[1800px] flex-1 md:px-4 md:py-4 lg:px-8 xl:px-6 xl:py-6">
-        <div className="grid h-full min-h-0 grid-cols-1 xl:grid-cols-12 xl:gap-6">
-          {/* Left: Sidebar */}
-          <div className="order-2 hidden xl:order-1 xl:col-span-3 xl:block">
-            <InternalSigningSidebar
-              signers={data.sign_request.signers}
-              activities={[]}
-              currentSignerId={mySigner.id}
-              approvals={[]}
-            />
-            <div className="mt-4 space-y-4">
-              <SignRequestDiscussion signRequestId={signRequestId} documentId={data.sign_request.document.id} />
-              <DossierAttachments documentId={data.sign_request.document.id} />
-            </div>
-          </div>
-
-          {/* Center: PDF Viewer with Signature Fields */}
-          <div className="order-1 h-full min-h-0 xl:order-2 xl:col-span-6">
+      <div className="mx-auto min-h-0 w-full max-w-[1800px] flex-1">
+        <div className="grid h-full min-h-0 grid-cols-1 md:h-auto md:items-start md:gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_minmax(340px,32%)]">
+          <div className="h-full min-h-0 min-w-0 md:h-auto lg:sticky lg:top-0">
             <div className="h-full min-h-0 overflow-hidden bg-white md:rounded-xl md:border md:shadow-sm">
-                <div className="h-full min-h-0 md:h-[calc(100vh-130px)] md:min-h-[620px] xl:h-[calc(100vh-120px)]">
+                <div className="h-full min-h-0 md:h-[62dvh] md:min-h-[440px] lg:h-[calc(100dvh-108px)]">
                   {alreadySigned && awaitingSignedArtifact ? (
                     <div className="flex h-full items-center justify-center bg-slate-100 p-6">
                       <div className="max-w-sm rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-sm">
@@ -549,6 +540,9 @@ export default function InternalSigningPage() {
                     </div>
                   ) : pdfUrl && myFields.length > 0 ? (
                     <PDFSigningViewer
+                      fitMode="width"
+                      requestedField={requestedField}
+                      requestedFieldRef={focusRequestedField}
                       pdfUrl={pdfUrl}
                       fields={alreadySigned ? [] : myFields}
                       signerId={mySigner.id}
@@ -597,22 +591,21 @@ export default function InternalSigningPage() {
             </div>
           </div>
 
-          {/* Right: Signature Panel or Download */}
-          <div className="order-3 hidden xl:order-3 xl:col-span-3 xl:block">
+          <aside aria-label="Thao tác ký" className="hidden min-w-0 space-y-4 [overflow-wrap:anywhere] md:block">
             {!alreadySigned ? (
-              <div className="bg-white rounded-lg shadow-sm border">
-                <div className="p-4 border-b">
-                  <h2 className="text-lg font-semibold flex items-center gap-2">
-                    <PenTool className="w-5 h-5 text-gray-600" />
-                    Tiến độ ký
-                  </h2>
+              <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center gap-3 border-b border-slate-100 p-4">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                    <PenTool className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold text-slate-900">
+                      {signingMethod === 'usb' ? 'Ký số USB Token' : 'Ký điện tử'}
+                    </h2>
+                    <p className="truncate text-sm text-slate-500">{mySigner.name || mySigner.email}</p>
+                  </div>
                 </div>
-                <div className="p-4 space-y-4">
-                  {signingMethod === 'electronic' && (
-                    <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm font-medium text-blue-900">
-                      Yêu cầu ký điện tử
-                    </p>
-                  )}
+                <div className="space-y-4 p-4">
                   {signingMethod === 'usb' && usbField && (
                     <UsbTokenSigningPanel
                       signRequestId={signRequestId}
@@ -626,7 +619,7 @@ export default function InternalSigningPage() {
                   )}
                   {signingMethod === 'usb' && !usbField && (
                     <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-                      Chưa có field chữ ký được gán cho bạn.
+                      Chưa có vị trí ký được gán cho bạn.
                     </p>
                   )}
                   {signingMethod === 'electronic' && (
@@ -635,14 +628,15 @@ export default function InternalSigningPage() {
                       {myFields.length > 0 && (
                         <div className="space-y-3">
                           <div className="flex items-center justify-between text-sm">
-                            <span className="text-gray-600">Đã hoàn thành</span>
+                            <span className="font-medium text-slate-700">Vị trí đã hoàn thành</span>
                             <span className="font-semibold text-blue-600">
                               {completedFieldCount} / {myFields.length}
                             </span>
                           </div>
-                          <div className="w-full bg-gray-200 rounded-full h-2">
+                          <div role="progressbar" aria-label="Vị trí đã hoàn thành" aria-valuenow={completedFieldCount}
+                            aria-valuemin={0} aria-valuemax={myFields.length} className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                             <div
-                              className="bg-blue-600 h-2 rounded-full transition-all"
+                              className="h-full rounded-full bg-blue-600 transition-all"
                               style={{
                                 width: `${(completedFieldCount / myFields.length) * 100}%`,
                               }}
@@ -650,18 +644,18 @@ export default function InternalSigningPage() {
                           </div>
 
                           {/* Field list */}
-                          <div className="space-y-2 mt-4">
+                          <div className="max-h-[34dvh] space-y-2 overflow-y-auto">
                             {myFields.map((field, idx) => {
                               const isCompleted = hasFieldValue(field.id);
-                              const isCurrent = guidedMode && idx === currentFieldIndex;
+                              const isCurrent = !isCompleted && guidedMode && idx === currentFieldIndex;
                               return (
                                 <button
                                   type="button"
                                   key={field.id}
                                   onClick={() => openFieldEditor(field, idx)}
-                                  className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left text-sm transition ${
+                                  className={`flex w-full items-center gap-3 rounded-lg border p-2.5 text-left text-sm transition ${
                                     isCurrent
-                                      ? 'border-blue-300 bg-blue-50 shadow-sm ring-2 ring-blue-100'
+                                      ? 'border-blue-300 bg-blue-50'
                                       : isCompleted
                                         ? 'border-emerald-200 bg-emerald-50/70'
                                         : 'border-slate-200 bg-white hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-sm'
@@ -694,11 +688,6 @@ export default function InternalSigningPage() {
                             })}
                           </div>
 
-                          <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-                            <span aria-hidden="true">💡</span>
-                            Chọn trường trong danh sách hoặc trên PDF để nhập và chỉnh sửa trước khi xác nhận.
-                          </p>
-
                           {signatureFields.length > 1 && (
                             <div className="rounded-lg border border-blue-200 bg-blue-50 p-3">
                               <div className="mb-2 text-sm font-medium text-blue-900">Áp dụng chữ ký hàng loạt</div>
@@ -720,11 +709,11 @@ export default function InternalSigningPage() {
                       )}
 
                       {/* Submit Button */}
-                      <div className="flex flex-col gap-2 pt-4 border-t">
+                      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
                         <Button
                           onClick={() => setFinalConfirmOpen(true)}
                           disabled={submitting || rejecting || !allFieldsComplete}
-                          className="w-full bg-green-600 hover:bg-green-700"
+                          className="col-span-2 h-11 w-full font-semibold"
                         >
                           {submitting ? (
                             <>
@@ -739,7 +728,7 @@ export default function InternalSigningPage() {
                           )}
                         </Button>
                         {showRejectForm ? (
-                          <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
+                          <div className="col-span-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
                             <label className="mb-2 block font-medium text-red-900">Lý do từ chối</label>
                             <textarea
                               value={rejectReason}
@@ -775,24 +764,20 @@ export default function InternalSigningPage() {
                         ) : (
                           <Button
                             type="button"
-                            variant="destructive"
+                            variant="ghost"
                             onClick={() => setShowRejectForm(true)}
                             disabled={submitting || rejecting}
-                            className="w-full"
+                            className="h-10 w-full text-red-600 hover:bg-red-50 hover:text-red-700"
                           >
                             <XCircle className="mr-2 h-4 w-4" />
                             Từ chối ký
                           </Button>
                         )}
-                        <Button
-                          variant="outline"
-                          onClick={() => router.back()}
-                          disabled={submitting || rejecting}
-                          className="w-full"
-                          size="sm"
-                        >
-                          Hủy
-                        </Button>
+                        {!showRejectForm && (
+                          <Button variant="outline" onClick={() => router.back()} disabled={submitting || rejecting} className="h-10 w-full">
+                            Hủy
+                          </Button>
+                        )}
                       </div>
                     </>
                   )}
@@ -814,7 +799,10 @@ export default function InternalSigningPage() {
                 </div>
               </div>
             )}
-          </div>
+            <SignRequestDiscussion signRequestId={signRequestId} documentId={data.sign_request.document.id} />
+            <DossierAttachments documentId={data.sign_request.document.id} />
+            <InternalSigningSidebar signers={data.sign_request.signers} currentSignerId={mySigner.id} />
+          </aside>
         </div>
       </div>
 
@@ -868,8 +856,7 @@ export default function InternalSigningPage() {
       </Dialog>
 
       {!alreadySigned && (
-        <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border-t border-slate-200 bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-16px_45px_rgba(15,23,42,0.16)] backdrop-blur-xl md:hidden">
-          <div className="mx-auto mb-3 h-1 w-12 rounded-full bg-slate-300" aria-hidden="true" />
+        <div className="shrink-0 border-t border-slate-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
           <div className="mb-3 flex items-center gap-3">
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${allFieldsComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>
               {allFieldsComplete ? <Check className="h-5 w-5" /> : <PenTool className="h-5 w-5" />}
@@ -888,16 +875,12 @@ export default function InternalSigningPage() {
           </div>
           <Button
             type="button"
-            className="h-12 w-full text-sm font-semibold shadow-lg shadow-blue-600/20"
+            className="h-11 w-full text-sm font-semibold"
             disabled={signingMethod === 'electronic' && !allFieldsComplete}
             onClick={() => setMobileConfirmOpen(true)}
           >
             Tiếp tục xác nhận ký
           </Button>
-          <p className="mt-3 flex items-start gap-2 rounded-xl bg-blue-50 px-3 py-2 text-xs leading-5 text-blue-800">
-            <Lightbulb className="mt-0.5 h-4 w-4 shrink-0" />
-            Kéo, phóng to hoặc thu nhỏ để xem nội dung và chọn đúng vị trí ký.
-          </p>
         </div>
       )}
 
@@ -1014,7 +997,7 @@ export default function InternalSigningPage() {
                   }}
                 />
               ) : (
-                <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Chưa có field chữ ký USB Token được gán cho bạn.</p>
+                <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Chưa có vị trí ký USB Token được gán cho bạn.</p>
               )}
             </div>
 
@@ -1023,7 +1006,7 @@ export default function InternalSigningPage() {
                 <Button
                   type="button"
                   disabled={!allFieldsComplete || submitting || rejecting}
-                  className="h-12 w-full bg-green-600 font-semibold hover:bg-green-700"
+                  className="h-12 w-full font-semibold"
                   onClick={() => void handleSubmit(fieldSignatures, selectedSignatureType)}
                 >
                   <Check className="mr-2 h-5 w-5" />

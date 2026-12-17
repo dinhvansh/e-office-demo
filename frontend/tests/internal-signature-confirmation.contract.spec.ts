@@ -33,5 +33,5 @@ test('internal signing stages the signature before the final workflow confirmati
   expect(page).toContain('onFieldClear={handleClearField}');
   expect(page).not.toContain('<Dialog open={appearanceOpen}');
   expect(modal).toContain('<SignatureAppearancePicker');
-  expect(modal).toContain('signatureImageSrc={selectedSignaturePreview || null}');
+  expect(modal).toContain('signatureImageSrc={normalizedAppearancePreview || selectedSignaturePreview || null}');
 });

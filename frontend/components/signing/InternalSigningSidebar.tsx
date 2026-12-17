@@ -52,7 +52,7 @@ export default function InternalSigningSidebar({
       case 'signed':
       case 'completed':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-green-100 text-green-800">
+          <span className="inline-flex shrink-0 items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-green-100 text-green-800">
             <CheckCircle className="w-3 h-3" />
             Đã ký
           </span>
@@ -60,21 +60,21 @@ export default function InternalSigningSidebar({
       case 'pending':
       case 'otp_sent':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-yellow-100 text-yellow-800">
+          <span className="inline-flex shrink-0 items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-blue-50 text-blue-700">
             <Clock className="w-3 h-3" />
             Chờ ký
           </span>
         );
       case 'rejected':
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-red-100 text-red-800">
+          <span className="inline-flex shrink-0 items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-red-100 text-red-800">
             <X className="w-3 h-3" />
             Từ chối
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-gray-100 text-gray-800">
+          <span className="inline-flex shrink-0 items-center gap-1 px-2 py-1 text-xs rounded-full font-medium bg-slate-100 text-slate-800">
             <Clock className="w-3 h-3" />
             Chờ
           </span>
@@ -93,42 +93,17 @@ export default function InternalSigningSidebar({
     });
   };
 
-  // Calculate signing progress
-  const totalSigners = signers.length;
-  const signedCount = signers.filter(s => s.status === 'signed' || s.status === 'completed').length;
-  const progressPercent = totalSigners > 0 ? (signedCount / totalSigners) * 100 : 0;
-
   return (
     <div className="space-y-4">
-      {/* Progress Card */}
-      <div className="bg-white rounded-lg shadow-sm p-4 border border-gray-200">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-gray-700">Tiến độ ký</span>
-          <span className="text-sm font-semibold text-gray-900">
-            {signedCount}/{totalSigners}
-          </span>
-        </div>
-        
-        <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
-          <div 
-            className="bg-gradient-to-r from-blue-500 to-blue-600 h-2 transition-all duration-500"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-        <p className="text-xs text-gray-500 mt-2">
-          {progressPercent === 100 ? 'Hoàn thành' : `${Math.round(progressPercent)}% hoàn thành`}
-        </p>
-      </div>
-
       {/* Approvals */}
       {approvals && approvals.length > 0 && (
         <ApprovalHistory approvals={approvals} />
       )}
 
       {/* Signers List */}
-      <div className="bg-white rounded-lg shadow-sm p-4 border border-gray-200">
-        <h3 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
-          <User className="w-4 h-4 text-purple-600" />
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+          <User className="w-4 h-4 text-slate-600" />
           Danh sách người ký
         </h3>
         
@@ -138,8 +113,8 @@ export default function InternalSigningSidebar({
               key={signer.id}
               className={`p-3 rounded-lg border transition-all ${
                 signer.id === currentSignerId
-                  ? 'bg-blue-50 border-blue-200 ring-2 ring-blue-100'
-                  : 'bg-gray-50 border-gray-200'
+                  ? 'bg-white border-blue-200'
+                  : 'bg-slate-50 border-slate-200'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -151,22 +126,22 @@ export default function InternalSigningSidebar({
                 {/* Info */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-medium text-gray-900 text-sm truncate">
+                    <span className="font-medium text-slate-900 text-sm truncate">
                       {signer.name || signer.email}
                     </span>
                     {getStatusBadge(signer.status)}
                   </div>
-                  <p className="text-xs text-gray-600 truncate mb-1">
+                  <p className="text-xs text-slate-600 truncate mb-1">
                     {signer.email}
                   </p>
                   {signer.signed_at && (
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-slate-500">
                       Đã ký: {formatDateTime(signer.signed_at)}
                     </p>
                   )}
                   {signer.id === currentSignerId && (
                     <p className="text-xs text-blue-600 font-medium mt-1">
-                      👉 Đây là bạn
+                      Bạn
                     </p>
                   )}
                 </div>
@@ -178,8 +153,8 @@ export default function InternalSigningSidebar({
 
       {/* Activity History */}
       {activities.length > 0 && (
-        <div className="bg-white rounded-lg shadow-sm p-4 border border-gray-200">
-          <h3 className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
             <Clock className="w-4 h-4 text-orange-600" />
             Lịch sử hoạt động
           </h3>
@@ -192,12 +167,12 @@ export default function InternalSigningSidebar({
                 </div>
                 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-900">
+                  <p className="text-sm text-slate-900">
                     <span className="font-medium">{activity.user_name}</span>
                     {' '}
-                    <span className="text-gray-600">{activity.action}</span>
+                    <span className="text-slate-600">{activity.action}</span>
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     {formatDateTime(activity.timestamp)}
                   </p>
                 </div>

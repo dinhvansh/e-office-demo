@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardHeaderPortal } from "@/components/ui/dashboard-header-portal";
@@ -869,15 +870,22 @@ export default function WebhooksPage() {
               <div className="min-w-0 space-y-1.5">
                 <label htmlFor="webhook-log-filter" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Webhook</label>
                 <div className="flex min-w-0 gap-2">
-                  <select
-                    id="webhook-log-filter"
-                    value={selectedLogWebhookId ?? ""}
-                    onChange={(event) => setSelectedLogWebhookId(event.target.value ? Number(event.target.value) : null)}
-                    className="h-10 min-w-0 flex-1 truncate rounded-md border bg-background px-3 text-sm"
+                  <Select
+                    value={selectedLogWebhookId === null ? "none" : String(selectedLogWebhookId)}
+                    onValueChange={(value) => setSelectedLogWebhookId(value === "none" ? null : Number(value))}
                   >
-                    <option value="">Chọn webhook để xem nhật ký</option>
-                    {webhooks.map((webhook) => <option key={webhook.id} value={webhook.id}>{webhook.name} — {webhookHost(webhook.url)}</option>)}
-                  </select>
+                    <SelectTrigger id="webhook-log-filter" className="h-10 min-w-0 flex-1">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Chọn webhook để xem nhật ký</SelectItem>
+                      {webhooks.map((webhook) => (
+                        <SelectItem key={webhook.id} value={String(webhook.id)}>
+                          {webhook.name} — {webhookHost(webhook.url)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Button
                     type="button"
                     variant="outline"
