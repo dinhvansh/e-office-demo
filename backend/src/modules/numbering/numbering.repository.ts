@@ -63,10 +63,10 @@ export const numberingRepository = {
     const nextYear = rule.reset_yearly && rule.last_reset_year !== currentYear ? currentYear : rule.last_reset_year;
     if (rule.reset_yearly && rule.last_reset_year !== currentYear) nextNumber = 1;
     await db.numbering_rules.update({
-      where: { id: rule.id },
+      where: { id: rule.id, tenant_id: tenantId },
       data: { last_number: nextNumber, last_reset_year: nextYear },
     });
-    const fullRule = await db.numbering_rules.findUniqueOrThrow({ where: { id: rule.id }, include: { document_type: true } });
+    const fullRule = await db.numbering_rules.findUniqueOrThrow({ where: { id: rule.id, tenant_id: tenantId }, include: { document_type: true } });
     return { number: nextNumber, rule: fullRule };
   },
 
