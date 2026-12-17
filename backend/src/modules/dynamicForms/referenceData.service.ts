@@ -1,3 +1,4 @@
+import { approvedDestination } from "./integrationDestination";
 import crypto from "node:crypto";
 import { prisma, type DbClient } from "../../config/prisma";
 import { env } from "../../config/env";
@@ -52,11 +53,22 @@ function pagedPath(path: string, page: number, pageParam: string, sizeParam: str
 }
 
 async function pinnedConnection(tenantId: number, releaseId: number, db: DbClient = prisma) {
-  const release = await db.document_type_releases.findFirst({ where: { id: releaseId, tenant_id: tenantId }, select: { integration_mapping_version_id: true } });
+  if (env.ERP_INTEGRATION_ENABLED !== "true") return null;
+  const release = await db.document_type_releases.findFirst({ where: { id: releaseId, tenant_id: tenantId }, select: { integration_mapping_version_id: true, document_type_id: true } });
   if (!release?.integration_mapping_version_id) return null;
-  const mapping = await db.integration_mapping_versions.findFirst({ where: { id: release.integration_mapping_version_id, tenant_id: tenantId }, select: { integration_connection_id: true } });
+  const mapping = await db.integration_mapping_versions.findFirst({ where: { id: release.integration_mapping_version_id, tenant_id: tenantId, document_type_id: release.document_type_id }, select: { integration_connection_id: true } });
   if (!mapping) return null;
-  return db.integration_connections.findFirst({ where: { id: mapping.integration_connection_id, tenant_id: tenantId } });
+  const connection = await db.integration_connections.findFirst({
+    where: { id: mapping.integration_connection_id, tenant_id: tenantId, status: "ACTIVE" },
+  });
+  if (!connection?.base_url) return null;
+  try {
+    approvedDestination({ tenantId, connectionId: connection.id, baseUrl: connection.base_url, credentialReference: connection.credential_reference });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "INTEGRATION_DESTINATION_DENIED") return null;
+    throw error;
+  }
+  return connection;
 }
 
 export const referenceDataService = {
@@ -138,8 +150,8 @@ export const referenceDataService = {
     const query = input.query?.trim().slice(0, 100);
     const rows = await prisma.integration_reference_data.findMany({ where: { tenant_id: input.tenantId, integration_connection_id: connection.id, source_key: input.sourceKey, active: true, ...(input.cursor ? { id: { gt: input.cursor } } : {}), ...(query ? { OR: [{ external_key: { contains: query, mode: "insensitive" } }, { display_label: { contains: query, mode: "insensitive" } }] } : {}) }, orderBy: { id: "asc" }, take: limit + 1 });
     const hasMore = rows.length > limit; const page = rows.slice(0, limit);
-    const newestSync = page.reduce<Date | null>((latest, row) => !latest || row.synced_at > latest ? row.synced_at : latest, null);
-    return { items: page.map((row) => ({ id: row.id, value: row.external_key, label: row.display_label, attributes: row.attributes_json, source_updated_at: row.source_updated_at, synced_at: row.synced_at })), next_cursor: hasMore && page.length ? page[page.length - 1].id : null, stale: !newestSync || newestSync.getTime() + compiled.max_age_seconds * 1000 < Date.now(), source_key: input.sourceKey };
+    const cutoff = Date.now() - compiled.max_age_seconds * 1000;
+    return { items: page.map((row) => ({ id: row.id, value: row.external_key, label: row.display_label, attributes: row.attributes_json, source_updated_at: row.source_updated_at, synced_at: row.synced_at })), next_cursor: hasMore && page.length ? page[page.length - 1].id : null, stale: page.length === 0 || page.some(row => row.synced_at.getTime() <= cutoff), source_key: input.sourceKey };
   },
 
   async sourceStatus(tenantId: number, connectionId: number) {
@@ -176,7 +188,10 @@ export const referenceDataService = {
       const resolved = values.flatMap((occurrence) => {
         const row = byKey.get(occurrence.value);
         if (!row) { issues.push({ field_key: field.key, row_index: occurrence.row_index, code: "REFERENCE_NOT_FOUND", message: `${field.reference_source} value is missing or inactive` }); return []; }
-        if (row.synced_at.getTime() + compiled.max_age_seconds * 1000 < Date.now()) issues.push({ field_key: field.key, row_index: occurrence.row_index, code: "REFERENCE_DATA_STALE", message: `${field.reference_source} cache is stale` });
+        if (row.synced_at.getTime() + compiled.max_age_seconds * 1000 <= Date.now()) {
+          issues.push({ field_key: field.key, row_index: occurrence.row_index, code: "REFERENCE_DATA_STALE", message: `${field.reference_source} cache is stale` });
+          return [];
+        }
         return [{ ...(occurrence.row_index !== undefined ? { row_index: occurrence.row_index } : {}), source: field.reference_source, key: row.external_key, label: row.display_label, attributes: row.attributes_json, value_hash: row.value_hash, source_updated_at: row.source_updated_at?.toISOString() ?? null, synced_at: row.synced_at.toISOString() }];
       });
       snapshots[field.key] = field.key.includes("[]") ? resolved : resolved[0] ?? null;
