@@ -51,36 +51,23 @@ export const numberingRepository = {
   },
 
   async incrementNumberWithClient(id: number, tenantId: number, currentYear: number, db: DbClient): Promise<{ number: number; rule: numbering_rules }> {
-      const rule = await db.numbering_rules.findFirst({
-        where: { id, tenant_id: tenantId },
-      });
-
-      if (!rule) {
-        throw new Error('Numbering rule not found');
-      }
-
-      // Check if need to reset (yearly reset)
-      let newNumber = rule.last_number + 1;
-      let newResetYear = rule.last_reset_year;
-
-      if (rule.reset_yearly && rule.last_reset_year !== currentYear) {
-        newNumber = 1;
-        newResetYear = currentYear;
-      }
-
-      // Update rule
-      const updated = await db.numbering_rules.updateMany({
-        where: { id, tenant_id: tenantId },
-        data: {
-          last_number: newNumber,
-          last_reset_year: newResetYear,
-        },
-      });
-
-      if (updated.count !== 1) {
-        throw ApiError.notFound('Numbering rule not found', 'NUMBERING_RULE_NOT_FOUND');
-      }
-      return { number: newNumber, rule };
+    const rows = await db.$queryRaw<Array<{ id: number; tenant_id: number; document_type_id: number; pattern: string; reset_yearly: boolean; last_number: number; last_reset_year: number | null }>>`
+      SELECT id, tenant_id, document_type_id, pattern, reset_yearly, last_number, last_reset_year
+      FROM numbering_rules
+      WHERE id = ${id} AND tenant_id = ${tenantId}
+      FOR UPDATE
+    `;
+    const rule = rows[0];
+    if (!rule) throw ApiError.notFound('Numbering rule not found', 'NUMBERING_RULE_NOT_FOUND');
+    let nextNumber = rule.last_number + 1;
+    const nextYear = rule.reset_yearly && rule.last_reset_year !== currentYear ? currentYear : rule.last_reset_year;
+    if (rule.reset_yearly && rule.last_reset_year !== currentYear) nextNumber = 1;
+    await db.numbering_rules.update({
+      where: { id: rule.id, tenant_id: tenantId },
+      data: { last_number: nextNumber, last_reset_year: nextYear },
+    });
+    const fullRule = await db.numbering_rules.findUniqueOrThrow({ where: { id: rule.id, tenant_id: tenantId }, include: { document_type: true } });
+    return { number: nextNumber, rule: fullRule };
   },
 
   async incrementNumber(id: number, tenantId: number, currentYear: number): Promise<{ number: number; rule: numbering_rules }> {
