@@ -1,30 +1,73 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DatabaseZap, RefreshCw, ShieldAlert } from 'lucide-react';
-import { toast } from 'sonner';
-import { useAuth } from '@/components/providers/auth-provider';
+import { DatabaseZap, RefreshCw } from 'lucide-react';
+import { useDocumentSync } from '@/features/integrations';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AsyncErrorState, AsyncStatus } from '@/components/ui/async-state';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
-type Step = { id: number; step_type: string; status: string; attempt_count: number; last_error_code?: string | null };
-type Reference = { id: number; reference_key: string; reference_value: string; classification: string };
-type Status = { id: number; status: string; attempt_count: number; last_error_code?: string | null; last_error_sanitized?: string | null; external_document_id?: string | null; external_document_number?: string | null; steps: Step[]; references: Reference[] };
+const states: Record<string, string> = {
+  SUCCEEDED: 'Thành công', SYNCED: 'Đã đồng bộ', PROCESSING: 'Đang xử lý', PENDING: 'Đang chờ', PAUSED: 'Tạm dừng',
+  RETRYABLE_FAILED: 'Có thể thử lại', UNKNOWN_COMMIT: 'Chưa rõ kết quả', RECONCILIATION_REQUIRED: 'Cần đối soát', PERMANENT_FAILED: 'Đã dừng do lỗi',
+};
+const steps: Record<string, string> = {
+  CREATE_EXTERNAL_DOCUMENT: 'Tạo chứng từ', PERSIST_EXTERNAL_REFERENCES: 'Lưu mã tham chiếu', UPLOAD_FINAL_PDF: 'Gửi PDF hoàn tất',
+};
 
 export function DocumentIntegrationStatus({ documentId }: { documentId: number }) {
-  const { fetchJson } = useAuth();
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ['document-integration-status', documentId], queryFn: () => fetchJson<Status | null>(`/documents/${documentId}/integration-status`), retry: false });
-  const operation = useMutation({ mutationFn: ({ id, action }: { id: number; action: 'retry' | 'reconcile' }) => fetchJson(`/integration-sync-records/${id}/${action}`, { method: 'POST', body: '{}' }), onSuccess: async () => { toast.success('Đã xếp hàng thao tác ERP'); await queryClient.invalidateQueries({ queryKey: ['document-integration-status', documentId] }); }, onError: (error: Error) => toast.error(error.message) });
-  if (query.isLoading || !query.data || query.isError) return null;
+  const { query, recovery, action } = useDocumentSync(documentId);
+  if (query.isLoading) return <AsyncStatus message="Đang tải trạng thái ERP" />;
+  if (query.isError) return <AsyncErrorState message="Không thể tải trạng thái ERP" onRetry={() => query.refetch()} />;
   const status = query.data;
-  const retryable = status.status === 'RETRYABLE_FAILED';
-  const reconcilable = ['UNKNOWN_COMMIT', 'RECONCILIATION_REQUIRED'].includes(status.status);
-  return <Card className="border-cyan-200"><CardHeader><div className="flex flex-wrap items-start justify-between gap-2"><div><CardTitle className="flex items-center gap-2"><DatabaseZap className="h-5 w-5 text-cyan-700" />ERP Integration</CardTitle><CardDescription>Step-level status và reference Epicor đã persist theo pinned mapping.</CardDescription></div><Badge className={status.status === 'SYNCED' ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-100' : reconcilable ? 'bg-amber-100 text-amber-800 hover:bg-amber-100' : 'bg-slate-100 text-slate-700 hover:bg-slate-100'}>{status.status}</Badge></div></CardHeader><CardContent className="space-y-3">
-    <div className="grid gap-2 md:grid-cols-3">{status.steps.map((step) => <div key={step.id} className="rounded-lg border border-slate-200 p-3"><p className="text-xs font-semibold text-slate-700">{step.step_type}</p><div className="mt-2 flex items-center justify-between"><Badge variant="outline">{step.status}</Badge><span className="text-xs text-slate-500">Lần {step.attempt_count}</span></div>{step.last_error_code && <p className="mt-2 text-xs text-red-600">{step.last_error_code}</p>}</div>)}</div>
-    {status.references.length > 0 && <div><p className="mb-2 text-sm font-semibold">Epicor References</p><div className="flex flex-wrap gap-2">{status.references.map((reference) => <Badge key={reference.id} variant="outline" className="bg-white py-1.5">{reference.reference_key}: {reference.classification === 'SENSITIVE' ? '••••••' : reference.reference_value}</Badge>)}</div></div>}
-    {status.last_error_code && <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /><div><p className="font-medium">{status.last_error_code}</p>{status.last_error_sanitized && <p className="text-xs">{status.last_error_sanitized}</p>}</div></div>}
-    {(retryable || reconcilable) && <Button variant="outline" disabled={operation.isPending} onClick={() => operation.mutate({ id: status.id, action: retryable ? 'retry' : 'reconcile' })}><RefreshCw className={`mr-2 h-4 w-4 ${operation.isPending ? 'animate-spin' : ''}`} />{retryable ? 'Retry step thất bại' : 'Lookup và reconcile trước retry create'}</Button>}
-  </CardContent></Card>;
+  if (!status) return null;
+  const uncertain = ['UNKNOWN_COMMIT', 'RECONCILIATION_REQUIRED'].includes(status.status);
+  const label = action === 'retry' ? 'Thử lại bước lỗi' : 'Đối soát với ERP';
+  return <Card className="min-w-0 border-cyan-200 [overflow-wrap:anywhere]">
+    <CardHeader>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle className="flex items-center gap-2"><DatabaseZap className="h-5 w-5 text-cyan-700" />Đồng bộ ERP</CardTitle>
+        <Badge variant="outline">{states[status.status] ?? status.status}</Badge>
+      </div>
+      <CardDescription>{uncertain ? 'Cần tra cứu chứng từ trên ERP trước khi xử lý tiếp.' : 'Theo dõi kết quả từng bước đồng bộ.'}</CardDescription>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      <div className="grid gap-2 md:grid-cols-3">{status.steps.map(step =>
+        <div key={step.id} className="min-w-0 rounded-lg border border-slate-200 p-3">
+          <p className="text-sm font-semibold text-slate-700">{steps[step.step_type] ?? step.step_type}</p>
+          <p className="mt-1 text-xs text-slate-600">{states[step.status] ?? step.status} · {step.attempt_count} lần</p>
+          {step.last_error_code && <p className="mt-2 text-xs text-red-700">{step.last_error_code}</p>}
+        </div>)}</div>
+      {status.references.length > 0 && <div className="flex flex-wrap gap-2">{status.references.map(reference =>
+        <Badge key={reference.id} variant="outline" className="max-w-full whitespace-normal bg-white py-1.5">
+          {reference.reference_key} · {['USER_VISIBLE', 'OPERATOR_ONLY'].includes(reference.classification) ? reference.reference_value : '••••••'}
+        </Badge>)}</div>}
+      {status.last_error_code && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{status.last_error_code}</p>}
+      {!!status.history?.length && <details className="text-sm">
+        <summary className="cursor-pointer font-medium">Các lần đồng bộ trước ({status.history.length})</summary>
+        <ul className="divide-y">{status.history.map(item => <li key={item.id} className="py-2">
+          {new Date(item.updated_at).toLocaleString('vi-VN')} · {states[item.status] ?? item.status} · {item.attempt_count} lần
+          {item.last_error_code && <p className="text-xs text-red-700">{item.last_error_code}</p>}
+        </li>)}</ul>
+      </details>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={query.isFetching || recovery.isPending} onClick={() => query.refetch()}>
+          <RefreshCw className="mr-2 h-4 w-4" />Cập nhật trạng thái
+        </Button>
+        {action && <Dialog key={status.id + '-' + action + '-' + status.updated_at}>
+          <DialogTrigger asChild><Button disabled={recovery.isPending || query.isFetching}>{recovery.isPending ? 'Đang xếp hàng…' : label}</Button></DialogTrigger>
+          <DialogContent>
+            <DialogHeader className="pr-10"><DialogTitle>{label}?</DialogTitle>
+              <DialogDescription>{action === 'retry' ? 'Hệ thống sẽ xếp hàng xử lý lại bước đồng bộ bị lỗi.' : 'Hệ thống sẽ tra cứu kết quả trên ERP trước khi tiếp tục. Thao tác này không tạo lại chứng từ.'}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild><Button variant="outline">Hủy</Button></DialogClose>
+              <DialogClose asChild><Button disabled={recovery.isPending || query.isFetching} onClick={() => recovery.mutate({ id: status.id, action })}>Xác nhận</Button></DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>}
+      </div>
+    </CardContent>
+  </Card>;
 }

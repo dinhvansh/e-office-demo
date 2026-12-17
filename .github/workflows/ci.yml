@@ -172,6 +172,10 @@ jobs:
             .test-dist/tests/integrationConnection.policy.test.js \
             .test-dist/tests/integrationSync.postgres.integration.test.js \
             .test-dist/tests/referenceData.postgres.integration.test.js \
+            .test-dist/tests/integrationOperations.test.js \
+            .test-dist/tests/integrationMapping.postgres.integration.test.js \
+            .test-dist/tests/goldenPathTemplates.test.js \
+            .test-dist/tests/goldenPaths.postgres.integration.test.js \
             .test-dist/tests/integrationMapping.compiler.test.js \
             .test-dist/tests/referenceData.compiler.test.js
 
@@ -199,7 +203,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils fonts-dejavu-core
-          node --test .test-dist/tests/documentGeneration.contract.test.js .test-dist/tests/publicSigningCommand.order.test.js
+          node --test .test-dist/tests/documentGeneration.contract.test.js .test-dist/tests/publicSigningCommand.order.test.js .test-dist/tests/goldenPathTemplates.test.js
 
       - name: Verify document classification and resource permissions
         run: |

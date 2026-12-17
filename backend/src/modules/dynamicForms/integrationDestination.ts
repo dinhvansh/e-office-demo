@@ -8,6 +8,7 @@ const binding = z.object({
   origin: z.string(),
   reference: z.string().regex(/^(none|env:[A-Z][A-Z0-9_]{2,100})$/),
   slot: z.string().regex(/^[A-Z][A-Z0-9_]{2,63}$/).optional(),
+  sandbox: z.boolean().default(false),
   header: z.enum(["Authorization", "X-API-Key"]).default("Authorization"),
 }).strict();
 

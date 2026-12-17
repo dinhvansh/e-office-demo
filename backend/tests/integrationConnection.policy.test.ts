@@ -36,7 +36,7 @@ test("foreign bindings and conflicting updates cannot activate a connection", as
   const flag = env.ERP_INTEGRATION_ENABLED, bindings = env.ERP_CONNECTION_BINDINGS;
   t.after(() => { Object.assign(db, saved); env.ERP_INTEGRATION_ENABLED = flag; env.ERP_CONNECTION_BINDINGS = bindings; });
   env.ERP_INTEGRATION_ENABLED = "true";
-  const config = { operations: { create: { path: "/create" }, upload: { path: "/upload" }, lookup: { path: "/lookup" } } };
+  const config = { operations: { create: { path: "/create" }, upload: { path: "/upload" }, lookup: { path: "/lookup/{idempotency_key}" } } };
   let writes = 0;
   Object.assign(db, {
     findFirst: async () => ({ ...row, config_json: config }),
@@ -52,6 +52,20 @@ test("foreign bindings and conflicting updates cannot activate a connection", as
   await assert.rejects(activate(), { code: "INTEGRATION_DESTINATION_DENIED" });
   assert.equal(writes, 0);
   env.ERP_CONNECTION_BINDINGS = JSON.stringify([{ ...binding, tenantId: 7 }]);
+  for (const invalid of [
+    { create: { path: "/create", method: "GET" } },
+    { create: { path: "/create", idempotency_header: "Authorization" } },
+    { lookup: { path: "/lookup/{idempotency_key}", method: "POST" } },
+    { lookup: { path: "/lookup" } },
+    { lookup: { path: "/lookup#{idempotency_key}" } },
+    { upload: { path: "/upload", method: "GET" } },
+    { upload: { path: "/upload", content_mode: "TEXT" } },
+  ]) {
+    await assert.rejects(integrationAdminService.updateConnection({
+      tenantId: 7, id: 4, status: "ACTIVE", config: { operations: { ...config.operations, ...invalid } },
+    }), { code: "INTEGRATION_CONNECTION_INVALID" });
+  }
+  assert.equal(writes, 0);
   await assert.rejects(activate(), { code: "INTEGRATION_CONNECTION_CHANGED" });
   assert.equal(writes, 1);
 });
@@ -74,7 +88,7 @@ test("PostgreSQL keeps disabled drafts private and activates only the registered
   const draft = await integrationAdminService.createConnection({
     tenantId: tenant.id, actorId: actor.id, name: prefix, connectorType: "REST", baseUrl: row.base_url,
     credentialReference: row.credential_reference,
-    config: { operations: { create: { path: "/create" }, upload: { path: "/upload" }, lookup: { path: "/lookup" } } },
+    config: { operations: { create: { path: "/create" }, upload: { path: "/upload" }, lookup: { path: "/lookup/{idempotency_key}" } } },
   });
   assert.equal(draft.status, "DISABLED");
   assert.doesNotMatch(JSON.stringify(await integrationAdminService.listConnections(tenant.id)), /TEST_LABEL|\/create/);

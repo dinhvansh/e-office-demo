@@ -2,7 +2,7 @@
   "status": "literal route registration inventory part 1; static heuristic; not security proof",
   "baseline": "7b9d90ba35db4cfbca9ed57af3fba573293b19f3",
   "sourceFiles": 13,
-  "matchedRoutes": 155,
+  "matchedRoutes": 156,
   "files": [
     {
       "file": "backend/src/modules/approvals/approvals.routes.ts",
@@ -258,7 +258,7 @@
         "integrationOperationsRouter",
         "documentIntegrationRouter"
       ],
-      "matchedRoutes": 16,
+      "matchedRoutes": 17,
       "routerMiddleware": [
         "integrationConnectionsRouter.use(authGuard);",
         "integrationMappingsRouter.use(authGuard);",
@@ -2154,6 +2154,20 @@
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
       "line": 2,
       "router": "integrationConnectionsRouter",
+      "method": "POST",
+      "localPath": "/:id/test-sandbox",
+      "mountedPath": "/api/v1/integration-connections/:id/test-sandbox",
+      "permissionHints": [
+        "integration_mapping:manage"
+      ],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
+      "line": 3,
+      "router": "integrationConnectionsRouter",
       "method": "PUT",
       "localPath": "/:id",
       "mountedPath": "/api/v1/integration-connections/:id",
@@ -2166,7 +2180,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 3,
+      "line": 4,
       "router": "integrationMappingsRouter",
       "method": "GET",
       "localPath": "/",
@@ -2180,7 +2194,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 3,
+      "line": 4,
       "router": "integrationMappingsRouter",
       "method": "POST",
       "localPath": "/",
@@ -2194,7 +2208,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 3,
+      "line": 4,
       "router": "integrationMappingsRouter",
       "method": "GET",
       "localPath": "/:id",
@@ -2208,7 +2222,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 3,
+      "line": 4,
       "router": "integrationMappingsRouter",
       "method": "POST",
       "localPath": "/:id/validate",
@@ -2222,7 +2236,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 3,
+      "line": 4,
       "router": "integrationMappingsRouter",
       "method": "POST",
       "localPath": "/:id/test-response-mapping",
@@ -2236,7 +2250,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 4,
+      "line": 5,
       "router": "integrationOperationsRouter",
       "method": "GET",
       "localPath": "/diagnostics",
@@ -2250,7 +2264,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 4,
+      "line": 5,
       "router": "integrationOperationsRouter",
       "method": "POST",
       "localPath": "/:id/retry",
@@ -2264,7 +2278,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 4,
+      "line": 5,
       "router": "integrationOperationsRouter",
       "method": "POST",
       "localPath": "/:id/reconcile",
@@ -2278,7 +2292,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 5,
+      "line": 6,
       "router": "documentIntegrationRouter",
       "method": "GET",
       "localPath": "/:id/form-context",
@@ -2294,7 +2308,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 5,
+      "line": 6,
       "router": "documentIntegrationRouter",
       "method": "GET",
       "localPath": "/:id/integration-status",
@@ -2310,7 +2324,7 @@
     },
     {
       "file": "backend/src/modules/dynamicForms/integrationAdmin.routes.ts",
-      "line": 5,
+      "line": 6,
       "router": "documentIntegrationRouter",
       "method": "GET",
       "localPath": "/:id/external-references",

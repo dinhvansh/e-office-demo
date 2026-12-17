@@ -82,6 +82,13 @@ export const formAttachmentService = {
   async withdraw(tenantId: number, instanceId: number, attachmentId: number, actorId: number) {
     await requireEditable(tenantId, instanceId, actorId);
     return prisma.$transaction(async (tx) => {
+      // A guarded write also invalidates an official-generation transaction that
+      // already read the old attachment set at serializable isolation.
+      const draft = await tx.form_instances.updateMany({
+        where: { id: instanceId, tenant_id: tenantId, owner_id: actorId, status: FormInstanceStatus.DRAFT },
+        data: { status: FormInstanceStatus.DRAFT },
+      });
+      if (draft.count !== 1) throw ApiError.conflict("Attachments can only change on a Draft Form Instance", "FORM_INSTANCE_IMMUTABLE");
       const attachment = await tx.form_instance_attachments.findFirst({ where: { id: attachmentId, tenant_id: tenantId, form_instance_id: instanceId, withdrawn_at: null } });
       if (!attachment) throw ApiError.notFound("Attachment not found", "FORM_ATTACHMENT_NOT_FOUND");
       await tx.form_instance_attachments.update({ where: { id: attachment.id }, data: { withdrawn_at: new Date() } });

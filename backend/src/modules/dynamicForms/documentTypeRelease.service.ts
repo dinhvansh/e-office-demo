@@ -11,7 +11,8 @@ import { dynamicFormAuditService } from "./dynamicFormAudit.service";
 import { dynamicFormFoundationRepository } from "./dynamicFormFoundation.repository";
 import { compileFormWorkflowPlan } from "./formWorkflowPlan.compiler";
 import { env } from "../../config/env";
-import { compileIntegrationMapping } from "./integrationMapping.compiler";
+import { approvedDestination } from "./integrationDestination";
+import { compileIntegrationMapping, validateReleaseSources } from "./integrationMapping.compiler";
 import { compileReferenceSourceConfig } from "./referenceData.compiler";
 
 const RELEASE_COMPILER_VERSION = "release-foundation-v1";
@@ -105,9 +106,15 @@ async function compileRelease(release: NonNullable<Awaited<ReturnType<typeof dyn
     integrationMapping = await db.integration_mapping_versions.findFirst({ where: { id: release.integration_mapping_version_id, tenant_id: release.tenant_id, document_type_id: release.document_type_id } });
     if (!integrationMapping) throw ApiError.badRequest("Integration Mapping does not match the release", "INTEGRATION_MAPPING_DEPENDENCY_INVALID");
     integrationCompilation = compileIntegrationMapping({ requestMapping: integrationMapping.request_mapping_json, responseMapping: integrationMapping.response_mapping_json, connectorContractVersion: integrationMapping.connector_contract_version });
+    validateReleaseSources(integrationMapping.request_mapping_json, compiledFieldCatalog, integrationCompilation.references);
+    if (integrationMapping.status === ConfigVersionStatus.RETIRED ||
+        (integrationMapping.status === ConfigVersionStatus.PUBLISHED && integrationMapping.mapping_hash !== integrationCompilation.mappingHash)) {
+      throw ApiError.conflict("Integration mapping is retired or changed", "INTEGRATION_MAPPING_VERSION_CONFLICT");
+    }
+    const connection = await db.integration_connections.findFirst({ where: { id: integrationMapping.integration_connection_id, tenant_id: release.tenant_id, status: "ACTIVE" } });
+    if (!connection?.base_url) throw ApiError.badRequest("An active Integration Connection is required", "REFERENCE_DATA_CONNECTION_REQUIRED");
+    approvedDestination({ tenantId: release.tenant_id, connectionId: connection.id, baseUrl: connection.base_url, credentialReference: connection.credential_reference });
     if (integrationReferenceSources.length) {
-      const connection = await db.integration_connections.findFirst({ where: { id: integrationMapping.integration_connection_id, tenant_id: release.tenant_id, status: "ACTIVE" } });
-      if (!connection) throw ApiError.badRequest("ERP Reference fields require an active Integration Connection", "REFERENCE_DATA_CONNECTION_REQUIRED");
       referenceDataDependencies = integrationReferenceSources.map((sourceKey) => { const compiled = compileReferenceSourceConfig(connection.config_json, sourceKey); return { source_key: sourceKey, config_hash: compiled.config_hash }; });
     }
   }
@@ -362,8 +369,12 @@ export const documentTypeReleaseService = {
           data: { status: ConfigVersionStatus.PUBLISHED, compiled_plan_json: asInputJson(compiled.planCompilation.compiledPlan), dependency_manifest_json: asInputJson(compiled.planCompilation.dependencyManifest), plan_hash: compiled.planCompilation.planHash, compiler_version: compiled.planCompilation.compilerVersion, published_by: input.actorId, published_at: now },
         });
       }
-      if (compiled.integrationMapping && compiled.integrationCompilation) {
-        await tx.integration_mapping_versions.update({ where: { id: compiled.integrationMapping.id }, data: { status: ConfigVersionStatus.PUBLISHED, response_mapping_json: asInputJson(canonicalizeJson({ references: compiled.integrationCompilation.references }).value), required_response_references_json: compiled.integrationCompilation.references.filter((item) => item.required).map((item) => item.key), mapping_hash: compiled.integrationCompilation.mappingHash, published_by: input.actorId, published_at: now } });
+      if (compiled.integrationMapping?.status === ConfigVersionStatus.DRAFT && compiled.integrationCompilation) {
+        const publishedMapping = await tx.integration_mapping_versions.updateMany({
+          where: { id: compiled.integrationMapping.id, tenant_id: input.tenantId, document_type_id: input.documentTypeId,
+            status: ConfigVersionStatus.DRAFT, lock_version: compiled.integrationMapping.lock_version },
+          data: { lock_version: { increment: 1 }, status: ConfigVersionStatus.PUBLISHED, response_mapping_json: asInputJson(canonicalizeJson({ references: compiled.integrationCompilation.references }).value), required_response_references_json: compiled.integrationCompilation.references.filter((item) => item.required).map((item) => item.key), mapping_hash: compiled.integrationCompilation.mappingHash, published_by: input.actorId, published_at: now } });
+        if (publishedMapping.count !== 1) throw ApiError.conflict("Mapping changed during publication", "INTEGRATION_MAPPING_VERSION_CONFLICT");
       }
       const published = await tx.document_type_releases.update({
         where: { id: release.id },
