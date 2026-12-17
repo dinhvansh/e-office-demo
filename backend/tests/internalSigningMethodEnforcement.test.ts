@@ -34,7 +34,13 @@ test("a later internal signer advances the active task without restarting the si
   let pending = true;
   const tx = {
     signers: {
-      updateMany: async () => {
+      updateMany: async ({ where }: { where: Record<string, unknown> }) => {
+        assert.equal(where.workflow_task_id, 81);
+        assert.deepEqual(where.sign_request, { tenant_id: 7, document_id: 41 });
+        assert.deepEqual(where.workflow_task, {
+          tenant_id: 7, sign_request_id: 51, status: "ACTIVE",
+          participant: { user_id: 2, user: { tenant_id: 7, status: "active" } },
+        });
         assert.equal(lock.mock.callCount(), pending ? 1 : 2);
         if (!pending) return { count: 0 };
         pending = false;
