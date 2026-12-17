@@ -28,6 +28,7 @@ const request = (id: number, status: string, flowState: string) => ({
   id,
   status,
   flow_state: flowState,
+  available_actions: status === "completed" ? ["VIEW"] : status === "in_progress" ? ["VIEW", "CANCEL"] : ["VIEW", "ARCHIVE"],
   created_at: new Date().toISOString(),
   document: { ...document(id, status), owner: { id: 1, full_name: "Admin", email: "admin@example.test" } },
   signers: [],
@@ -85,10 +86,12 @@ test("Sign Requests hides completed mutations and separates archive from cancel"
   let menu = await openMenu(12);
   await expect(menu.getByText("Lưu trữ", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   menu = await openMenu(13);
   await expect(menu.getByText("Lưu trữ", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   menu = await openMenu(14);
-  await expect(menu.getByText("Hủy luồng ký", { exact: true })).toBeVisible();
+  await expect(menu.getByText("Hủy luồng", { exact: true })).toBeVisible();
   await expect(menu.getByText("Lưu trữ", { exact: true })).toHaveCount(0);
 });

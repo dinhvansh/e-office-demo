@@ -11,7 +11,7 @@ import { listInboxTypes, listTasks } from '../api/inbox.api';
 // of inactive query GC. Neither the URL nor browser storage contains search text.
 const snapshots = new WeakMap<QueryClient, Map<string, typeof defaults>>();
 
-export function useTaskInbox() {
+export function useTaskInbox(active = false) {
   const { fetchJson, tenant, user } = useAuth();
   const router = useRouter();
   const cache = useQueryClient();
@@ -19,7 +19,7 @@ export function useTaskInbox() {
   const key = (entry: string) => JSON.stringify([...scope, entry]);
   const [filters, setFilters] = useState<typeof defaults>(() => {
     const entry = typeof window !== 'undefined' && window.history.state?.taskEntry;
-    return (entry && snapshots.get(cache)?.get(key(entry))) || defaults;
+    return (entry && snapshots.get(cache)?.get(key(entry))) || (active ? { ...defaults, view: 'active' } : defaults);
   });
   const update = (patch: Partial<typeof defaults>) =>
     setFilters(previous => ({ ...previous, page: 1, ...patch }));

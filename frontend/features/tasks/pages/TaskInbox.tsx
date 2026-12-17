@@ -10,11 +10,11 @@ import { AsyncStatus } from '@/components/ui/async-state';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { DashboardHeaderPortal } from '@/components/ui/dashboard-header-portal';
 
-export function TaskInbox() {
+export function TaskInbox({ active = false }: { active?: boolean }) {
   const {
     hasData, filters, update, setPage, reset, tasks, pagination, statistics,
     documentTypes, isLoading, isError, isFetching, refetch, handleTaskClick,
-  } = useTaskInbox();
+  } = useTaskInbox(active);
   const { search, taskType, view, documentTypeId, sortBy, sortOrder, page, limit } = filters;
 
   return (

@@ -11,6 +11,7 @@ const draftRequest = {
   id: 21,
   status: "draft",
   flow_state: "DRAFT",
+  available_actions: ["VIEW", "EDIT_DRAFT", "DELETE_DRAFT"],
   created_at: new Date().toISOString(),
   document: {
     id: 21,
@@ -51,7 +52,16 @@ async function prepare(page: Page) {
       });
     }
     if (url.pathname.endsWith("/sign-requests/21") && route.request().method() === "GET") {
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ signers: [{ ...draftRequest.signers[0], signing_token: "overlay-token" }] }) });
+      return route.fulfill({ json: { sign_request: {
+        ...draftRequest, status: "pending", flow_state: "AWAITING_SIGNATURES", available_actions: ["VIEW", "REMIND"],
+        document_versions: [], runtime_execution: null, workflow_profile: { submit_intent: "SIGN_ONLY" },
+      } } });
+    }
+    if (url.pathname.endsWith("/sign-requests/21/signers/9/sign-link") && route.request().method() === "POST") {
+      return route.fulfill({ json: { signer_id: 9, sign_url: "https://example.test/sign/sample" } });
+    }
+    if (url.pathname.endsWith("/attachments")) {
+      return route.fulfill({ json: { attachments: [], can_upload: false } });
     }
     if (url.pathname.endsWith("/sign-requests/21") && route.request().method() === "DELETE") {
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ success: true }) });
@@ -70,17 +80,19 @@ async function openActions(page: Page) {
 
 async function expectPageInteractive(page: Page) {
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.body).pointerEvents)).not.toBe("none");
-  const search = page.getByPlaceholder(/Tìm theo tên tài liệu|Search by document/i);
+  const search = page.getByPlaceholder(/Tìm tên hoặc mã tài liệu|Search by document/i);
   await search.fill("interactive");
   await expect(search).toHaveValue("interactive");
   await search.clear();
 }
 
-test("copy link closes the action menu without leaving the page blocked", async ({ page }) => {
+test("external signer link is copied from detail and returning leaves the list interactive", async ({ page }) => {
   await prepare(page);
-  await openActions(page);
-  await page.getByRole("menuitem", { name: /Copy link/i }).click();
+  await page.getByRole("button", { name: /Overlay regression/ }).click();
+  await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByText(/Đã sao chép link ký|Signing link copied/i)).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied-link"))).toBe("https://example.test/sign/sample");
+  await page.goBack();
   await expectPageInteractive(page);
 });
 
