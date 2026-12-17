@@ -132,12 +132,17 @@ test('UX-009 dashboard error is recoverable at tablet width', async ({ page }) =
   let fail = true;
   await page.route('**/api/v1/**', async (route) => {
     const url = route.request().url();
+    if (url.includes('/notifications')) return route.fulfill({ json: { notifications: [], count: 0 } });
+    if (url.includes('/sign-requests')) return route.fulfill({ json: { sign_requests: [] } });
+    if (url.includes('/approvals/my-tasks')) return route.fulfill({ json: { tasks: [], pagination: { total: 0 } } });
     if (url.includes('/documents')) return route.fulfill({ status: fail ? 500 : 200, contentType: 'application/json', body: JSON.stringify(fail ? { error: { message: 'dashboard internals' } } : { documents: [] }) });
     if (url.includes('/tenants/me')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ tenant: {} }) });
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify([]) });
   });
   await page.setViewportSize({ width: 768, height: 900 });
   await page.goto('/');
+  await expect(page.getByTestId('workspace-home')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('tab', { name: 'Thống kê', exact: true }).click();
   const dashboardError = page.getByRole('alert').filter({ hasText: 'Không thể tải tổng quan' });
   await expect(dashboardError).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('body')).not.toContainText('dashboard internals');
@@ -145,4 +150,5 @@ test('UX-009 dashboard error is recoverable at tablet width', async ({ page }) =
   fail = false;
   await dashboardError.getByRole('button').click();
   await expect(dashboardError).toHaveCount(0);
+  await expect(page.getByText('Tài liệu gần đây', { exact: true })).toBeVisible();
 });
