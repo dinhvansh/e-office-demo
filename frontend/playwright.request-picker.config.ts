@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: './tests',
   // One shared Next dev server. Avoid route rebuilds in another worker during focus checks.
   workers: process.env.CI ? 1 : undefined,
-  testMatch: ['request-picker.spec.ts', 'my-records.spec.ts', 'workspace-search.spec.ts', 'document-library.spec.ts', 'document-approval-only-flow.spec.ts', 'my-tasks-skipped.spec.ts', 'task-inbox-layout.spec.ts', 'sign-request-list-layout.spec.ts', 'sign-request-cancel-interaction.spec.ts', 'sign-request-approval-progress.spec.ts',
+  testMatch: ['request-picker.spec.ts', 'my-records.spec.ts', 'workspace-search.spec.ts', 'document-library.spec.ts', 'archive-workspace.spec.ts', 'document-approval-only-flow.spec.ts', 'my-tasks-skipped.spec.ts', 'task-inbox-layout.spec.ts', 'sign-request-list-layout.spec.ts', 'sign-request-cancel-interaction.spec.ts', 'sign-request-approval-progress.spec.ts',
     'home-upload-layout.spec.ts', 'dashboard-permissions-recent-documents.spec.ts', 'guided-sign-request.spec.ts', 'signing-wizard-layout.spec.ts', 'signing-detail-layout.spec.ts', 'internal-signature-confirmation-ui.spec.ts', 'approval-workspace.spec.ts',
     'dynamic-form-mobile-ux.contract.spec.ts', 'dynamic-form-reference-data.contract.spec.ts'],
   timeout: 60_000,
