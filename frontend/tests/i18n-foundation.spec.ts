@@ -93,14 +93,14 @@ test("default vi switches to en across sidebar/archive/workflow and persists aft
   await expect(page.getByRole("heading", { name: "Lưu trữ", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Khôi phục" })).toBeVisible();
   await expect(page.locator("aside").getByText("Trang chủ", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  await expect(page.locator("main").getByText(/Trạng thái trước: Đã hủy/)).toBeVisible();
+  await expect(page.locator("main").getByRole("row").filter({ hasText: "DOC-17" }).getByText("Đã hủy", { exact: true })).toBeVisible();
 
   await switchToEnglish(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.getByRole("heading", { name: "Archive", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(page.locator("aside").getByText("Home", { exact: true }).filter({ visible: true }).first()).toBeVisible();
-  await expect(page.locator("main").getByText(/Previous status: Cancelled/)).toBeVisible();
+  await expect(page.locator("main").getByRole("row").filter({ hasText: "DOC-17" }).getByText("Cancelled", { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.localStorage.getItem("esign.locale"))).toBe("en");
 
   await page.goto("/workflows");
