@@ -42,7 +42,13 @@ export class PublicSigningCommandService {
     return prisma.$transaction(async (tx) => {
       await workflowRuntimeService.requireActiveTaskWithLock(tx, signer.workflow_task_id!, signer.sign_request.tenant_id, "EXTERNAL_SIGN");
       const changed = await tx.signers.updateMany({
-        where: { id: signer.id, status: { notIn: ["signed", "completed", "rejected", "cancelled"] } },
+        where: {
+          id: signer.id, sign_request_id: signer.sign_request_id,
+          sign_request: { tenant_id: signer.sign_request.tenant_id },
+          signing_token: input.invitationToken, otp: signer.otp, otp_verified_at: { not: null },
+          otp_expire: { gt: new Date() }, workflow_task_id: signer.workflow_task_id,
+          status: { notIn: ["signed", "completed", "rejected", "cancelled", "expired"] },
+        },
         data: {
           status: "rejected",
           signed_at: new Date(),
@@ -143,12 +149,18 @@ export class PublicSigningCommandService {
       if ("code" in methodDecision) throw ApiError.conflict(methodDecision.message, methodDecision.code);
       if (input.fieldValues.length > 0) {
         await signRequestFieldValuesService.saveFieldValuesInTransaction(tx, signer.id, input.fieldValues);
-        if (!(await signRequestFieldValuesService.validateRequiredFieldsInTransaction(tx, signer.id))) {
-          throw ApiError.badRequest("Please fill all required fields");
-        }
+      }
+      if (!(await signRequestFieldValuesService.validateRequiredFieldsInTransaction(tx, signer.id))) {
+        throw ApiError.badRequest("Please fill all required fields", "REQUIRED_FIELDS_MISSING");
       }
       const updated = await tx.signers.updateMany({
-        where: { id: signer.id, status: { notIn: ["signed", "completed", "rejected", "cancelled"] } },
+        where: {
+          id: signer.id, sign_request_id: signer.sign_request_id,
+          sign_request: { tenant_id: signer.sign_request.tenant_id },
+          signing_token: input.invitationToken, otp: signer.otp, otp_verified_at: { not: null },
+          otp_expire: { gt: new Date() }, workflow_task_id: signer.workflow_task_id,
+          status: { notIn: ["signed", "completed", "rejected", "cancelled", "expired"] },
+        },
         data: {
           status: "signed",
           signing_method: "electronic",
@@ -164,7 +176,7 @@ export class PublicSigningCommandService {
           otp_attempt_count: 0,
         },
       });
-      if (updated.count !== 1) return { updated, allSigned: false };
+      if (updated.count !== 1) throw ApiError.conflict("Signing invitation changed", "CONCURRENT_MODIFICATION");
 
       await tx.audit_logs.create({
         data: {
@@ -249,11 +261,8 @@ export class PublicSigningCommandService {
           `external-signer:${signer.id}`,
         );
       }
-      return { updated, allSigned };
+      return { allSigned };
     });
-    if (signingCommand.updated.count !== 1) {
-      throw ApiError.conflict("Signing request was already processed", "CONCURRENT_MODIFICATION");
-    }
 
     if (!signingCommand.allSigned) {
       await signersService.notifyNextPendingSigner(signer.sign_request_id, signer.sign_request.tenant_id);
