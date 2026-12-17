@@ -54,6 +54,25 @@ test("Reference-data sync paginates, deactivates missing values and resolves onl
     const listed = await referenceDataService.listForInstance({ tenantId: tenant.id, instanceId: instance.id, actorId: actor.id, sourceKey: "ERP_VENDOR", limit: 1 });
     assert.equal(listed.items.length, 1); assert.ok(listed.next_cursor); assert.equal(listed.stale, false);
 
+    const query = { tenantId: tenant.id, instanceId: instance.id, actorId: actor.id, sourceKey: "ERP_VENDOR" };
+    const resolve = () => referenceDataService.resolveForRelease({ tenantId: tenant.id, releaseId: release.id, compiledSchema, userInput: { payment: { vendor: "V001" } } });
+    await assert.rejects(referenceDataService.listForInstance({ ...query, tenantId: tenant.id + 1 }), { code: "FORM_INSTANCE_NOT_FOUND" });
+    await assert.rejects(referenceDataService.listForInstance({ ...query, sourceKey: "ERP_OTHER" }), { code: "REFERENCE_DATA_SOURCE_DENIED" });
+    const registry = env.ERP_CONNECTION_BINDINGS;
+    env.ERP_CONNECTION_BINDINGS = "[]";
+    await assert.rejects(referenceDataService.listForInstance(query), { code: "REFERENCE_DATA_CONNECTION_MISSING" });
+    assert.equal((await resolve()).issues[0]?.code, "REFERENCE_DATA_CONNECTION_MISSING");
+    env.ERP_CONNECTION_BINDINGS = registry;
+    const where = { id: connection.id, tenant_id: tenant.id };
+    await prisma.integration_connections.update({ where, data: { status: "DISABLED" } });
+    assert.equal((await resolve()).issues[0]?.code, "REFERENCE_DATA_CONNECTION_MISSING");
+    await prisma.integration_connections.update({ where, data: { status: "ACTIVE" } });
+    await prisma.integration_reference_data.update({ where: { id: firstRows[0].id, tenant_id: tenant.id }, data: { synced_at: new Date(0) } });
+    assert.equal((await referenceDataService.listForInstance(query)).stale, true);
+    const stale = await resolve();
+    assert.equal(stale.issues[0]?.code, "REFERENCE_DATA_STALE");
+    assert.equal(stale.references["payment.vendor"], null);
+
     secondSnapshot = true; requestedPages.length = 0;
     const second = await referenceDataService.enqueueSync({ tenantId: tenant.id, connectionId: connection.id, sourceKey: "ERP_VENDOR", actorId: actor.id, idempotencyKey: `${prefix}-second` });
     await referenceDataService.process(tenant.id, { tenant_id: tenant.id, integration_connection_id: connection.id, source_key: "ERP_VENDOR", sync_batch_id: second.sync_batch_id, requested_by: actor.id, expected_config_hash: compiled.config_hash });
