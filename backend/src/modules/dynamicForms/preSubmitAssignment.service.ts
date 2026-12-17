@@ -8,6 +8,18 @@ type Assignment = { assignment_type: "USER" | "DEPARTMENT" | "POSITION"; user_id
 type Policy = { allowed_assignment_types: string[]; allowed_department_ids: number[]; allowed_role_codes: string[]; allow_self: boolean; minimum_assignees: number; maximum_assignees: number };
 const roleCode = (name: string) => name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
 
+export function validateAssignmentTargets(assignments: Assignment[]) {
+  const seen = new Set<string>();
+  for (const item of assignments) {
+    const id = item.assignment_type === "USER" ? item.user_id : item.assignment_type === "DEPARTMENT" ? item.department_id : item.position_id;
+    const key = `${item.assignment_type}:${id}`;
+    if (!Number.isSafeInteger(id) || id! < 1 || [item.user_id, item.department_id, item.position_id].filter(value => value != null).length !== 1 || seen.has(key)) {
+      throw ApiError.badRequest("Select exactly one distinct target per assignment", "PRE_SUBMIT_ASSIGNMENT_INVALID");
+    }
+    seen.add(key);
+  }
+}
+
 export const preSubmitAssignmentService = {
   async get(tenantId: number, signRequestId: number, actorId: number) {
     const signRequest = await prisma.sign_requests.findFirst({
@@ -66,8 +78,9 @@ export const preSubmitAssignmentService = {
         const policy = conditions?._form_assignment_policy as Policy | undefined;
         if (!policy) throw ApiError.badRequest("Locked Workflow Steps cannot be reassigned", "PRE_SUBMIT_ASSIGNMENT_LOCKED");
         if (requested.assignments.length < policy.minimum_assignees || requested.assignments.length > policy.maximum_assignees) throw ApiError.badRequest("Assignment count violates the pinned policy", "PRE_SUBMIT_ASSIGNMENT_COUNT_INVALID");
+        validateAssignmentTargets(requested.assignments);
         const users = requested.assignments.flatMap((item) => item.assignment_type === "USER" && item.user_id ? [item.user_id] : []);
-        const userRows = users.length ? await tx.users.findMany({ where: { id: { in: users }, tenant_id: input.tenantId, status: "active" }, include: { user_roles: { include: { role: true } } } }) : [];
+        const userRows = users.length ? await tx.users.findMany({ where: { id: { in: users }, tenant_id: input.tenantId, status: "active" }, select: { id: true, department_id: true, user_roles: { where: { role: { tenant_id: input.tenantId } }, select: { role: { select: { name: true } } } } } }) : [];
         if (new Set(users).size !== users.length || userRows.length !== users.length) throw ApiError.badRequest("Every selected User must be unique, active and tenant-scoped", "PRE_SUBMIT_ASSIGNMENT_USER_INVALID");
         for (const assignment of requested.assignments) {
           if (!policy.allowed_assignment_types.includes(assignment.assignment_type)) throw ApiError.badRequest("Assignment type is outside the pinned policy", "PRE_SUBMIT_ASSIGNMENT_TYPE_INVALID");
@@ -83,7 +96,7 @@ export const preSubmitAssignmentService = {
         }
         await tx.workflow_step_assignments.deleteMany({ where: { workflow_step_id: step.id, tenant_id: input.tenantId } });
         await tx.workflow_step_assignments.createMany({ data: requested.assignments.map((item) => ({ tenant_id: input.tenantId, workflow_step_id: step.id, assignment_type: item.assignment_type, user_id: item.user_id ?? null, department_id: item.department_id ?? null, position_id: item.position_id ?? null })) });
-        await tx.workflow_steps.update({ where: { id: step.id }, data: { conditions: { ...(conditions ?? {}), _form_assignment_policy: policy, _form_assignment_selected_by: input.actorId, _form_assignment_selected_at: new Date().toISOString() } as Prisma.InputJsonValue } });
+        await tx.workflow_steps.update({ where: { id: step.id, tenant_id: input.tenantId, workflow_id: resolution.resolved_workflow_id }, data: { conditions: { ...(conditions ?? {}), _form_assignment_policy: policy, _form_assignment_selected_by: input.actorId, _form_assignment_selected_at: new Date().toISOString() } as Prisma.InputJsonValue } });
       }
       await documentWorkflowOrchestratorService.refreshDraftWorkflowSignersWithClient(signRequest.id, resolution.resolved_workflow_id, input.tenantId, input.actorId, tx);
       await dynamicFormAuditService.record(tx, { tenantId: input.tenantId, aggregateType: "form_workflow_plan_resolution", aggregateId: resolution.id, event: "form_workflow_plan.pre_submit_assignments_updated", actorId: input.actorId, metadata: { sign_request_id: signRequest.id, step_ids: requestedIds } });

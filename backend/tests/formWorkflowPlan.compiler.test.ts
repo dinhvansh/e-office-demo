@@ -70,3 +70,41 @@ test("Phase 3 does not introduce Condition or branch state into Runtime models",
   const runtime = runtimeModels.map((name) => schema.match(new RegExp(`model ${name} \\{[\\s\\S]*?\\n\\}`))?.[0] ?? "").join("\n");
   assert.doesNotMatch(runtime, /block_type|condition_branch|parent_condition|runtime_condition|selected_branch/);
 });
+
+test("invalid block and step thresholds fail at compile time", () => {
+  for (const minimum_required of [-1, 0, 0.5, 2]) {
+    for (const level of ["block", "step"]) {
+      const baseBlocks = structuredClone(blocks);
+      Object.assign(level === "block" ? baseBlocks[0] : baseBlocks[0].steps[0], { completion_mode: "MINIMUM_N", minimum_required });
+      assert.throws(() => compileFormWorkflowPlan({ definition, fieldCatalog: fields, baseBlocks }), { code: "FORM_WORKFLOW_PLAN_INVALID" });
+    }
+  }
+});
+
+test("date and money ranges include both endpoints and flatten one branch", () => {
+  for (const [type, values] of [["DATE", ["2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01"]], ["MONEY", [9, 10, 20, 21]]] as const) {
+    const row = { kind: "ROW", left: { field: "value" }, operator: "BETWEEN", right: { kind: "CONSTANT", value: values.slice(1, 3) } };
+    const route = { kind: "CONDITION", id: "range", condition: { kind: "GROUP", connector: "AND", items: [row] },
+      if_yes: [{ kind: "BLOCK", source_block_id: 2 }], if_no: [{ kind: "BLOCK", source_block_id: 3 }] };
+    const plan = compileFormWorkflowPlan({ definition: { version: 1, actions: [definition.actions[0], route] }, fieldCatalog: [{ key: "value", type }], baseBlocks: blocks });
+    const { actions } = plan.compiledPlan as unknown as { actions: CompiledPlanAction[] };
+    values.forEach((value, i) => assert.deepEqual(resolvePlanActions(actions, { user_input: { value } }).blockIds, [1, i === 1 || i === 2 ? 2 : 3]));
+  }
+});
+
+test("malformed assignment restrictions cannot become unrestricted lists", () => {
+  for (const bad of [{ allowed_department_ids: [-1] }, { allowed_role_codes: [" "] }, { allowed_department_ids: "1" }]) {
+    const policy = { allowed_assignment_types: ["USER"], minimum_assignees: 1, maximum_assignees: 2, ...bad };
+    const action = { kind: "BLOCK", source_block_id: 1, assignment_mode: "SELECT_BEFORE_SUBMIT", assignment_policy: { steps: { 10: policy } } };
+    assert.throws(() => compileFormWorkflowPlan({ definition: { version: 1, actions: [action] }, fieldCatalog: fields, baseBlocks: blocks }), { code: "FORM_WORKFLOW_PLAN_INVALID" });
+  }
+});
+
+test("pre-submit targets must be unique and match the selected type", async () => {
+  const { validateAssignmentTargets } = await import("../src/modules/dynamicForms/preSubmitAssignment.service");
+  const group = { assignment_type: "DEPARTMENT", department_id: 1 } as const;
+  assert.throws(() => validateAssignmentTargets([group, group]));
+  assert.throws(() => validateAssignmentTargets([{ ...group, user_id: 3 }]));
+  assert.throws(() => validateAssignmentTargets([{ assignment_type: "USER" }]));
+  assert.doesNotThrow(() => validateAssignmentTargets([group, { assignment_type: "POSITION", position_id: 1 }]));
+});

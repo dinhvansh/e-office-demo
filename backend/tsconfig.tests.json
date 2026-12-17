@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": ".test-dist",
+    "lib": ["ES2022", "DOM"],
     "rootDir": "."
   },
   "include": ["src/**/*.ts", "tests/**/*.ts"]
