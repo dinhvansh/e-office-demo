@@ -122,7 +122,7 @@ function computationOrder(graph: Map<string, string[]>): string[] {
 
 function validateDefinition(definition: ParsedDefinition) {
   const sectionIds = new Set<string>();
-  const catalog = new Map<string, { type: string; sensitive: boolean; read_only: boolean; reference_source?: string; semantic_type?: string }>();
+  const catalog = new Map<string, { type: string; sensitive: boolean; read_only: boolean; reference_source?: string; semantic_type?: string; result_type?: "NUMBER" }>();
   const computedGraph = new Map<string, string[]>();
   const errors: Array<{ path: string; code: string; message: string }> = [];
 
@@ -171,6 +171,12 @@ function validateDefinition(definition: ParsedDefinition) {
       }
       if (item.type === "COMPUTED") {
         if (!item.formula) errors.push({ path: `${path}.formula`, code: "COMPUTED_FORMULA_REQUIRED", message: "Computed fields require a formula" });
+        // Only operators with a guaranteed numeric result may drive amount thresholds.
+        // Untyped IF, field aliases and older catalogs remain ineligible.
+        const op = (item.formula as { op?: string } | undefined)?.op;
+        if (op && ["ADD", "SUBTRACT", "MULTIPLY", "DIVIDE", "SUM", "MIN", "MAX", "COUNT", "ROUND", "DATE_DIFF"].includes(op)) {
+          catalog.get(item.key)!.result_type = "NUMBER";
+        }
         computedGraph.set(item.key, [...dependencyKeys(item.formula)]);
       } else if (item.formula) {
         errors.push({ path: `${path}.formula`, code: "FORMULA_NOT_ALLOWED", message: "Only Computed fields can have formulas" });

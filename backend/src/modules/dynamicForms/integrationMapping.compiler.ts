@@ -60,6 +60,40 @@ export function compileIntegrationMapping(input: { requestMapping: unknown; resp
   return { compiled: compiled.value, mappingHash: compiled.hash, references };
 }
 
+type CatalogField = { key: string; type: string; read_only?: boolean; reference_source?: string };
+const SYSTEM_PATHS = new Set(["document.id", "document.title", "document.document_number", "document.sha256", "idempotency_key"]);
+
+// Only publication knows the exact schema. Keep historical hash calculation independent of the current catalog.
+export function validateReleaseSources(mapping: unknown, catalog: CatalogField[], references: { key: string }[]) {
+  const formPaths = new Set<string>();
+  const responseKeys = new Set(references.map(item => item.key));
+  for (const field of catalog) {
+    if (field.key.includes("[]")) continue;
+    if (field.type === "COMPUTED") formPaths.add("computed." + field.key);
+    else if (field.type !== "SYSTEM" && !field.read_only) formPaths.add("user_input." + field.key);
+    if (field.type === "REFERENCE" && !field.key.includes(".") && field.reference_source?.startsWith("ERP_")) {
+      for (const prop of ["key", "label", "source", "value_hash", "synced_at", "source_updated_at"]) {
+        formPaths.add("references." + field.key + "." + prop);
+      }
+    }
+  }
+  function visit(value: unknown, upload: boolean): void {
+    if (!value || typeof value !== "object") return;
+    for (const [key, source] of Object.entries(value)) {
+      if (key === "constant") continue;
+      const allowed = key === "from" || key === "from_form" ? formPaths :
+        key === "from_system" ? SYSTEM_PATHS : key === "from_external_reference" ? responseKeys : null;
+      if (!allowed) visit(source, upload);
+      else if ((key === "from_external_reference" && !upload) || typeof source !== "string" || !allowed.has(source)) {
+        throw ApiError.badRequest("Request source is unavailable in this release", "INTEGRATION_MAPPING_SOURCE_UNKNOWN");
+      }
+    }
+  }
+  const request = mapping as Record<string, unknown> | null;
+  visit(request?.create ?? mapping, false);
+  visit(request?.upload, true);
+}
+
 function readDotPath(source: unknown, path: string): unknown {
   if (!validSource(path)) throw ApiError.badRequest("Request mapping path is invalid", "INTEGRATION_MAPPING_PATH_INVALID");
   return path.split(".").reduce<unknown>((value, token) => value && typeof value === "object" && !Array.isArray(value) && Object.prototype.hasOwnProperty.call(value, token) ? (value as Record<string, unknown>)[token] : undefined, source);

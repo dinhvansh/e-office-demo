@@ -8,7 +8,7 @@ const MAX_CONDITION_DEPTH = 5;
 const MAX_ROWS = 100;
 const MAX_PATHS = 64;
 
-type Field = { key: string; type: string; sensitive?: boolean };
+type Field = { key: string; type: string; sensitive?: boolean; result_type?: string };
 type Operand = { kind: "FIELD"; field: string } | { kind: "CONSTANT"; value: unknown };
 type Row = { kind: "ROW"; left: { field: string }; operator: string; right?: Operand; row_condition?: Group };
 type Group = { kind: "GROUP"; connector: "AND" | "OR"; items: Array<Row | Group> };
@@ -83,7 +83,9 @@ function validateConstant(type: string, operator: string, value: unknown) {
 export function compileFormWorkflowPlan(input: { definition: unknown; fieldCatalog: Field[]; baseBlocks: BaseBlock[] }) {
   if (!object(input.definition) || input.definition.version !== 1 || !Array.isArray(input.definition.actions)) fail("Plan must use form-workflow-plan/v1 actions");
   const definition = input.definition as unknown as Definition;
-  const fields = new Map(input.fieldCatalog.map((field) => [field.key, field]));
+  const fields = new Map(input.fieldCatalog.map((field) => [
+    field.key, field.type === "COMPUTED" && field.result_type === "NUMBER" ? { ...field, type: "NUMBER" } : field,
+  ]));
   const blocks = new Map(input.baseBlocks.map((block) => [block.id, block]));
   const dependencies = new Set<string>(); const conditionIds = new Set<string>(); let rows = 0;
 

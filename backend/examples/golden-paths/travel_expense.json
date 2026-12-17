@@ -1,0 +1,176 @@
+{
+  "code": "travel_expense",
+  "name": "Quyết toán công tác phí",
+  "blocks": [
+    "Quản lý trực tiếp",
+    "Tài chính"
+  ],
+  "form": {
+    "version": 1,
+    "sections": [
+      {
+        "id": "trip",
+        "title": "Quyết toán công tác phí",
+        "columns": 2,
+        "fields": [
+          {
+            "key": "trip.start",
+            "label": "Từ ngày",
+            "type": "DATE",
+            "required": true,
+            "validation": {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          },
+          {
+            "key": "trip.end",
+            "label": "Đến ngày",
+            "type": "DATE",
+            "required": true,
+            "validation": {
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+            }
+          },
+          {
+            "key": "trip.duration",
+            "label": "Số ngày chênh lệch",
+            "type": "COMPUTED",
+            "read_only": true,
+            "validation": {
+              "min": 0
+            },
+            "formula": {
+              "op": "DATE_DIFF",
+              "args": [
+                {
+                  "field": "trip.end"
+                },
+                {
+                  "field": "trip.start"
+                }
+              ]
+            }
+          },
+          {
+            "key": "trip.currency",
+            "label": "Đơn vị tiền cho toàn bộ chuyến đi",
+            "type": "CHOICE",
+            "required": true,
+            "options": [
+              {
+                "value": "VND",
+                "label": "VND"
+              },
+              {
+                "value": "USD",
+                "label": "USD"
+              },
+              {
+                "value": "EUR",
+                "label": "EUR"
+              }
+            ]
+          },
+          {
+            "key": "trip.lines",
+            "label": "Chi phí",
+            "type": "ARRAY",
+            "required": true,
+            "min_rows": 1,
+            "max_rows": 100,
+            "children": [
+              {
+                "key": "trip.lines[].category",
+                "label": "Khoản mục",
+                "type": "CHOICE",
+                "required": true,
+                "options": [
+                  {
+                    "value": "FARE",
+                    "label": "Di chuyển"
+                  },
+                  {
+                    "value": "HOTEL",
+                    "label": "Lưu trú"
+                  },
+                  {
+                    "value": "MEAL",
+                    "label": "Ăn uống"
+                  }
+                ]
+              },
+              {
+                "key": "trip.lines[].amount",
+                "label": "Thành tiền",
+                "type": "MONEY",
+                "required": true,
+                "sensitive": true,
+                "validation": {
+                  "min": 0.01,
+                  "max": 1000000000000
+                }
+              }
+            ]
+          },
+          {
+            "key": "trip.total",
+            "label": "Tổng cộng",
+            "type": "COMPUTED",
+            "read_only": true,
+            "sensitive": true,
+            "validation": {
+              "min": 0.01
+            },
+            "formula": {
+              "op": "SUM",
+              "args": [
+                {
+                  "field": "trip.lines[].amount"
+                }
+              ]
+            }
+          },
+          {
+            "key": "trip.evidence",
+            "label": "Tên chứng từ",
+            "type": "FILE",
+            "required": true,
+            "sensitive": true,
+            "help_text": "Nhập tên chứng từ và tải tệp ở mục Đính kèm bên dưới."
+          }
+        ]
+      }
+    ]
+  },
+  "plan": {
+    "version": 1,
+    "actions": [
+      {
+        "kind": "BLOCK",
+        "source_block_id": 1
+      },
+      {
+        "kind": "BLOCK",
+        "source_block_id": 2
+      }
+    ]
+  },
+  "sample": {
+    "trip": {
+      "start": "2026-01-08",
+      "end": "2026-01-11",
+      "currency": "USD",
+      "lines": [
+        {
+          "category": "FARE",
+          "amount": 19.95
+        },
+        {
+          "category": "HOTEL",
+          "amount": 25.15
+        }
+      ],
+      "evidence": "demo.pdf"
+    }
+  }
+}

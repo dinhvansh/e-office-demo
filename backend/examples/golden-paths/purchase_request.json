@@ -1,0 +1,201 @@
+{
+  "code": "purchase_request",
+  "name": "Đề nghị mua hàng",
+  "blocks": [
+    "Quản lý trực tiếp",
+    "Thu mua",
+    "Phê duyệt ngân sách"
+  ],
+  "form": {
+    "version": 1,
+    "sections": [
+      {
+        "id": "purchase",
+        "title": "Đề nghị mua hàng",
+        "columns": 2,
+        "fields": [
+          {
+            "key": "purchase.vendor",
+            "label": "Nhà cung cấp",
+            "type": "CHOICE",
+            "required": true,
+            "options": [
+              {
+                "value": "DEMO_A",
+                "label": "Nhà cung cấp A"
+              },
+              {
+                "value": "DEMO_B",
+                "label": "Nhà cung cấp B"
+              }
+            ]
+          },
+          {
+            "key": "purchase.budget",
+            "label": "Mã ngân sách",
+            "type": "TEXT",
+            "required": true,
+            "validation": {
+              "max_length": 64
+            }
+          },
+          {
+            "key": "purchase.lines",
+            "label": "Mặt hàng (VND)",
+            "type": "ARRAY",
+            "required": true,
+            "min_rows": 1,
+            "max_rows": 100,
+            "children": [
+              {
+                "key": "purchase.lines[].item",
+                "label": "Mặt hàng",
+                "type": "CHOICE",
+                "required": true,
+                "options": [
+                  {
+                    "value": "PAPER",
+                    "label": "Giấy in"
+                  },
+                  {
+                    "value": "INK",
+                    "label": "Mực in"
+                  }
+                ]
+              },
+              {
+                "key": "purchase.lines[].quantity",
+                "label": "Số lượng",
+                "type": "NUMBER",
+                "required": true,
+                "validation": {
+                  "min": 1,
+                  "max": 1000000
+                }
+              },
+              {
+                "key": "purchase.lines[].amount",
+                "label": "Thành tiền",
+                "type": "MONEY",
+                "required": true,
+                "sensitive": true,
+                "validation": {
+                  "min": 1,
+                  "max": 1000000000000
+                }
+              }
+            ]
+          },
+          {
+            "key": "purchase.total",
+            "label": "Tổng cộng",
+            "type": "COMPUTED",
+            "read_only": true,
+            "sensitive": true,
+            "validation": {
+              "min": 0.01
+            },
+            "formula": {
+              "op": "SUM",
+              "args": [
+                {
+                  "field": "purchase.lines[].amount"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "plan": {
+    "version": 1,
+    "actions": [
+      {
+        "kind": "BLOCK",
+        "source_block_id": 1
+      },
+      {
+        "kind": "BLOCK",
+        "source_block_id": 2
+      },
+      {
+        "kind": "CONDITION",
+        "id": "above_limit",
+        "condition": {
+          "kind": "GROUP",
+          "connector": "AND",
+          "items": [
+            {
+              "kind": "ROW",
+              "left": {
+                "field": "purchase.total"
+              },
+              "operator": "GT",
+              "right": {
+                "kind": "CONSTANT",
+                "value": 50000000
+              }
+            }
+          ]
+        },
+        "if_yes": [
+          {
+            "kind": "BLOCK",
+            "source_block_id": 3
+          }
+        ],
+        "if_no": []
+      }
+    ]
+  },
+  "sample": {
+    "purchase": {
+      "vendor": "DEMO_B",
+      "budget": "DEMO_2026",
+      "lines": [
+        {
+          "item": "PAPER",
+          "quantity": 5,
+          "amount": 500000
+        },
+        {
+          "item": "INK",
+          "quantity": 2,
+          "amount": 900000
+        }
+      ]
+    }
+  },
+  "mapping": {
+    "requestMapping": {
+      "create": {
+        "vendor": {
+          "from_form": "user_input.purchase.vendor"
+        },
+        "budget": {
+          "from_form": "user_input.purchase.budget"
+        },
+        "items": {
+          "from_form": "user_input.purchase.lines"
+        },
+        "total": {
+          "from_form": "computed.purchase.total"
+        }
+      }
+    },
+    "responseMapping": {
+      "references": [
+        {
+          "key": "PURCHASE_ID",
+          "source": "$.id",
+          "required": true,
+          "primary": true,
+          "canonical_target": "external_document_id",
+          "classification": "OPERATOR_ONLY"
+        }
+      ]
+    },
+    "connectorContractVersion": "sandbox-v1"
+  }
+}

@@ -147,7 +147,13 @@ function validateScalar(field: Field, value: unknown, issues: ValidationIssue[],
   if (["NUMBER", "MONEY"].includes(field.type) && (typeof value !== "number" || !Number.isFinite(value))) issue("TYPE", `${field.label} must be a finite number`);
   if (field.type === "BOOLEAN" && typeof value !== "boolean") issue("TYPE", `${field.label} must be true or false`);
   if (field.type === "MULTI_CHOICE" && !Array.isArray(value)) issue("TYPE", `${field.label} must be an array`);
-  if (["DATE", "DATETIME"].includes(field.type) && Number.isNaN(new Date(String(value)).getTime())) issue("TYPE", `${field.label} must be a valid date`);
+  if (field.type === "DATE" || field.type === "DATETIME") {
+    const date = new Date(String(value));
+    // Date.parse normalizes 30 February to March, which can silently change a trip.
+    if (Number.isNaN(date.getTime()) || (field.type === "DATE" && /^\d{4}-\d{2}-\d{2}$/.test(String(value)) && date.toISOString().slice(0, 10) !== value)) {
+      issue("TYPE", `${field.label} must be a valid date`);
+    }
+  }
   if (typeof value === "string") {
     if (field.validation?.min_length !== undefined && value.length < field.validation.min_length) issue("MIN_LENGTH", `${field.label} is too short`);
     if (field.validation?.max_length !== undefined && value.length > field.validation.max_length) issue("MAX_LENGTH", `${field.label} is too long`);
@@ -165,6 +171,14 @@ function validateScalar(field: Field, value: unknown, issues: ValidationIssue[],
   if (field.type === "MULTI_CHOICE" && Array.isArray(value) && allowed.size && value.some((item) => !allowed.has(String(item)))) issue("OPTION", `${field.label} contains an unsupported option`);
 }
 
+export function attachmentIssues(schema: unknown, attachments: Array<{ field_key: string | null }>): ValidationIssue[] {
+  const files = allFields(compiledSchema(schema)).filter(field => field.type === "FILE");
+  // The existing general uploader has no field key. A single file slot is unambiguous.
+  const keys = new Set(attachments.map(item => item.field_key));
+  return files.filter(field => field.required && !keys.has(field.key) && !(files.length === 1 && keys.has(null)))
+    .map(field => ({ field_key: field.key, code: "ATTACHMENT_REQUIRED", message: `Upload a file for ${field.label}` }));
+}
+
 export function evaluateForm(input: { compiledSchema: unknown; userInput: unknown }) {
   const schema = compiledSchema(input.compiledSchema);
   const userInput = projectUserInput(schema, input.userInput);
@@ -179,6 +193,7 @@ export function evaluateForm(input: { compiledSchema: unknown; userInput: unknow
     try {
       const raw = evaluateFormula(field.formula, snapshot);
       const value = raw instanceof Prisma.Decimal ? decimalResult(raw, field.validation?.scale, field.validation?.rounding) : raw;
+      validateScalar(field, value, issues);
       setValue(computed, key, value);
       setValue(snapshot, key, value);
     } catch (error) {

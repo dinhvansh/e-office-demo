@@ -1,4 +1,6 @@
-import { connectionView, validateConnectionInput } from "./integrationConnection.policy";
+import { externalReferences, documentSyncStatus } from "./integrationStatus.service";
+import { dynamicFormAuditService } from "./dynamicFormAudit.service";
+import { connectionView, validateConnectionInput, validHandoffOperation } from "./integrationConnection.policy";
 import { approvedDestination } from "./integrationDestination";
 import { ConfigVersionStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
@@ -15,10 +17,11 @@ function assertConnectionReady(baseUrl: string | null | undefined, credentialRef
   const url = new URL(baseUrl); if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || (env.NODE_ENV === "production" && url.protocol !== "https:")) throw ApiError.badRequest("Integration base URL is invalid", "INTEGRATION_CONNECTION_INVALID");
   if (!/^(?:none|env:[A-Z][A-Z0-9_]{2,100})$/.test(credentialReference)) throw ApiError.badRequest("Credential reference is invalid", "INTEGRATION_CONNECTION_INVALID");
   if (!config || typeof config !== "object" || Array.isArray(config)) throw ApiError.badRequest("Integration operation config is invalid", "INTEGRATION_CONNECTION_INVALID");
-  const operations = (config as { operations?: Record<string, { path?: unknown; method?: unknown }> }).operations;
-  for (const name of ["create", "lookup", "upload"]) {
-    const operation = operations?.[name];
-    if (!operation || typeof operation.path !== "string" || !operation.path.startsWith("/") || operation.path.startsWith("//") || operation.path.includes("..") || (operation.method !== undefined && !["GET", "POST", "PUT", "PATCH"].includes(String(operation.method).toUpperCase()))) throw ApiError.badRequest(`Integration ${name} operation is invalid`, "INTEGRATION_CONNECTION_INVALID");
+  const operations = (config as { operations?: Record<string, unknown> }).operations;
+  for (const name of ["create", "lookup", "upload"] as const) {
+    if (!validHandoffOperation(name, operations?.[name])) {
+      throw ApiError.badRequest(`Integration ${name} operation is invalid`, "INTEGRATION_CONNECTION_INVALID");
+    }
   }
   const referenceSources = (config as { reference_data?: unknown }).reference_data;
   if (referenceSources !== undefined) {
@@ -101,29 +104,46 @@ export const integrationAdminService = {
   },
   listMappings(tenantId: number, documentTypeId?: number) { return prisma.integration_mapping_versions.findMany({ where: { tenant_id: tenantId, ...(documentTypeId ? { document_type_id: documentTypeId } : {}) }, orderBy: [{ document_type_id: "asc" }, { version_no: "desc" }] }); },
   async getMapping(tenantId: number, id: number) { const mapping = await prisma.integration_mapping_versions.findFirst({ where: { id, tenant_id: tenantId } }); if (!mapping) throw ApiError.notFound("Integration Mapping not found", "INTEGRATION_MAPPING_NOT_FOUND"); return mapping; },
-  externalReferences(tenantId: number, documentId: number) { return prisma.integration_external_references.findMany({ where: { tenant_id: tenantId, document_id: documentId }, orderBy: { reference_key: "asc" } }); },
-  async status(tenantId: number, documentId: number) {
-    const record = await prisma.integration_sync_records.findFirst({ where: { tenant_id: tenantId, document_id: documentId }, orderBy: { created_at: "desc" } });
-    if (!record) return null;
-    const [steps, references] = await Promise.all([prisma.integration_sync_steps.findMany({ where: { tenant_id: tenantId, sync_record_id: record.id }, orderBy: { step_order: "asc" } }), prisma.integration_external_references.findMany({ where: { tenant_id: tenantId, sync_record_id: record.id }, orderBy: { reference_key: "asc" } })]);
-    return { ...record, steps, references };
+  externalReferences,
+  status: documentSyncStatus,
+  retry(tenantId: number, id: number, actorId: number) {
+    return queueRecovery(tenantId, id, actorId, "retry");
   },
-  async retry(tenantId: number, id: number) {
-    enabled();
-    return prisma.$transaction(async (tx) => {
-      const record = await tx.integration_sync_records.findFirst({ where: { id, tenant_id: tenantId, status: "RETRYABLE_FAILED" } });
-      if (!record) throw ApiError.conflict("Sync record is not retryable", "INTEGRATION_RETRY_INVALID");
-      const updated = await tx.integration_sync_records.update({ where: { id }, data: { status: "PENDING", next_attempt_at: new Date(), last_error_code: null, last_error_sanitized: null } });
-      await tx.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "integration_sync_record", aggregate_id: String(id), event_type: "ERP_DOCUMENT_SYNC_REQUESTED", payload: { sync_record_id: id, document_id: record.document_id }, deduplication_key: `erp-operator-retry:${id}:${Date.now()}` } });
-      return updated;
-    });
-  },
-  async reconcile(tenantId: number, id: number) {
-    enabled();
-    const record = await prisma.integration_sync_records.findFirst({ where: { id, tenant_id: tenantId, status: { in: ["UNKNOWN_COMMIT", "RECONCILIATION_REQUIRED"] } } });
-    if (!record) throw ApiError.conflict("Sync record does not require reconciliation", "INTEGRATION_RECONCILIATION_INVALID");
-    await prisma.outbox_events.create({ data: { tenant_id: tenantId, aggregate_type: "integration_sync_record", aggregate_id: String(id), event_type: "ERP_RECONCILIATION_REQUESTED", payload: { sync_record_id: id, document_id: record.document_id }, deduplication_key: `erp-operator-reconcile:${id}:${Date.now()}` } });
-    return record;
+  reconcile(tenantId: number, id: number, actorId: number) {
+    return queueRecovery(tenantId, id, actorId, "reconcile");
   },
   enqueueDueReconciliation: integrationSyncService.enqueueDueReconciliation,
 };
+
+async function queueRecovery(tenantId: number, id: number, actorId: number, action: "retry" | "reconcile") {
+  enabled();
+  const retry = action === "retry";
+  const invalid = () => retry
+    ? ApiError.conflict("Sync record is not retryable", "INTEGRATION_RETRY_INVALID")
+    : ApiError.conflict("Sync record does not require reconciliation", "INTEGRATION_RECONCILIATION_INVALID");
+  return prisma.$transaction(async tx => {
+    const record = await tx.integration_sync_records.findFirst({
+      where: { id, tenant_id: tenantId, status: { in: retry ? ["RETRYABLE_FAILED"] : ["UNKNOWN_COMMIT", "RECONCILIATION_REQUIRED"] } },
+      select: { status: true, attempt_count: true, document_id: true },
+    });
+    if (!record) throw invalid();
+    const status = retry ? "PENDING" : record.status;
+    const changed = await tx.integration_sync_records.updateMany({
+      where: { id, tenant_id: tenantId, status: record.status, attempt_count: record.attempt_count },
+      data: retry ? { status, next_attempt_at: null, last_error_code: null, last_error_sanitized: null } : { status },
+    });
+    if (changed.count !== 1) throw invalid();
+    const queued = await tx.outbox_events.createMany({ data: [{
+      tenant_id: tenantId, aggregate_type: "integration_sync_record", aggregate_id: String(id),
+      event_type: retry ? "ERP_DOCUMENT_SYNC_REQUESTED" : "ERP_RECONCILIATION_REQUESTED",
+      payload: { sync_record_id: id, document_id: record.document_id },
+      deduplication_key: `erp-operator-${action}:${id}:${record.attempt_count}`,
+    }], skipDuplicates: true });
+    if (!queued.count) throw invalid();
+    await dynamicFormAuditService.record(tx, {
+      tenantId, actorId, aggregateType: "integration_sync_record", aggregateId: id,
+      event: `erp.${action}_requested`, metadata: { document_id: record.document_id, previous_status: record.status },
+    });
+    return { id, status };
+  });
+}

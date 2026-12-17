@@ -5,7 +5,7 @@ import { env } from "../../config/env";
 import { ApiError } from "../../core/errors/api-error";
 import { asInputJson, canonicalFormSnapshot, canonicalizeJson } from "./canonicalJson";
 import { dynamicFormAuditService } from "./dynamicFormAudit.service";
-import { evaluateForm } from "./formRuntime.engine";
+import { attachmentIssues, evaluateForm } from "./formRuntime.engine";
 import { storageService } from "../../core/storage/storage.service";
 import { readStoredFile } from "../../core/storage/fileStorage";
 import { documentGenerationCleanupService } from "./documentGenerationCleanup.service";
@@ -53,6 +53,16 @@ export const documentGenerationService = {
       const evaluation = evaluateForm({ compiledSchema: instance.form_schema_version.compiled_schema_json, userInput: instance.user_input_json });
       const resolvedReferences = await referenceDataService.resolveForRelease({ tenantId: input.tenantId, releaseId: instance.document_type_release_id, compiledSchema: instance.form_schema_version.compiled_schema_json, userInput: evaluation.userInput, db: tx });
       const validationIssues = [...evaluation.issues, ...resolvedReferences.issues];
+      if (input.purpose === DocumentGenerationPurpose.OFFICIAL) {
+        const schema = instance.form_schema_version.compiled_schema_json;
+        if (attachmentIssues(schema, []).length) {
+          const files = await tx.form_instance_attachments.findMany({
+            where: { tenant_id: input.tenantId, form_instance_id: instance.id, withdrawn_at: null, scan_status: "CLEAN", copy_policy: { not: "REQUIRE_REUPLOAD" } },
+            select: { field_key: true },
+          });
+          validationIssues.push(...attachmentIssues(schema, files));
+        }
+      }
       if (input.purpose === DocumentGenerationPurpose.OFFICIAL && validationIssues.length) {
         throw ApiError.badRequest("Form validation must pass before official generation", "FORM_VALIDATION_FAILED", { issues: validationIssues });
       }

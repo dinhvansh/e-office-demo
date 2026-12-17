@@ -1,0 +1,150 @@
+{
+  "code": "payment_request",
+  "name": "Đề nghị thanh toán",
+  "blocks": [
+    "Quản lý trực tiếp",
+    "Tài chính",
+    "Tổng giám đốc"
+  ],
+  "form": {
+    "version": 1,
+    "sections": [
+      {
+        "id": "payment",
+        "title": "Đề nghị thanh toán",
+        "columns": 2,
+        "fields": [
+          {
+            "key": "payment.vendor",
+            "label": "Nhà cung cấp",
+            "type": "CHOICE",
+            "required": true,
+            "options": [
+              {
+                "value": "DEMO_A",
+                "label": "Nhà cung cấp A"
+              },
+              {
+                "value": "DEMO_B",
+                "label": "Nhà cung cấp B"
+              }
+            ]
+          },
+          {
+            "key": "payment.lines",
+            "label": "Khoản thanh toán (VND)",
+            "type": "ARRAY",
+            "required": true,
+            "min_rows": 1,
+            "max_rows": 100,
+            "children": [
+              {
+                "key": "payment.lines[].description",
+                "label": "Nội dung",
+                "type": "TEXT",
+                "required": true,
+                "validation": {
+                  "max_length": 250
+                }
+              },
+              {
+                "key": "payment.lines[].amount",
+                "label": "Thành tiền",
+                "type": "MONEY",
+                "required": true,
+                "sensitive": true,
+                "validation": {
+                  "min": 1,
+                  "max": 1000000000000
+                }
+              }
+            ]
+          },
+          {
+            "key": "payment.total",
+            "label": "Tổng cộng",
+            "type": "COMPUTED",
+            "read_only": true,
+            "sensitive": true,
+            "validation": {
+              "min": 0.01
+            },
+            "formula": {
+              "op": "SUM",
+              "args": [
+                {
+                  "field": "payment.lines[].amount"
+                }
+              ]
+            }
+          },
+          {
+            "key": "payment.evidence",
+            "label": "Tên chứng từ",
+            "type": "FILE",
+            "required": true,
+            "sensitive": true,
+            "help_text": "Nhập tên chứng từ và tải tệp ở mục Đính kèm bên dưới."
+          }
+        ]
+      }
+    ]
+  },
+  "plan": {
+    "version": 1,
+    "actions": [
+      {
+        "kind": "BLOCK",
+        "source_block_id": 1
+      },
+      {
+        "kind": "BLOCK",
+        "source_block_id": 2
+      },
+      {
+        "kind": "CONDITION",
+        "id": "above_limit",
+        "condition": {
+          "kind": "GROUP",
+          "connector": "AND",
+          "items": [
+            {
+              "kind": "ROW",
+              "left": {
+                "field": "payment.total"
+              },
+              "operator": "GT",
+              "right": {
+                "kind": "CONSTANT",
+                "value": 100000000
+              }
+            }
+          ]
+        },
+        "if_yes": [
+          {
+            "kind": "BLOCK",
+            "source_block_id": 3
+          }
+        ],
+        "if_no": []
+      }
+    ]
+  },
+  "sample": {
+    "payment": {
+      "vendor": "DEMO_A",
+      "lines": [
+        {
+          "description": "Vật tư",
+          "amount": 10000000
+        },
+        {
+          "description": "Vận chuyển",
+          "amount": 5000000
+        }
+      ],
+      "evidence": "demo.pdf"
+    }
+  }
+}

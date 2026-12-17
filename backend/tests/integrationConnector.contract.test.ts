@@ -34,12 +34,13 @@ test("generic ERP connector sends idempotency and never follows a configured hos
   } finally { mock.instance.close(); await once(mock.instance, "close"); }
 });
 
-test("generic ERP connector distinguishes create timeout, retryable 5xx and lookup not-found", async () => {
+test("generic ERP connector treats create timeout and 5xx as uncertain, preserving lookup retry and not-found", async () => {
   const slow = await server((_request, response) => setTimeout(() => { response.end("{}"); }, 250));
   try { await assert.rejects(() => integrationConnectorForTests.call({ tenantId: 1, connectionId: 2, baseUrl: slow.baseUrl, credentialReference: "none", config: {}, operation: { path: "/create", timeout_ms: 100 }, fallbackMethod: "POST", refs: {}, idempotencyKey: "sync-timeout", body: {}, createCall: true }), (error: unknown) => (error as { kind?: string }).kind === "UNKNOWN_COMMIT"); } finally { slow.instance.close(); await once(slow.instance, "close"); }
   const failures = await server((request, response) => { response.statusCode = request.url === "/lookup" ? 404 : 503; response.end("{}"); });
   try {
-    await assert.rejects(() => integrationConnectorForTests.call({ tenantId: 1, connectionId: 2, baseUrl: failures.baseUrl, credentialReference: "none", config: {}, operation: { path: "/create" }, fallbackMethod: "POST", refs: {}, idempotencyKey: "sync-5xx", body: {}, createCall: true }), (error: unknown) => (error as { kind?: string }).kind === "RETRYABLE");
+    await assert.rejects(() => integrationConnectorForTests.call({ tenantId: 1, connectionId: 2, baseUrl: failures.baseUrl, credentialReference: "none", config: {}, operation: { path: "/create" }, fallbackMethod: "POST", refs: {}, idempotencyKey: "sync-5xx", body: {}, createCall: true }), { kind: "UNKNOWN_COMMIT" });
+    await assert.rejects(() => integrationConnectorForTests.call({ tenantId: 1, connectionId: 2, baseUrl: failures.baseUrl, credentialReference: "none", config: {}, operation: { path: "/search" }, fallbackMethod: "GET", refs: {}, idempotencyKey: "lookup-5xx" }), { kind: "RETRYABLE" });
     await assert.rejects(() => integrationConnectorForTests.call({ tenantId: 1, connectionId: 2, baseUrl: failures.baseUrl, credentialReference: "none", config: {}, operation: { path: "/lookup" }, fallbackMethod: "GET", refs: {}, idempotencyKey: "sync-404" }), (error: unknown) => (error as { kind?: string }).kind === "NOT_FOUND");
   } finally { failures.instance.close(); await once(failures.instance, "close"); }
 });
@@ -89,4 +90,42 @@ test("operator binding determines the credential slot and header for an approved
     assert.deepEqual(await integrationConnectorForTests.call(request), { received: true });
     assert.equal(calls, 1);
   } finally { mock.instance.close(); await once(mock.instance, "close"); }
+});
+
+test("a successful HTTP create with unreadable JSON cannot be replayed as an ordinary failure", async () => {
+  const mock = await server((_req, response) => response.end("not-json"));
+  try {
+    await assert.rejects(integrationConnectorForTests.call({
+      tenantId: 1, connectionId: 2, baseUrl: mock.baseUrl, credentialReference: "none", config: {},
+      operation: { path: "/create" }, fallbackMethod: "POST", refs: {}, idempotencyKey: "lost-body", createCall: true,
+    }), { kind: "UNKNOWN_COMMIT", code: "INTEGRATION_CREATE_UNKNOWN_COMMIT" });
+  } finally { mock.instance.close(); await once(mock.instance, "close"); }
+});
+
+test("ERP connector cancels declared and streamed oversized responses without waiting for EOF", async () => {
+  const mock = await server((request, response) => {
+    if (request.url === "/declared") {
+      response.writeHead(200, { "Content-Length": 6 * 1024 * 1024 });
+      response.flushHeaders();
+      return;
+    }
+    // Each character takes three UTF-8 bytes. A character-count limit would miss this.
+    const chunk = "€".repeat(32 * 1024);
+    response.write('"');
+    for (let i = 0; i < 55; i++) response.write(chunk);
+    // Intentionally keep the socket open to require early cancellation.
+  });
+  try {
+    for (const path of ["/declared", "/stream"]) {
+      await assert.rejects(integrationConnectorForTests.call({
+        tenantId: 1, connectionId: 2, baseUrl: mock.baseUrl, credentialReference: "none", config: {},
+        operation: { path, timeout_ms: 5000 }, fallbackMethod: "GET", refs: {}, idempotencyKey: "bounded",
+      }), { kind: "PERMANENT", code: "INTEGRATION_RESPONSE_TOO_LARGE" });
+    }
+  } finally {
+    const closed = once(mock.instance, "close");
+    mock.instance.close();
+    mock.instance.closeAllConnections();
+    await closed;
+  }
 });
