@@ -34,7 +34,8 @@ test("UAT master data: department lifecycle is reflected in the organization UI"
   await page.getByLabel("Email").fill(credentials.email);
   await page.locator('input[type="password"]').fill(credentials.password);
   await page.locator('button[type="submit"]').click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/$/, { timeout: 30000 });
+  await expect(page.getByRole('tab', { name: 'Bàn làm việc' })).toBeVisible({ timeout: 30000 });
 
   const created = await callApi(page, "/departments", {
     method: "POST",
@@ -51,6 +52,13 @@ test("UAT master data: department lifecycle is reflected in the organization UI"
 
   await page.goto("/departments");
   await expect(page).toHaveURL(/\/organization$/);
+  const chart = page.getByRole('region', { name: 'Sơ đồ tổ chức' });
+  await chart.getByText(name, { exact: true }).click();
+  await expect(chart.getByRole('group', { name: 'Nhân sự phòng ' + name })).toContainText('Chưa có thành viên hoạt động');
+  await chart.getByRole('button', { name: 'Chi tiết phòng ' + name }).click();
+  await expect(page.getByRole('dialog')).toContainText(name);
+  await page.keyboard.press('Escape');
+  await page.getByRole("tab", { name: "Danh sách" }).click();
   await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
 
   const deactivated = await callApi(page, `/departments/${departmentId}`, {
@@ -61,9 +69,11 @@ test("UAT master data: department lifecycle is reflected in the organization UI"
 
   await expect.poll(async () => (await callApi(page, `/departments/${departmentId}`)).body.data.is_active).toBe(false);
   await page.reload();
-  // Inactive departments remain visible so administrators can reactivate them.
+  // Inactive departments remain visible in both views.
+  await expect(chart.getByText(name, { exact: true }).locator('xpath=ancestor::button')).toContainText('Tạm dừng');
+  await page.getByRole("tab", { name: "Danh sách" }).click();
   await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
-  await page.screenshot({ path: "../docs/qa/evidence/uat-master-data-department-disabled.png", fullPage: true });
+  await page.screenshot({ path: "test-results/uat-master-data-department-disabled.png", fullPage: true });
 
   const reactivated = await callApi(page, `/departments/${departmentId}`, {
     method: "PUT",
@@ -72,6 +82,7 @@ test("UAT master data: department lifecycle is reflected in the organization UI"
   expect(reactivated.status).toBe(200);
   await expect.poll(async () => (await callApi(page, `/departments/${departmentId}`)).body.data.is_active).toBe(true);
   await page.reload();
+  await page.getByRole("tab", { name: "Danh sách" }).click();
   await expect(page.getByRole("button", { name: new RegExp(name) })).toBeVisible();
 
   const deleted = await callApi(page, `/departments/${departmentId}`, { method: "DELETE" });

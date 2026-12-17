@@ -1,5 +1,9 @@
 'use client';
 
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Network, List } from 'lucide-react';
+import { OrganizationChart } from '@/features/organization/components/OrganizationChart';
+import type { DepartmentNode, Person, Position, Role } from '@/features/organization/model/chart';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, Building2, Briefcase, ChevronRight, Plus, Save, Search, Trash2, UserPlus, Users, UserX } from 'lucide-react';
@@ -19,20 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ComboboxSelect } from '@/components/ui/combobox-select';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
 
-type DepartmentNode = {
-  id: number; name: string; code?: string | null; parent_id?: number | null; description?: string | null;
-  manager_id?: number | null; manager?: Pick<Person, 'id' | 'email' | 'full_name'> | null;
-  children?: DepartmentNode[]; _count?: { users: number; children?: number };
-};
-type Position = { id: number; code: string; name: string; level?: number | null; _count?: { users: number } };
-type Role = { id: number; name: string; description?: string | null };
-type Person = {
-  id: number; email: string; full_name?: string | null; avatar_url?: string | null;
-  status?: string | null;
-  department_id?: number | null; manager_id?: number | null; position_id?: number | null;
-  department?: { id: number; name: string } | null; position?: Position | null;
-  manager?: Pick<Person, 'id' | 'email' | 'full_name'> | null;
-};
 type StructureData = {
   department: DepartmentNode & { users: Person[]; support_managers: Array<{ user_id: number; user: Person }>; parent?: { id: number; name: string } | null };
   available_users: Person[];
@@ -80,7 +70,9 @@ export default function OrganizationPage() {
 
 function Organization() {
   const { fetchJson, hasPermission, user, tenant } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const en = locale === 'en';
+  const [view, setView] = useState('chart');
   const queryClient = useQueryClient();
   const confirmDestructive = useDestructiveConfirmation();
   const canEdit = hasPermission(['departments:update', 'users:update']);
@@ -100,6 +92,7 @@ function Organization() {
   const [members, setMembers] = useState<MemberDraft[]>([]);
   const [replacements, setReplacements] = useState<Replacement[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [edited, setEdited] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [personToAdd, setPersonToAdd] = useState<number | null>(null);
   const [replacementId, setReplacementId] = useState<number | null>(null);
@@ -120,7 +113,8 @@ function Organization() {
   const treeQuery = useQuery({ queryKey: ['organization-tree', tenant?.id, user?.id], queryFn: () => fetchJson<DepartmentNode[]>('/departments/tree') });
   const allDepartments = useMemo(() => flatten(treeQuery.data ?? []), [treeQuery.data]);
   const filteredDepartments = allDepartments.filter((department) => `${department.name} ${department.code ?? ''}`.toLowerCase().includes(departmentSearch.toLowerCase()));
-  const activeDepartmentId = selectedId ?? allDepartments[0]?.id ?? null;
+  const activeDepartmentId = selectedId && allDepartments.some(item => item.id === selectedId)
+    ? selectedId : allDepartments[0]?.id ?? null;
 
   const structureQuery = useQuery({
     queryKey: ['organization-structure', activeDepartmentId, tenant?.id, user?.id],
@@ -157,9 +151,11 @@ function Organization() {
     setCreatedPeople([]);
     setLegacyManagerCount(invalidManagerCount);
     setDirty(invalidManagerCount > 0);
+    setEdited(false);
   }
 
   const peopleById = useMemo(() => new Map([...(structure?.available_users ?? []), ...createdPeople].map((person) => [person.id, person])), [createdPeople, structure]);
+  const chartPeople = useMemo(() => structure ? Array.from(peopleById.values()) : undefined, [structure, peopleById]);
   const visibleMembers = members.filter((member) => {
     const person = peopleById.get(member.user_id);
     return `${person?.full_name ?? ''} ${person?.email ?? ''}`.toLowerCase().includes(memberSearch.toLowerCase());
@@ -181,6 +177,7 @@ function Organization() {
     onSuccess: async () => {
       toast.success(t('organization.saved'));
       setDirty(false);
+      setEdited(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['organization-tree'] }),
         queryClient.invalidateQueries({ queryKey: ['organization-structure', activeDepartmentId] }),
@@ -200,7 +197,7 @@ function Organization() {
     mutationFn: (departmentId: number) => fetchJson(`/departments/${departmentId}`, { method: 'DELETE' }),
     onSuccess: async (_, deletedDepartmentId) => {
       const fallback = allDepartments.find((department) => department.id !== deletedDepartmentId)?.id ?? null;
-      setSelectedId(fallback);
+      if (activeDepartmentId === deletedDepartmentId) setSelectedId(fallback);
       toast.success(t('organization.departmentDeleted'));
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['organization-tree'] }),
@@ -334,7 +331,7 @@ function Organization() {
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const markDirty = () => setDirty(true);
+  const markDirty = () => { setDirty(true); setEdited(true); };
   const updateMember = (userId: number, patch: Partial<MemberDraft>) => { setMembers((current) => current.map((member) => member.user_id === userId ? { ...member, ...patch } : member)); markDirty(); };
   const addMember = () => {
     if (!personToAdd) return;
@@ -395,8 +392,50 @@ function Organization() {
     setTransferReplacementId(null);
   };
 
-  return <div className="space-y-5">
+  function selectDepartment(id: number) {
+    if (saveMutation.isPending) return;
+    if (id !== activeDepartmentId && edited && canEdit) {
+      confirmDestructive({
+        title: en ? 'Discard changes?' : 'Bỏ thay đổi chưa lưu?',
+        targetName: structure?.department.name ?? '',
+        description: en ? 'The current draft will be lost when switching departments.' : 'Bản chỉnh sửa hiện tại sẽ mất khi chuyển phòng ban.',
+        confirmLabel: en ? 'Discard and switch' : 'Bỏ thay đổi và chuyển',
+      }, async () => {
+        setDirty(false);
+        setEdited(false);
+        setSelectedId(id);
+        setMemberSearch('');
+        setDepartmentSearch('');
+        setView('list');
+      });
+      return;
+    }
+    setSelectedId(id);
+    setMemberSearch('');
+    setDepartmentSearch('');
+    setView('list');
+  }
+
+  return <div className="min-w-0 space-y-3">
     <DashboardHeaderPortal icon={Building2} title={t('organization.title')} description={t('organization.description')} iconColor="text-cyan-600" />
+    {edited && view === 'chart' && <p role="status" className="text-sm text-amber-700">{en ? 'Showing saved data. The directory has unsaved changes.' : 'Sơ đồ hiển thị dữ liệu đã lưu. Danh sách đang có thay đổi chưa lưu.'}</p>}
+    <Tabs value={view} onValueChange={setView}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <TabsList aria-label={t('organization.title')}>
+          <TabsTrigger value="chart" className="gap-2"><Network size={16} />{en ? 'Org chart' : 'Sơ đồ'}</TabsTrigger>
+          <TabsTrigger value="list" className="gap-2"><List size={16} />{en ? 'Directory' : 'Danh sách'}</TabsTrigger>
+        </TabsList>
+        {view === 'chart' && canCreateDepartment && <Button onClick={() => setDepartmentOpen(true)}><Plus size={16} />{t('organization.addDepartment')}</Button>}
+      </div>
+      <TabsContent value="chart" className="mt-3 min-w-0">
+        {treeQuery.isLoading ? <Skeleton className="h-96" /> : treeQuery.isError ?
+          <AsyncErrorState message={en ? 'Could not load departments' : 'Không thể tải phòng ban'} retryLabel={en ? 'Retry' : 'Thử lại'} onRetry={() => void treeQuery.refetch()} /> :
+          !allDepartments.length ? <p className="rounded-xl border bg-white p-10 text-center">{en ? 'No departments yet' : 'Chưa có phòng ban'}</p> :
+          <OrganizationChart departments={treeQuery.data ?? []} people={structureQuery.isError ? undefined : chartPeople}
+            company={tenant?.name ?? t('organization.title')} onOpen={selectDepartment} en={en}
+            loading={structureQuery.isLoading} retry={() => void structureQuery.refetch()} />}
+      </TabsContent>
+      <TabsContent value="list" className="mt-3 min-w-0">
     <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
       <Card className="min-w-0 h-fit rounded-2xl shadow-none xl:sticky xl:top-4">
         <CardHeader className="space-y-3 pb-3">
@@ -407,7 +446,7 @@ function Organization() {
           {treeQuery.isLoading ? <Skeleton className="h-48" /> : treeQuery.isError ?
             <AsyncErrorState message="Không thể tải phòng ban" onRetry={() => void treeQuery.refetch()} /> :
             !filteredDepartments.length ? <p className="p-3 text-sm text-muted-foreground">Không tìm thấy phòng ban</p> :
-            filteredDepartments.map((department) => <div key={department.id} className={`group flex w-full items-center rounded-md text-sm transition ${activeDepartmentId === department.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}><button onClick={() => setSelectedId(department.id)} className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 text-left" style={{ paddingLeft: `${8 + Math.min(5, department.depth) * 12}px` }}><ChevronRight className="h-3.5 w-3.5 shrink-0" /><Building2 className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{department.name}</span><span className="text-xs opacity-70">{department._count?.users ?? 0}</span></button>{canDeleteDepartment && <Button size="icon" variant="ghost" className={`mr-1 h-9 w-9 shrink-0 opacity-80 transition-opacity group-hover:opacity-100 focus:opacity-100 ${activeDepartmentId === department.id ? 'text-primary-foreground hover:bg-white/15 hover:text-primary-foreground' : 'text-destructive hover:bg-destructive/10 hover:text-destructive'}`} disabled={deleteDepartmentMutation.isPending} onClick={() => requestDeleteDepartment(department)} aria-label={t('organization.deleteDepartment')} title={t('organization.deleteDepartment')}><Trash2 className="h-3.5 w-3.5" /></Button>}</div>)}
+            filteredDepartments.map((department) => <div key={department.id} className={`group flex w-full items-center rounded-md text-sm transition ${activeDepartmentId === department.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}><button onClick={() => selectDepartment(department.id)} className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 text-left" style={{ paddingLeft: `${8 + Math.min(5, department.depth) * 12}px` }}><ChevronRight className="h-3.5 w-3.5 shrink-0" /><Building2 className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{department.name}</span><span className="text-xs opacity-70">{department._count?.users ?? 0}</span></button>{canDeleteDepartment && <Button size="icon" variant="ghost" className={`mr-1 h-9 w-9 shrink-0 opacity-80 transition-opacity group-hover:opacity-100 focus:opacity-100 ${activeDepartmentId === department.id ? 'text-primary-foreground hover:bg-white/15 hover:text-primary-foreground' : 'text-destructive hover:bg-destructive/10 hover:text-destructive'}`} disabled={deleteDepartmentMutation.isPending} onClick={() => requestDeleteDepartment(department)} aria-label={t('organization.deleteDepartment')} title={t('organization.deleteDepartment')}><Trash2 className="h-3.5 w-3.5" /></Button>}</div>)}
         </CardContent>
       </Card>
 
@@ -440,6 +479,8 @@ function Organization() {
       </div>
     </div>
 
+      </TabsContent>
+    </Tabs>
     <Dialog open={addOpen} onOpenChange={setAddOpen}><DialogContent><DialogHeader><DialogTitle>{t('organization.addMember')}</DialogTitle></DialogHeader><div className="space-y-4"><div><Label>{t('organization.availableMember')}</Label><ComboboxSelect className="mt-1" value={personToAdd ?? EMPTY_VALUE} placeholder={t('organization.selectMember')} searchPlaceholder={t('organization.searchMember')} emptyText={t('organization.empty')} options={availableToAdd.map((person) => ({ value: person.id, label: `${displayName(person)} (${person.department?.name || '—'})` }))} onChange={(value) => { setPersonToAdd(Number(value)); setReplacementId(null); }} /></div>{oldManagedDepartment && <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><p>{t('organization.transferWarning')}</p><Label className="mt-3 block">{t('organization.replacement')} — {oldManagedDepartment.name}</Label><StyledSelect value={replacementId} emptyLabel={t('organization.noManager')} options={replacementCandidates.map((person) => ({ value: person.id, label: displayName(person) }))} onChange={(value) => setReplacementId(typeof value === 'number' ? value : null)} /></div>}</div><DialogFooter><Button variant="outline" onClick={() => setAddOpen(false)}>{t('organization.cancel')}</Button><Button onClick={addMember} disabled={!personToAdd}>{t('organization.add')}</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={transferPerson !== null} onOpenChange={(open) => { if (!open) { setTransferPerson(null); setTransferDepartmentId(null); setTransferReplacementId(null); } }}>
       <DialogContent>
