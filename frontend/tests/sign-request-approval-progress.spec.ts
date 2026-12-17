@@ -29,7 +29,7 @@ test("approval-only completed request displays latest workflow run progress", as
   });
 
   await page.goto("/sign-requests");
-  await expect(page.getByRole("heading", { name: "Yêu cầu Ký duyệt" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Trình ký", exact: true })).toBeVisible();
   const row = page.locator("tr").filter({ hasText: "DOC-091" });
   await expect(row).toContainText("3/3");
   await expect(row).toContainText("Hợp đồng");
