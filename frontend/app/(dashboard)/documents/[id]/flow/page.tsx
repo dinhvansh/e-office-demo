@@ -8,7 +8,13 @@ import { FlowActivities } from '@/components/flow/FlowActivities';
 import SimplePDFViewer from '@/components/pdf/SimplePDFViewer';
 import { Button } from '@/components/ui/button';
 import { ArchiveX, ArrowLeft, Check, ChevronsUpDown, FileText, PenLine, RefreshCw, Share2, Trash2, History, UserRound, Info, XCircle, MoreHorizontal, PanelRightClose, PanelRightOpen } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useDocumentRevisions } from '@/features/documents/hooks/useDocumentRevisions';
+import { RevisionHistory } from '@/features/documents/components/RevisionHistory';
+import { useI18n } from '@/components/providers/i18n-provider';
+import { getDocumentStatusMeta } from '@/lib/status-localization';
+import { StatusTag } from '@/components/ui/status-tag';
+import { AsyncErrorState } from '@/components/ui/async-state';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
@@ -150,7 +156,8 @@ function UserAvatar({ user }: { user: ShareUserOption }) {
 export default function DocumentFlowPage() {
   const params = useParams();
   const router = useRouter();
-  const { fetchJson, user, hasPermission } = useAuth();
+  const { fetchJson, user, tenant, hasPermission } = useAuth();
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const documentId = params.id as string;
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
@@ -162,6 +169,21 @@ export default function DocumentFlowPage() {
   const [visibilityPermissionToRemove, setVisibilityPermissionToRemove] = useState<SharePermissionRecord | null>(null);
   const [viewersDialogOpen, setViewersDialogOpen] = useState(false);
   const [rightPanelCollapsed, setRightPanelCollapsed] = useState(false);
+  const historyTab = useRef<HTMLButtonElement>(null);
+  const collapseButton = useRef<HTMLButtonElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  function togglePanel(collapsed: boolean) {
+    setRightPanelCollapsed(collapsed);
+    requestAnimationFrame(() => (collapsed ? expandButton : collapseButton).current?.focus());
+  }
+  function showRevisions() {
+    setRightPanelCollapsed(false);
+    requestAnimationFrame(() => {
+      historyTab.current?.focus();
+      historyTab.current?.click();
+      historyTab.current?.scrollIntoView({ block: 'nearest' });
+    });
+  }
   const [shareForm, setShareForm] = useState({
     subject_type: 'user' as 'user' | 'department' | 'position_in_department',
     subject_id: '',
@@ -172,12 +194,14 @@ export default function DocumentFlowPage() {
   });
 
   // Fetch flow data with auto-refresh to show new signatures
-  const { data: flowData, isLoading, refetch, dataUpdatedAt } = useQuery<any>({
-    queryKey: ['document-flow', documentId],
+  const { data: flowData, isLoading, isError, error: flowError, isFetching, refetch, dataUpdatedAt } = useQuery<any>({
+    queryKey: ['document-flow', documentId, tenant?.id, user?.id],
     queryFn: async () => {
       try {
         return await fetchJson(`/documents/${documentId}/flow`);
-      } catch {
+      } catch (error) {
+        const status = (error as { status?: number })?.status;
+        if (!status || status >= 500 || status === 429) throw error;
         // archive:view grants read-only access to retained evidence even when
         // the role does not also carry operational documents:read.
         return fetchJson(`/archive/documents/${documentId}/flow`);
@@ -230,11 +254,7 @@ export default function DocumentFlowPage() {
   const isArchived = normalizedStatus === 'archived';
   const isReadOnly = isCompleted || isArchived;
 
-  const { data: revisionHistoryData } = useQuery<{ revisions: Array<{ id: number; title: string; revision_no: number; revision_comment?: string | null; status: string | null; created_at: string; owner?: { full_name?: string | null; email?: string } | null; is_current: boolean; is_superseded: boolean }> }>({
-    queryKey: ['document-revision-history', documentId],
-    enabled: Boolean(documentId) && !isArchived,
-    queryFn: () => fetchJson(`/documents/${documentId}/revision-history`),
-  });
+  const revisions = useDocumentRevisions(documentId, Boolean(flowData?.document) && !isArchived);
 
   const { data: sharePermissionsData } = useQuery<{ permissions: SharePermissionRecord[] }>({
     queryKey: ['document-share-permissions', documentId],
@@ -471,7 +491,10 @@ export default function DocumentFlowPage() {
     );
   }
 
-  if (!flowData) {
+  const errorStatus = (flowError as { status?: number } | null)?.status;
+  const lostAccess = errorStatus === 401 || errorStatus === 403 || errorStatus === 404;
+  if (isError && (!flowData?.document || lostAccess)) return <AsyncErrorState message="Không thể tải tài liệu" onRetry={() => void refetch()} />;
+  if (!flowData?.document) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen">
         <p className="text-gray-500 mb-4">Không tìm thấy tài liệu</p>
@@ -498,21 +521,22 @@ export default function DocumentFlowPage() {
   const canManageDocumentPermissions = Boolean(flowData?.can_share);
   const hasWorkflowSteps = steps.length > 0;
 
-  // Calculate progress percentage
-  const completedSteps = steps.filter((s: any) => 
-    s.status === 'approved' || s.status === 'signed'
-  ).length;
-  const progressPercent = steps.length > 0 ? (completedSteps / steps.length) * 100 : 0;
+  const progress = flowData.status_summary?.progress;
+  const status = getDocumentStatusMeta(document.status, t);
+  const viewed = !isArchived && !revisions.isError ? revisions.data?.revisions?.find(item => item.id === document.id) : undefined;
+  const note = viewed?.revision_comment || document.revision_comment;
+  const canDownload = isArchived || flowData.can_download === true;
+  const hasMenu = canDispose || canRemind || canManageDocumentPermissions || canViewCompletedDocument || canCancel || canDelete;
 
   const flowHeaderActions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       <Button variant="ghost" size="sm" onClick={() => router.back()} className="h-9 px-3 text-sm"><ArrowLeft className="mr-2 h-4 w-4" />Quay lại</Button>
-      <DropdownMenu modal={false}>
+      {canDownload && <DocumentDownloadMenu documentId={Number(documentId)} documentNumber={document.document_number}
+        originalFileName={document.original_file_name} status={document.status} signedFilePath={document.signed_file_path} archived={isArchived} />}
+      {hasMenu && <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label="Thêm thao tác"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          {(isArchived || flowData.can_download === true) && <DocumentDownloadMenu documentId={Number(documentId)} documentNumber={document.document_number} originalFileName={document.original_file_name} status={document.status} signedFilePath={document.signed_file_path} archived={isArchived} itemsOnly />}
           {canDispose ? <DropdownMenuItem className="text-amber-700" onClick={() => setDisposeDialogOpen(true)} disabled={disposeMutation.isPending}><ArchiveX className="mr-2 h-4 w-4" />{disposeMutation.isPending ? 'Đang thanh lý...' : 'Thanh lý tài liệu'}</DropdownMenuItem> : null}
-          <DropdownMenuSeparator />
           {canManageSignRequest && document.status === 'draft' ? <DropdownMenuItem onClick={() => router.push(`/sign-requests/${document.sign_request_id}/editor`)}><PenLine className="mr-2 h-4 w-4" />Thiết lập vị trí ký</DropdownMenuItem> : null}
           {canRemind ? <DropdownMenuItem onClick={() => remindMutation.mutate()} disabled={remindMutation.isPending}><RefreshCw className={`mr-2 h-4 w-4 ${remindMutation.isPending ? 'animate-spin' : ''}`} />Nhắc nhở</DropdownMenuItem> : null}
           {canManageDocumentPermissions ? <DropdownMenuItem onClick={() => setShareDialogOpen(true)}><Share2 className="mr-2 h-4 w-4" />Quyền tài liệu</DropdownMenuItem> : null}
@@ -522,68 +546,78 @@ export default function DocumentFlowPage() {
           {canCancel ? <DropdownMenuItem className="text-red-600" onClick={() => setCancelDialogOpen(true)} disabled={cancelMutation.isPending}><XCircle className="mr-2 h-4 w-4" />Hủy request</DropdownMenuItem> : null}
           {canDelete ? <DropdownMenuItem className="text-red-600" onClick={() => setDeleteConfirmOpen(true)} disabled={deleteMutation.isPending}><Trash2 className="mr-2 h-4 w-4" />Xóa request</DropdownMenuItem> : null}
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu>}
     </div>
   );
 
   return (
     <div className="space-y-3">
-      <PageHeader icon={FileText} title={document.title || document.original_file_name || 'Tài liệu'} description={`${document.document_number || `#${document.id}`} · ${document.document_type || 'Chưa phân loại'}`} actions={flowHeaderActions} />
-      {document.revision_comment ? <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2"><span className="text-sm font-medium text-blue-950">Ghi chú thay thế: </span><span className="text-sm text-blue-800">{document.revision_comment}</span></div></div> : null}
+      <PageHeader icon={FileText} iconColor="text-purple-600" mobileTitle="Tài liệu" title={document.title || document.original_file_name || 'Tài liệu'} description={`${document.document_number || `#${document.id}`} · ${document.document_type || 'Chưa phân loại'}`} actions={flowHeaderActions} />
+      {isError && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <span>Chưa thể cập nhật tài liệu. Bạn đang xem dữ liệu đã tải trước đó.</span>
+        <Button size="sm" variant="outline" className="ml-auto" disabled={isFetching} onClick={() => void refetch()}>
+          {isFetching ? 'Đang cập nhật…' : 'Thử lại'}
+        </Button>
+      </div>}
+      <section aria-label="Thông tin tài liệu" className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-sm sm:px-4">
+        <div className="w-full font-semibold [overflow-wrap:anywhere] sm:hidden">{document.title || document.original_file_name}</div>
+        <StatusTag status={status.label} variant={status.variant} />
+        <span className="text-xs text-slate-600 [overflow-wrap:anywhere] sm:hidden">{document.document_number || '#' + document.id}</span>
+        {viewed && <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 rounded-lg px-2 text-xs" onClick={showRevisions} aria-label="Mở lịch sử phiên bản">
+          <History size={14} />v{viewed.revision_no}{viewed.is_current ? ' · Bản hiện hành' : viewed.is_superseded ? ' · Đã thay thế' : ''}</Button>}
+        {document.owner?.name && <span className="text-xs text-slate-600 [overflow-wrap:anywhere]">Người tạo · {document.owner.name}</span>}
+        {progress?.total > 0 && <span className="text-xs font-medium text-slate-700 sm:ml-auto">
+          {progress.completed}/{progress.total} {progress.kind === 'approval' ? 'bước đã phê duyệt' : 'người đã ký'}
+        </span>}
+        {note && <p className="w-full border-t pt-2 text-xs text-slate-600 [overflow-wrap:anywhere]">Ghi chú thay thế · {note}</p>}
+      </section>
 
-      {canManageSignRequest && document.status === 'draft' && document.sign_request_id ? <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><PreSubmitAssignments signRequestId={document.sign_request_id} /></div> : null}
-      <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><DocumentFormContext documentId={Number(documentId)} /></div>
-      {hasPermission('integration_reference:read_all') ? <div className="mx-auto w-full max-w-[1800px] px-4 sm:px-6 lg:px-8"><DocumentIntegrationStatus documentId={Number(documentId)} /></div> : null}
+      {canManageSignRequest && document.status === 'draft' && document.sign_request_id ? <div className="min-w-0 empty:hidden"><PreSubmitAssignments signRequestId={document.sign_request_id} /></div> : null}
+      <div className="min-w-0 empty:hidden"><DocumentFormContext documentId={Number(documentId)} /></div>
+      {hasPermission('integration_reference:read_all') ? <div className="min-w-0 empty:hidden"><DocumentIntegrationStatus documentId={Number(documentId)} /></div> : null}
 
       {/* Main Content */}
-      <div className="mx-auto w-full max-w-[1800px] px-4 pb-6 sm:px-6 lg:px-8">
+      <div className="min-w-0 pb-4">
         <div className={cn(
           "grid grid-cols-1 overflow-hidden rounded-xl border bg-white shadow-sm",
           rightPanelCollapsed
             ? "xl:grid-cols-[minmax(0,1fr)_48px]"
-            : "xl:grid-cols-[minmax(0,1fr)_360px]",
+            : "xl:grid-cols-[minmax(0,1fr)_390px]",
         )}>
           {/* Main document workspace */}
-          <main className="min-w-0 bg-slate-100 p-3">
+          <section aria-label="Bản xem trước PDF" className="min-w-0 bg-slate-100 p-1.5 sm:p-3">
             {pdfUrl && (
               <SimplePDFViewer 
                 key={`${documentId}-${flowData?.document?.signed_file_path || 'original'}`}
                 pdfUrl={pdfUrl} 
               />
             )}
-          </main>
+          </section>
 
-          {/* Right: discussion and audit activity. Participant state is already shown in the workflow timeline. */}
-          <aside className="min-w-0 border-t bg-white xl:border-l xl:border-t-0">
-            {rightPanelCollapsed ? (
-              <div className="flex h-full min-h-16 items-start justify-center p-2">
-                <Button type="button" variant="ghost" size="icon" onClick={() => setRightPanelCollapsed(false)} aria-label="Mở bảng thông tin"><PanelRightOpen className="h-4 w-4" /></Button>
+          <aside className="min-w-0 border-t bg-white [overflow-wrap:anywhere] xl:border-l xl:border-t-0">
+            {rightPanelCollapsed && <div className="hidden justify-center pt-2 xl:flex">
+              <Button variant="ghost" size="icon" ref={expandButton} onClick={() => togglePanel(false)} aria-label="Mở bảng thông tin"><PanelRightOpen size={16} /></Button>
+            </div>}
+            <Tabs key={documentId} defaultValue="details" className={cn("min-w-0", rightPanelCollapsed && "xl:hidden")}>
+              <div className="flex items-center gap-2 border-b p-2">
+                <TabsList className="grid min-w-0 flex-1 grid-cols-2">
+                  <TabsTrigger value="details">{hasWorkflowSteps ? 'Quy trình' : 'Thông tin'}</TabsTrigger>
+                  <TabsTrigger value="history" ref={historyTab}>Lịch sử</TabsTrigger>
+                </TabsList>
+                <Button variant="ghost" size="icon" className="hidden xl:inline-flex" ref={collapseButton} onClick={() => togglePanel(true)} aria-label="Thu gọn bảng thông tin"><PanelRightClose size={16} /></Button>
               </div>
-            ) : (
-              <Tabs defaultValue={hasWorkflowSteps ? "workflow" : "discussion"} className="flex h-full min-h-[640px] flex-col">
-                <div className="flex items-center border-b px-2">
-                  <TabsList className={cn("grid h-12 flex-1 rounded-none bg-transparent p-0", hasWorkflowSteps ? "grid-cols-4" : "grid-cols-3")}>
-                    {hasWorkflowSteps ? <TabsTrigger value="workflow" className="h-12 rounded-none border-b-2 border-transparent px-2 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none sm:text-sm">Quy trình</TabsTrigger> : null}
-                    <TabsTrigger value="discussion" className="h-12 rounded-none border-b-2 border-transparent px-2 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none sm:text-sm">Thảo luận</TabsTrigger>
-                    <TabsTrigger value="attachments" className="h-12 rounded-none border-b-2 border-transparent px-2 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none sm:text-sm">Bổ sung</TabsTrigger>
-                    <TabsTrigger value="history" className="h-12 rounded-none border-b-2 border-transparent px-2 text-xs data-[state=active]:border-blue-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none sm:text-sm">Lịch sử</TabsTrigger>
-                  </TabsList>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => setRightPanelCollapsed(true)} aria-label="Thu gọn bảng thông tin"><PanelRightClose className="h-4 w-4" /></Button>
-                </div>
-                {hasWorkflowSteps ? <TabsContent value="workflow" className="m-0 flex-1 overflow-y-auto"><FlowTimeline steps={steps} canApprove={can_approve} canSign={can_sign} currentUserId={user?.id} embedded /></TabsContent> : null}
-                <TabsContent value="discussion" className="m-0 flex-1 overflow-y-auto p-4">
-                  {!isArchived && document.sign_request_id ? <SignRequestDiscussion signRequestId={document.sign_request_id} activeApprovalId={flowData.active_approval_id} documentId={Number(documentId)} readOnly={isReadOnly} embedded /> : <p className="text-sm text-slate-500">Không có thảo luận cho tài liệu này.</p>}
-                </TabsContent>
-                <TabsContent value="attachments" className="m-0 flex-1 overflow-y-auto p-4">
-                  {!isArchived ? <DossierAttachments canDownload={flowData.can_download === true} documentId={Number(documentId)} readOnly={isReadOnly} embedded /> : <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Tài liệu đã thanh lý — chỉ được xem, tải xuống và kiểm tra lịch sử.</section>}
-                </TabsContent>
-                <TabsContent value="history" className="m-0 flex-1 space-y-4 overflow-y-auto p-4">
-                  {revisionHistoryData?.revisions && revisionHistoryData.revisions.length > 1 ? <section><div className="mb-2 text-sm font-semibold text-slate-900">Lịch sử phiên bản</div><div className="space-y-2">{revisionHistoryData.revisions.map((revision) => <button key={revision.id} type="button" onClick={() => router.push(`/documents/${revision.id}/flow`)} className="flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:border-blue-300 hover:bg-blue-50"><span className="min-w-0"><span className="font-medium">v{revision.revision_no} · {revision.title}</span><span className="block text-xs text-muted-foreground">{revision.owner?.full_name || revision.owner?.email || 'Không rõ người tạo'} · {new Date(revision.created_at).toLocaleDateString('vi-VN')}</span>{revision.revision_comment ? <span className="mt-1 block text-xs text-slate-600">Thay thế: {revision.revision_comment}</span> : null}</span><Badge variant={revision.is_current ? 'default' : 'secondary'}>{revision.is_current ? 'Bản hiện hành' : revision.is_superseded ? 'Đã thay thế' : revision.status || 'Lịch sử'}</Badge></button>)}</div></section> : null}
-                  <WorkflowRunHistory runs={flowData.workflow_runs} />
-                  <section><div className="mb-2 text-sm font-semibold text-slate-900">Hoạt động</div><FlowActivities activities={activities} /></section>
-                </TabsContent>
-              </Tabs>
-            )}
+              <TabsContent value="details" forceMount className="m-0 space-y-3 p-3 data-[state=inactive]:hidden xl:max-h-[max(608px,calc(100vh-214px))] xl:overflow-y-auto">
+                {hasWorkflowSteps && <FlowTimeline steps={steps} canApprove={can_approve} canSign={can_sign} currentUserId={user?.id} embedded />}
+                {!isArchived && document.sign_request_id && <SignRequestDiscussion signRequestId={document.sign_request_id} activeApprovalId={flowData.active_approval_id} documentId={Number(documentId)} readOnly={isReadOnly} />}
+                {!isArchived ? <DossierAttachments canDownload={flowData.can_download === true} documentId={Number(documentId)} readOnly={isReadOnly} />
+                  : <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Tài liệu đã thanh lý. Bạn có thể xem, tải xuống và kiểm tra lịch sử.</p>}
+              </TabsContent>
+              <TabsContent value="history" className="m-0 space-y-4 p-4 xl:max-h-[max(608px,calc(100vh-214px))] xl:overflow-y-auto">
+                {!isArchived && <RevisionHistory documentId={document.id} query={revisions} />}
+                <WorkflowRunHistory runs={flowData.workflow_runs} />
+                <section><h2 className="mb-2 text-sm font-semibold">Hoạt động</h2><FlowActivities activities={activities} /></section>
+              </TabsContent>
+            </Tabs>
           </aside>
         </div>
       </div>
