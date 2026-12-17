@@ -15,6 +15,7 @@ test("UAT master data: admin selects a real document type and creates a numbered
   await page.getByLabel("Mật khẩu").fill(credentials.password);
   await page.getByRole("button", { name: /đăng nhập/i }).click();
   await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("tab", { name: "Thống kê", exact: true }).click();
   await expect(page.getByText("Tài liệu gần đây")).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
     const raw = window.localStorage.getItem("esign.auth");

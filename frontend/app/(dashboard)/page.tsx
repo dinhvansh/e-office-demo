@@ -1,5 +1,6 @@
 "use client";
 
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceHome } from "@/features/workspace/WorkspaceHome";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { useQuery } from "@tanstack/react-query";
@@ -45,8 +46,14 @@ export default function DashboardPage() {
   return (
     <div className="space-y-4 2xl:space-y-6">
       <PageHeader icon={TrendingUp} title={t("navigation.dashboard.label")} description={t("navigation.dashboard.caption")} iconColor="text-blue-600" />
-      <WorkspaceHome />
-      <ActivityOverview />
+      <Tabs defaultValue="work" className="min-w-0">
+        <TabsList aria-label={t("navigation.dashboard.label")}>
+          <TabsTrigger value="work">{t("home.workspace")}</TabsTrigger>
+          <TabsTrigger value="stats">{t("home.stats")}</TabsTrigger>
+        </TabsList>
+        <TabsContent className="mt-4" value="work"><WorkspaceHome /></TabsContent>
+        <TabsContent className="mt-4" value="stats"><ActivityOverview /></TabsContent>
+      </Tabs>
     </div>
   );
 }

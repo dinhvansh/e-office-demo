@@ -1,0 +1,5 @@
+# Wave 3 follow-up · EX06–08 · Home and PDF intake
+
+Base c87b8e2e73fd58de0c7efd85cf94afaf56ed8b9a. The home route now opens the workspace alone. The statistics tab mounts the existing permission-filtered reports and recent links only when selected. The library and signing wizard use the same PDF chooser, including drag and drop, removal and keyboard focus recovery. File selection stays local until the existing submit actions. A failed replacement preserves the previous valid file. Edit mode still locks committed sources.
+
+No transport, tenant, database, backend validation, workflow or signing contract changes. No production data. Existing tabs, buttons, navigation and page headers retained. Local Chrome on Next.js with API fixtures passed the twelve focused cases after warming the dev routes. Two initial route navigations timed out on separate cold runs. Typecheck and lint passed. Seven widths exercised from 360 to 1920. See docs/ux/evidence/w3-home-upload for desktop and mobile captures. CI build and real backend gates tracked on the PR. Revert this UI commit independently.
