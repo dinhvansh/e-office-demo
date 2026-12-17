@@ -22,6 +22,13 @@ test('mixed task inbox keeps filters, deadlines and assigned actions usable at e
   await page.route('**/api/v1/**', route => {
     const { pathname, searchParams } = new URL(route.request().url());
     if (pathname.endsWith('/document-types')) return route.fulfill({ json: [{ id: 3, name: 'Hợp đồng dịch vụ' }] });
+    if (pathname.endsWith('/sign-requests/76')) return route.fulfill({ json: { sign_request: {
+      id: 76, title: rows[1].document_title, status: 'in_progress', workflow_type: 'sequential',
+      document: { id: 88, title: rows[1].document_title, document_number: rows[1].document_number, original_file_name: 'bien-ban.pdf' },
+      signers: [{ id: 46, user_id: 7, is_internal: true, name: 'Trần Lan', email: 'lan@example.test',
+        status: 'otp_sent', role: 'signer', signing_order: 1, signing_method: 'electronic' }],
+      fields: [], activities: [], approvals: [],
+    } } });
     if (!pathname.endsWith('/approvals/my-tasks')) return route.fulfill({ json: { notifications: [], count: 0 } });
     const type = searchParams.get('task_type');
     const tasks = rows.filter(row => !type || row.task_type === type);
@@ -56,6 +63,7 @@ test('mixed task inbox keeps filters, deadlines and assigned actions usable at e
   await expect(page.getByRole('button', { name: 'Phê duyệt', exact: true })).toHaveCount(0);
   await sign.click();
   await expect(page).toHaveURL(/\/sign-requests\/76\/internal-sign$/, { timeout: 25000 });
+  await expect(page.getByRole('button', { name: 'Xác nhận và hoàn tất' })).toBeVisible();
 });
 
 test('keyboard activation opens the assigned approval and missing targets stay disabled', async ({ page }) => {

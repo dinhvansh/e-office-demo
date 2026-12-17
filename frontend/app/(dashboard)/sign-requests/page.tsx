@@ -253,9 +253,9 @@ function RequestWorkspace() {
 
         <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-slate-500">
-            {query.data?.pagination.total || 0} yêu cầu · Trang{" "}
-            {query.data?.pagination.page || 1}/
-            {Math.max(1, query.data?.pagination.totalPages || 1)}
+            {query.data?.pagination?.total || 0} yêu cầu · Trang{" "}
+            {query.data?.pagination?.page || 1}/
+            {Math.max(1, query.data?.pagination?.totalPages || 1)}
           </p>
           <div className="flex items-center gap-2">
             <Select
@@ -279,7 +279,7 @@ function RequestWorkspace() {
             <Button
               variant="outline"
               size="icon"
-              aria-label="Trang trước" disabled={!query.data?.pagination.hasPrev}
+              aria-label="Trang trước" disabled={!query.data?.pagination?.hasPrev}
               onClick={() => setPage((value) => value - 1)}
             >
               <ChevronLeft className="h-4 w-4" />
@@ -287,7 +287,7 @@ function RequestWorkspace() {
             <Button
               variant="outline"
               size="icon"
-              aria-label="Trang sau" disabled={!query.data?.pagination.hasNext}
+              aria-label="Trang sau" disabled={!query.data?.pagination?.hasNext}
               onClick={() => setPage((value) => value + 1)}
             >
               <ChevronRight className="h-4 w-4" />
