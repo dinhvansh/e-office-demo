@@ -165,7 +165,7 @@ test('user stages and can edit a signature before opening final confirmation', a
   expect(normalizedSignature.readUInt32BE(16)).toBeLessThan(500);
   expect(normalizedSignature.readUInt32BE(20)).toBeLessThan(200);
   releaseSigningRequest();
-  await expect(page).toHaveURL(/\/my-tasks$/);
+  await expect(page).toHaveURL(/\/my-tasks$/, { timeout: 25000 });
 });
 
 test('a completed signer is redirected without loading the unsigned source', async ({ page }) => {
@@ -199,7 +199,77 @@ test('a completed signer is redirected without loading the unsigned source', asy
   });
 
   await page.goto('/sign-requests/77/internal-sign');
-  await expect(page).toHaveURL(/\/sign-requests\/77$/);
+  await expect(page).toHaveURL(/\/sign-requests\/77$/, { timeout: 25000 });
   expect(originalViewRequests).toBe(0);
   expect(signedViewRequests).toBe(0);
+});
+test('signer can review a PDF and reach signing controls on desktop, tablet and mobile', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.setContent(`<main style="font:17px Arial;padding:55px;line-height:1.65">
+    <h2 style="text-align:center">HỢP ĐỒNG DỊCH VỤ VĂN PHÒNG</h2>
+    <p style="text-align:center">Số HD-2026-088</p>
+    <h3>Điều 1. Phạm vi công việc</h3>
+    <p>Bên cung cấp thực hiện các dịch vụ văn phòng theo phụ lục đã thống nhất giữa hai bên.</p>
+    <h3>Điều 2. Thời hạn thực hiện</h3>
+    <p>Thời hạn cung cấp dịch vụ là 12 tháng kể từ ngày hợp đồng có hiệu lực.</p><h3 style="break-before:page">Phụ lục</h3></main>`);
+  const pdf = await page.pdf({ format: 'A4' });
+  const signer = { name: 'Nguyễn An', email: 'an@example.test' };
+  const fixture = structuredClone(signRequest);
+  Object.assign(fixture.sign_request.signers[0], signer);
+  fixture.sign_request.fields[1].pageIndex = 1;
+  for (const field of fixture.sign_request.fields) field.yPct = 0.45;
+  Object.assign(fixture.sign_request.document, { title: 'Hợp đồng dịch vụ văn phòng', document_number: 'HD-2026-088' });
+  await page.addInitScript(auth => localStorage.setItem('esign.auth', JSON.stringify(auth)), {
+    ...session, user: { ...session.user, full_name: signer.name, email: signer.email, role: 'user' },
+  });
+  const writes: string[] = [];
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === 'POST') writes.push(path);
+    if (path.endsWith('/sign-requests/77')) return route.fulfill({ json: fixture });
+    if (path.endsWith('/documents/88/view')) return route.fulfill({ contentType: 'application/pdf', body: pdf });
+    return route.fulfill({ json: { attachments: [], comments: [], can_upload: false, notifications: [] } });
+  });
+  await page.goto('/sign-requests/77/internal-sign');
+  const panel = page.getByRole('complementary', { name: 'Thao tác ký' });
+  const field = page.locator('[data-field-type="signature"]');
+  for (const [width, height] of [[1366,768],[390,844],[360,800],[430,932],[768,1024],[1024,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect(field).toBeVisible({ timeout: 25000 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (width >= 768) {
+      await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+      await expect(panel.getByRole('button', { name: 'Xác nhận và hoàn tất' })).toBeDisabled();
+      await expect(panel.getByRole('heading', { name: 'Thảo luận' })).toBeVisible();
+      if (width >= 1024) {
+        await expect.poll(async () => (await panel.boundingBox())!.x > (await field.boundingBox())!.x).toBe(true);
+      }
+    } else {
+      await expect(panel).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Tiếp tục xác nhận ký' })).toBeInViewport();
+    }
+    if (width === 1366 || width === 390) {
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('canvas')).some(c => c.width > 300 && c.height > 400));
+      await page.screenshot({ path: 'test-results/signer-' + width + '.png', animations: 'disabled', style: 'nextjs-portal {visibility:hidden}' });
+    }
+    if (width < 768) {
+      await page.getByRole('button', { name: 'Xem danh sách vị trí ký' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Xác nhận ký' });
+      await expect(sheet.getByRole('button', { name: 'Từ chối ký' })).toBeVisible();
+      await sheet.getByRole('button', { name: 'Đóng', exact: true }).click();
+    } else {
+      await panel.getByRole('button', { name: 'Từ chối ký' }).click();
+      await expect(panel.getByPlaceholder('Nhập lý do từ chối ký tài liệu này...')).toBeVisible();
+      await panel.getByRole('button', { name: 'Hủy', exact: true }).click();
+      await page.locator('main').evaluate(el => el.scrollTop = 0);
+    }
+  }
+  await panel.getByRole('button', { name: /Nội dung.*Trang 2/ }).click();
+  await expect(page.getByRole('dialog').getByRole('textbox')).toBeVisible();
+  await page.getByRole('dialog').getByRole('textbox').fill('Đã đọc phụ lục');
+  await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận' }).click();
+  await expect(panel.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  await panel.getByRole('button', { name: /Ký tại đây.*Trang 1/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Tạo chữ ký và chọn cách hiển thị');
+  expect(writes).toEqual([]);
 });

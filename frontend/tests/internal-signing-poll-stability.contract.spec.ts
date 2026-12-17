@@ -9,7 +9,7 @@ test('internal signing polling keeps the current PDF viewer mounted until the ar
   );
 
   expect(page).toContain('const pdfSourceKeyRef = useRef<string | null>(null)');
-  expect(page).toContain('if (pdfSourceKeyRef.current !== pdfSourceKey)');
+  expect(page).toContain('if (pdfSourceKeyRef.current === pdfSourceKey) return;');
   expect(page).toContain('pdfSourceKeyRef.current = pdfSourceKey');
   expect(page).toContain('const previousUrl = pdfUrlRef.current');
   expect(page).toContain('if (previousUrl) URL.revokeObjectURL(previousUrl)');

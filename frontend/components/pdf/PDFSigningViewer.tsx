@@ -185,6 +185,8 @@ function FieldValueDialog({
 interface PDFSigningViewerProps {
   pdfUrl: string;
   withCredentials?: boolean;
+  requestedField?: SignatureField | null;
+  requestedFieldRef?: React.RefCallback<HTMLDivElement>;
   fitMode?: 'width' | 'page';
   fields: SignatureField[];
   signerId: number;
@@ -207,6 +209,8 @@ interface PDFSigningViewerProps {
 export default function PDFSigningViewer({
   pdfUrl,
   withCredentials = false,
+  requestedField,
+  requestedFieldRef,
   fitMode = 'page',
   fields,
   signerId,
@@ -280,6 +284,7 @@ export default function PDFSigningViewer({
         <PDFCoreViewer
           pdfUrl={pdfUrl}
           withCredentials={withCredentials}
+          requestedPage={requestedField ? requestedField.pageIndex + 1 : null}
           fitMode={fitMode}
           loading={!pdfUrl}
           loadingLabel="Đang tải PDF..."
@@ -302,6 +307,7 @@ export default function PDFSigningViewer({
                   return (
                     <div
                       key={field.id}
+                      ref={requestedField?.id === field.id ? requestedFieldRef : undefined}
                       id={`field-${field.id}`}
                       data-field-type={field.type}
                       className={`group pointer-events-auto absolute overflow-visible rounded-md border-2 outline-none transition-all duration-150 ${
