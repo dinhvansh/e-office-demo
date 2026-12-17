@@ -119,6 +119,14 @@ test("workflow list shows document types assigned as the default workflow", asyn
   await expect(assignedRow.getByRole("link", { name: "Chỉnh gán" })).toHaveAttribute("href", "/document-types");
 
   await expect(page.locator("tr").filter({ hasText: "Luồng chưa gán" })).toContainText("Chưa gán loại văn bản");
+  await page.getByLabel("Tìm quy trình").fill("PHU_LUC");
+  await expect(assignedRow).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await page.getByRole("button", { name: "Xóa lọc" }).click();
+  await page.getByRole("combobox", { name: "Loại văn bản" }).click();
+  await page.getByRole("option", { name: "Phụ lục" }).click();
+  await expect(assignedRow).toBeVisible();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
 });
 
 const visibleFlow = (page: Page, workflowId: number) =>
@@ -169,7 +177,7 @@ test("runtime v2 list distinguishes every processing step type and external plac
   await expect(flow).toContainText("Ký ngoài");
 
   await page.getByRole("button", { name: "Thêm thao tác cho Runtime V2 đầy đủ" }).click();
-  await page.getByRole("menuitem", { name: "Cấu hình bước xử lý" }).click();
+  await page.getByRole("menuitem", { name: "Xem chi tiết" }).click();
   await expect(page.getByRole("dialog").getByText("Người ký bên ngoài · nhập khi tạo trình ký")).toBeVisible();
 });
 
@@ -178,7 +186,7 @@ test("quick preview reuses the detailed workflow preview", async ({ page }) => {
   await prepare(page, [workflow(5, "Preview nhanh", "parallel", steps(["A", "B", "C"], 30))]);
   await page.goto("/workflows");
 
-  await visibleFlow(page, 5).getByRole("button", { name: "Xem luồng của Preview nhanh" }).click();
+  await page.getByRole("button", { name: "Xem luồng của Preview nhanh" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Luồng xử lý: Preview nhanh" })).toBeVisible();
   await expect(dialog.getByText("Tuần tự", { exact: true })).toBeVisible();
@@ -247,4 +255,30 @@ test("mobile creation dialog scrolls and restores keyboard focus after both exit
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(add).toBeFocused();
+});
+
+test('compact workflow directory groups parallel branches and filters incomplete entries', async ({ page }) => {
+  const mixed = steps(['Kiểm tra', 'Pháp chế', 'Kế toán', 'Giám đốc']);
+  const first = { ...workflow(1, 'Phê duyệt hợp đồng dịch vụ', 'sequential', mixed),
+    blocks: [{ id: 1, steps: mixed.slice(0, 1) }, { id: 2, steps: mixed.slice(1, 3) }, { id: 3, steps: mixed.slice(3) }] };
+  const signing = steps(['Xác nhận', 'Ký nội bộ', 'Ký số'], 10);
+  const second = workflow(2, 'Trình ký đề nghị thanh toán', 'sequential', [
+    signing[0], { ...signing[1], step_type: 'INTERNAL_ELECTRONIC_SIGN' }, { ...signing[2], step_type: 'USB_TOKEN_SIGN' },
+  ]);
+  await prepare(page, [first, second, { ...workflow(3, 'Duyệt đơn nghỉ phép', 'sequential', steps(['Quản lý', 'Nhân sự'], 20)), is_active: false },
+    workflow(4, 'Tiếp nhận công văn đến', 'sequential', [])],
+    ['Hợp đồng dịch vụ', 'Đề nghị thanh toán', 'Đơn nghỉ phép'].map((name, index) =>
+      ({ name, id: index + 1, code: 'VB' + index, default_workflow_id: index + 1, is_active: true })));
+  await page.goto('/workflows');
+  await expect(visibleFlow(page, 1)).toContainText('Kết hợp');
+  await expect(visibleFlow(page, 1).getByTestId('sequential-connector')).toHaveCount(2);
+  for (const [width, height] of [[1366,768], [390,844], [360,800]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.locator('main table').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: 'test-results/compact-workflows-' + width + '.png', animations: 'disabled', style: 'nextjs-portal {visibility:hidden}' });
+  }
+  await page.getByRole('combobox', { name: 'Trạng thái' }).click();
+  await page.getByRole('option', { name: 'Cần cấu hình' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody tr')).toContainText('Tiếp nhận công văn đến');
 });

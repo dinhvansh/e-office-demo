@@ -64,7 +64,8 @@ for (const [path, text] of [
       });
     }
     if (path === 'workflows') {
-      await page.getByText('WF-PR-001').click();
+      await page.getByLabel('Tìm quy trình').fill('WF-PR-001');
+      await page.locator('tbody tr').getByText('Đang hoạt động', { exact: true }).click();
       await expect(page.getByRole('dialog')).toContainText('Duyệt hợp đồng');
       await page.keyboard.press('Escape');
     }

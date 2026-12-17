@@ -14,12 +14,9 @@ import {
   ChevronLeft,
   FileText,
   Focus,
-  MoreVertical,
   Plus,
-  Redo2,
   Save,
   ShieldCheck,
-  Undo2,
   UsersRound,
   Workflow,
 } from "lucide-react";
@@ -75,7 +72,7 @@ export default function ConfigureWorkflowPage() {
     ? requestedReleaseId : 0;
   const workflowId = Number(id);
   const router = useRouter();
-  const { fetchMedia, user } = useAuth();
+  const { fetchMedia } = useAuth();
   const { flow, isLoading, isError, users, departments, positions, documentTypes, releaseContext } = useWorkflowData(workflowId, releaseContextId);
   const activeRelease = releaseContext.find(release =>
     release.id === releaseContextId && release.base_workflow_id === workflowId &&
@@ -351,7 +348,7 @@ export default function ConfigureWorkflowPage() {
             <ArrowLeft className="mr-2 h-4 w-4" />
             Quay lại
           </Button>
-          <span className="hidden text-slate-300 sm:inline">◆</span>
+          <span className="hidden h-7 w-px bg-slate-200 sm:inline" />
           <div className="min-w-0">
             <div className="flex items-center gap-3">
               <h1 className="truncate text-lg font-semibold">{flow.name}</h1>
@@ -363,13 +360,6 @@ export default function ConfigureWorkflowPage() {
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:justify-end max-sm:[&>button]:px-1 max-sm:[&>button>svg]:hidden">
-          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" disabled aria-label="Hoàn tác">
-            <Undo2 className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" className="hidden sm:inline-flex" disabled aria-label="Làm lại">
-            <Redo2 className="h-4 w-4" />
-          </Button>
-          <span className="mx-1 hidden h-8 w-px bg-slate-200 sm:block" />
           <Button
             variant="outline"
             onClick={() => void openPreview()}
@@ -405,9 +395,6 @@ export default function ConfigureWorkflowPage() {
               Tiếp tục <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           )}
-          <Button variant="ghost" size="icon" className="hidden sm:inline-flex">
-            <MoreVertical className="h-4 w-4" />
-          </Button>
         </div>
       </header>
 
@@ -416,9 +403,9 @@ export default function ConfigureWorkflowPage() {
         else if (nextStage === 2 && stage === 1 && metadata) void continueToNextStage();
         else setStage(nextStage); }} />
       {flow.document_type_id && activeRelease && (
-        <details className="border-b bg-slate-50" open>
+        <details className="border-b bg-slate-50">
           <summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">
-            Form Workflow Plan · Release context #{releaseContextId}
+            Điều kiện xử lý theo biểu mẫu · Phiên bản #{releaseContextId}
           </summary>
           <div className="mx-auto max-w-[1600px] p-5">
             <FormWorkflowPlanEditor documentTypeId={flow.document_type_id} releases={[activeRelease]} />
@@ -427,11 +414,11 @@ export default function ConfigureWorkflowPage() {
       )}
 
       {stage === 1 && (
-        <div className="grid flex-1 grid-cols-1 gap-5 bg-slate-50/50 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-5 p-3 md:p-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <section className="rounded-xl border bg-white p-6">
             <h2 className="font-semibold">Thông tin chung</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Cung cấp thông tin cơ bản để mô tả và quản lý quy trình.
+              Đặt tên và chọn cách các bước được thực hiện.
             </p>
             <div className="mt-6 grid gap-5 md:grid-cols-2">
               <div className="space-y-2">
@@ -441,6 +428,7 @@ export default function ConfigureWorkflowPage() {
                 <div className="relative">
                   <Input
                     id="name"
+                    className="pr-16"
                     maxLength={100}
                     value={meta.name}
                     onChange={(e) =>
@@ -453,17 +441,49 @@ export default function ConfigureWorkflowPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Mã quy trình</Label>
-                <Input value={code} disabled />
-                <p className="text-xs text-slate-500">
-                  Mã ổn định để tra cứu và tích hợp.
-                </p>
+                <Label htmlFor="workflow-type">Loại tài liệu áp dụng</Label>
+                <Select
+                  value={
+                    meta.document_type_id
+                      ? String(meta.document_type_id)
+                      : "none"
+                  }
+                  onValueChange={(value) => {
+                    const documentTypeId =
+                      value === "none" ? null : Number(value);
+                    const documentType = documentTypes.find(
+                      (item) => item.id === documentTypeId,
+                    );
+                    setMetadata({
+                      ...meta,
+                      document_type_id: documentTypeId,
+                      allow_workflow_override:
+                        documentType?.default_workflow_id === workflowId
+                          ? (documentType.allow_workflow_override ?? false)
+                          : false,
+                    });
+                  }}
+                >
+                  <SelectTrigger id="workflow-type">
+                    <SelectValue placeholder="Chọn loại tài liệu" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">
+                      Không áp dụng loại tài liệu
+                    </SelectItem>
+                    {documentTypes.map((item) => (
+                      <SelectItem key={item.id} value={String(item.id)}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2 md:col-span-2">
                 <Label htmlFor="description">Mô tả quy trình</Label>
                 <Textarea
                   id="description"
-                  rows={4}
+                  rows={2}
                   maxLength={500}
                   value={meta.description}
                   onChange={(e) =>
@@ -488,7 +508,7 @@ export default function ConfigureWorkflowPage() {
                     {
                       mode: "PARALLEL" as const,
                       title: "Song song",
-                      description: "Tất cả bước nhận việc cùng lúc; xong khi tất cả bước hoàn tất.",
+                      description: "Các bước bắt đầu cùng lúc và đều cần hoàn tất.",
                     },
                     {
                       mode: "HYBRID" as const,
@@ -533,49 +553,6 @@ export default function ConfigureWorkflowPage() {
                   })}
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label>Loại tài liệu áp dụng</Label>
-                <Select
-                  value={
-                    meta.document_type_id
-                      ? String(meta.document_type_id)
-                      : "none"
-                  }
-                  onValueChange={(value) => {
-                    const documentTypeId =
-                      value === "none" ? null : Number(value);
-                    const documentType = documentTypes.find(
-                      (item) => item.id === documentTypeId,
-                    );
-                    setMetadata({
-                      ...meta,
-                      document_type_id: documentTypeId,
-                      allow_workflow_override:
-                        documentType?.default_workflow_id === workflowId
-                          ? (documentType.allow_workflow_override ?? false)
-                          : false,
-                    });
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Chọn loại tài liệu" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">
-                      Không áp dụng loại tài liệu
-                    </SelectItem>
-                    {documentTypes.map((item) => (
-                      <SelectItem key={item.id} value={String(item.id)}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Đơn vị sở hữu</Label>
-                <Input value="Đơn vị hiện tại" disabled />
-              </div>
               <label
                 className={`md:col-span-2 flex items-start gap-3 rounded-xl border p-4 ${meta.document_type_id ? "cursor-pointer border-blue-200 bg-blue-50/60" : "cursor-not-allowed border-slate-200 bg-slate-50 opacity-70"}`}
               >
@@ -596,23 +573,10 @@ export default function ConfigureWorkflowPage() {
                     Cho phép chỉnh sửa luồng khi tạo trình ký
                   </span>
                   <span className="mt-1 block text-xs leading-5 text-slate-500">
-                    Người tạo yêu cầu được chỉnh bản snapshot của workflow;
-                    template gốc không bị thay đổi. Tùy chọn này chỉ áp dụng khi
-                    đã chọn loại tài liệu.
+                    Thay đổi chỉ áp dụng cho lần trình ký đó. Chọn loại tài liệu để bật tùy chọn này.
                   </span>
                 </span>
               </label>
-              <div className="space-y-2">
-                <Label>Nhãn / Danh mục</Label>
-                <Input
-                  placeholder="Phê duyệt, hợp đồng, kinh doanh…"
-                  disabled
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Ghi chú</Label>
-                <Input placeholder="Thông tin bổ sung (nếu có)" disabled />
-              </div>
             </div>
           </section>
           <aside className="rounded-xl border bg-white p-6">
@@ -629,7 +593,6 @@ export default function ConfigureWorkflowPage() {
                 ["Loại luồng", flowType],
                 ["Cách hoàn thành", workflowCompletionSummary],
                 ["Số khối xử lý", String(blocks.length)],
-                ["Người tạo", user?.full_name || user?.email || "—"],
                 [
                   "Ngày tạo",
                   flow.created_at
@@ -643,14 +606,11 @@ export default function ConfigureWorkflowPage() {
                     : "—",
                 ],
               ].map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-4 py-4">
+                <div key={label} className="flex justify-between gap-4 py-3">
                   <span className="text-slate-500">{label}</span>
                   <b className="text-right font-medium">{value}</b>
                 </div>
               ))}
-            </div>
-            <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-700">
-              Bạn có thể chỉnh sửa thông tin này trước khi kích hoạt quy trình.
             </div>
           </aside>
         </div>
@@ -661,7 +621,7 @@ export default function ConfigureWorkflowPage() {
           <aside className="border-r bg-white p-5">
             <h2 className="text-lg font-semibold">Thêm bước</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Kéo thả hoặc bấm để thêm vào canvas
+              Chọn bước để thêm vào sơ đồ.
             </p>
             <div className="mt-5 space-y-3">
               {stepTypes.map((type) => {
@@ -687,7 +647,7 @@ export default function ConfigureWorkflowPage() {
                       <b className="block text-sm">
                         {WORKFLOW_STEP_UX[type].label}
                       </b>
-                      <small className="text-[10px] text-slate-500">
+                      <small className="sr-only">
                         {type}
                       </small>
                     </span>
@@ -704,9 +664,7 @@ export default function ConfigureWorkflowPage() {
               <Plus className="mr-2 h-4 w-4" />
               Thêm khối song song
             </Button>
-            <div className="mt-10 rounded-lg border border-blue-100 bg-blue-50/60 p-4 text-xs leading-6 text-slate-600">
-              <b className="text-blue-700">💡 Cách thiết kế</b>
-              <br />
+            <div className="mt-4 text-xs leading-5 text-slate-500">
               Chọn một khối rồi thêm nhiều bước để chạy song song. Các khối vẫn
               chạy lần lượt từ trái sang phải.
             </div>
