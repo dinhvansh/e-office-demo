@@ -69,13 +69,13 @@ test("sign-request detail uses the internal PDF.js viewer without browser downlo
     "utf8",
   );
   expect(documentFlow).not.toContain("<WorkflowStatusPanel");
-  expect(documentFlow).toContain("xl:grid-cols-[minmax(0,1fr)_360px]");
+  expect(documentFlow).toContain("xl:grid-cols-[minmax(0,1fr)_390px]");
   expect(documentFlow).toContain("xl:grid-cols-[minmax(0,1fr)_48px]");
-  expect(documentFlow).toContain('<TabsTrigger value="workflow"');
-  expect(documentFlow).toContain('<TabsTrigger value="discussion"');
-  expect(documentFlow).toContain('<TabsTrigger value="attachments"');
+  expect(documentFlow).toContain('<TabsTrigger value="details"');
+  expect(documentFlow).toContain("<SignRequestDiscussion");
+  expect(documentFlow).toContain("<DossierAttachments");
   expect(documentFlow).toContain('<TabsTrigger value="history"');
-  expect(documentFlow).toContain("setRightPanelCollapsed(true)");
+  expect(documentFlow).toContain("togglePanel(true)");
 
   const approvalDetail = fs.readFileSync(
     path.join(process.cwd(), "app/(dashboard)/approvals/[id]/page.tsx"),
