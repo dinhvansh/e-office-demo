@@ -1,5 +1,6 @@
 'use client';
 
+import '@/features/admin/admin-table.css';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Building2, Plus, Edit, Trash2, Phone, Mail, User, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search } from 'lucide-react';
@@ -7,7 +8,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { toast } from 'sonner';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -47,11 +48,12 @@ export default function ExternalOrgsPage() {
   const [filter, setFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const queryClient = useQueryClient();
-  const { fetchJson } = useAuth();
+  const { fetchJson, tenant, user, hasPermission } = useAuth();
+  const canCreate = hasPermission('external_orgs:create');
   const confirmDestructive = useDestructiveConfirmation();
 
-  const { data: response, isLoading } = useQuery({
-    queryKey: ['external-orgs', currentPage, itemsPerPage, filter],
+  const { data: response, isLoading, isError, refetch } = useQuery({
+    queryKey: ['external-orgs', tenant?.id, user?.id, currentPage, itemsPerPage, filter],
     queryFn: async () => {
       const params = new URLSearchParams();
       params.append('page', currentPage.toString());
@@ -166,10 +168,10 @@ export default function ExternalOrgsPage() {
     <div className="space-y-6">
       <PageHeader
         icon={Building2}
-        title="Tổ chức bên ngoài"
+        title="Tổ chức bên ngoài" mobileTitle="Đối tác"
         description="Quản lý danh sách tổ chức, đối tác, nhà cung cấp"
         iconColor="text-cyan-600"
-        actions={
+        actions={canCreate &&
           <Button onClick={() => { setEditingOrg(null); setShowModal(true); }}>
             <Plus className="w-4 h-4 mr-2" />
             Thêm tổ chức
@@ -178,9 +180,9 @@ export default function ExternalOrgsPage() {
       />
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b">
+      <div className="flex flex-wrap items-center gap-2 border-b">
         <button
-          onClick={() => handleFilterChange('all')}
+          aria-pressed={filter === 'all'} onClick={() => handleFilterChange('all')}
           className={`px-4 py-2 font-medium border-b-2 transition-colors ${
             filter === 'all'
               ? 'border-cyan-600 text-cyan-600'
@@ -192,7 +194,7 @@ export default function ExternalOrgsPage() {
         {CATEGORIES.map((cat) => (
           <button
             key={cat.value}
-            onClick={() => handleFilterChange(cat.value)}
+            aria-pressed={filter === cat.value} onClick={() => handleFilterChange(cat.value)}
             className={`px-4 py-2 font-medium border-b-2 transition-colors ${
               filter === cat.value
                 ? 'border-cyan-600 text-cyan-600'
@@ -208,7 +210,7 @@ export default function ExternalOrgsPage() {
       <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
         <Input
-          placeholder="Tìm theo tên, mã, email, người liên hệ..."
+          aria-label="Tìm trong trang hiện tại" placeholder="Tìm trong trang này theo tên, mã, email..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-10"
@@ -217,12 +219,9 @@ export default function ExternalOrgsPage() {
 
       {/* Organizations List */}
       <Card>
-        <CardHeader>
-          <CardTitle>Danh sách tổ chức</CardTitle>
-          <CardDescription>Quản lý thông tin chi tiết các tổ chức bên ngoài</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
+        <CardContent className="p-0">
+          {isError ? <div role="alert" className="p-5">Không thể tải tổ chức. <Button variant="outline" onClick={() => void refetch()}>Thử lại</Button></div> : null}
+          {isError ? null : isLoading ? (
             <div className="space-y-3">
               <Skeleton className="h-16 w-full" />
               <Skeleton className="h-16 w-full" />
@@ -233,7 +232,7 @@ export default function ExternalOrgsPage() {
               icon={Building2}
               title={searchQuery ? "Không tìm thấy tổ chức" : "Chưa có tổ chức"}
               description={searchQuery ? "Thử tìm kiếm với từ khóa khác" : "Thêm tổ chức bên ngoài đầu tiên để bắt đầu quản lý"}
-              action={!searchQuery ? {
+              action={canCreate && !searchQuery ? {
                 label: "Thêm tổ chức",
                 onClick: () => { setEditingOrg(null); setShowModal(true); }
               } : undefined}
@@ -241,7 +240,8 @@ export default function ExternalOrgsPage() {
           ) : (
             <div className="rounded-lg border">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <div className="admin-table-panel">
+              <table className="w-full text-sm">
                   <thead className="bg-muted/50 border-b">
                     <tr>
                       <th className="px-4 py-3 text-left font-medium">Tổ chức</th>
@@ -253,14 +253,14 @@ export default function ExternalOrgsPage() {
                   <tbody>
                     {filteredOrgs.map((org) => (
                       <tr key={org.id} className="border-b last:border-0 hover:bg-muted/50 transition-colors">
-                        <td className="px-4 py-4">
+                        <td data-label="Tổ chức" className="px-4 py-4">
                           <div>
                             <div className="font-medium">{org.name}</div>
                             <div className="text-xs text-muted-foreground">{org.code || '-'}</div>
                           </div>
                         </td>
-                        <td className="px-4 py-4">{getCategoryLabel(org.category)}</td>
-                        <td className="px-4 py-4">
+                        <td data-label="Loại" className="px-4 py-4">{getCategoryLabel(org.category)}</td>
+                        <td data-label="Liên hệ" className="px-4 py-4">
                           <div className="space-y-1 text-xs">
                             {org.contact_person && (
                               <div className="flex items-center gap-2 text-muted-foreground">
@@ -284,7 +284,7 @@ export default function ExternalOrgsPage() {
                         </td>
                         <td className="px-4 py-4">
                           <div className="flex items-center justify-end gap-2">
-                            <Button
+                            {hasPermission('external_orgs:update') && <Button
                               variant="ghost"
                               size="icon"
                               aria-label={`Sửa tổ chức ngoài: ${org.name}`}
@@ -292,8 +292,8 @@ export default function ExternalOrgsPage() {
                               onClick={() => { setEditingOrg(org); setShowModal(true); }}
                             >
                               <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
+                            </Button>}
+                            {hasPermission('external_orgs:delete') && <Button
                               variant="ghost"
                               size="icon"
                               aria-label={`Xóa tổ chức ngoài: ${org.name}`}
@@ -309,20 +309,21 @@ export default function ExternalOrgsPage() {
                               }}
                             >
                               <Trash2 className="h-4 w-4" />
-                            </Button>
+                            </Button>}
                           </div>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+          </div>
               </div>
             </div>
           )}
         </CardContent>
         {/* Pagination */}
-        {!isLoading && filteredOrgs.length > 0 && pagination && (
-          <CardFooter className="flex items-center justify-between px-6 py-4 border-t">
+        {!isLoading && !isError && pagination && (
+          <CardFooter className="flex flex-wrap items-center justify-between gap-3 px-3 py-4 border-t">
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">
                 Hiển thị {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, pagination.total)} trong tổng số {pagination.total}

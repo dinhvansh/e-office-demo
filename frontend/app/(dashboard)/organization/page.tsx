@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, Building2, Briefcase, ChevronRight, Plus, Save, Search, Trash2, UserPlus, Users, UserX } from 'lucide-react';
 import { toast } from 'sonner';
+import { AsyncErrorState } from '@/components/ui/async-state';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useI18n } from '@/components/providers/i18n-provider';
 import { DashboardHeaderPortal } from '@/components/ui/dashboard-header-portal';
@@ -60,8 +61,8 @@ function StyledSelect({ value, options, emptyLabel, disabled, onChange, compact 
     if (next === actionValue) { onAction?.(); return; }
     onChange(next === EMPTY_VALUE ? null : (/^\d+$/.test(next) ? Number(next) : next));
   }}>
-    <SelectTrigger className={compact ? 'h-9 bg-background' : 'mt-1 h-10 bg-background'}><SelectValue placeholder={emptyLabel} /></SelectTrigger>
-    <SelectContent className="z-[100] max-h-72">
+    <SelectTrigger aria-label={emptyLabel} className={compact ? 'h-9 bg-background' : 'mt-1 h-10 bg-background'}><SelectValue placeholder={emptyLabel} /></SelectTrigger>
+    <SelectContent collisionPadding={12} className="z-[100] max-h-72 max-w-[calc(100vw-24px)]">
       <SelectItem value={EMPTY_VALUE}>{emptyLabel}</SelectItem>
       {options.map((option) => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}
       {actionLabel && onAction && <SelectItem value={actionValue} className="mt-1 border-t pt-2 font-medium text-primary hover:bg-primary/10 hover:text-primary focus:bg-primary/10 focus:text-primary data-[highlighted]:bg-primary/10 data-[highlighted]:text-primary"><span className="flex items-center gap-2"><Plus className="h-4 w-4" />{actionLabel}</span></SelectItem>}
@@ -70,7 +71,15 @@ function StyledSelect({ value, options, emptyLabel, disabled, onChange, compact 
 }
 
 export default function OrganizationPage() {
-  const { fetchJson, hasPermission, user } = useAuth();
+  const { tenant, user, hasPermission } = useAuth();
+  if (!hasPermission('departments:read') || !hasPermission('users:read') || !hasPermission('positions:read')) {
+    return <p>Bạn không có quyền xem cơ cấu tổ chức.</p>;
+  }
+  return <Organization key={[tenant?.id, user?.id, user?.role].join('/')} />;
+}
+
+function Organization() {
+  const { fetchJson, hasPermission, user, tenant } = useAuth();
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const confirmDestructive = useDestructiveConfirmation();
@@ -108,20 +117,20 @@ export default function OrganizationPage() {
   const [draftSourceVersion, setDraftSourceVersion] = useState('');
   const [legacyManagerCount, setLegacyManagerCount] = useState(0);
 
-  const treeQuery = useQuery({ queryKey: ['organization-tree'], queryFn: () => fetchJson<DepartmentNode[]>('/departments/tree') });
+  const treeQuery = useQuery({ queryKey: ['organization-tree', tenant?.id, user?.id], queryFn: () => fetchJson<DepartmentNode[]>('/departments/tree') });
   const allDepartments = useMemo(() => flatten(treeQuery.data ?? []), [treeQuery.data]);
   const filteredDepartments = allDepartments.filter((department) => `${department.name} ${department.code ?? ''}`.toLowerCase().includes(departmentSearch.toLowerCase()));
   const activeDepartmentId = selectedId ?? allDepartments[0]?.id ?? null;
 
   const structureQuery = useQuery({
-    queryKey: ['organization-structure', activeDepartmentId],
+    queryKey: ['organization-structure', activeDepartmentId, tenant?.id, user?.id],
     enabled: activeDepartmentId !== null,
     queryFn: () => fetchJson<StructureData>(`/departments/${activeDepartmentId}/organization`),
   });
   const structure = structureQuery.data;
-  const rolesQuery = useQuery({ queryKey: ['organization-roles'], enabled: canCreateUser && canReadRoles, queryFn: () => fetchJson<Role[]>('/roles') });
+  const rolesQuery = useQuery({ queryKey: ['organization-roles', tenant?.id, user?.id], enabled: canCreateUser && canReadRoles, queryFn: () => fetchJson<Role[]>('/roles') });
   const transferStructureQuery = useQuery({
-    queryKey: ['organization-structure', transferDepartmentId],
+    queryKey: ['organization-structure', transferDepartmentId, tenant?.id, user?.id],
     enabled: transferPerson !== null && transferDepartmentId !== null,
     queryFn: () => fetchJson<StructureData>(`/departments/${transferDepartmentId}/organization`),
   });
@@ -388,35 +397,40 @@ export default function OrganizationPage() {
 
   return <div className="space-y-5">
     <DashboardHeaderPortal icon={Building2} title={t('organization.title')} description={t('organization.description')} iconColor="text-cyan-600" />
-    <div className="grid min-h-[650px] gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
-      <Card className="h-fit xl:sticky xl:top-4">
+    <div className="grid min-w-0 grid-cols-1 gap-3 xl:grid-cols-[260px_minmax(0,1fr)]">
+      <Card className="min-w-0 h-fit rounded-2xl shadow-none xl:sticky xl:top-4">
         <CardHeader className="space-y-3 pb-3">
           <div className="flex items-center justify-between"><CardTitle className="text-base">{t('organization.structure')}</CardTitle>{canCreateDepartment && <Button size="icon" variant="ghost" onClick={() => setDepartmentOpen(true)} aria-label={t('organization.addDepartment')}><Plus className="h-4 w-4" /></Button>}</div>
-          <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={departmentSearch} onChange={(event) => setDepartmentSearch(event.target.value)} placeholder={t('organization.searchDepartment')} /></div>
+          <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label={t('organization.searchDepartment')} className="pl-9" value={departmentSearch} onChange={(event) => setDepartmentSearch(event.target.value)} placeholder={t('organization.searchDepartment')} /></div>
         </CardHeader>
-        <CardContent className="max-h-[68vh] space-y-1 overflow-y-auto px-3">
-          {treeQuery.isLoading ? <Skeleton className="h-48" /> : filteredDepartments.map((department) => <div key={department.id} className={`group flex w-full items-center rounded-md text-sm transition ${activeDepartmentId === department.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}><button onClick={() => setSelectedId(department.id)} className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 text-left" style={{ paddingLeft: `${12 + department.depth * 18}px` }}><ChevronRight className="h-3.5 w-3.5 shrink-0" /><Building2 className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{department.name}</span><span className="text-xs opacity-70">{department._count?.users ?? 0}</span></button>{canDeleteDepartment && <Button size="icon" variant="ghost" className={`mr-1 h-7 w-7 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 ${activeDepartmentId === department.id ? 'text-primary-foreground hover:bg-white/15 hover:text-primary-foreground' : 'text-destructive hover:bg-destructive/10 hover:text-destructive'}`} disabled={deleteDepartmentMutation.isPending} onClick={() => requestDeleteDepartment(department)} aria-label={t('organization.deleteDepartment')} title={t('organization.deleteDepartment')}><Trash2 className="h-3.5 w-3.5" /></Button>}</div>)}
+        <CardContent className="max-h-52 xl:max-h-[68vh] space-y-1 overflow-y-auto px-3">
+          {treeQuery.isLoading ? <Skeleton className="h-48" /> : treeQuery.isError ?
+            <AsyncErrorState message="Không thể tải phòng ban" onRetry={() => void treeQuery.refetch()} /> :
+            !filteredDepartments.length ? <p className="p-3 text-sm text-muted-foreground">Không tìm thấy phòng ban</p> :
+            filteredDepartments.map((department) => <div key={department.id} className={`group flex w-full items-center rounded-md text-sm transition ${activeDepartmentId === department.id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}><button onClick={() => setSelectedId(department.id)} className="flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 text-left" style={{ paddingLeft: `${8 + Math.min(5, department.depth) * 12}px` }}><ChevronRight className="h-3.5 w-3.5 shrink-0" /><Building2 className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate">{department.name}</span><span className="text-xs opacity-70">{department._count?.users ?? 0}</span></button>{canDeleteDepartment && <Button size="icon" variant="ghost" className={`mr-1 h-9 w-9 shrink-0 opacity-80 transition-opacity group-hover:opacity-100 focus:opacity-100 ${activeDepartmentId === department.id ? 'text-primary-foreground hover:bg-white/15 hover:text-primary-foreground' : 'text-destructive hover:bg-destructive/10 hover:text-destructive'}`} disabled={deleteDepartmentMutation.isPending} onClick={() => requestDeleteDepartment(department)} aria-label={t('organization.deleteDepartment')} title={t('organization.deleteDepartment')}><Trash2 className="h-3.5 w-3.5" /></Button>}</div>)}
         </CardContent>
       </Card>
 
-      <div className="min-w-0 space-y-5">
-        {!activeDepartmentId ? <Card><CardContent className="py-20 text-center text-muted-foreground">{t('organization.selectDepartment')}</CardContent></Card> : structureQuery.isLoading || !structure ? <Skeleton className="h-[600px]" /> : <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm text-muted-foreground">{t('organization.title')}</p><h2 className="text-2xl font-bold">{structure.department.name}</h2><Badge variant="secondary" className="mt-2">{t('organization.activeMembers', { count: members.length })}</Badge></div><div className="flex flex-wrap items-center gap-3">{dirty && <span className="text-sm text-amber-600">{t('organization.unsaved')}</span>}{canEdit && <Button onClick={() => saveMutation.mutate()} disabled={!dirty || saveMutation.isPending}><Save className="mr-2 h-4 w-4" />{saveMutation.isPending ? t('organization.saving') : t('organization.save')}</Button>}</div></div>
+      <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+        {!activeDepartmentId ? <Card><CardContent className="py-20 text-center text-muted-foreground">{t('organization.selectDepartment')}</CardContent></Card> : structureQuery.isError ?
+          <AsyncErrorState message="Không thể tải cơ cấu phòng ban" onRetry={() => void structureQuery.refetch()} /> :
+          structureQuery.isLoading || !structure ? <Skeleton className="h-[600px]" /> : <>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-sm text-muted-foreground">{t('organization.title')}</p><h2 className="text-xl font-semibold">{structure.department.name}</h2><Badge variant="secondary" className="mt-2">{t('organization.activeMembers', { count: members.length })}</Badge></div><div className="flex flex-wrap items-center gap-3">{dirty && <span className="text-sm text-amber-600">{t('organization.unsaved')}</span>}{canEdit && <Button onClick={() => saveMutation.mutate()} disabled={!dirty || saveMutation.isPending}><Save className="mr-2 h-4 w-4" />{saveMutation.isPending ? t('organization.saving') : t('organization.save')}</Button>}</div></div>
           {legacyManagerCount > 0 && <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t('organization.legacyManagerWarning', { count: legacyManagerCount })}</div>}
-          <div className="grid gap-5 lg:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.3fr)]">
-            <Card><CardHeader><CardTitle className="text-base">{t('organization.general')}</CardTitle></CardHeader><CardContent className="space-y-4"><div><Label>{t('organization.code')}</Label><div className="mt-1 rounded-md border bg-muted/40 p-2 text-sm">{structure.department.code || '—'}</div></div><div><Label>{t('organization.parent')}</Label><div className="mt-1 rounded-md border bg-muted/40 p-2 text-sm">{structure.department.parent?.name || t('organization.root')}</div></div></CardContent></Card>
-            <Card><CardHeader><CardTitle className="text-base">{t('organization.management')}</CardTitle></CardHeader><CardContent className="grid gap-4 md:grid-cols-2"><div><Label>{t('organization.manager')}</Label><StyledSelect disabled={!canEdit} value={managerId} emptyLabel={t('organization.noManager')} options={members.map((member) => ({ value: member.user_id, label: displayName(peopleById.get(member.user_id)) }))} onChange={(value) => { const next = typeof value === 'number' ? value : null; setManagerId(next); setSupportIds((ids) => ids.filter((id) => id !== next)); markDirty(); }} /></div><div><Label>{t('organization.supportManagers')} <span className="font-normal text-muted-foreground">({t('organization.supportHint')})</span></Label><div className="mt-1 max-h-28 space-y-1 overflow-y-auto rounded-md border p-2">{members.filter((member) => member.user_id !== managerId).map((member) => <label key={member.user_id} className="flex items-center gap-2 text-sm"><input disabled={!canEdit} type="checkbox" checked={supportIds.includes(member.user_id)} onChange={(event) => { setSupportIds((ids) => event.target.checked ? [...ids, member.user_id] : ids.filter((id) => id !== member.user_id)); markDirty(); }} />{displayName(peopleById.get(member.user_id))}</label>)}</div></div></CardContent></Card>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(220px,0.7fr)_minmax(0,1.3fr)]">
+            <Card className="min-w-0 rounded-2xl shadow-none"><CardHeader><CardTitle className="text-base">{t('organization.general')}</CardTitle></CardHeader><CardContent className="space-y-4"><div><Label>{t('organization.code')}</Label><div className="mt-1 rounded-md border bg-muted/40 p-2 text-sm">{structure.department.code || '—'}</div></div><div><Label>{t('organization.parent')}</Label><div className="mt-1 rounded-md border bg-muted/40 p-2 text-sm">{structure.department.parent?.name || t('organization.root')}</div></div></CardContent></Card>
+            <Card className="min-w-0 rounded-2xl shadow-none"><CardHeader><CardTitle className="text-base">{t('organization.management')}</CardTitle></CardHeader><CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2"><div><Label>{t('organization.manager')}</Label><StyledSelect disabled={!canEdit} value={managerId} emptyLabel={t('organization.noManager')} options={members.map((member) => ({ value: member.user_id, label: displayName(peopleById.get(member.user_id)) }))} onChange={(value) => { const next = typeof value === 'number' ? value : null; setManagerId(next); setSupportIds((ids) => ids.filter((id) => id !== next)); markDirty(); }} /></div><div><Label>{t('organization.supportManagers')} <span className="font-normal text-muted-foreground">({t('organization.supportHint')})</span></Label><div className="mt-1 max-h-28 space-y-1 overflow-y-auto rounded-md border p-2">{members.filter((member) => member.user_id !== managerId).map((member) => <label key={member.user_id} className="flex items-center gap-2 text-sm"><input disabled={!canEdit} type="checkbox" checked={supportIds.includes(member.user_id)} onChange={(event) => { setSupportIds((ids) => event.target.checked ? [...ids, member.user_id] : ids.filter((id) => id !== member.user_id)); markDirty(); }} />{displayName(peopleById.get(member.user_id))}</label>)}</div></div></CardContent></Card>
           </div>
-          <Card>
+          <Card className="min-w-0 rounded-2xl shadow-none">
             <CardHeader className="gap-3 border-b sm:flex-row sm:items-center sm:justify-between"><div><CardTitle className="text-base">{t('organization.members')}</CardTitle><p className="mt-1 text-sm text-muted-foreground">{t('organization.activeMembers', { count: members.length })}</p></div><div className="flex flex-wrap gap-2">{canCreatePosition && <Button variant="outline" onClick={() => { setPositionTarget('organization'); setPositionOpen(true); }}><Briefcase className="mr-2 h-4 w-4" />{t('organization.managePositions')}</Button>}{canCreateUser && <Button onClick={() => setCreatePersonOpen(true)}><UserPlus className="mr-2 h-4 w-4" />{t('organization.createPerson')}</Button>}</div></CardHeader>
             <CardContent className="p-0">
-              <div className="border-b p-4"><div className="relative max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder={t('organization.searchMember')} /></div></div>
-              <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">
-                <thead className="bg-muted/40 text-left"><tr><th className="p-3">{t('organization.person')}</th><th className="p-3">{t('organization.position')}</th><th className="p-3">{t('organization.directManager')}</th><th className="w-20 p-3 text-center">{t('organization.actions')}</th></tr></thead>
-                <tbody>{visibleMembers.map((member) => { const person = peopleById.get(member.user_id); return <tr key={member.user_id} className="border-t">
+              <div className="border-b p-4"><div className="relative max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label={t('organization.searchMember')} className="pl-9" value={memberSearch} onChange={(event) => setMemberSearch(event.target.value)} placeholder={t('organization.searchMember')} /></div></div>
+              <div className="min-w-0"><table className="block w-full table-fixed text-sm lg:table">
+                <thead className="hidden bg-muted/40 text-left lg:table-header-group"><tr><th className="p-3">{t('organization.person')}</th><th className="p-3">{t('organization.position')}</th><th className="p-3">{t('organization.directManager')}</th><th className="w-40 p-3 text-center">{t('organization.actions')}</th></tr></thead>
+                <tbody className="block lg:table-row-group">{visibleMembers.map((member) => { const person = peopleById.get(member.user_id); return <tr key={member.user_id} className="grid grid-cols-1 border-t p-3 sm:grid-cols-2 lg:table-row [&>td]:min-w-0">
                   <td className="p-3"><div className="font-medium">{displayName(person)}</div><div className="text-xs text-muted-foreground">{person?.email}</div>{managerId === member.user_id && <Badge className="mt-1">{t('organization.manager')}</Badge>}</td>
-                  <td className="p-3"><StyledSelect compact disabled={!canEdit} value={member.position_id} emptyLabel={t('organization.noPosition')} options={structure.positions.map((position) => ({ value: position.id, label: position.name }))} onChange={(value) => updateMember(member.user_id, { position_id: typeof value === 'number' ? value : null })} /></td>
-                  <td className="p-3"><StyledSelect compact disabled={!canEdit} value={member.manager_id} emptyLabel={t('organization.noManager')} options={members.filter((candidate) => candidate.user_id !== member.user_id).map((candidate) => ({ value: candidate.user_id, label: displayName(peopleById.get(candidate.user_id)) }))} onChange={(value) => updateMember(member.user_id, { manager_id: typeof value === 'number' ? value : null })} /></td>
+                  <td className="p-3"><span className="mb-1 block text-xs text-muted-foreground lg:hidden">{t('organization.position')}</span><StyledSelect compact disabled={!canEdit} value={member.position_id} emptyLabel={t('organization.noPosition')} options={structure.positions.map((position) => ({ value: position.id, label: position.name }))} onChange={(value) => updateMember(member.user_id, { position_id: typeof value === 'number' ? value : null })} /></td>
+                  <td className="p-3"><span className="mb-1 block text-xs text-muted-foreground lg:hidden">{t('organization.directManager')}</span><StyledSelect compact disabled={!canEdit} value={member.manager_id} emptyLabel={t('organization.noManager')} options={members.filter((candidate) => candidate.user_id !== member.user_id).map((candidate) => ({ value: candidate.user_id, label: displayName(peopleById.get(candidate.user_id)) }))} onChange={(value) => updateMember(member.user_id, { manager_id: typeof value === 'number' ? value : null })} /></td>
                   <td className="p-3"><div className="flex items-center justify-center gap-1">{canEdit && <Button size="icon" variant="ghost" title={t('organization.transferPerson')} aria-label={t('organization.transferPerson')} onClick={() => person && openTransferPerson(person)}><ArrowRightLeft className="h-4 w-4 text-blue-600" /></Button>}{canEdit && <Button size="icon" variant="ghost" title={member.user_id === user?.id ? t('organization.cannotDeactivateSelf') : t('organization.deactivatePerson')} aria-label={t('organization.deactivatePerson')} disabled={deactivatePersonMutation.isPending || member.user_id === user?.id} onClick={() => person && requestDeactivatePerson(person)}><UserX className="h-4 w-4 text-orange-600" /></Button>}{canDeleteUser && <Button size="icon" variant="ghost" className="hover:bg-destructive/10" title={member.user_id === user?.id ? t('organization.cannotDeleteSelf') : t('organization.deletePerson')} aria-label={t('organization.deletePerson')} disabled={deletePersonMutation.isPending || member.user_id === user?.id} onClick={() => person && requestDeletePerson(person)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</div></td>
                 </tr>; })}{!visibleMembers.length && <tr><td colSpan={4} className="p-12 text-center text-muted-foreground"><Users className="mx-auto mb-2 h-8 w-8" />{t('organization.empty')}</td></tr>}</tbody>
               </table></div>

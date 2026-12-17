@@ -1,5 +1,6 @@
 'use client';
 
+import { Input } from '@/components/ui/input';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit, FileText, FileType, Plus, Settings, Trash2 } from 'lucide-react';
@@ -123,7 +124,12 @@ const aclScopeOptions: Array<{ value: AclScope; label: string }> = [
 ];
 
 export default function DocumentTypesPage() {
-  const { fetchJson, hasPermission } = useAuth();
+  const { fetchJson, hasPermission, tenant, user } = useAuth();
+  const canCreate = hasPermission('document_types:create');
+  const canEdit = hasPermission('document_types:update');
+  const canDelete = hasPermission('document_types:delete');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
   const { capabilities } = useDynamicFormCapabilities();
   const router = useRouter();
   const confirmDestructive = useDestructiveConfirmation();
@@ -197,18 +203,18 @@ export default function DocumentTypesPage() {
     setShowCreateModal(true);
   };
 
-  const { data: typesData, isLoading } = useQuery({
-    queryKey: ['document-types'],
+  const { data: typesData, isLoading, isError: typesFailed, refetch: retryTypes } = useQuery({
+    queryKey: ['document-types', tenant?.id, user?.id],
     queryFn: () => fetchJson<DocumentType[]>('/document-types'),
   });
 
   const { data: usersData } = useQuery({
-    queryKey: ['document-type-policy-users'],
+    queryKey: ['document-type-policy-users', tenant?.id, user?.id],
     queryFn: () => fetchJson<any>('/users/active').catch(() => []),
   });
 
   const { data: departmentsData } = useQuery({
-    queryKey: ['document-type-policy-departments'],
+    queryKey: ['document-type-policy-departments', tenant?.id, user?.id],
     queryFn: async () => {
       const data = await fetchJson<any>('/departments').catch(() => []);
       return Array.isArray(data) ? data : data?.departments || data?.data?.departments || data?.data || [];
@@ -216,7 +222,7 @@ export default function DocumentTypesPage() {
   });
 
   const { data: rolesData } = useQuery({
-    queryKey: ['document-type-policy-roles'],
+    queryKey: ['document-type-policy-roles', tenant?.id, user?.id],
     queryFn: async () => {
       const data = await fetchJson<any>('/roles').catch(() => []);
       return Array.isArray(data) ? data : data?.data || data || [];
@@ -224,7 +230,7 @@ export default function DocumentTypesPage() {
   });
 
   const { data: positionsData } = useQuery({
-    queryKey: ['document-type-policy-positions'],
+    queryKey: ['document-type-policy-positions', tenant?.id, user?.id],
     queryFn: async () => {
       const data = await fetchJson<any>('/positions').catch(() => []);
       return data?.positions || data?.data?.positions || data?.data || data || [];
@@ -289,6 +295,11 @@ export default function DocumentTypesPage() {
     _count: type._count || { documents: 0 },
     numbering_rules: type.numbering_rules || [],
   }));
+
+  const visibleTypes = typesWithCount.filter(type =>
+    (statusFilter === 'all' || type.is_active === (statusFilter === 'active')) &&
+    [type.name, type.code, type.description].some(value => value?.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')))
+  );
 
   const getAclSubjectLabel = (subjectType: AclSubjectType) => {
     return aclSubjectOptions.find((option) => option.value === subjectType)?.label || subjectType;
@@ -650,7 +661,7 @@ export default function DocumentTypesPage() {
         title="Loại văn bản"
         description="Quản lý phân loại và đánh số văn bản"
         iconColor="text-orange-600"
-        actions={
+        actions={canCreate &&
           <Button onClick={() => handleOpenDialog(null)}>
             <Plus className="mr-2 h-4 w-4" />
             Thêm loại văn bản
@@ -661,7 +672,20 @@ export default function DocumentTypesPage() {
       <DynamicFormFeatureToggle />
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {isLoading ? (
+        <div className="flex flex-wrap items-center gap-3 border-b p-4">
+          <Input className="min-w-0 flex-[1_1_16rem]" aria-label="Tìm loại văn bản" placeholder="Tìm theo tên, mã hoặc mô tả" value={search} onChange={event => setSearch(event.target.value)} />
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger aria-label="Trạng thái" className="w-44"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Mọi trạng thái</SelectItem>
+              <SelectItem value="active">Đang hoạt động</SelectItem>
+              <SelectItem value="inactive">Ngừng hoạt động</SelectItem>
+            </SelectContent>
+          </Select>
+          <span className="text-sm text-slate-600" role="status">{visibleTypes.length} kết quả</span>
+          {(search || statusFilter !== 'all') && <Button variant="outline" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Xóa bộ lọc</Button>}
+        </div>
+        {typesFailed ? <div role="alert" className="p-5">Không thể tải loại văn bản. <Button variant="outline" onClick={() => void retryTypes()}>Thử lại</Button></div> : isLoading ? (
           <div className="space-y-3 p-4">
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
@@ -673,12 +697,14 @@ export default function DocumentTypesPage() {
               icon={FileType}
               title="Chưa có loại văn bản"
               description="Tạo loại văn bản đầu tiên để phân loại và quản lý tài liệu"
-              action={{ label: 'Thêm loại văn bản', onClick: () => handleOpenDialog(null) }}
+              action={canCreate ? { label: 'Thêm loại văn bản', onClick: () => handleOpenDialog(null) } : undefined}
             />
           </div>
+        ) : visibleTypes.length === 0 ? (
+          <p className="p-8 text-center text-sm text-slate-600">Không tìm thấy loại văn bản phù hợp.</p>
         ) : (
           <>
-            <div className="hidden grid-cols-[minmax(0,2.2fr)_140px_minmax(0,1.5fr)_120px_120px] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 md:grid">
+            <div className="hidden grid-cols-[minmax(0,2.2fr)_140px_minmax(0,1.5fr)_110px_136px] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-4 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 xl:grid">
               <div>Loại văn bản</div>
               <div>Danh mục</div>
               <div>Cấu hình</div>
@@ -687,10 +713,10 @@ export default function DocumentTypesPage() {
             </div>
 
             <div className="divide-y divide-slate-200">
-              {typesWithCount.map((type) => (
+              {visibleTypes.map((type) => (
                 <div
                   key={type.id}
-                  className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50 md:grid-cols-[minmax(0,2.2fr)_140px_minmax(0,1.5fr)_120px_120px] md:items-center"
+                  className="grid gap-4 px-5 py-4 transition-colors hover:bg-slate-50 [overflow-wrap:anywhere] xl:grid-cols-[minmax(0,2.2fr)_140px_minmax(0,1.5fr)_110px_136px] md:items-center"
                 >
                   <div className="min-w-0">
                     <div className="flex items-start gap-3">
@@ -702,7 +728,7 @@ export default function DocumentTypesPage() {
                           <h3 className="truncate text-base font-semibold text-slate-900">{type.name}</h3>
                           {!type.is_active && (
                             <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-medium text-slate-600">
-                              Inactive
+                              Ngừng hoạt động
                             </span>
                           )}
                         </div>
@@ -738,7 +764,7 @@ export default function DocumentTypesPage() {
 
                     {type.numbering_rules[0] && (
                       <p className="text-xs leading-5 text-slate-500">
-                        Pattern: {type.numbering_rules[0].pattern}
+                        Mẫu số: {type.numbering_rules[0].pattern}
                         <br />
                         Số cuối: {type.numbering_rules[0].last_number}
                       </p>
@@ -747,7 +773,7 @@ export default function DocumentTypesPage() {
 
                   <div className="text-sm font-medium text-slate-700">{type._count.documents} văn bản</div>
 
-                  <div className="flex items-center justify-start gap-2 md:justify-end">
+                  <div className="flex items-center justify-start gap-2 xl:justify-end">
                     {capabilities.dynamic_forms && hasPermission('document_type_release:read') && (
                       <Button
                         variant="ghost"
@@ -760,7 +786,7 @@ export default function DocumentTypesPage() {
                         <Settings className="h-4 w-4" />
                       </Button>
                     )}
-                    <Button
+                    {canEdit && <Button
                       variant="ghost"
                       size="icon"
                       className="h-9 w-9"
@@ -768,8 +794,8 @@ export default function DocumentTypesPage() {
                       title="Chỉnh sửa"
                     >
                       <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
+                    </Button>}
+                    {canDelete && <Button
                       variant="ghost"
                       size="icon"
                       className="h-9 w-9 hover:bg-destructive/10 hover:text-destructive"
@@ -777,7 +803,7 @@ export default function DocumentTypesPage() {
                       title="Xóa"
                     >
                       <Trash2 className="h-4 w-4" />
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
               ))}

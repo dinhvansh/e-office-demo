@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { DirectoryList } from '@/features/organization/components/DirectoryList';
+import { usePositions } from '@/features/organization/hooks/useDirectory';
+import type { Position } from '@/features/organization/model/directory';
 import { useAuth } from '@/components/providers/auth-provider';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
 import { Button } from '@/components/ui/button';
@@ -11,31 +13,20 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Users, Briefcase, Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Power } from 'lucide-react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Plus, Pencil, Trash2, Briefcase, Power } from 'lucide-react';
+
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
 
-interface Position {
-  id: number;
-  code: string;
-  name: string;
-  description?: string;
-  is_active: boolean;
-  can_manage_department?: boolean;
-  _count?: {
-    users: number;
-  };
+export default function PositionsPage() {
+  const { tenant, user } = useAuth();
+  return <Positions key={[tenant?.id, user?.id, user?.role].join('/')} />;
 }
 
-export default function PositionsPage() {
-  const { fetchJson } = useAuth();
-  const queryClient = useQueryClient();
+function Positions() {
   const confirmDestructive = useDestructiveConfirmation();
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingPosition, setEditingPosition] = useState<Position | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [filter, setFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [formData, setFormData] = useState({
@@ -45,120 +36,10 @@ export default function PositionsPage() {
     can_manage_department: false,
   });
 
-  // Fetch positions with pagination
-  const { data: response, isLoading } = useQuery({
-    queryKey: ['positions', currentPage, itemsPerPage, filter],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      params.append('page', currentPage.toString());
-      params.append('limit', itemsPerPage.toString());
-      if (filter === 'active') {
-        params.append('is_active', 'true');
-      } else if (filter === 'inactive') {
-        params.append('is_active', 'false');
-      }
-      
-      return await fetchJson<{
-        positions: Position[];
-        pagination: {
-          page: number;
-          limit: number;
-          total: number;
-          totalPages: number;
-          hasNext: boolean;
-          hasPrev: boolean;
-        };
-      }>(`/positions?${params.toString()}`);
-    },
-    refetchOnMount: 'always',
-  });
-
-  const positions = response?.positions || [];
-  const pagination = response?.pagination;
-
-  // Client-side search filter
-  const filteredPositions = positions.filter(position => {
-    if (!searchQuery) return true;
-    const searchLower = searchQuery.toLowerCase();
-    return (
-      position.name.toLowerCase().includes(searchLower) ||
-      position.code.toLowerCase().includes(searchLower) ||
-      position.description?.toLowerCase().includes(searchLower)
-    );
-  });
-
-  // Reset to page 1 when filter changes
-  const handleFilterChange = (newFilter: string) => {
-    setFilter(newFilter);
-    setCurrentPage(1);
-  };
-
-  // Create mutation
-  const createMutation = useMutation({
-    mutationFn: async (data: any) => {
-      return await fetchJson('/positions', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-    },
-    onSuccess: () => {
-      toast.success('Tạo chức danh thành công!');
-      setCurrentPage(1);
-      queryClient.invalidateQueries({ queryKey: ['positions'] });
-      handleCloseDialog();
-    },
-    onError: (error: any) => {
-      toast.error(error.message || 'Có lỗi xảy ra');
-    },
-  });
-
-  // Update mutation
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: any }) => {
-      return await fetchJson(`/positions/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
-    },
-    onSuccess: () => {
-      toast.success('Cập nhật chức danh thành công!');
-      queryClient.invalidateQueries({ queryKey: ['positions'] });
-      handleCloseDialog();
-    },
-    onError: (error: any) => {
-      toast.error(error.message || 'Có lỗi xảy ra');
-    },
-  });
-
-  // Delete mutation
-  const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      return await fetchJson(`/positions/${id}`, {
-        method: 'DELETE',
-      });
-    },
-    onSuccess: () => {
-      toast.success('Xóa chức danh thành công!');
-      queryClient.invalidateQueries({ queryKey: ['positions'] });
-    },
-    onError: (error: any) => {
-      toast.error(error.message || 'Có lỗi xảy ra');
-    },
-  });
-
-  const toggleStatusMutation = useMutation({
-    mutationFn: async (position: Position) => fetchJson(`/positions/${position.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ is_active: !position.is_active }),
-    }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['positions'] });
-    },
-    onError: (error: any) => {
-      toast.error(error.message || 'Cáº­p nháº­t tráº¡ng thÃ¡i tháº¥t báº¡i');
-    },
-  });
-
+  const { query, canRead, canCreate, canUpdate, canDelete, save, toggle, remove } = usePositions(filter);
+  const term = searchQuery.trim().toLocaleLowerCase('vi');
+  const rows = (query.data?.positions ?? []).filter(item =>
+    [item.name, item.code, item.description].some(value => value?.toLocaleLowerCase('vi').includes(term)));
   const handleOpenDialog = (position?: Position) => {
     if (position) {
       setEditingPosition(position);
@@ -181,27 +62,11 @@ export default function PositionsPage() {
     setFormData({ code: '', name: '', description: '', can_manage_department: false });
   };
 
-  const totalStats = {
-    total: pagination?.total || 0,
-    active: positions.filter(p => p.is_active).length,
-    totalUsers: positions.reduce((sum, p) => sum + (p._count?.users || 0), 0),
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    const payload = {
-      code: formData.code,
-      name: formData.name,
-      description: formData.description || undefined,
-      can_manage_department: formData.can_manage_department,
-    };
-
-    if (editingPosition) {
-      updateMutation.mutate({ id: editingPosition.id, data: payload });
-    } else {
-      createMutation.mutate(payload);
-    }
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (save.isPending || !(editingPosition ? canUpdate : canCreate)) return;
+    save.mutate({ id: editingPosition?.id ?? null, data: { ...formData, description: formData.description || undefined } },
+      { onSuccess: handleCloseDialog });
   };
 
   const handleDelete = (position: Position) => {
@@ -216,220 +81,38 @@ export default function PositionsPage() {
       description: 'Chức danh này sẽ bị xóa và không thể khôi phục từ màn hình này.',
       confirmLabel: 'Xóa chức danh',
       errorMessage: 'Không thể xóa chức danh. Vui lòng thử lại.',
-    }, () => deleteMutation.mutateAsync(position.id));
+    }, () => remove.mutateAsync(position.id));
   };
 
-  if (isLoading) {
-    return (
-      <div className="p-6">
-        <PageHeader title="Chức danh" description="Đang tải..." icon={Briefcase} />
-      </div>
-    );
-  }
-
+  if (!canRead) return <p>Bạn không có quyền xem chức danh.</p>;
+  const busy = toggle.isPending || remove.isPending || save.isPending;
   return (
-    <div className="p-6 space-y-6">
-      <PageHeader
-        title="Quản lý Chức danh"
-        description="Quản lý các chức danh trong tổ chức"
-        icon={Briefcase}
-        iconColor="text-violet-600"
-        actions={
-          <Button onClick={() => handleOpenDialog()}>
-            <Plus className="w-4 h-4 mr-2" />
-            Thêm chức danh
-          </Button>
-        }
-      />
-
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b">
-        <button
-          onClick={() => handleFilterChange('all')}
-          className={`px-4 py-2 font-medium border-b-2 transition-colors ${
-            filter === 'all'
-              ? 'border-violet-600 text-violet-600'
-              : 'border-transparent text-gray-600 hover:text-gray-900'
-          }`}
-        >
-          Tất cả {pagination && `(${pagination.total})`}
-        </button>
-        <button
-          onClick={() => handleFilterChange('active')}
-          className={`px-4 py-2 font-medium border-b-2 transition-colors ${
-            filter === 'active'
-              ? 'border-green-600 text-green-600'
-              : 'border-transparent text-gray-600 hover:text-gray-900'
-          }`}
-        >
-          Hoạt động
-        </button>
-        <button
-          onClick={() => handleFilterChange('inactive')}
-          className={`px-4 py-2 font-medium border-b-2 transition-colors ${
-            filter === 'inactive'
-              ? 'border-gray-600 text-gray-600'
-              : 'border-transparent text-gray-600 hover:text-gray-900'
-          }`}
-        >
-          Không hoạt động
-        </button>
-      </div>
-
-      {/* Search */}
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-        <Input
-          placeholder="Tìm theo tên, mã, mô tả..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10"
-        />
-      </div>
-
-      {/* Table */}
-      <div className="bg-white rounded-lg border">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Mã</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tên chức danh</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Mô tả</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nhân viên</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Trạng thái</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {filteredPositions.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
-                    {searchQuery ? 'Không tìm thấy chức danh nào' : 'Chưa có chức danh nào'}
-                  </td>
-                </tr>
-              ) : (
-                filteredPositions.map((position: Position) => (
-                <tr key={position.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 text-sm font-mono">{position.code}</td>
-                  <td className="px-4 py-3 text-sm font-medium">{position.name}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{position.description || '-'}</td>
-                  <td className="px-4 py-3 text-sm">
-                    <div className="flex items-center gap-1">
-                      <Users className="w-4 h-4 text-gray-400" />
-                      <span>{position._count?.users || 0}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-sm">
-                    {position.is_active ? (
-                      <Badge className="bg-green-100 text-green-800">Hoạt động</Badge>
-                    ) : (
-                      <Badge variant="secondary">Không hoạt động</Badge>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleOpenDialog(position)}
-                        aria-label={`Chá»‰nh sá»­a ${position.name}`}
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`${position.is_active ? 'Táº¡m dá»«ng' : 'KÃ­ch hoáº¡t'} ${position.name}`}
-                        onClick={() => toggleStatusMutation.mutate(position)}
-                        disabled={toggleStatusMutation.isPending}
-                      >
-                        <Power className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(position)}
-                        aria-label={`XÃ³a ${position.name}`}
-                        disabled={!!(position._count?.users && position._count.users > 0)}
-                      >
-                        <Trash2 className="w-4 h-4 text-red-600" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              )))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        {!isLoading && filteredPositions.length > 0 && pagination && (
-          <div className="flex items-center justify-between px-4 py-3 border-t">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">
-                Hiển thị {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, pagination.total)} trong tổng số {pagination.total}
-              </span>
-              <Select 
-                value={itemsPerPage.toString()} 
-                onValueChange={(value) => { 
-                  setItemsPerPage(parseInt(value)); 
-                  setCurrentPage(1); 
-                }}
-              >
-                <SelectTrigger className="w-20">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="20">20</SelectItem>
-                  <SelectItem value="30">30</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
-              >
-                <ChevronsLeft className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(currentPage - 1)}
-                disabled={currentPage === 1}
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </Button>
-              <span className="text-sm">
-                Trang {currentPage} / {pagination.totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(currentPage + 1)}
-                disabled={currentPage >= pagination.totalPages}
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage(pagination.totalPages)}
-                disabled={currentPage >= pagination.totalPages}
-              >
-                <ChevronsRight className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
-
+    <div className="min-w-0 space-y-4">
+      <PageHeader title="Quản lý chức danh" mobileTitle="Chức danh" icon={Briefcase} iconColor="text-violet-600"
+        description="Chức danh và quyền quản lý phòng ban"
+        actions={canCreate && <Button onClick={() => handleOpenDialog()}><Plus size={16} />Thêm chức danh</Button>} />
+      <DirectoryList label="Tìm theo tên, mã hoặc mô tả" search={searchQuery} onSearch={setSearchQuery}
+        filter={filter} onFilter={setFilter} options={{ active: 'Hoạt động', inactive: 'Tạm dừng' }}
+        loading={query.isLoading} error={query.isError} retry={() => void query.refetch()}
+        rows={rows} columns={['Chức danh', 'Phạm vi quản lý', 'Nhân sự', 'Trạng thái', 'Thao tác']}
+        render={item => <>
+          <td><p className="font-medium">{item.name}</p><p className="text-xs text-slate-500">{item.code}</p>
+            {item.description && <p className="mt-1 text-sm text-slate-600">{item.description}</p>}</td>
+          <td>{item.can_manage_department ? 'Quản lý phòng ban' : 'Thành viên'}</td>
+          <td>{item._count?.users ?? 0} nhân viên</td>
+          <td><Badge variant="secondary" className={item.is_active ? 'bg-emerald-50 text-emerald-800' : ''}>
+            {item.is_active ? 'Hoạt động' : 'Tạm dừng'}</Badge></td>
+          <td><div className="flex flex-wrap lg:justify-end">
+            {canUpdate && <>
+              <Button variant="ghost" size="icon" aria-label={'Chỉnh sửa ' + item.name} disabled={busy}
+                onClick={() => handleOpenDialog(item)}><Pencil size={16} /></Button>
+              <Button variant="ghost" size="icon" aria-label={(item.is_active ? 'Tạm dừng ' : 'Kích hoạt ') + item.name}
+                title={item.is_active ? 'Tạm dừng' : 'Kích hoạt'} disabled={busy} onClick={() => toggle.mutate(item)}><Power size={16} /></Button>
+            </>}
+            {canDelete && <Button variant="ghost" size="icon" aria-label={'Xóa ' + item.name}
+              disabled={busy} onClick={() => handleDelete(item)}><Trash2 size={16} className="text-destructive" /></Button>}
+          </div></td>
+        </>} />
       {/* Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto">
@@ -476,7 +159,7 @@ export default function PositionsPage() {
 
             <label className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer hover:bg-muted/40">
               <input type="checkbox" className="mt-1" checked={formData.can_manage_department} onChange={(e) => setFormData({ ...formData, can_manage_department: e.target.checked })} />
-              <span><span className="font-medium text-sm block">Có thể quản lý phòng ban</span><span className="text-xs text-muted-foreground">Cho phép user mang chức danh này được gán làm Trưởng phòng hoặc Quản lý hỗ trợ.</span></span>
+              <span><span className="font-medium text-sm block">Có thể quản lý phòng ban</span><span className="text-xs text-muted-foreground">Cho phép nhân viên giữ chức danh này được gán làm Trưởng phòng hoặc Quản lý hỗ trợ.</span></span>
             </label>
 
             <DialogFooter>
@@ -485,7 +168,7 @@ export default function PositionsPage() {
               </Button>
               <Button 
                 type="submit" 
-                disabled={createMutation.isPending || updateMutation.isPending}
+                disabled={save.isPending}
               >
                 {editingPosition ? 'Cập nhật' : 'Tạo mới'}
               </Button>

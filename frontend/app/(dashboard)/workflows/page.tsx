@@ -1,10 +1,13 @@
 'use client';
 
+import '@/features/admin/admin-table.css';
+import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
+import { rowNavigation } from '@/lib/row-navigation';
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ChevronLeft, ChevronRight, Copy, Edit3, Eye, FileText, MoreHorizontal, Plus, RotateCcw, Search, Upload, Workflow } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Copy, Edit3, FileText, MoreHorizontal, Plus, RotateCcw, Search, Workflow } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers/auth-provider';
 import { DashboardHeaderPortal } from '@/components/ui/dashboard-header-portal';
@@ -35,7 +38,8 @@ function workflowStatus(workflow: WorkflowItem) {
 
 export default function WorkflowsPage() {
   const router = useRouter();
-  const { fetchJson, user, permissions } = useAuth();
+  const confirmDestructive = useDestructiveConfirmation();
+  const { fetchJson, user, tenant, permissions } = useAuth();
   const queryClient = useQueryClient();
   const canCreate = user?.role === 'super_admin' || permissions.includes('workflows:create');
   const canUpdate = user?.role === 'super_admin' || permissions.includes('workflows:update');
@@ -55,10 +59,10 @@ export default function WorkflowsPage() {
   const [preview, setPreview] = useState<WorkflowItem | null>(null);
 
   const { data: workflows = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['workflows'],
+    queryKey: ['workflows', tenant?.id, user?.id],
     queryFn: async () => { const response: any = await fetchJson('/workflows'); return (response.workflows || response || []) as WorkflowItem[]; },
   });
-  const { data: documentTypes = [] } = useQuery({ queryKey: ['document-types'], queryFn: () => fetchJson<DocumentType[]>('/document-types') });
+  const { data: documentTypes = [] } = useQuery({ queryKey: ['document-types', tenant?.id, user?.id], queryFn: () => fetchJson<DocumentType[]>('/document-types') });
   const documentTypeByWorkflow = useMemo(() => {
     const map = new Map<number, DocumentType>();
     documentTypes.forEach((type) => { if (type.default_workflow_id) map.set(type.default_workflow_id, type); });
@@ -124,21 +128,21 @@ export default function WorkflowsPage() {
   const sourceRows = workflows.filter((item) => `${item.name} ${item.description || ''}`.toLowerCase().includes(sourceSearch.toLowerCase()));
 
   return <div className="space-y-6 pb-8">
-    <DashboardHeaderPortal icon={Workflow} title="Workflow" description="Quản lý quy trình phê duyệt" iconColor="text-blue-600" />
-    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div><h1 className="text-3xl font-bold tracking-tight text-slate-950">Quy trình phê duyệt</h1><p className="mt-1 text-slate-500">Quản lý và cấu hình các quy trình phê duyệt trong hệ thống</p></div>
-      <div className="flex gap-3"><Button variant="outline" disabled title="Import sẽ được triển khai khi có contract backend"><Upload className="mr-2 h-4 w-4" />Nhập quy trình</Button>{canCreate && <Button onClick={(event) => { dialogOpener.current = event.currentTarget; setCreateOpen(true); }} className="bg-blue-600 hover:bg-blue-700"><Plus className="mr-2 h-4 w-4" />Tạo quy trình mới</Button>}</div>
-    </div>
+    <DashboardHeaderPortal icon={Workflow} title="Quy trình phê duyệt" mobileTitle="Quy trình"
+      description="Quản lý luồng xử lý và loại văn bản được gán" iconColor="text-blue-600"
+      actions={canCreate && <Button onClick={(event) => { dialogOpener.current = event.currentTarget; setCreateOpen(true); }}>
+        <Plus className="mr-2 h-4 w-4" />Tạo quy trình mới
+      </Button>}
+    />
 
     <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
       <div className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center">
         <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><Input aria-label="Tìm quy trình" className="pl-10" placeholder="Tìm theo tên, mã quy trình..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} /></div>
-        <Select value={documentType} onValueChange={(value) => { setDocumentType(value); setPage(1); }}><SelectTrigger className="w-full lg:w-56"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Loại văn bản</SelectItem>{documentTypes.map((type) => <SelectItem key={type.id} value={String(type.id)}>{type.name}</SelectItem>)}</SelectContent></Select>
-        <Select value={status} onValueChange={(value) => { setStatus(value as StatusFilter); setPage(1); }}><SelectTrigger className="w-full lg:w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Trạng thái</SelectItem><SelectItem value="active">Đang hoạt động</SelectItem><SelectItem value="draft">Bản nháp</SelectItem><SelectItem value="invalid">Chưa cấu hình</SelectItem></SelectContent></Select>
-        <Button variant="outline" onClick={clearFilters}><RotateCcw className="mr-2 h-4 w-4" />Bộ lọc</Button>
+        <Select value={documentType} onValueChange={(value) => { setDocumentType(value); setPage(1); }}><SelectTrigger aria-label="Loại văn bản" className="w-full lg:w-56"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Loại văn bản</SelectItem>{documentTypes.map((type) => <SelectItem key={type.id} value={String(type.id)}>{type.name}</SelectItem>)}</SelectContent></Select>
+        <Button variant="outline" onClick={clearFilters}><RotateCcw className="mr-2 h-4 w-4" />Xóa bộ lọc</Button>
       </div>
-      <div className="flex overflow-x-auto border-t px-4">
-        {([{key:'all',label:'Tất cả'},{key:'draft',label:'Bản nháp'},{key:'active',label:'Đang hoạt động'},{key:'paused',label:'Tạm dừng'},{key:'invalid',label:'Không hợp lệ'}] as const).map((item) => <button key={item.key} onClick={() => { setStatus(item.key); setPage(1); }} className={`whitespace-nowrap border-b-2 px-5 py-4 text-sm font-medium ${status === item.key ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-600 hover:text-slate-950'}`}>{item.label} <span className="ml-1 text-slate-400">({counts[item.key]})</span></button>)}
+      <div className="flex flex-wrap gap-1 border-t px-3 py-2">
+        {([{key:'all',label:'Tất cả'},{key:'draft',label:'Bản nháp'},{key:'active',label:'Đang hoạt động'},{key:'paused',label:'Tạm dừng'},{key:'invalid',label:'Không hợp lệ'}] as const).map((item) => <button aria-pressed={status === item.key} key={item.key} onClick={() => { setStatus(item.key); setPage(1); }} className={`whitespace-nowrap border-b-2 px-2 py-2 text-sm font-medium ${status === item.key ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-600 hover:text-slate-950'}`}>{item.label} <span className="ml-1 text-slate-400">({counts[item.key]})</span></button>)}
       </div>
     </section>
 
@@ -151,9 +155,11 @@ export default function WorkflowsPage() {
         <div className="py-20 text-center"><Workflow className="mx-auto h-10 w-10 text-slate-300" /><h2 className="mt-4 font-semibold">Không có quy trình phù hợp</h2><p className="mt-1 text-sm text-slate-500">Thay đổi bộ lọc hoặc tạo quy trình mới.</p></div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px]">
+          <div className="admin-table-panel">
+            <table className="w-full table-fixed">
+            <colgroup><col className="w-[21%]" /><col className="w-[17%]" /><col /><col className="w-44" /><col className="w-40" /></colgroup>
             <thead className="border-b bg-slate-50/80 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <tr><th className="px-5 py-4">Mã quy trình</th><th className="px-5 py-4">Tên quy trình</th><th className="px-5 py-4">Loại văn bản</th><th className="px-5 py-4 text-center">Cấu trúc</th><th className="px-5 py-4">Trạng thái</th><th className="px-5 py-4">Cập nhật lần cuối</th><th className="px-5 py-4 text-right">Thao tác</th></tr>
+              <tr><th className="px-5 py-4">Tên quy trình</th><th className="px-5 py-4">Loại văn bản</th><th className="px-5 py-4">Cấu trúc</th><th className="px-5 py-4">Trạng thái</th><th className="px-5 py-4 text-right">Thao tác</th></tr>
             </thead>
             <tbody className="divide-y">
               {rows.map((workflow) => {
@@ -163,16 +169,17 @@ export default function WorkflowsPage() {
                   : documentTypesByWorkflow.get(workflow.id) || [];
                 const type = assignedTypes[0] || documentTypeByWorkflow.get(workflow.id);
                 return (
-                  <tr key={workflow.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-4 font-medium text-blue-600">WF-PR-{String(workflow.id).padStart(3, '0')}</td>
-                    <td className="px-5 py-4"><button className="text-left font-medium hover:text-blue-600" onClick={() => setPreview(workflow)}>{workflow.name}</button><p className="mt-1 max-w-xs truncate text-xs text-slate-500">{workflow.description || 'Không có mô tả'}</p></td>
-                    <td className="px-5 py-4 text-sm text-slate-600">{assignedTypes.length ? <div className="space-y-1">{assignedTypes.map((item) => <span key={item.id} className="block"><span>{item.name}</span>{item.code && <span className="ml-1 text-xs text-slate-400">{item.code}</span>}</span>)}<Link href="/document-types" className="text-xs text-blue-600 hover:underline">Chỉnh gán</Link></div> : 'Chưa gán loại văn bản'}</td>
-                    <td className="px-5 py-4"><WorkflowListFlowSummary workflowId={workflow.id} workflowName={workflow.name} steps={workflow.steps.map((step) => ({ id: step.id, label: step.step_name, stepType: step.step_type, assignmentLabel: getWorkflowAssignmentLabel(step) }))} blocks={workflow.blocks} documentTypeName={type?.name} onViewFlow={() => setPreview(workflow)} /></td>
-                    <td className="px-5 py-4"><Badge variant="outline" className={current.className}>● {current.label}</Badge></td>
-                    <td className="px-5 py-4 text-sm text-slate-600">{workflow.updated_at ? new Date(workflow.updated_at).toLocaleString('vi-VN') : '—'}</td>
-                    <td className="px-5 py-4">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" aria-label={`Xem ${workflow.name}`} onClick={() => setPreview(workflow)}><Eye className="h-4 w-4" /></Button>
+                  <tr key={workflow.id} {...rowNavigation(() => setPreview(workflow))} className="cursor-pointer hover:bg-slate-50/70">
+                    <td data-label="Tên quy trình" className="px-5 py-4">
+                      <span className="block text-xs text-blue-600">WF-PR-{String(workflow.id).padStart(3, '0')}</span>
+                      <button className="text-left font-medium hover:text-blue-600" onClick={() => setPreview(workflow)}>{workflow.name}</button><p className="mt-1 truncate text-xs text-slate-500">{workflow.description || 'Không có mô tả'}</p></td>
+                    <td data-label="Loại văn bản" className="px-5 py-4 text-sm text-slate-600">{assignedTypes.length ? <div className="space-y-1">{assignedTypes.map((item) => <span key={item.id} className="block"><span>{item.name}</span>{item.code && <span className="ml-1 text-xs text-slate-400">{item.code}</span>}</span>)}<Link href="/document-types" className="text-xs text-blue-600 hover:underline">Chỉnh gán</Link></div> : 'Chưa gán loại văn bản'}</td>
+                    <td data-label="Cấu trúc" className="px-5 py-4"><WorkflowListFlowSummary workflowId={workflow.id} workflowName={workflow.name} steps={workflow.steps.map((step) => ({ id: step.id, label: step.step_name, stepType: step.step_type, assignmentLabel: getWorkflowAssignmentLabel(step) }))} blocks={workflow.blocks} documentTypeName={type?.name} onViewFlow={() => setPreview(workflow)} /></td>
+                    <td data-label="Trạng thái" className="px-5 py-4"><Badge variant="outline" className={current.className}>● {current.label}</Badge>
+                      <p className="mt-2 text-xs text-slate-500">Cập nhật {workflow.updated_at ? new Date(workflow.updated_at).toLocaleDateString('vi-VN') : '—'}</p>
+                    </td>
+                    <td className="px-3 py-4">
+                      <div className="flex flex-wrap justify-end gap-1">
                         {canUpdate && <Button variant="ghost" size="icon" aria-label={`Sửa ${workflow.name}`} onClick={() => router.push(`/workflows/${workflow.id}/configure`)}><Edit3 className="h-4 w-4" /></Button>}
                         {canCreate && <Button variant="ghost" size="icon" aria-label={`Nhân bản ${workflow.name}`} onClick={(event) => { dialogOpener.current = event.currentTarget; setSourceMode('clone'); clone.mutate(workflow); }}><Copy className="h-4 w-4" /></Button>}
                         <DropdownMenu modal={false}>
@@ -181,7 +188,11 @@ export default function WorkflowsPage() {
                             {canUpdate && <DropdownMenuItem onClick={() => toggleActive.mutate({ id: workflow.id, active: !workflow.is_active })}>{workflow.is_active ? 'Tạm dừng' : 'Kích hoạt'}</DropdownMenuItem>}
                             <DropdownMenuItem onSelect={() => window.setTimeout(() => setPreview(workflow), 0)}>Xem chi tiết</DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => window.setTimeout(() => setPreview(workflow), 0)}>Cấu hình bước xử lý</DropdownMenuItem>
-                            {canDelete && <><DropdownMenuSeparator /><DropdownMenuItem className="text-red-600" onClick={() => { if (window.confirm(`Xóa quy trình “${workflow.name}”?`)) remove.mutate(workflow.id); }}>Xóa quy trình</DropdownMenuItem></>}
+                            {canDelete && <><DropdownMenuSeparator /><DropdownMenuItem className="text-red-600" onSelect={() => window.setTimeout(() => confirmDestructive({
+                              title: 'Xóa quy trình', targetName: workflow.name, confirmLabel: 'Xóa quy trình',
+                              description: 'Quy trình sẽ bị xóa và không thể khôi phục từ màn hình này.',
+                              errorMessage: 'Không thể xóa quy trình.',
+                            }, () => remove.mutateAsync(workflow.id)), 0)}>Xóa quy trình</DropdownMenuItem></>}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -191,9 +202,10 @@ export default function WorkflowsPage() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
-      <div className="flex flex-col justify-between gap-4 border-t px-5 py-4 text-sm text-slate-500 sm:flex-row sm:items-center"><span>Hiển thị {filtered.length ? (safePage-1)*PAGE_SIZE+1 : 0}–{Math.min(safePage*PAGE_SIZE,filtered.length)} của {filtered.length} kết quả</span><div className="flex items-center gap-2"><Button variant="outline" size="icon" disabled={safePage<=1} onClick={() => setPage(safePage-1)}><ChevronLeft className="h-4 w-4" /></Button><span className="rounded-md bg-blue-600 px-3 py-2 text-white">{safePage}</span><span>/ {totalPages}</span><Button variant="outline" size="icon" disabled={safePage>=totalPages} onClick={() => setPage(safePage+1)}><ChevronRight className="h-4 w-4" /></Button></div></div>
+      <div className="flex flex-col justify-between gap-4 border-t px-5 py-4 text-sm text-slate-500 sm:flex-row sm:items-center"><span>Hiển thị {filtered.length ? (safePage-1)*PAGE_SIZE+1 : 0}–{Math.min(safePage*PAGE_SIZE,filtered.length)} của {filtered.length} kết quả</span><div className="flex items-center gap-2"><Button variant="outline" size="icon" aria-label="Trang trước" disabled={safePage<=1} onClick={() => setPage(safePage-1)}><ChevronLeft className="h-4 w-4" /></Button><span className="rounded-md bg-blue-600 px-3 py-2 text-white">{safePage}</span><span>/ {totalPages}</span><Button variant="outline" size="icon" aria-label="Trang sau" disabled={safePage>=totalPages} onClick={() => setPage(safePage+1)}><ChevronRight className="h-4 w-4" /></Button></div></div>
     </section>
 
     <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent

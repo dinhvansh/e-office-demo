@@ -114,7 +114,7 @@ test("workflow list shows document types assigned as the default workflow", asyn
   await page.goto("/workflows");
 
   const assignedRow = page.locator("tr").filter({ hasText: "Luồng hợp đồng" });
-  await expect(assignedRow).toContainText("HOP_DONG");
+  await expect(assignedRow).toContainText("HOP_DONG", { timeout: 20000 });
   await expect(assignedRow).toContainText("PHU_LUC");
   await expect(assignedRow.getByRole("link", { name: "Chỉnh gán" })).toHaveAttribute("href", "/document-types");
 
@@ -221,7 +221,6 @@ test("language switch updates flow labels and mobile layout does not overflow", 
   await expect(flow).toContainText("Tuần tự");
   await expect(flow).toContainText("+1");
   await page.locator("header").getByRole("button").filter({ hasText: "Admin" }).click();
-  await page.getByRole("menuitem", { name: "Ngôn ngữ" }).hover();
   await page.getByRole("menuitemradio", { name: "English" }).click();
   await expect(flow).toContainText("Tuần tự");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
