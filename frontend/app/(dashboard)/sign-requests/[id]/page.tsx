@@ -793,19 +793,27 @@ function CurrentStepCard({
 }: {
   execution: RuntimeExecutionView | null;
 }) {
-  const step = execution?.current_step;
+  const activeSteps = execution?.steps.filter(step => step.status === "ACTIVE") ?? [];
   return (
-    <Card className="min-w-0 border-blue-100 bg-blue-50/60 p-4 shadow-sm">
-      <div className="flex items-center gap-2 text-sm font-semibold text-blue-700">
-        <GitBranch size={17} />{step ? `Bước đang xử lý · ${step.order}` : "Quy trình xử lý"}
-      </div>
-      {step ? <>
-        <p className="mt-2 font-semibold text-slate-900 [overflow-wrap:anywhere]">{step.name}</p>
-        <p className="mt-1 text-sm text-slate-600">{runtimeStepLabel[step.step_type]}</p>
-        {!!execution?.active_actors?.length && <p className="mt-2 border-t border-blue-100 pt-2 text-sm [overflow-wrap:anywhere]">
-          {execution.active_actors.map(actor => actor.name).join(", ")}
-        </p>}
-      </> : <p className="mt-2 text-sm text-slate-600">{execution ? runLabel(execution.runtime_status) : "Chưa có bước đang xử lý."}</p>}
+    <Card className="min-w-0 divide-y divide-blue-100 border-blue-100 bg-blue-50/60 px-4 shadow-sm">
+      {activeSteps.length ? activeSteps.map(step => {
+        const actors = step.participants.filter(person => person.task_status === "ACTIVE");
+        return (
+          <section key={step.id} aria-label={step.name} className="py-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-blue-700">
+              <GitBranch size={17} />Bước đang xử lý · {step.order}
+            </div>
+            <p className="mt-2 font-semibold text-slate-900 [overflow-wrap:anywhere]">{step.name}</p>
+            <p className="mt-1 text-sm text-slate-600">{runtimeStepLabel[step.step_type]}</p>
+            {actors.length > 0 && <p className="mt-2 border-t border-blue-100 pt-2 text-sm [overflow-wrap:anywhere]">
+              {actors.map(actor => actor.name).join(", ")}
+            </p>}
+          </section>
+        );
+      }) : <div className="py-4">
+        <p className="text-sm font-semibold text-blue-700">Quy trình xử lý</p>
+        <p className="mt-2 text-sm text-slate-600">{execution ? runLabel(execution.runtime_status) : "Chưa có bước đang xử lý."}</p>
+      </div>}
     </Card>
   );
 }

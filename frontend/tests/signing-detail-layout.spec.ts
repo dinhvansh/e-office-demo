@@ -12,7 +12,9 @@ test("request summary, parallel actors, history and actions fit all dashboard wi
   const current = { id: 2, order: 2, name: "Ký hợp đồng", step_type: "INTERNAL_ELECTRONIC_SIGN", status: "ACTIVE" };
   const people = ["Lê Minh", "Trần Lan"].map((name, i) => ({ id: i+1, name, task_status: "COMPLETED",
     comment: i ? "Đã kiểm tra phụ lục" : "Đồng ý", acted_at: "2026-12-11T08:0" + i + ":00Z" }));
-  const actor = { id: 3, name: "Nguyễn An", task_status: "PENDING" };
+  const actor = { id: 3, name: "Nguyễn An", task_status: "ACTIVE" };
+  const reviewer = { id: 4, name: "Vũ Mai", task_status: "ACTIVE" };
+  let parallel = false;
   const writes: string[] = [];
   await page.route("**/api/v1/**", route => {
     const path = new URL(route.request().url()).pathname;
@@ -24,9 +26,10 @@ test("request summary, parallel actors, history and actions fit all dashboard wi
       document: { id: 88, document_number: "HD-2026-088", original_file_name: "hop-dong.pdf" },
       workflow_profile: { submit_intent: "APPROVAL_AND_SIGN" }, document_versions: [],
       runtime_execution: { runtime_status: "ACTIVE", run_number: 1, started_at: started, current_step: current,
-        completed_tasks: 2, total_tasks: 3, active_actors: [actor], steps: [
+        completed_tasks: 2, total_tasks: parallel ? 4 : 3, active_actors: parallel ? [actor, reviewer] : [actor], steps: [
           { id: 1, order: 1, name: "Kiểm tra hợp đồng", step_type: "APPROVAL", status: "COMPLETED", participants: people },
           { ...current, participants: [actor] },
+          ...(parallel ? [{ id: 3, order: 3, name: "Duyệt chi phí", step_type: "APPROVAL", status: "ACTIVE", participants: [reviewer] }] : []),
         ] },
     } } });
     return route.fulfill({ json: { notifications: [], count: 0, comments: [] } });
@@ -59,5 +62,13 @@ test("request summary, parallel actors, history and actions fit all dashboard wi
     await overview.click();
     await expect(page.locator("canvas")).toBeVisible();
   }
+  parallel = true;
+  await page.reload();
+  const signing = page.getByRole("region", { name: "Ký hợp đồng" });
+  const approval = page.getByRole("region", { name: "Duyệt chi phí" });
+  await expect(signing).toContainText("Nguyễn An");
+  await expect(signing).not.toContainText("Vũ Mai");
+  await expect(approval).toContainText("Vũ Mai");
+  await expect(approval).not.toContainText("Nguyễn An");
   expect(writes).toEqual([]);
 });
