@@ -41,11 +41,21 @@ test("request summary, parallel actors, history and actions fit all dashboard wi
   const tabs = page.getByRole("tablist", { name: "Chi tiết trình ký" });
   const overview = tabs.getByRole("tab", { name: "Tổng quan" });
   const action = page.getByRole("button", { name: "Ký điện tử", exact: true });
+  const discussion = tabs.getByRole("tab", { name: "Thảo luận" });
+  const composer = page.getByPlaceholder("Viết bình luận cho luồng phê duyệt/ký...");
   for (const [width,height] of [[1366,768],[390,844],[360,800],[430,932],[768,1024],[1648,928],[1920,1080]]) {
     await page.setViewportSize({ width, height });
     await expect(action).toBeInViewport({ ratio: 0.98 });
     await action.click({ trial: true });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect(discussion).toHaveCount(width >= 1280 ? 0 : 1);
+    if (width >= 1280) {
+      await expect(composer).toBeVisible();
+      await expect(page.locator("canvas")).toBeVisible();
+      expect((await composer.boundingBox())!.x).toBeGreaterThan((await page.locator("canvas").boundingBox())!.x);
+    } else {
+      await expect(composer).toBeHidden();
+    }
     if (width === 1366 || width === 390) await page.screenshot({ path: "test-results/detail-" + width + ".png",
       animations: "disabled", style: "nextjs-portal { visibility:hidden }" });
     await overview.press("End");
@@ -57,11 +67,27 @@ test("request summary, parallel actors, history and actions fit all dashboard wi
     await overview.press("ArrowRight");
     await expect(page.getByText("Đã kiểm tra phụ lục")).toBeVisible();
     await expect(page.getByText("Đồng ý", { exact: true })).toBeVisible();
-    await tabs.getByRole("tab", { name: "Thảo luận" }).click();
-    await expect(page.getByPlaceholder("Viết bình luận cho luồng phê duyệt/ký...")).toBeVisible();
+    if (width < 1280) {
+      await discussion.click();
+      await expect(composer).toBeVisible();
+      await expect(page.locator("canvas")).toBeHidden();
+      if (width === 768) {
+        await composer.fill("Giữ nội dung khi mở rộng");
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await expect(overview).toHaveAttribute("aria-selected", "true");
+        await expect(composer).toHaveValue("Giữ nội dung khi mở rộng");
+        await page.setViewportSize({ width, height });
+        await expect(discussion).toHaveAttribute("aria-selected", "true");
+      }
+    }
     await overview.click();
     await expect(page.locator("canvas")).toBeVisible();
   }
+  await composer.fill("Bản nháp từ desktop");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(discussion).toHaveAttribute("aria-selected", "true");
+  await expect(composer).toHaveValue("Bản nháp từ desktop");
+  await page.setViewportSize({ width: 1366, height: 768 });
   parallel = true;
   await page.reload();
   const signing = page.getByRole("region", { name: "Ký hợp đồng" });

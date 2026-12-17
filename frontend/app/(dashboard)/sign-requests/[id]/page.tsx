@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -109,6 +109,17 @@ const taskTone: Record<string, string> = {
 export default function SignRequestDetailPage() {
   const { id } = useParams<{ id: string }>();
   const signRequestId = Number(id);
+  const [tab, setTab] = useState("overview");
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const layout = window.matchMedia("(min-width: 80rem)");
+    const sync = () => setWide(layout.matches);
+    sync();
+    layout.addEventListener("change", sync);
+    return () => layout.removeEventListener("change", sync);
+  }, []);
+  const selectedTab = wide && tab === "discussion" ? "overview" : tab;
+  const discussionOnly = selectedTab === "discussion";
   const router = useRouter();
   const { fetchJson } = useAuth();
   const queryClient = useQueryClient();
@@ -350,7 +361,7 @@ export default function SignRequestDetailPage() {
       <RequestSummary title={title} number={request.document.document_number || `#${request.document.id}`}
         status={request.status} flowState={request.flow_state} execution={request.runtime_execution} deadline={request.deadline} />
 
-      <Tabs defaultValue="overview" className="min-w-0 space-y-3">
+      <Tabs value={selectedTab} onValueChange={setTab} className="min-w-0 space-y-3">
         <TabsList aria-label="Chi tiết trình ký" className="h-auto w-full justify-start gap-1 overflow-x-auto max-sm:grid max-sm:grid-cols-5 max-sm:gap-0 rounded-xl border border-slate-200 bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {([
             ["overview", "Tổng quan", FileText],
@@ -358,7 +369,7 @@ export default function SignRequestDetailPage() {
             ["versions", "Phiên bản", Layers],
             ["discussion", "Thảo luận", MessageSquare],
             ["history", "Lịch sử", History],
-          ] as const).map(([value, label, Icon]) => (
+          ] as const).filter(([value]) => !wide || value !== "discussion").map(([value, label, Icon]) => (
             <TabsTrigger key={value} value={value}
               onFocus={event => event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })}
               className="min-h-10 shrink-0 gap-2 rounded-lg px-3 max-sm:min-h-14 max-sm:flex-col max-sm:gap-1 max-sm:whitespace-normal max-sm:px-0.5 max-sm:text-[11px] text-xs text-slate-600 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-none sm:px-4 sm:text-sm">
@@ -367,10 +378,10 @@ export default function SignRequestDetailPage() {
           ))}
         </TabsList>
         <TabsContent
-          value="overview"
+          value={discussionOnly ? "discussion" : "overview"}
           className="grid min-w-0 items-start gap-4 xl:grid-cols-12"
         >
-          <div className="order-2 min-w-0 xl:order-none xl:col-span-8 xl:sticky xl:top-0">
+          {!discussionOnly && <div className="order-2 min-w-0 xl:order-none xl:col-span-8 xl:sticky xl:top-0">
             {awaitingSignedArtifact ? (
               <div
                 className="flex h-[62dvh] min-h-[420px] max-h-[620px] items-center justify-center rounded-xl border border-slate-200 bg-white p-6 sm:h-[calc(100vh-180px)] sm:min-h-[640px] sm:max-h-[900px]"
@@ -411,11 +422,18 @@ export default function SignRequestDetailPage() {
                 }
               />
             )}
-          </div>
+          </div>}
           <div className="contents xl:col-span-4 xl:block xl:space-y-5">
-            <div className="order-1 xl:order-none">
+            {!discussionOnly && <div className="order-1 xl:order-none">
               <CurrentStepCard execution={request.runtime_execution} />
-            </div>
+            </div>}
+            {(wide || discussionOnly) && (
+              // Keep the composer mounted if a desktop draft moves to the narrow layout.
+              <div className="min-w-0 [overflow-wrap:anywhere]" onChangeCapture={() => setTab("discussion")}>
+                <SignRequestDiscussion key={signRequestId} signRequestId={signRequestId} />
+              </div>
+            )}
+            {!discussionOnly && <>
             <div className="order-3 xl:order-none">
               <ParticipantCard
                 execution={request.runtime_execution}
@@ -470,6 +488,7 @@ export default function SignRequestDetailPage() {
                 )}
               </CardContent>
             </Card>
+            </>}
           </div>
         </TabsContent>
         <TabsContent value="workflow">
@@ -518,9 +537,6 @@ export default function SignRequestDetailPage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-        <TabsContent value="discussion" className="min-w-0 [overflow-wrap:anywhere]">
-          <SignRequestDiscussion signRequestId={signRequestId} />
         </TabsContent>
         <TabsContent value="history">
           <Card>
