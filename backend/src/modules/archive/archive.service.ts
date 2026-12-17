@@ -2,18 +2,29 @@ import { prisma } from "../../config/prisma";
 import { ApiError } from "../../core/errors/api-error";
 import { documentLifecycleService } from "../documents/documentLifecycle.service";
 
+export function sanitizeArchiveDocument<T extends Record<string, any>>(document: T): Omit<T, "file_path" | "signed_file_path" | "hash" | "artifact_metadata"> {
+  const { file_path: _filePath, signed_file_path: _signedPath, hash: _hash, artifact_metadata: _metadata, ...safe } = document;
+  if (safe.sign_request && Array.isArray(safe.sign_request.signers)) {
+    safe.sign_request = {
+      ...safe.sign_request,
+      signers: safe.sign_request.signers.map(({ signing_token: _token, otp_code: _otp, otp_hash: _otpHash, ...signer }: any) => signer),
+    };
+  }
+  return safe;
+}
+
 class ArchiveService {
   async list(tenantId: number, search?: string) {
     return prisma.documents.findMany({
       where: { tenant_id: tenantId, status: "archived", ...(search ? { OR: [{ title: { contains: search, mode: "insensitive" } }, { document_number: { contains: search, mode: "insensitive" } }] } : {}) },
       include: { sign_request: { select: { id: true, status: true } } },
       orderBy: { archived_at: "desc" },
-    });
+    }).then(documents => documents.map(document => sanitizeArchiveDocument(document)));
   }
   async get(tenantId: number, id: number) {
     const document = await prisma.documents.findFirst({ where: { id, tenant_id: tenantId, status: "archived" }, include: { sign_request: { include: { signers: true } }, approvals: true, workflow_instances: true } });
     if (!document) throw ApiError.notFound("Archived document not found", "ARCHIVE_NOT_FOUND");
-    return document;
+    return sanitizeArchiveDocument(document);
   }
   async restore(tenantId: number, id: number, userId: number) {
     const document = await this.get(tenantId, id);
