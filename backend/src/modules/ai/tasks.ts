@@ -1,3 +1,4 @@
+import { externalEnabled } from "./providerSecrets";
 import { z } from "zod";
 import { ApiError } from "../../core/errors/api-error";
 import { canonicalizeJson } from "../dynamicForms/canonicalJson";
@@ -16,7 +17,7 @@ const catalogue = {
 } as const;
 type Key = keyof typeof catalogue;
 export const proposal = z.strictObject({
-  operationId: z.string().uuid(), taskId: z.string().max(64), version: z.number().int().positive(),
+  generationId: z.string().uuid().optional(), operationId: z.string().uuid(), taskId: z.string().max(64), version: z.number().int().positive(),
   lock_version: z.number().int().nonnegative(), activeId: z.string().uuid().nullable(),
   entity: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/), fields: z.array(z.enum(Object.keys(catalogue) as [Key, ...Key[]])).min(1).max(8),
 });
@@ -38,6 +39,17 @@ export async function checkProposal(ctx: Context, input: z.infer<typeof proposal
       !kinds.slice(0, 2).some(k => k === purpose) || (task?.version ?? 1) !== input.version) throw denied();
   const base = app.draft ?? app.active;
   if (!base || (app.draft?.lock_version ?? 0) !== input.lock_version || (app.active?.id ?? null) !== input.activeId) throw stale();
+  let attribution = { profile: "local", costCents: 0, tokens: 0 };
+  if (input.generationId) {
+    const event = await tx.dynamic_form_audit_events.findFirst({ where: { tenant_id: tenantId, actor_id: actor.userId,
+      aggregate_type: "ai_call", aggregate_id: input.generationId, event: "ai_completed" } });
+    const proof = event?.metadata_json as { environment: string; appId: string; purpose: string; policyVersion: number;
+      hash: string; profile: string; fields: string[]; costMicros: number; input: number; output: number } | undefined;
+    if (!externalEnabled() || !proof || proof.environment !== environment || proof.appId !== appId ||
+        proof.purpose !== purpose || proof.policyVersion !== state.policy.version || proof.hash !== base.hash ||
+        input.fields.some(key => !proof.fields.includes(key) && !task?.presets.some(k => k === key))) throw stale();
+    attribution = { profile: proof.profile, costCents: proof.costMicros / 10000, tokens: proof.input + proof.output };
+  }
   const copy = structuredClone(base.manifest);
   const entity = copy.entities.find(e => e.key === input.entity);
   const form = copy.forms.find(f => f.entity === input.entity);
@@ -69,7 +81,7 @@ export async function checkProposal(ctx: Context, input: z.infer<typeof proposal
   if (used >= state.policy.quota) throw ApiError.forbidden("Daily quota exhausted", "AI_QUOTA");
   const metadata = { operationId: input.operationId, fingerprint, taskId: input.taskId, version: input.version, purpose,
     inputHash: base.hash, outputHash: candidate.hash, entity: input.entity, fields: input.fields, lockVersion: input.lock_version, resultVersion: candidate.lock_version,
-    profile: "local", costCents: 0, tokens: 0, policyVersion: state.policy.version, compatible: true };
+    ...attribution, policyVersion: state.policy.version, compatible: true };
   await tx.platform_app_events.create({ data: { ...where, actor_id: actor.userId, app_id: appId, metadata } });
   return metadata;
 }

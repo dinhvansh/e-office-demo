@@ -33,12 +33,12 @@ export function SkillAdminPage() {
 }
 
 function Administration({ env }: { env: Environment }) {
-  const { query, save, pending, test } = useSkillLibrary(env);
+  const { query, save, configure, pending, test } = useSkillLibrary(env);
   if (query.isPending) return <p role="status">Đang tải thư viện…</p>;
   if (query.isError) return <div role="alert">Không thể tải cấu hình AI. <Button onClick={() => query.refetch()}>Thử lại</Button></div>;
   const { skills, policy, used } = query.data;
   return <>
-    <ProviderSettings key={policy.version} policy={policy} used={used} save={save} pending={pending} test={test} />
+    <ProviderSettings key={policy.version} policy={policy} used={used} connections={query.data.connections} configure={configure} pending={pending} test={test} />
     <SkillLibrary custom={skills} save={save} pending={pending} />
   </>;
 }

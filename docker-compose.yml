@@ -50,6 +50,9 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       PORT: 4000
       APPLICATIONS_ENABLED: ${APPLICATIONS_ENABLED:-false}
+      AI_EXTERNAL_ENABLED: ${AI_EXTERNAL_ENABLED:-false}
+      AI_PROVIDER_ORIGINS: ${AI_PROVIDER_ORIGINS:-}
+      AI_KEY_DIRECTORY: /app/ai-keys
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?REFRESH_TOKEN_SECRET is required}
       SHARED_QUOTAS_ENABLED: ${SHARED_QUOTAS_ENABLED:-false}
@@ -113,6 +116,7 @@ services:
     volumes:
       - backend_storage:/app/storage
       - backend_backups:/app/backups
+      - ai_provider_keys:/app/ai-keys
       - ${PADES_TRUSTSTORE_DIR:-./secrets/pades}:/run/secrets/pades:ro
     depends_on:
       db:
@@ -191,3 +195,4 @@ volumes:
   db_data:
   backend_storage:
   backend_backups:
+  ai_provider_keys:

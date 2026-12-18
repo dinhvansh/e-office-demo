@@ -8,7 +8,7 @@ export type Binding = {
 };
 type Routing = { profile: Profile; binding: Binding };
 
-// Installed only by the server operator. The deployed application registers no external bindings.
+// Installed only by the server operator. Bindings require explicit deployment and profile activation.
 export async function routeSuggestion(policy: Library["policy"], bindings: readonly Binding[],
   purpose: "APP_BRIEF_TO_DRAFT" | "APP_SCHEMA_SUGGEST", scenario: Parameters<typeof suggest>[2],
   reserve: (maxMicros: number) => Promise<boolean>, signal: AbortSignal) {
@@ -27,7 +27,7 @@ export async function routeSuggestion(policy: Library["policy"], bindings: reado
     if (reserved + max > policy.budgetCents * 10000 || !await reserve(max)) throw new Error("AI_BUDGET");
     reserved += max;
     signal.throwIfAborted();
-    const timeout = AbortSignal.timeout(5000);
+    const timeout = AbortSignal.timeout(30000);
     const combined = AbortSignal.any([signal, timeout]);
     const start = Date.now();
     try {
@@ -44,12 +44,12 @@ export async function routeSuggestion(policy: Library["policy"], bindings: reado
 }
 
 // Transport used by the integration harness only. No user-controlled host, credentials, redirects or production wiring.
-export function loopbackTransport(port: number): Binding["transport"] {
+export function loopbackTransport(port: number, headers: Record<string, string> = {}): Binding["transport"] {
   if (process.env.NODE_ENV !== "test" || !Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("TEST_ONLY");
-  return httpTransport("http://127.0.0.1:" + port, {});
+  return httpTransport("http://127.0.0.1:" + port, headers);
 }
 
-// This factory has no runtime registration. Origin and secrets must come from a reviewed operator binding.
+// Restricted to operator-approved HTTPS origins. Origin and secrets must come from a reviewed operator binding.
 export function providerTransport(origin: string, approvedOrigins: ReadonlySet<string>, headers: Record<string, string>) {
   const url = new URL(origin);
   if (url.protocol !== "https:" || origin !== url.origin || !approvedOrigins.has(origin)) throw new Error("UNAPPROVED_ORIGIN");

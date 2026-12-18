@@ -17,11 +17,11 @@ async function visit(page: Page, role = 'admin', permissions = grants) {
       if (req.method() === 'PUT') {
         const body = req.postDataJSON();
         if (body.id) skills.set(body.id, { ...body, version: body.version + 1 });
-        else policy = { ...body, version: body.version + 1 };
+        else policy = { ...body.policy, version: body.policy.version + 1 };
       }
       if (req.method() === 'POST') return route.fulfill({ json: { success: true,
         data: { profile: 'LOCAL', input: 20, output: 8, elapsedMs: 1 } } });
-      return route.fulfill({ json: { success: true, data: { skills: [...skills.values()], policy, used: 0 } } });
+      return route.fulfill({ json: { success: true, data: { skills: [...skills.values()], policy, used: 0, connections: { enabled: false, vault: true, origins: ['https://api.openai.com'], configured: [], usage: { count: 0, micros: 0 } } } } });
     }
     const data = req.url().endsWith('/roles/my-permissions') ? permissions.map(value => {
       const [resource, action] = value.split(':'); return { resource, action };
@@ -185,4 +185,22 @@ test('admin configures simulated provider without credential fields', async ({ p
     }
   }
   expect(writes.map(url => new URL(url).pathname.split('/').at(-1))).toEqual(['policy', 'test']);
+});
+
+test('server switch permits setup but blocks live requests and never refills a key', async ({ page }) => {
+  const writes = await visit(page);
+  await page.getByText(/Nhà cung cấp và hạn mức/).click();
+  await page.getByRole('button', { name: 'Thêm nhà cung cấp' }).click();
+  await page.getByLabel('Mã cấu hình').fill('QA');
+  await page.getByLabel('Thiết lập kết nối thật').check();
+  await page.getByLabel('Model', { exact: true }).fill('example');
+  const secret = page.locator('input[type=password]');
+  await secret.fill('synthetic-test-only');
+  await expect(page.getByLabel('Bật kết nối cho môi trường này')).toBeDisabled();
+  await page.getByRole('button', { name: 'Lưu cấu hình AI' }).click();
+  await expect(page.getByText(/1 cấu hình/)).toBeVisible();
+  if (!await secret.isVisible()) await page.getByText(/Nhà cung cấp và hạn mức/).click();
+  await expect(secret).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Kiểm tra kết nối thật' })).toHaveCount(0);
+  expect(writes).toHaveLength(1);
 });
