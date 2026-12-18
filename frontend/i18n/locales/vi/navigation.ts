@@ -87,6 +87,8 @@ export const navigation = {
   "navigation.system.caption": "Email, kiểm thử SMTP & watermark",
   "navigation.documentTypes.label": "Loại văn bản",
   "navigation.documentTypes.caption": "Phân loại & đánh số",
+  "navigation.applications.label": "Ứng dụng",
+  "navigation.applications.caption": "Thiết kế biểu mẫu và dữ liệu nghiệp vụ",
   "navigation.workflows.label": "Quy trình phê duyệt",
   "navigation.workflows.caption": "Cấu hình workflow",
   "navigation.externalOrgs.label": "Tổ chức ngoài",

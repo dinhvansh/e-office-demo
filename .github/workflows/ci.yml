@@ -127,6 +127,15 @@ jobs:
       - name: Verify document intake and attachment scope
         run: node --test .test-dist/tests/uploadPolicy.test.js .test-dist/tests/docxSecurity.test.js .test-dist/tests/documentAttachment.policy.test.js
 
+      - name: Check application HTTP, PostgreSQL and browser starter compatibility
+        env:
+          APPLICATIONS_ENABLED: "true"
+          RUN_POSTGRES_INTEGRATION: "1"
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/eoffice_test?schema=applications_ci
+        run: |
+          npx prisma migrate deploy
+          node --test .test-dist/tests/application*.test.js
+          node ../scripts/check-application-starters.cjs
       - name: Start backend
         run: |
           npm run build

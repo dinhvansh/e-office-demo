@@ -90,6 +90,8 @@ const envSchema = z.object({
   ),
   DISABLE_LICENSE_CHECK: z.string().default("false"),
   DYNAMIC_FORMS_ENABLED: z.enum(["true", "false"]).default("false"),
+  // Application builder and record runtime remain opt-in until the EX11/12 migration is deployed.
+  APPLICATIONS_ENABLED: z.enum(["true", "false"]).default("false"),
   TENANT_OWNER_TRANSFER_ENABLED: z.enum(["true", "false"]).default("false"),
   DOCX_TEMPLATE_ENABLED: z.enum(["true", "false"]).default("false"),
   WORKFLOW_CONDITIONS_ENABLED: z.enum(["true", "false"]).default("false"),

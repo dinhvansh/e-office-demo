@@ -7,6 +7,9 @@ const nextConfig = {
     NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
     NEXT_PUBLIC_FEEDBACK_EMAIL: process.env.NEXT_PUBLIC_FEEDBACK_EMAIL,
     NEXT_PUBLIC_AGENT_DOWNLOAD_URL: process.env.NEXT_PUBLIC_AGENT_DOWNLOAD_URL,
+    // Derived at build/start time from the server opt-in. Keeping this
+    // explicit avoids exposing the application catalog when the flag is off.
+    NEXT_PUBLIC_APPLICATIONS_ENABLED: process.env.APPLICATIONS_ENABLED === 'true' ? 'true' : 'false',
   },
   webpack: (config, { dev }) => {
     // The unminified PDF.js bundle shadows the Webpack runtime in dev eval chunks.

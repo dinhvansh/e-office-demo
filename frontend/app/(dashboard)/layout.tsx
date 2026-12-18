@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { cn } from "@/lib/utils";
 import { SIDEBAR_STRUCTURE } from "@/constants/sidebarItems";
+import { useApplicationNavigation } from "@/features/applications";
 import { filterSidebarByPermissions } from "@/lib/permissions";
 import {
   Layers,
@@ -52,11 +53,12 @@ export default function DashboardLayout({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
 
-  // Filter sidebar based on user role
+  const showApplications = useApplicationNavigation(!!tokens?.accessToken && !!user && !!tenant);
   const filteredSidebar = filterSidebarByPermissions(
     SIDEBAR_STRUCTURE,
     user?.role,
     permissions,
+    showApplications,
   );
 
   useEffect(() => {

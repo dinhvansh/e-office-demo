@@ -13,7 +13,8 @@ import {
   CheckSquare,
   Briefcase,
   LucideIcon,
-  Archive
+  Archive,
+  AppWindow,
 } from "lucide-react";
 import type { TranslationKey } from "@/i18n";
 
@@ -64,6 +65,13 @@ export const SIDEBAR_STRUCTURE: SidebarGroup[] = [
         icon: CheckSquare,
         captionKey: "navigation.myTasks.caption",
         color: "text-amber-600"
+      },
+      {
+        labelKey: "navigation.applications.label",
+        href: "/applications",
+        icon: AppWindow,
+        captionKey: "navigation.applications.caption",
+        color: "text-blue-600"
       },
     ]
   },

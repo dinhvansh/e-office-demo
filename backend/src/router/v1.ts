@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { env } from "../config/env";
+import { applicationsRouter } from "../modules/applications/applications.routes";
 import { auditRouter } from "../modules/audit/audit.routes";
 import { authRouter } from "../modules/auth/auth.routes";
 import { documentsRouter } from "../modules/documents/documents.routes";
@@ -26,6 +28,7 @@ import { documentIntegrationRouter, integrationConnectionsRouter, integrationMap
 import { dynamicFormCapabilitiesRouter } from "../modules/dynamicForms/dynamicFormCapabilities.routes";
 
 export const v1Router = Router();
+if (env.APPLICATIONS_ENABLED === "true") v1Router.use("/applications", applicationsRouter);
 
 v1Router.use("/auth", authRouter);
 v1Router.use("/tenants", tenantsRouter);

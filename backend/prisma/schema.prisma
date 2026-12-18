@@ -176,6 +176,15 @@ model tenants {
 }
 
 model users {
+  app_drafts_author_id        platform_app_drafts[]            @relation("platform_app_drafts_author_id_tenant_idTousers")
+  app_drafts_reviewer_id      platform_app_drafts[]            @relation("platform_app_drafts_reviewer_id_tenant_idTousers")
+  platform_app_events                                                       platform_app_events[]
+  platform_app_members                                                      platform_app_members[]
+  app_releases_author_id    platform_app_releases[]          @relation("platform_app_releases_author_id_tenant_idTousers")
+  app_releases_published_by platform_app_releases[]          @relation("platform_app_releases_published_by_tenant_idTousers")
+  app_releases_reviewer_id  platform_app_releases[]          @relation("platform_app_releases_reviewer_id_tenant_idTousers")
+  platform_applications                                                     platform_applications[]
+  platform_records                                                          platform_records[]
   id                                   Int                              @id @default(autoincrement())
   tenant_id                            Int
   email                                String                           @unique
@@ -1723,4 +1732,179 @@ model tenant_owner_events {
   created_at    DateTime @default(now())
 
   @@index([tenant_id, id])
+}
+
+// EX11. Partial indexes and CHECK constraints are maintained by migration SQL.
+model platform_app_drafts {
+  tenant_id                 Int
+  app_id                    String                    @db.Uuid
+  environment               String
+  manifest                  Json
+  hash                      String
+  author_id                 Int
+  lock_version              Int
+  reviewer_id               Int?
+  reviewed_hash             String?
+  reviewed_version          Int?
+  actor_author_id           users                     @relation("platform_app_drafts_author_id_tenant_idTousers", fields: [author_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+  actor_reviewer_id         users?                    @relation("platform_app_drafts_reviewer_id_tenant_idTousers", fields: [reviewer_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+  platform_app_environments platform_app_environments @relation(fields: [tenant_id, app_id, environment], references: [tenant_id, app_id, environment], onUpdate: Restrict)
+
+  @@id([tenant_id, app_id, environment])
+}
+
+model platform_app_environments {
+  tenant_id             Int
+  app_id                String                  @db.Uuid
+  environment           String
+  active_release_id     String?                 @db.Uuid
+  revision              Int                     @default(0)
+  platform_app_drafts   platform_app_drafts?
+  active_release        platform_app_releases?  @relation("ActiveRelease", fields: [tenant_id, app_id, environment, active_release_id], references: [tenant_id, app_id, environment, id], onUpdate: Restrict, map: "platform_active_scope_fk")
+  platform_applications platform_applications   @relation(fields: [tenant_id, app_id], references: [tenant_id, id], onUpdate: Restrict)
+  platform_app_events   platform_app_events[]
+  platform_app_members  platform_app_members[]
+  releases              platform_app_releases[] @relation("ReleaseHistory")
+
+  @@id([tenant_id, app_id, environment])
+}
+
+model platform_app_events {
+  id                        String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                 Int
+  app_id                    String                    @db.Uuid
+  environment               String
+  actor_id                  Int
+  kind                      String
+  record_id                 String?                   @db.Uuid
+  metadata                  Json
+  created_at                DateTime                  @default(now()) @db.Timestamptz(6)
+  users                     users                     @relation(fields: [actor_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+  platform_app_environments platform_app_environments @relation(fields: [tenant_id, app_id, environment], references: [tenant_id, app_id, environment], onUpdate: Restrict)
+  platform_records          platform_records?         @relation(fields: [tenant_id, app_id, environment, record_id], references: [tenant_id, app_id, environment, id], onUpdate: Restrict)
+
+  @@index([tenant_id, app_id, environment, record_id, created_at(sort: Desc), id(sort: Desc)], map: "platform_event_history")
+}
+
+model platform_app_members {
+  tenant_id                 Int
+  app_id                    String                    @db.Uuid
+  environment               String
+  user_id                   Int
+  role                      String
+  platform_app_environments platform_app_environments @relation(fields: [tenant_id, app_id, environment], references: [tenant_id, app_id, environment], onUpdate: Restrict)
+  users                     users                     @relation(fields: [user_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+
+  @@id([tenant_id, app_id, environment, user_id])
+  @@index([tenant_id, user_id], map: "platform_member_catalog")
+}
+
+model platform_app_releases {
+  id                 String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          Int
+  app_id             String                      @db.Uuid
+  environment        String
+  version            Int
+  hash               String
+  manifest           Json
+  pins               Json
+  author_id          Int
+  reviewer_id        Int
+  published_by       Int
+  created_at         DateTime                    @default(now()) @db.Timestamptz(6)
+  active_in          platform_app_environments[] @relation("ActiveRelease")
+  actor_author_id    users                       @relation("platform_app_releases_author_id_tenant_idTousers", fields: [author_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+  actor_published_by users                       @relation("platform_app_releases_published_by_tenant_idTousers", fields: [published_by, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+  actor_reviewer_id  users                       @relation("platform_app_releases_reviewer_id_tenant_idTousers", fields: [reviewer_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+  app_environment    platform_app_environments   @relation("ReleaseHistory", fields: [tenant_id, app_id, environment], references: [tenant_id, app_id, environment], onUpdate: Restrict)
+  platform_records   platform_records[]
+
+  @@unique([tenant_id, app_id, environment, id])
+  @@unique([tenant_id, app_id, environment, version])
+}
+
+model platform_applications {
+  id                        String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                 Int
+  code                      String
+  name                      String
+  owner_id                  Int
+  platform_app_environments platform_app_environments[]
+  users                     users                       @relation(fields: [owner_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+
+  @@unique([tenant_id, code])
+  @@unique([tenant_id, id])
+}
+
+model platform_record_indexes {
+  tenant_id        Int
+  app_id           String           @db.Uuid
+  environment      String
+  entity_key       String
+  record_id        String           @db.Uuid
+  field_key        String
+  text_value       String?
+  decimal_value    Decimal?         @db.Decimal(38, 12)
+  date_value       DateTime?        @db.Timestamptz(6)
+  boolean_value    Boolean?
+  platform_records platform_records @relation(fields: [tenant_id, app_id, environment, entity_key, record_id], references: [tenant_id, app_id, environment, entity_key, id], onUpdate: Restrict)
+
+  @@id([tenant_id, app_id, environment, entity_key, record_id, field_key])
+}
+
+model platform_record_links {
+  tenant_id   Int
+  app_id      String           @db.Uuid
+  environment String
+  entity_key  String
+  record_id   String           @db.Uuid
+  field_key   String
+  target_id   String           @db.Uuid
+  source      platform_records @relation("SourceRecord", fields: [tenant_id, app_id, environment, entity_key, record_id], references: [tenant_id, app_id, environment, entity_key, id], onUpdate: Restrict)
+  target      platform_records @relation("TargetRecord", fields: [tenant_id, app_id, environment, target_id], references: [tenant_id, app_id, environment, id], onUpdate: Restrict)
+
+  @@id([tenant_id, app_id, environment, entity_key, record_id, field_key])
+  @@index([tenant_id, app_id, environment, target_id], map: "platform_link_target")
+}
+
+model platform_record_unique_values {
+  tenant_id        Int
+  app_id           String           @db.Uuid
+  environment      String
+  entity_key       String
+  record_id        String           @db.Uuid
+  field_key        String
+  normalized_value String
+  platform_records platform_records @relation(fields: [tenant_id, app_id, environment, entity_key, record_id], references: [tenant_id, app_id, environment, entity_key, id], onUpdate: Restrict)
+
+  @@id([tenant_id, app_id, environment, entity_key, field_key, normalized_value])
+  @@unique([tenant_id, app_id, environment, entity_key, record_id, field_key])
+}
+
+model platform_records {
+  id                            String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id                     Int
+  app_id                        String                          @db.Uuid
+  environment                   String
+  entity_key                    String
+  release_id                    String                          @db.Uuid
+  owner_id                      Int
+  state                         String                          @default("DRAFT")
+  row_version                   Int                             @default(1)
+  input_json                    Json
+  computed_json                 Json
+  created_at                    DateTime                        @default(now()) @db.Timestamptz(6)
+  updated_at                    DateTime                        @default(now()) @db.Timestamptz(6)
+  platform_app_events           platform_app_events[]
+  platform_record_indexes       platform_record_indexes[]
+  outgoing_links                platform_record_links[]         @relation("SourceRecord")
+  incoming_links                platform_record_links[]         @relation("TargetRecord")
+  platform_record_unique_values platform_record_unique_values[]
+  users                         users                           @relation(fields: [owner_id, tenant_id], references: [id, tenant_id], onUpdate: Restrict)
+  platform_app_releases         platform_app_releases           @relation(fields: [tenant_id, app_id, environment, release_id], references: [tenant_id, app_id, environment, id], onUpdate: Restrict)
+
+  @@unique([tenant_id, app_id, environment, entity_key, id])
+  @@unique([tenant_id, app_id, environment, id])
+  @@index([tenant_id, app_id, environment, entity_key, state, id], map: "platform_master_rows")
+  @@index([tenant_id, app_id, environment, entity_key, owner_id, state, id], map: "platform_owned_rows")
 }
