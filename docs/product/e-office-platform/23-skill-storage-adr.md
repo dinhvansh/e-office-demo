@@ -10,7 +10,7 @@ Lưu tối đa 40 bản tùy chỉnh trong một mục tenant_settings cho từn
 | --- | --- |
 | GET /settings/ai/skills/:environment | Phiên quản trị có cả quyền đọc và sửa cài đặt hoặc super_admin của doanh nghiệp. Trả cấu hình và phiên bản. |
 | PUT /settings/ai/skills/:environment/:id | Cùng điều kiện với GET. ID là UUID cho mẫu hoặc policy cho chính sách. Kiểm tra phiên bản kỳ vọng, dùng 0 khi tạo. Xung đột trả 409. |
-| POST /settings/ai/skills/:environment/:id/test | Cùng quyền quản trị. Thân rỗng. Kiểm tra phản hồi giả lập cho giao thức của cấu hình đã lưu. Không thực hiện kết nối ngoài. |
+| POST /settings/ai/skills/:environment/:id/test | Cùng quyền quản trị. Thân rỗng để mô phỏng. Với live=true, kiểm tra cấu hình đã bật bằng mẫu mua hàng và tính hạn mức. |
 | GET /applications/:appId/:environment/tasks | Chỉ người có quyền sửa ứng dụng trong DEV và TEST. Chỉ trả tác vụ đang bật cùng tham số cần thiết. Không trả hướng dẫn nội bộ hay chức năng quản lý. |
 | POST /applications/:appId/:environment/tasks/check | Quyền sửa DEV hoặc TEST. Nhận operationId, taskId, version, lock_version, activeId, entity và fields. Chỉ kiểm tra danh sách mã trường cố định. Trả bằng chứng và ghi sự kiện, không ghi bản nháp. |
 
@@ -22,4 +22,12 @@ Kiểm tra lại vai trò, quyền và trạng thái trong giao dịch. Khóa b�
 
 ## Nghiệm thu và hoàn tác
 
-Kiểm tra hai doanh nghiệp, hai môi trường, hai quản trị viên sửa đồng thời, thu hồi quyền, dữ liệu sai, ẩn khóa trong cài đặt chung và rollback khi ghi nhật ký thất bại. Tắt chức năng phân phối để quay về bảy mẫu có sẵn, giữ nguyên dữ liệu doanh nghiệp. Không thay đổi luồng ký, xuất bản, ERP hay gọi nhà cung cấp AI.
+Kiểm tra hai doanh nghiệp, hai môi trường, hai quản trị viên sửa đồng thời, thu hồi quyền, dữ liệu sai, ẩn khóa trong cài đặt chung và rollback khi ghi nhật ký thất bại. Tắt chức năng phân phối để quay về bảy mẫu có sẵn, giữ nguyên dữ liệu doanh nghiệp. Không thay đổi luồng ký, xuất bản hay ERP.
+
+## Cấu hình và giới hạn kết nối
+
+PUT policy nhận policy và credentials. Bỏ qua khóa để giữ nguyên khi cùng mã, giao thức và địa chỉ. Gửi null để xóa. ai.credentials.DEV và ai.credentials.TEST lưu bản mã AES-256-GCM ràng buộc với doanh nghiệp, môi trường, mã, giao thức và địa chỉ. Sao lưu volume ai_provider_keys riêng có kiểm soát truy cập. Mất provider.key thì phải nhập lại khóa của các nhà cung cấp. Không đưa khóa vào frontend, log hay tệp cấu hình triển khai.
+
+AI_EXTERNAL_ENABLED mặc định false. Sau phê duyệt, cho phép địa chỉ HTTPS OpenAI, Anthropic hoặc tên miền do người vận hành khai báo trong AI_PROVIDER_ORIGINS, không kèm đường dẫn. Chỉ môi trường test có AI_LOCAL_TEST mới hỗ trợ gateway loopback cổng 5481. Máy chủ không đi theo chuyển hướng.
+
+GET tasks/providers trả cấu hình đã bật theo quyền sửa. POST tasks/suggest chỉ nhận mã thao tác, cấu hình, phiên bản, tác vụ và một nghiệp vụ định sẵn. Khi áp dụng, tasks/check nhận generationId và đối chiếu bằng chứng, người dùng, phiên bản và trường. Bộ đếm gọi thật và bộ đếm kiểm tra đề xuất dùng cùng giới hạn số lượt nhưng tính riêng theo ngày UTC. Máy chủ giữ trước chi phí tối đa 4096 token mỗi chiều, quyết toán theo phản hồi hợp lệ và giữ mức dự phòng nếu không xác định được chi phí. Tắt AI_EXTERNAL_ENABLED để ngừng mọi cuộc gọi.

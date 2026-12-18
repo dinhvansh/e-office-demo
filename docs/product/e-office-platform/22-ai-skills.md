@@ -1,6 +1,6 @@
 # Quản trị AI · Skills
 
-Phạm vi thử nghiệm Wave 7, EX13. Không dùng RAG, embedding, cơ sở dữ liệu vector hoặc dịch vụ mô hình bên ngoài.
+Phạm vi thử nghiệm Wave 7, EX13. Không dùng RAG, embedding, cơ sở dữ liệu vector hoặc dữ liệu hồ sơ thật. Kết nối mô hình ngoài mặc định tắt.
 
 ## Tác vụ trong Studio
 
@@ -35,7 +35,12 @@ Chọn **Chạy thử** trên một trong bảy mẫu hoặc bản sao đang b�
 
 Mỗi doanh nghiệp có hai thư viện DEV và TEST trên máy chủ. Các bản cục bộ trước đây không tự động chuyển sang thư viện chung. Khi hai người sửa cùng một phiên bản, người lưu sau phải mở lại bản mới. Tắt một mẫu để chặn lần áp dụng tiếp theo. Không thay đổi bản nháp đã lưu trước đó.
 
-Trong **Nhà cung cấp và hạn mức**, thêm mã cấu hình, vùng xử lý, giao thức và tác vụ dự kiến. Không nhập khóa hay địa chỉ máy chủ. Hai giao thức Chat Completions và Messages có bộ kiểm tra định dạng với dữ liệu giả lập. Kết quả đạt chỉ chứng minh bộ chuyển đổi đọc được phản hồi mẫu. Chưa kết nối tới nhà cung cấp. Vùng và ngân sách là cấu hình dự kiến cho lần duyệt tiếp theo.
+### Thiết lập nhà cung cấp
+
+1. Mở **Cài đặt → AI · Skills → Nhà cung cấp và hạn mức** trong DEV hoặc TEST. Chọn **Thêm nhà cung cấp**, nhập mã, vùng xử lý và giao thức. Chọn tác vụ phác thảo hoặc bổ sung trường.
+2. Chọn **Thiết lập kết nối thật**, chọn địa chỉ đã được máy chủ cho phép, nhập model và khóa API. Điền giá USD mỗi triệu token và ngân sách ngày tính bằng cent USD. Giá ban đầu chỉ là ví dụ. Khi lưu, khóa được mã hóa và không hiển thị lại. Đổi giao thức hoặc địa chỉ cần nhập lại khóa.
+3. Sau khi duyệt vùng, điều khoản không lưu dữ liệu và nhà cung cấp, người vận hành mới bật kết nối trên máy chủ. Quản trị viên chọn **Bật kết nối cho môi trường này**, lưu rồi chọn **Kiểm tra kết nối thật**. Lần thử dùng mẫu mua hàng và tính vào hạn mức. **Kiểm tra mô phỏng** chỉ kiểm tra định dạng tại chỗ.
+4. Trong Trợ lý AI, chọn nguồn theo mã cấu hình, chọn Mua hàng, Công tác hoặc Thanh toán rồi bấm **Tạo đề xuất bằng AI**. Chỉ loại nghiệp vụ và mã trường mẫu đi đến mô hình. Chọn trường trước khi áp dụng. Năm nhóm còn lại vẫn chạy tại chỗ.
 
 Mỗi lần kiểm tra đề xuất thêm trường thành công tiêu thụ một lượt chung của doanh nghiệp trong môi trường đó. Bộ đếm đặt lại lúc 00:00 UTC. Gửi lại cùng thao tác không tính hai lần. Thử mẫu ở trang quản trị, đọc gợi ý DOCX và xem chẩn đoán tại chỗ không tính lượt. Chi phí thực tế bằng 0 khi kết nối ngoài tắt.
 

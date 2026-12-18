@@ -43,8 +43,9 @@ COPY --from=builder /app/src/assets ./assets
 COPY --from=pades-validator /build/target/pades-validator-0.1.0.jar ./bin/pades-validator.jar
 
 RUN groupadd --system app && useradd --system --gid app --create-home app \
-  && mkdir -p /app/storage /app/backups /app/converter \
-  && chown app:app /app/storage /app/backups /app/converter
+  && mkdir -p /app/storage /app/backups /app/converter /app/ai-keys \
+  && chown app:app /app/storage /app/backups /app/converter /app/ai-keys \
+  && chmod 700 /app/ai-keys
 
 USER app
 

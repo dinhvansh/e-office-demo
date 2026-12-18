@@ -9,6 +9,8 @@ applicationsRouter.post("/", controller.create);
 applicationsRouter.get("/dependencies", controller.dependencies);
 applicationsRouter.get("/:appId/:environment", controller.open);
 applicationsRouter.get("/:appId/:environment/tasks", controller.tasks);
+applicationsRouter.get("/:appId/:environment/tasks/providers", controller.providers);
+applicationsRouter.post("/:appId/:environment/tasks/suggest", controller.suggest);
 applicationsRouter.post("/:appId/:environment/tasks/check", controller.checkProposal);
 applicationsRouter.get("/:appId/:environment/export", controller.download);
 applicationsRouter.post("/:appId/:environment/preview", controller.preview);

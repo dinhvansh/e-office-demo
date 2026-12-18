@@ -1,3 +1,4 @@
+import { connection, replacements, updateKeys } from "./providerSecrets";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { ApiError } from "../../core/errors/api-error";
@@ -26,7 +27,7 @@ export const policy = z.strictObject({
   profiles: z.array(z.strictObject({
     id: z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/), protocol: z.enum(["chat", "messages"]),
     region: z.string().regex(/^[a-z0-9-]{2,32}$/), retention: z.literal("none"),
-    purposes: z.array(z.enum(kinds)).min(1).max(7),
+    connection: connection.optional(), purposes: z.array(z.enum(kinds)).min(1).max(7),
   })).max(8),
 }).refine(p => new Set(p.profiles.map(x => x.id)).size === p.profiles.length &&
   p.profiles.every(x => new Set(x.purposes).size === x.purposes.length));
@@ -70,9 +71,12 @@ export async function changeLibrary(tx: Tx, session: Session, env: string, id: s
   const state = await readLibrary(tx, tenantId, env, true);
   const beforeHash = canonicalizeJson(state).hash;
   if (id === "policy") {
-    const parsed = policy.safeParse(body);
+    const input = z.strictObject({ policy, credentials: replacements }).safeParse(body);
+    const parsed = policy.safeParse(input.success ? input.data.policy : body);
     if (!parsed.success) throw invalid();
     if (parsed.data.version !== state.policy.version) throw stale();
+    await updateKeys(tx, { tenantId, env }, userId, state.policy.profiles, parsed.data.profiles,
+      input.success ? input.data.credentials : []);
     state.policy = { ...parsed.data, version: parsed.data.version + 1 };
   } else {
     const parsed = skill.safeParse(body);
@@ -89,6 +93,6 @@ export async function changeLibrary(tx: Tx, session: Session, env: string, id: s
   await tx.tenant_settings.update({ where: { tenant_id_setting_key: { tenant_id: tenantId, setting_key: "ai.library." + env } },
     data: { setting_value: state, updated_by: userId } });
   await dynamicFormAuditService.record(tx, { tenantId, actorId: userId, aggregateId: id, aggregateType: "ai_configuration",
-    event: "ai_configuration_updated", beforeHash, afterHash: canonicalizeJson(state).hash, metadata: { environment: env } });
+    event: "ai_configuration_updated", beforeHash, afterHash: canonicalizeJson(state).hash, metadata: { environment: env, version: state.policy.version } });
   return state;
 }

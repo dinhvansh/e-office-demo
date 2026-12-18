@@ -18,7 +18,7 @@ export async function suggest(profile: Profile, model: string, scenario: "PURCHA
   send: Transport, signal: AbortSignal) {
   const allowed: string[] = { PURCHASE: ["supplier", "budget"], PAYMENT: ["payment_note"], TRAVEL: ["destination", "has_flight"] }[scenario];
   const content = 'Return only JSON {"fields":[...]}. Choose unique field keys from ' + allowed.join(", ") + " for " + scenario;
-  const request = { model, max_tokens: 128, messages: [{ role: "user", content }] };
+  const request = { model, max_tokens: 2048, messages: [{ role: "user", content }] };
   let json: string, input: number, output: number;
   if (profile.protocol === "chat") {
     const response = chat.parse(await send("/v1/chat/completions", { ...request, response_format: { type: "json_object" } }, signal));

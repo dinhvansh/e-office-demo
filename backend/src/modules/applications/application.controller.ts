@@ -5,6 +5,7 @@ import { asyncHandler } from "../../core/utils/asyncHandler";
 import * as service from "./application.service";
 import * as rows from "./record.service";
 import { tasks, proposal, checkProposal } from "../ai/tasks";
+import { available, liveInput, runLive } from "../ai/live";
 import { environments } from "./policy";
 
 const environment = z.enum(environments);
@@ -64,6 +65,11 @@ export const controller = {
   }).parse(req.body)), 201),
   open: studio(empty, service.open, false),
   tasks: studio(empty, tasks, false),
+  providers: studio(empty, available, false),
+  suggest: endpoint((session, req) => {
+    const dest = target.parse(req.params);
+    return runLive({ ...session, target: dest, env: dest.environment }, liveInput.parse(req.body));
+  }),
   checkProposal: studio(proposal, checkProposal, false),
   download: studio(empty, service.download),
   preview: studio(z.strictObject({ manifest: values, entity: key, values }), service.preview, false),
