@@ -1,9 +1,9 @@
 # ADR-08 — Multi-provider AI gateway and standard task templates
 
 **Status:** Development contract approved by owner for Wave 7. External connectivity stays disabled pending profile, security and legal approval.
-**Date:** 2026-12-18  
-**Scope:** Wave 7 / EX13 / M7.01–M7.11  
-**Depends on:** Authorization V2, Wave 5 application access, Wave 6 application studio, existing Runtime V2  
+**Date:** 2026-12-18
+**Scope:** Wave 7 / EX13 / M7.01–M7.11
+**Depends on:** Authorization V2, Wave 5 application access, Wave 6 application studio, existing Runtime V2
 **Related:** [AI engine](08-ai-engine.md), [readiness gates](03-readiness-gates.md), [decision log](18-implementation-decision-log.md), [threat model](16-threat-model-and-qa.md)
 
 ## Decision summary
@@ -154,4 +154,3 @@ Operators see installation status, provider routing, context sources, budgets, r
 ## Enterprise context contract
 
 Every request carries tenant and environment, actor and field scope, application and release hash, source IDs and classifications, template and input hash, allowed capabilities, output schema and review requirement. The gateway signs or hashes this envelope, stores only redacted audit metadata and never accepts it from the client as an authorization claim.
-

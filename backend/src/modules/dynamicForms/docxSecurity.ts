@@ -64,7 +64,7 @@ function isPlaceholderManifest(value: unknown): value is PlaceholderManifest {
     } else if (item.kind === "CLOSE") {
       if (stack.pop() !== item.key) return false;
     } else if (item.kind === "SCALAR") {
-      if (stack.at(-1) !== item.section_key) return false;
+      if (stack[stack.length - 1] !== item.section_key) return false;
       scalars.add(item.key);
     } else return false;
   }

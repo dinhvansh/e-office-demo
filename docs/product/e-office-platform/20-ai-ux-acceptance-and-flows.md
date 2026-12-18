@@ -1,6 +1,6 @@
 # Wave 7 — AI UX/UI acceptance and usage flows
 
-**Status:** Draft for product owner review  
+**Status:** Draft for product owner review
 **Related:** [ADR-08](19-ai-provider-adr.md), [AI engine](08-ai-engine.md), [Wave 5–6 architecture](execution/Wave5-6-architecture.md)
 
 ## Product surfaces

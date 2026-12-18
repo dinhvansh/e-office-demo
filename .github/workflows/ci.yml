@@ -125,7 +125,7 @@ jobs:
           node --test .test-dist/tests/roleWrites.postgres.integration.test.js
 
       - name: Verify document intake and attachment scope
-        run: node --test .test-dist/tests/uploadPolicy.test.js .test-dist/tests/docxSecurity.test.js .test-dist/tests/documentAttachment.policy.test.js
+        run: node --test .test-dist/tests/uploadPolicy.test.js .test-dist/tests/docxSecurity.test.js .test-dist/tests/docxMapping.test.js .test-dist/tests/documentAttachment.policy.test.js
 
       - name: Check application HTTP, PostgreSQL and browser starter compatibility
         env:
