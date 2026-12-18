@@ -95,7 +95,10 @@ test('admin manages a tenant catalogue without opening an application', async ({
   await expect(modal.getByRole('alert')).toContainText('Tên Skill đã có');
   await modal.getByLabel('Tên Skill').fill('Thanh toán chi nhánh');
   await button('Lưu Skill').click();
+  await expect(modal).toBeHidden();
+  await expect(button('Sửa Thanh toán chi nhánh')).toBeEnabled();
   await page.getByLabel('Tìm Skill').fill('chi nhánh');
+  await expect(page.getByLabel('Tìm Skill')).toHaveValue('chi nhánh');
   await expect(button('Sửa Thanh toán chi nhánh')).toBeVisible();
   await expect(button('Sửa Thanh toán nội bộ')).toHaveCount(0);
   await page.getByLabel('Tìm Skill').clear();
