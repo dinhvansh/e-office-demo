@@ -53,6 +53,18 @@ test("payment DOCX renders Word-split keys, repeated rows, totals, escaped text 
   assert.deepEqual((await inspectDocx(rendered)).placeholderManifest.placeholders, []);
 });
 
+test("a row can read a root scalar while a row-only field cannot escape its section", async () => {
+  const source = sourceWith(xml => xml.replace("{{description}}", "{{title}} - {{description}}"));
+  const { placeholderManifest } = await inspectDocx(source);
+  assert.ok(placeholderManifest.placeholders.some(p => p.key === "title" && p.section_key === "payment.lines"));
+  const extended = [...catalog, { key: "title", type: "TEXT" }];
+  validatePlaceholderBindings(placeholderManifest, extended);
+  const rendered = mergeDocx(source, { ...payment.sample, title: "ROOT_TITLE" });
+  assert.match(new PizZip(rendered).file("word/document.xml")!.asText(), /ROOT_TITLE/);
+  const outside = await inspectDocx(sourceWith(xml => xml.replace("{{payment.vendor}}", "{{description}}")));
+  assert.throws(() => validatePlaceholderBindings(outside.placeholderManifest, extended), { code: "DOCX_BINDING_INVALID" });
+});
+
 test("DOCX rejects an anchor across paragraphs and a loop that crosses parts", async () => {
   await assert.rejects(inspectDocx(sourceWith(xml => xml.replace("{{payment.vendor}}",
     "{{payment.</w:t></w:r></w:p><w:p><w:r><w:t>vendor}}"))), { code: "DOCX_PLACEHOLDER_MALFORMED" });

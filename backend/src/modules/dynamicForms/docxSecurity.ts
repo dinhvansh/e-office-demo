@@ -96,7 +96,9 @@ export function validatePlaceholderBindings(manifest: PlaceholderManifest, field
     if (isSystemField(item.key)) return [];
     // Row values are resolved by the merge engine only within their own loop.
     const relative = item.section_key && fields.get(item.section_key) === "ARRAY" && !item.key.includes(".");
-    const key = relative ? `${item.section_key}[].${item.key}` : item.key;
+    const rowKey = `${item.section_key}[].${item.key}`;
+    // Docxtemplater falls back to the parent scope if the row has no such key.
+    const key = relative && fields.has(rowKey) ? rowKey : item.key;
     return fields.has(key) && fields.get(key) !== "ARRAY" ? [] : [key];
   });
   const invalidSections = manifest.section_keys.filter((key) => !fields.has(key) || !["ARRAY", "BOOLEAN"].includes(fields.get(key)!));

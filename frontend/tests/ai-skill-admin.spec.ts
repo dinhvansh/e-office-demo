@@ -74,7 +74,18 @@ test('admin manages a tenant catalogue without opening an application', async ({
   await modal.getByRole('checkbox', { name: 'Số hóa đơn' }).uncheck();
   await button('Lưu Skill').click();
   await expect(page.getByText('Đang bật · v2')).toBeVisible();
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/settings/ai/skills/DEV/*', async route => {
+    await delayed;
+    await route.fallback();
+  }, { times: 1 });
   await button('Tắt Thanh toán nội bộ').click();
+  await expect(create).toBeDisabled();
+  await expect(button('Sửa Thanh toán nội bộ')).toBeDisabled();
+  await expect(button('Sao chép Thanh toán nội bộ')).toBeDisabled();
+  release();
+  await expect(button('Bật Thanh toán nội bộ')).toBeEnabled();
   await page.reload();
   await expect(button('Thử Thanh toán nội bộ')).toHaveCount(0);
   await button('Bật Thanh toán nội bộ').click();

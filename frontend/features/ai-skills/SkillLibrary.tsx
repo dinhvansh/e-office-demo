@@ -21,8 +21,8 @@ export function SkillLibrary({ custom, save, pending }: Props) {
   async function commit(next: Skill, close: boolean) {
     try {
       await save(next);
-      change(null);
-      if (close) search('');
+      if (close) { change(null); search(''); }
+      else fail('');
     } catch (e) { fail(e instanceof Error ? e.message : 'Không lưu được Skill.'); }
   }
   const copy = (source: Skill, blank = false) => change({ ...source, id: crypto.randomUUID(),
@@ -32,7 +32,7 @@ export function SkillLibrary({ custom, save, pending }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-48"><h2 className="font-semibold">Thư viện Skill</h2>
           <p className="text-sm text-slate-600">{custom.length} tùy chỉnh · {builtins.length} có sẵn</p></div>
-        <Button type="button" onClick={() => copy(builtins[0], true)}><Plus />Tạo Skill</Button>
+        <Button type="button" disabled={pending} onClick={() => copy(builtins[0], true)}><Plus />Tạo Skill</Button>
       </div>
       <p className="text-sm text-slate-600">Các mẫu đang bật được chia sẻ với người thiết kế trong môi trường đã chọn. Chỉ dùng dữ liệu giả lập.</p>
       <Input aria-label="Tìm Skill" placeholder="Tìm theo tên Skill" value={query} onChange={e => search(e.target.value)} />
@@ -44,12 +44,12 @@ export function SkillLibrary({ custom, save, pending }: Props) {
             <div className="min-w-0 flex-1 basis-64 break-words text-sm"><p className="font-medium">{s.name}</p>
               <p className="my-1 text-slate-600">{s.instructions}</p><p className="text-xs text-slate-600">{standard ? 'Có sẵn' : s.enabled ? 'Đang bật' : 'Đã tắt'} · v{s.version}</p></div>
             <div className="flex flex-wrap gap-1">
-              {!standard && <><Button type="button" variant="outline" size="sm" aria-label={'Sửa ' + s.name} onClick={() => change(s)}>Sửa</Button>
+              {!standard && <><Button type="button" disabled={pending} variant="outline" size="sm" aria-label={'Sửa ' + s.name} onClick={() => change(s)}>Sửa</Button>
                 <Button type="button" variant="outline" size="sm" aria-label={(s.enabled ? 'Tắt ' : 'Bật ') + s.name}
                   disabled={pending} onClick={() => commit({ ...s, enabled: !s.enabled }, false)}>{s.enabled ? 'Tắt' : 'Bật'}</Button></>}
               {s.enabled && <Button type="button" size="sm" variant="outline" aria-label={'Thử ' + s.name}
                 onClick={e => { remember(e.currentTarget); run(s); }}>Chạy thử</Button>}
-              <Button type="button" variant="outline" size="sm" aria-label={'Sao chép ' + s.name} onClick={() => copy(s)}>Sao chép</Button>
+              <Button type="button" disabled={pending} variant="outline" size="sm" aria-label={'Sao chép ' + s.name} onClick={() => copy(s)}>Sao chép</Button>
             </div>
           </div>;
         })}
