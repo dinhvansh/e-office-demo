@@ -1,6 +1,6 @@
 # EX10 · Application kernel and studio decision record
 
-Baseline b4fea299a743b3fa01d19a717d87c3eb2efd3035. Scope EX11 M5.01–10 plus master data and EX12 M6.01–12. DEC-03 accepted for EX11 and EX12 on 2026-12-18 by the project owner in chat. Store flexible values in PostgreSQL JSONB with selective typed projections, relational constraints and release history. DEC-04 remains document-bound. Generic ProcessSubject is outside this approval. Production deployment and external editors are separate decisions.
+Baseline b4fea299a743b3fa01d19a717d87c3eb2efd3035. Scope EX11 M5.01–10 plus master data and EX12 M6.01–12. DEC-03 accepted for EX11 and EX12 on 2026-12-18 by the project owner in chat. Merged on main as 6db68ea91da984d1e6370303b562faea66eda7bf after CI 8/8 and automated review with no findings. Store flexible values in PostgreSQL JSONB with selective typed projections, relational constraints and release history. DEC-04 remains document-bound. Generic ProcessSubject is outside this approval. Production deployment and external editors are separate decisions.
 
 ## Persistence and compatibility
 

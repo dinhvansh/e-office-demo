@@ -1,6 +1,6 @@
 # EX12 · Application Studio
 
-IN_PROGRESS · M6.01–12, dependent on EX11, EX06 and EX08. Baseline main b4fea299a743b3fa01d19a717d87c3eb2efd3035, clean and aligned before work.
+ACCEPTED · M6.01–12, dependent on EX11, EX06 and EX08. Baseline main b4fea299a743b3fa01d19a717d87c3eb2efd3035, clean and aligned before work.
 
 ## Impact map
 
