@@ -53,11 +53,12 @@ test("model discovery checks the operator switch and never forwards a local key 
   const request = { origin: "http://127.0.0.1:5481", protocol: "chat", key: randomUUID() };
   t.mock.method(prisma, "$transaction", async (run: (tx: unknown) => Promise<void>) =>
     run({ $queryRaw: async () => [{ role: "super_admin" }] }));
+  let metadataBytes = 970000;
   const network = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     assert.equal(url, request.origin + "/v1/models");
     assert.equal(init.redirect, "error");
     assert.equal(new Headers(init.headers).get("authorization"), "Bearer " + request.key);
-    return Response.json({ data: [{ id: "demo" }, { id: request.key }, { id: "demo" }, { id: "<bad>" }] });
+    return Response.json({ models: [{ description: "x".repeat(metadataBytes) }], data: [{ id: "demo" }, { id: request.key }, { id: "demo" }, { id: "<bad>" }] });
   });
   await assert.rejects(discover(session, request));
   process.env.AI_EXTERNAL_ENABLED = "true";
@@ -66,4 +67,7 @@ test("model discovery checks the operator switch and never forwards a local key 
   assert.equal(network.mock.callCount(), 0);
   assert.deepEqual(await discover(session, request), ["demo"]);
   assert.equal(network.mock.callCount(), 1);
+  metadataBytes = 2 * 1024 * 1024;
+  await assert.rejects(discover(session, request));
+  assert.equal(network.mock.callCount(), 2);
 });

@@ -61,3 +61,20 @@ test("server binding rejects unapproved destinations and credential injection be
     assert.throws(() => providerTransport(url, origins, {}), /UNAPPROVED/);
   assert.throws(() => providerTransport("https://approved.example.test", origins, { host: "other.example.test" }), /INVALID_HEADER/);
 });
+
+test("payment asks for a non-empty selection and refuses empty or unrelated fields", async () => {
+  const profile = config.profiles[0];
+  function run(fields: string[]) {
+    return routeSuggestion(config, [{ ...profile, model: "fixture", inputMicros: 1, outputMicros: 1,
+      transport: async (_path, body) => {
+        const prompt = (body as { messages: { content: string }[] }).messages[0].content;
+        assert.match(prompt, /at least one field/);
+        assert.match(prompt, /\["payment_note"\]/);
+        return { choices: [{ message: { content: JSON.stringify({ fields }) }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 12, completion_tokens: 9 } };
+      } }], "APP_BRIEF_TO_DRAFT", "PAYMENT", async () => true, signal);
+  }
+  await assert.rejects(run([]), /INVALID_OUTPUT/);
+  await assert.rejects(run(["budget"]), /INVALID_OUTPUT/);
+  assert.deepEqual((await run(["payment_note"])).fields, ["payment_note"]);
+});

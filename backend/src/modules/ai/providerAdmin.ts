@@ -5,6 +5,8 @@ import { canConnect, gemini, type Tx } from "./providerSecrets";
 
 const request = z.strictObject({ origin: z.string().max(255), protocol: z.enum(["chat", "messages"]),
   key: z.string().regex(/^[!-~]{8,1024}$/) });
+// Compatible gateways can include both data and a second, verbose model catalogue.
+const maxCatalogueBytes = 2 * 1024 * 1024;
 const response = z.object({ data: z.array(z.object({ id: z.string() })).max(2000) });
 export async function discover(session: Session, body: unknown) {
   const input = request.safeParse(body);
@@ -27,7 +29,7 @@ export async function discover(session: Session, body: unknown) {
         const item = await reader.read();
         if (item.done) break;
         total += item.value.length;
-        if (total > 524288) throw invalid();
+        if (total > maxCatalogueBytes) throw invalid();
         chunks.push(item.value);
       }
     } finally { await reader.cancel(); }

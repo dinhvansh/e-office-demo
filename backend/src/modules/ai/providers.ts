@@ -17,7 +17,13 @@ const messages = z.object({ stop_reason: z.literal("end_turn"),
 export async function suggest(profile: Profile, model: string, scenario: "PURCHASE" | "PAYMENT" | "TRAVEL",
   send: Transport, signal: AbortSignal) {
   const allowed: string[] = { PURCHASE: ["supplier", "budget"], PAYMENT: ["payment_note"], TRAVEL: ["destination", "has_flight"] }[scenario];
-  const content = 'Return only JSON {"fields":[...]}. Choose unique field keys from ' + allowed.join(", ") + " for " + scenario;
+  const need = {
+    PURCHASE: "Record the supplier and planned budget for a purchase request.",
+    PAYMENT: "Record the reason for a payment in a payment note.",
+    TRAVEL: "Record the destination and whether the traveler needs a flight.",
+  }[scenario];
+  const content = need + " Choose at least one field. Include each relevant key once from " + JSON.stringify(allowed)
+    + '. Return only a JSON object with a non-empty "fields" array of exact keys. Never return an empty array.';
   const request = { model, max_tokens: 2048, messages: [{ role: "user", content }] };
   let json: string, input: number, output: number;
   if (profile.protocol === "chat") {
