@@ -65,14 +65,14 @@ assert.deepEqual(workCards.items.map(x=>x.id).sort(), [...ids].sort(), 'Work car
 assert.ok(workCards.items.every(x=>x.actor && x.surface && x.behavior && x.policy && x.acceptance && x.status==='draft-not-approved'), 'Incomplete draft work card');
 const routeParts = [json(access + 'route-inventory.part1.json'),json(access + 'route-inventory.part2.json')];
 const routeFiles = routeParts.flatMap(x=>x.files.map(f=>f.file));
-assert.equal(new Set(routeFiles).size, 26);
+assert.equal(new Set(routeFiles).size, 27);
 for (const part of routeParts) {
   assert.equal(part.matchedRoutes,part.routes.length);
   assert.ok(part.routes.every(x=>x.mountedPath && x.externalExposure==='not-approved'));
 }
 const routeKeys = routeParts.flatMap(x=>x.routes.map(r=>r.method+' '+r.mountedPath));
-assert.equal(routeKeys.length,290);
-console.log('PASS: 153 draft feature work cards and 290 static route registrations accounted for; not runtime verification.');
+assert.equal(routeKeys.length,310);
+console.log('PASS: 153 draft feature work cards and 310 static route registrations accounted for; not runtime verification.');
 
 const { checkGraph, checkHandbook, checkCards } = await import('./preparation-contract.mjs');
 const packages = json(product + 'execution/work-packages.v1.json').workPackages;

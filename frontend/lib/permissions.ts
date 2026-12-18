@@ -45,12 +45,14 @@ export function filterSidebarByPermissions(
   sidebarStructure: SidebarGroup[],
   userRole: string | null | undefined,
   userPermissions: string[] | null | undefined,
+  applicationsEnabled = false,
 ): SidebarGroup[] {
   return sidebarStructure
     .map((group) => ({
       ...group,
       items: group.items.filter(
         (item) =>
+          (item.href !== '/applications' || applicationsEnabled) &&
           hasRequiredRole(userRole, item.requiredRoles) &&
           hasRequiredPermissions(userRole, userPermissions, item.requiredPermissions),
       ),

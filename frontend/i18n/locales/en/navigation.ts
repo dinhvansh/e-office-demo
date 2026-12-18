@@ -90,6 +90,8 @@ export const navigation = {
   "navigation.system.caption": "Email, SMTP testing & watermark",
   "navigation.documentTypes.label": "Document types",
   "navigation.documentTypes.caption": "Classification & numbering",
+  "navigation.applications.label": "Applications",
+  "navigation.applications.caption": "Design business forms and data",
   "navigation.workflows.label": "Approval workflows",
   "navigation.workflows.caption": "Configure workflows",
   "navigation.externalOrgs.label": "External organizations",

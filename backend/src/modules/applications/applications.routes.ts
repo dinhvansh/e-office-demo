@@ -1,0 +1,26 @@
+import { Router } from "express";
+import { authGuard } from "../auth/auth.middleware";
+import { controller } from "./application.controller";
+
+export const applicationsRouter = Router();
+applicationsRouter.use(authGuard);
+applicationsRouter.get("/", controller.catalog);
+applicationsRouter.post("/", controller.create);
+applicationsRouter.get("/dependencies", controller.dependencies);
+applicationsRouter.get("/:appId/:environment", controller.open);
+applicationsRouter.get("/:appId/:environment/export", controller.download);
+applicationsRouter.post("/:appId/:environment/preview", controller.preview);
+applicationsRouter.put("/:appId/:environment/draft", controller.draft);
+applicationsRouter.put("/:appId/:environment/members", controller.members);
+applicationsRouter.post("/:appId/:environment/review", controller.review);
+applicationsRouter.post("/:appId/:environment/publish", controller.publish);
+applicationsRouter.post("/:appId/:environment/rollback", controller.rollback);
+applicationsRouter.get("/:appId/:environment/records/:entity", controller.list);
+applicationsRouter.post("/:appId/:environment/records/:entity", controller.insert);
+applicationsRouter.get("/:appId/:environment/records/:entity/report", controller.report);
+applicationsRouter.post("/:appId/:environment/records/:entity/import", controller.import);
+applicationsRouter.get("/:appId/:environment/records/:entity/:id", controller.read);
+applicationsRouter.get("/:appId/:environment/records/:entity/:id/history", controller.history);
+applicationsRouter.put("/:appId/:environment/records/:entity/:id", controller.update);
+applicationsRouter.put("/:appId/:environment/records/:entity/:id/active", controller.active);
+applicationsRouter.delete("/:appId/:environment/records/:entity/:id", controller.archive);
