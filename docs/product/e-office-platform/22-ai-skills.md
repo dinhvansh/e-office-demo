@@ -1,4 +1,4 @@
-# Quản trị AI · Skills
+# Trung tâm AI
 
 Phạm vi thử nghiệm Wave 7, EX13. Không dùng RAG, embedding, cơ sở dữ liệu vector hoặc dữ liệu hồ sơ thật. Kết nối mô hình ngoài mặc định tắt.
 
@@ -21,7 +21,7 @@ Phạm vi thử nghiệm Wave 7, EX13. Không dùng RAG, embedding, cơ sở d�
 
 ## Quản lý
 
-Mở **Cấu hình → AI · Skills** tại `/settings/ai/skills`. Quản trị viên cần cả quyền đọc và cập nhật cài đặt. Vai trò super_admin dùng quyền quản trị hiện có. Quyền chủ ứng dụng không cấp quyền quản lý Skill.
+Mở **Cấu hình → Trung tâm AI** tại `/settings/ai/skills`. Quản trị viên cần cả quyền đọc và cập nhật cài đặt. Vai trò super_admin dùng quyền quản trị hiện có. Quyền chủ ứng dụng không cấp quyền quản lý Skill.
 
 Chọn Tạo Skill hoặc Sao chép. Mỗi lần lưu, bật hoặc tắt sẽ tăng phiên bản. Bảy mẫu gốc chỉ cho phép sao chép. Trong DEV và TEST, chủ ứng dụng và người thiết kế thấy tác vụ đã bật ở môi trường tương ứng. API tác vụ ẩn hướng dẫn và ví dụ nội bộ.
 
@@ -37,11 +37,13 @@ Mỗi doanh nghiệp có hai thư viện DEV và TEST trên máy chủ. Các b�
 
 ### Thiết lập nhà cung cấp
 
-1. Mở **Cài đặt → AI · Skills → Nhà cung cấp và hạn mức** trong DEV hoặc TEST. Chọn **Thêm nhà cung cấp**, nhập mã, vùng xử lý và giao thức. Chọn tác vụ phác thảo hoặc bổ sung trường.
-2. Chọn **Thiết lập kết nối thật**, chọn địa chỉ đã được máy chủ cho phép, nhập model và khóa API. Điền giá USD mỗi triệu token và ngân sách ngày tính bằng cent USD. Giá ban đầu chỉ là ví dụ. Khi lưu, khóa được mã hóa và không hiển thị lại. Đổi giao thức hoặc địa chỉ cần nhập lại khóa.
+1. Mở **Cấu hình → Trung tâm AI** trong DEV hoặc TEST. Chọn dịch vụ ở **Tổng quan** hoặc chọn **Nhà cung cấp → Thêm nhà cung cấp**. Các mẫu gồm OpenAI, Claude, Gemini và API tùy chỉnh. Gemini cần cho phép https://generativelanguage.googleapis.com trên máy chủ.
+2. Kiểm tra địa chỉ, nhập khóa rồi chọn **Tải model** khi máy chủ cho phép hoặc nhập tên thủ công. Danh sách chỉ lấy khi bấm nút. Kiểm tra vùng, giá USD mỗi triệu token, ngân sách ngày và tác vụ ở phần nâng cao. Giá ban đầu chỉ là ví dụ. Khóa đã lưu không hiển thị lại. Đổi giao thức hoặc địa chỉ cần nhập lại khóa.
 3. Sau khi duyệt vùng, điều khoản không lưu dữ liệu và nhà cung cấp, người vận hành mới bật kết nối trên máy chủ. Quản trị viên chọn **Bật kết nối cho môi trường này**, lưu rồi chọn **Kiểm tra kết nối thật**. Lần thử dùng mẫu mua hàng và tính vào hạn mức. **Kiểm tra mô phỏng** chỉ kiểm tra định dạng tại chỗ.
 4. Trong Trợ lý AI, chọn nguồn theo mã cấu hình, chọn Mua hàng, Công tác hoặc Thanh toán rồi bấm **Tạo đề xuất bằng AI**. Chỉ loại nghiệp vụ và mã trường mẫu đi đến mô hình. Chọn trường trước khi áp dụng. Năm nhóm còn lại vẫn chạy tại chỗ.
 
 Mỗi lần kiểm tra đề xuất thêm trường thành công tiêu thụ một lượt chung của doanh nghiệp trong môi trường đó. Bộ đếm đặt lại lúc 00:00 UTC. Gửi lại cùng thao tác không tính hai lần. Thử mẫu ở trang quản trị, đọc gợi ý DOCX và xem chẩn đoán tại chỗ không tính lượt. Chi phí thực tế bằng 0 khi kết nối ngoài tắt.
+
+Tab **Nhật ký** hiển thị tối đa 30 lượt gọi thành công hoặc thất bại gần nhất trong môi trường. Mở **Skills** để quản lý và thử các mẫu tại chỗ.
 
 Trong **Phát hành**, xem mã xác thực đầu vào, đầu ra, phiên bản chính sách và trường đã thêm nếu cấu hình lưu trùng khớp toàn bộ đề xuất đã kiểm tra. Sửa tiếp trước khi lưu sẽ làm thay đổi mã xác thực. Việc xác nhận và xuất bản vẫn theo quyền hiện có. Không tự động duyệt, ký hoặc gọi ERP.

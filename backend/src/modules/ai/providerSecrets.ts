@@ -10,6 +10,11 @@ export const externalEnabled = () => process.env.AI_EXTERNAL_ENABLED === "true";
 export function localTestOrigin() {
   return process.env.NODE_ENV === "test" && process.env.AI_LOCAL_TEST === "true" ? "http://127.0.0.1:5481" : undefined;
 }
+export const gemini = "https://generativelanguage.googleapis.com";
+export function canConnect(origin: string) {
+  const local = localTestOrigin();
+  return externalEnabled() && destinations().includes(origin) && (!local || origin === local);
+}
 export function destinations() {
   const origins = new Set(["https://api.openai.com", "https://api.anthropic.com"]);
   const local = localTestOrigin();
@@ -80,13 +85,13 @@ export async function updateKeys(tx: Tx, identity: Identity, userId: number, old
     const config = p.connection;
     if (!config) continue;
     if (!destinations().includes(config.origin) ||
-        (config.origin === "https://api.openai.com" && p.protocol !== "chat") ||
+        ([gemini, "https://api.openai.com"].includes(config.origin) && p.protocol !== "chat") ||
         (config.origin === "https://api.anthropic.com" && p.protocol !== "messages")) throw invalid();
     const change = changes.find(c => c.id === p.id);
     const same = old.some(o => o.id === p.id && o.protocol === p.protocol && o.connection?.origin === config.origin);
     const sealed = change ? (change.key ? seal(identity, p, change.key) : undefined)
       : same ? previous.find(k => k.id === p.id)?.sealed : undefined;
-    if (config.enabled && (!sealed || !externalEnabled() || (p.region === "local" && config.origin !== localTestOrigin()) ||
+    if (config.enabled && (!sealed || !canConnect(config.origin) || (p.region === "local" && config.origin !== localTestOrigin()) ||
         !p.purposes.some(k => k === "APP_BRIEF_TO_DRAFT" || k === "APP_SCHEMA_SUGGEST"))) throw invalid();
     if (sealed) next.push({ id: p.id, sealed });
   }

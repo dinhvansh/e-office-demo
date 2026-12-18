@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 const path = '/settings/ai/skills';
 const grants = ['settings:read', 'settings:update'];
-async function visit(page: Page, role = 'admin', permissions = grants) {
+async function visit(page: Page, role = 'admin', permissions = grants, live = false) {
   await page.addInitScript(({ role, permissions }) => localStorage.setItem('esign.auth', JSON.stringify({
     tokens: { accessToken: 'settings-test' }, user: { id: 8, role, email: 'test@example.test', full_name: 'Quản trị' },
     tenant: { id: 2, name: 'Minh An' }, permissions,
@@ -19,11 +19,13 @@ async function visit(page: Page, role = 'admin', permissions = grants) {
         if (body.id) skills.set(body.id, { ...body, version: body.version + 1 });
         else policy = { ...body.policy, version: body.policy.version + 1 };
       }
+      if (req.url().endsWith('/models/test')) return route.fulfill({ json: { success: true, data: ['demo-model', 'another-model'] } });
       if (req.method() === 'POST') return route.fulfill({ json: { success: true,
         data: { profile: 'LOCAL', input: 20, output: 8, elapsedMs: 1 } } });
-      return route.fulfill({ json: { success: true, data: { skills: [...skills.values()], policy, used: 0, connections: { enabled: false, vault: true, origins: ['https://api.openai.com'], configured: [], usage: { count: 0, micros: 0 } } } } });
+      return route.fulfill({ json: { success: true, data: { skills: [...skills.values()], policy, used: 0, connections: { enabled: live, vault: true, origins: ['https://api.openai.com', 'http://127.0.0.1:5481'], configured: [], usage: { count: 0, micros: 0 } } } } });
     }
-    const data = req.url().endsWith('/roles/my-permissions') ? permissions.map(value => {
+    const data = req.url().endsWith('/notifications/unread-count') ? { count: 0 } :
+      req.url().endsWith('/roles/my-permissions') ? permissions.map(value => {
       const [resource, action] = value.split(':'); return { resource, action };
     }) : req.url().endsWith('/applications') ? { canCreate: false, apps: [] } : [];
     return route.fulfill({ json: { success: true, data } });
@@ -45,6 +47,7 @@ test('admin manages a tenant catalogue without opening an application', async ({
   test.setTimeout(90000);
   const writes = await visit(page);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.getByRole('tab', { name: 'Skills' }).click();
   const create = button('Tạo Skill');
   await expect(create).toBeVisible();
   await expect(page.locator('a[href="' + path + '"]').first()).toBeVisible();
@@ -87,6 +90,7 @@ test('admin manages a tenant catalogue without opening an application', async ({
   release();
   await expect(button('Bật Thanh toán nội bộ')).toBeEnabled();
   await page.reload();
+  await page.getByRole('tab', { name: 'Skills' }).click();
   await expect(button('Thử Thanh toán nội bộ')).toHaveCount(0);
   await button('Bật Thanh toán nội bộ').click();
   await button('Sao chép Thanh toán nội bộ').click();
@@ -117,6 +121,7 @@ test('admin manages a tenant catalogue without opening an application', async ({
 test('super admin tests a workflow, independent from any application', async ({ page }) => {
   const writes = await visit(page, 'super_admin', []);
   const modal = page.getByRole('dialog');
+  await page.getByRole('tab', { name: 'Skills' }).click();
   await page.getByRole('button', { name: 'Sao chép Thiết kế quy trình' }).click();
   await modal.getByLabel('Tên Skill').fill('Duyệt thanh toán');
   await modal.getByLabel('Ngưỡng duyệt (VND)').fill('500000000');
@@ -137,6 +142,7 @@ test('all seven admin trials use disposable samples', async ({ page }) => {
   const writes = await visit(page);
   await page.setViewportSize({ width: 360, height: 800 });
   const modal = page.getByRole('dialog');
+  await page.getByRole('tab', { name: 'Skills' }).click();
   for (const [name, output] of [
     ['Phác thảo trường từ mô tả', 'Nhà cung cấp · supplier'],
     ['Bổ sung trường cho biểu mẫu', 'Ngân sách · budget'],
@@ -167,19 +173,21 @@ test('all seven admin trials use disposable samples', async ({ page }) => {
 
 test('admin configures simulated provider without credential fields', async ({ page }) => {
   const writes = await visit(page);
-  await page.getByText(/Nhà cung cấp và hạn mức/).click();
-  await page.getByRole('button', { name: 'Thêm nhà cung cấp' }).click();
+  await page.getByRole('tab', { name: 'Nhà cung cấp' }).click();
+  await page.getByRole('button', { name: /OpenAI/ }).click();
+  await page.getByText(/Cài đặt nâng cao/).click();
+  await page.getByLabel('Chỉ mô phỏng tại chỗ').check();
   await page.getByLabel('Mã cấu hình').fill('LOCAL');
   await page.getByRole('button', { name: 'Lưu cấu hình AI' }).click();
   await expect(page.getByText(/1 cấu hình/)).toBeVisible();
-  if (!await page.getByLabel('Mã cấu hình').isVisible()) await page.getByText(/Nhà cung cấp và hạn mức/).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByRole('button', { name: 'Kiểm tra mô phỏng' }).click();
   await expect(page.getByText(/Mô phỏng đạt/)).toBeVisible();
   for (const width of [360, 390, 430, 768, 1366, 1648, 1920]) {
     await page.setViewportSize({ width, height: width < 768 ? 844 : 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (process.env.STUDIO_EVIDENCE && [390, 1366].includes(width)) {
-      await page.locator('details').filter({ hasText: /Nhà cung cấp và hạn mức/ }).scrollIntoViewIfNeeded();
+      await page.getByRole('tabpanel').scrollIntoViewIfNeeded();
       await page.screenshot({ path: process.env.STUDIO_EVIDENCE + '/provider-' + width + '.png',
         animations: 'disabled', style: 'nextjs-portal{visibility:hidden}' });
     }
@@ -189,18 +197,40 @@ test('admin configures simulated provider without credential fields', async ({ p
 
 test('server switch permits setup but blocks live requests and never refills a key', async ({ page }) => {
   const writes = await visit(page);
-  await page.getByText(/Nhà cung cấp và hạn mức/).click();
-  await page.getByRole('button', { name: 'Thêm nhà cung cấp' }).click();
-  await page.getByLabel('Mã cấu hình').fill('QA');
-  await page.getByLabel('Thiết lập kết nối thật').check();
+  await page.getByRole('tab', { name: 'Nhà cung cấp' }).click();
+  await page.getByRole('button', { name: /OpenAI/ }).click();
+  await expect(page.getByRole('button', { name: 'Tải model' })).toBeDisabled();
   await page.getByLabel('Model', { exact: true }).fill('example');
   const secret = page.locator('input[type=password]');
   await secret.fill('synthetic-test-only');
   await expect(page.getByLabel('Bật kết nối cho môi trường này')).toBeDisabled();
   await page.getByRole('button', { name: 'Lưu cấu hình AI' }).click();
   await expect(page.getByText(/1 cấu hình/)).toBeVisible();
-  if (!await secret.isVisible()) await page.getByText(/Nhà cung cấp và hạn mức/).click();
+  await page.getByRole('button', { name: 'Sửa OPENAI' }).click();
   await expect(secret).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Kiểm tra kết nối thật' })).toHaveCount(0);
   expect(writes).toHaveLength(1);
+});
+
+test('gateway discovery, budget, history and responsive setup', async ({ page }) => {
+  const writes = await visit(page, 'admin', grants, true);
+  await page.getByRole('button', { name: /API tùy chỉnh/ }).click();
+  const modal = page.getByRole('dialog');
+  for (const width of [360, 390, 430, 768, 1366, 1648, 1920]) {
+    await page.setViewportSize({ width, height: width < 768 ? 800 : 768 });
+    expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    await modal.getByRole('button', { name: 'Lưu cấu hình AI' }).click({ trial: true });
+  }
+  await modal.locator('input[type=password]').fill('synthetic-local-only');
+  await modal.getByRole('button', { name: 'Tải model' }).click();
+  await modal.getByRole('combobox', { name: 'Model', exact: true }).click();
+  await page.getByRole('option', { name: 'demo-model' }).click();
+  await modal.getByLabel('Bật kết nối cho môi trường này').check();
+  await modal.getByLabel('Ngân sách ngày (USD)').fill('2');
+  await modal.getByRole('button', { name: 'Lưu cấu hình AI' }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.getByText(/demo-model · local/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Nhật ký' }).click();
+  await expect(page.getByText(/Chưa có lượt gọi AI/)).toBeVisible();
+  expect(writes.map(url => new URL(url).pathname.split('/').at(-1))).toEqual(['test', 'policy']);
 });

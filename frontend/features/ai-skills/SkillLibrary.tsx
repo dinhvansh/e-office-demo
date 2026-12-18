@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Copy, Play, Pencil, FileText, Workflow, Table2, Calculator, ScanText, FileCheck, WandSparkles } from 'lucide-react';
 import { SkillTrial } from './SkillTrial';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,8 @@ export function SkillLibrary({ custom, save, pending }: Props) {
   }
   const copy = (source: Skill, blank = false) => change({ ...source, id: crypto.randomUUID(),
     version: 0, name: blank ? '' : (source.name.slice(0, 52) + ' (bản sao)'), enabled: true });
+  const symbols = { APP_BRIEF_TO_DRAFT: WandSparkles, APP_SCHEMA_SUGGEST: Table2, WORKFLOW_PLAN_SUGGEST: Workflow,
+    TEMPLATE_MAPPING_SUGGEST: FileText, FORMULA_SUGGEST: Calculator, DOCUMENT_SUMMARY: ScanText, COMPILER_ERROR_EXPLAIN: FileCheck };
   return <>
     <div className="space-y-3 rounded-2xl border bg-white p-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -39,17 +41,19 @@ export function SkillLibrary({ custom, save, pending }: Props) {
       {!draft && error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {!visible.length && <p role="status">Không tìm thấy Skill phù hợp.</p>}
         {visible.map(s => {
+          const Icon = symbols[s.kind];
           const standard = s.id === s.kind;
           return <div key={s.id} className="flex min-w-0 flex-wrap items-center gap-2 border-t pt-3">
+            <span className={standard ? 'rounded-xl bg-blue-50 p-2.5 text-blue-700' : 'rounded-xl bg-violet-50 p-2.5 text-violet-700'}><Icon size={19} /></span>
             <div className="min-w-0 flex-1 basis-64 break-words text-sm"><p className="font-medium">{s.name}</p>
               <p className="my-1 text-slate-600">{s.instructions}</p><p className="text-xs text-slate-600">{standard ? 'Có sẵn' : s.enabled ? 'Đang bật' : 'Đã tắt'} · v{s.version}</p></div>
             <div className="flex flex-wrap gap-1">
-              {!standard && <><Button type="button" disabled={pending} variant="outline" size="sm" aria-label={'Sửa ' + s.name} onClick={() => change(s)}>Sửa</Button>
+              {!standard && <><Button type="button" disabled={pending} variant="outline" size="sm" aria-label={'Sửa ' + s.name} onClick={() => change(s)}><Pencil /></Button>
                 <Button type="button" variant="outline" size="sm" aria-label={(s.enabled ? 'Tắt ' : 'Bật ') + s.name}
                   disabled={pending} onClick={() => commit({ ...s, enabled: !s.enabled }, false)}>{s.enabled ? 'Tắt' : 'Bật'}</Button></>}
-              {s.enabled && <Button type="button" size="sm" variant="outline" aria-label={'Thử ' + s.name}
-                onClick={e => { remember(e.currentTarget); run(s); }}>Chạy thử</Button>}
-              <Button type="button" disabled={pending} variant="outline" size="sm" aria-label={'Sao chép ' + s.name} onClick={() => copy(s)}>Sao chép</Button>
+              {s.enabled && <Button type="button" size="sm" variant="ghost" aria-label={'Thử ' + s.name}
+                onClick={e => { remember(e.currentTarget); run(s); }}><Play />Chạy thử</Button>}
+              <Button type="button" disabled={pending} variant="ghost" size="sm" aria-label={'Sao chép ' + s.name} onClick={() => copy(s)}><Copy /></Button>
             </div>
           </div>;
         })}

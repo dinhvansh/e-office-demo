@@ -5,7 +5,7 @@ import { inApp, type open } from "../applications/application.service";
 import { requireAction } from "../applications/policy";
 import { dynamicFormAuditService } from "../dynamicForms/dynamicFormAudit.service";
 import { authorizeAdmin, denied, invalid, lockedSetting, readLibrary, stale, type Session } from "./library";
-import { destinations, externalEnabled, localTestOrigin, readKeys, unlock, type Tx } from "./providerSecrets";
+import { canConnect, destinations, externalEnabled, localTestOrigin, readKeys, unlock, type Tx } from "./providerSecrets";
 import { loopbackTransport, providerTransport, routeSuggestion } from "./providerRouter";
 
 type Context = Parameters<typeof open>[0];
@@ -41,7 +41,7 @@ export async function available({ tx, app, actor }: Context) {
   requireAction(actor.role, "edit");
   if (!externalEnabled()) return [];
   const { policy } = await readLibrary(tx, app.scope.tenantId, app.scope.environment);
-  return policy.profiles.filter(p => p.connection?.enabled && destinations().includes(p.connection.origin))
+  return policy.profiles.filter(p => p.connection?.enabled && canConnect(p.connection.origin))
     .map(p => ({ id: p.id, purposes: p.purposes.filter(k => purpose.safeParse(k).success), version: policy.version }));
 }
 
@@ -54,7 +54,7 @@ export async function runLive(s: Scope, input: Input) {
     const { policy } = await readLibrary(tx, tenantId, env);
     if (policy.version !== input.version) throw stale();
     const p = policy.profiles.find(x => x.id === input.profile && x.purposes.includes(input.purpose));
-    if (!p?.connection?.enabled || !destinations().includes(p.connection.origin)) throw denied();
+    if (!p?.connection?.enabled || !canConnect(p.connection.origin)) throw denied();
     const saved = (await readKeys(tx, tenantId, env)).find(k => k.id === p.id);
     if (!saved) throw invalid();
     const secret = unlock({ tenantId, env }, p, saved.sealed);

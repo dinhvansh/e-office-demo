@@ -119,6 +119,7 @@ async function run() {
       const tab = await context.newPage();
       await tab.addInitScript(value => localStorage.setItem('esign.auth', JSON.stringify(value)), account);
       await tab.goto(web + '/settings/ai/skills');
+      await tab.getByRole('tab', { name: 'Skills' }).click();
       await expect(tab.getByRole('button', { name: 'Tạo Skill' })).toBeVisible();
       return tab;
     }

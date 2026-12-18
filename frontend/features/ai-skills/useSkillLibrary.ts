@@ -47,5 +47,5 @@ export function useSkillLibrary(env: Environment) {
         status === 403 ? 'Bạn không còn quyền quản trị.' : 'Không lưu được. Kiểm tra dữ liệu và kết nối.');
     }
   }
-  return { query, save, configure, pending: configuring || mutation.isPending, test };
+  return { query, save, discover: api.discover, configure, pending: configuring || mutation.isPending, test };
 }

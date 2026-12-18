@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Picker } from '@/components/ui/field-controls';
 import { ProviderSettings } from './ProviderSettings';
 import type { Environment } from './api';
-import { Bot } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { History, Overview } from './Overview';
+import { Bot, LayoutDashboard, Plug, Layers, Clock3 } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { DashboardHeaderPortal } from '@/components/ui/dashboard-header-portal';
 import { hasRequiredPermissions, hasRequiredRole } from '@/lib/permissions';
@@ -22,23 +24,36 @@ export function SkillAdminPage() {
     return <p role="alert" className="rounded-xl border bg-white p-4">Bạn không có quyền quản lý Skill AI.</p>;
   }
   return <div className="min-w-0 space-y-3 pb-6">
-    <DashboardHeaderPortal icon={Bot} iconColor="text-violet-600" title="AI · Skills" description="Quản trị thư viện hướng dẫn nghiệp vụ" />
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-3 text-sm">
-      <strong className="min-w-0 flex-1 break-words">{tenant.name}</strong>
-      <div className="w-48 max-w-full"><Picker label="Môi trường AI" value={env}
-        items={{ DEV: 'Phát triển · DEV', TEST: 'Kiểm thử · TEST' }} change={v => setEnv(v as Environment)} /></div>
-    </div>
-    <Administration key={[tenant.id, user.id, env].join(':')} env={env} />
+    <DashboardHeaderPortal icon={Bot} iconColor="text-violet-600" title="Trung tâm AI" description={tenant.name ?? undefined} />
+    <Administration key={[tenant.id, user.id, env].join(':')} env={env} setEnv={setEnv} />
   </div>;
 }
 
-function Administration({ env }: { env: Environment }) {
-  const { query, save, configure, pending, test } = useSkillLibrary(env);
+function Administration({ env, setEnv }: { env: Environment; setEnv: (value: Environment) => void }) {
+  const [tab, select] = useState('overview');
+  const state = useSkillLibrary(env);
+  const { query, save, pending } = state;
   if (query.isPending) return <p role="status">Đang tải thư viện…</p>;
   if (query.isError) return <div role="alert">Không thể tải cấu hình AI. <Button onClick={() => query.refetch()}>Thử lại</Button></div>;
-  const { skills, policy, used } = query.data;
-  return <>
-    <ProviderSettings key={policy.version} policy={policy} used={used} connections={query.data.connections} configure={configure} pending={pending} test={test} />
-    <SkillLibrary custom={skills} save={save} pending={pending} />
-  </>;
+  const data = query.data;
+  return <Tabs value={tab} onValueChange={select} className="min-w-0 space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <TabsList aria-label="Quản trị AI" className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl border bg-white p-1 sm:flex sm:w-auto">
+        {([['overview', 'Tổng quan', LayoutDashboard], ['providers', 'Nhà cung cấp', Plug],
+          ['skills', 'Skills', Layers], ['history', 'Nhật ký', Clock3]] as const).map(([id, title, Icon]) =>
+          <TabsTrigger key={id} value={id} className="gap-2 rounded-lg py-2 data-[state=active]:bg-blue-50 data-[state=active]:text-blue-700 data-[state=active]:shadow-none">
+            <Icon size={16} />{title}</TabsTrigger>)}
+      </TabsList>
+      <div className="w-full sm:w-44"><Picker label="Môi trường AI" value={env} disabled={pending}
+        items={{ DEV: 'Phát triển · DEV', TEST: 'Kiểm thử · TEST' }} change={v => setEnv(v as Environment)} /></div>
+    </div>
+    <TabsContent value="overview" className="space-y-4">
+      <Overview data={data} select={select} />
+      <ProviderSettings state={state} data={data} compact />
+      <History data={data} compact select={select} />
+    </TabsContent>
+    <TabsContent value="providers"><ProviderSettings state={state} data={data} /></TabsContent>
+    <TabsContent value="skills"><SkillLibrary custom={data.skills} save={save} pending={pending} /></TabsContent>
+    <TabsContent value="history"><History data={data} refresh={() => void query.refetch()} busy={query.isFetching} /></TabsContent>
+  </Tabs>;
 }

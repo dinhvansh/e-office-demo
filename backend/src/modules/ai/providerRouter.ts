@@ -1,3 +1,4 @@
+import { gemini } from "./providerSecrets";
 import type { Library } from "./library";
 import { suggest } from "./providers";
 
@@ -64,7 +65,7 @@ export function providerTransport(origin: string, approvedOrigins: ReadonlySet<s
 function httpTransport(origin: string, headers: Record<string, string>): Binding["transport"] {
   return async (path, body, signal) => {
     if (!["/v1/messages", "/v1/chat/completions"].includes(path)) throw new Error("INVALID_PROTOCOL");
-    const response = await fetch(origin + path, { method: "POST", redirect: "error", signal,
+    const response = await fetch(origin + (origin === gemini ? "/v1beta/openai/chat/completions" : path), { method: "POST", redirect: "error", signal,
       body: JSON.stringify(body), headers: { ...headers, "Content-Type": "application/json" } });
     if (!response.ok || !response.body) {
       await response.body?.cancel();

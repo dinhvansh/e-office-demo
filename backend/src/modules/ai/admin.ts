@@ -1,8 +1,9 @@
 import { prisma } from "../../config/prisma";
 import { asyncHandler } from "../../core/utils/asyncHandler";
 import { authorizeAdmin, changeLibrary, denied, environment, invalid, readLibrary } from "./library";
-import { destinations, externalEnabled, readKeys } from "./providerSecrets";
+import { canConnect, destinations, externalEnabled, readKeys } from "./providerSecrets";
 import { liveInput, meter, runLive } from "./live";
+import { discover, recentCalls } from "./providerAdmin";
 import { rehearse } from "./providers";
 
 export const admin = asyncHandler(async (req, res) => {
@@ -11,6 +12,11 @@ export const admin = asyncHandler(async (req, res) => {
   const scope = { tenantId, userId };
   const env = environment.safeParse(req.params.environment);
   if (!env.success || Object.keys(req.query).length) throw invalid();
+  if (req.method === "POST" && req.params.id === "models") {
+    const data = await discover(scope, req.body);
+    res.set("Cache-Control", "no-store").json({ success: true, data });
+    return;
+  }
   if (req.method === "POST" && req.body?.live === true) {
     const { live, ...rest } = req.body;
     const parsed = liveInput.safeParse(rest);
@@ -28,7 +34,7 @@ export const admin = asyncHandler(async (req, res) => {
     const used = await tx.platform_app_events.count({ where: { tenant_id: tenantId, environment: env.data,
       kind: "ai_checked", created_at: { gte: day } } });
     const credentials = await readKeys(tx, tenantId, env.data);
-    return { ...result, used, connections: { enabled: externalEnabled(), origins: destinations(),
+    return { ...result, used, history: await recentCalls(tx, tenantId, env.data), connections: { enabled: externalEnabled(), origins: destinations(), allowed: destinations().filter(canConnect),
       vault: !!process.env.AI_KEY_DIRECTORY, configured: credentials.map(k => k.id), usage: await meter(tx, tenantId, env.data) } };
   });
   if (req.method === "POST") {

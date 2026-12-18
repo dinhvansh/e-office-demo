@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { destinations, seal, unlock, updateKeys, type Tx } from "../src/modules/ai/providerSecrets";
+import { discover } from "../src/modules/ai/providerAdmin";
+import { prisma } from "../src/config/prisma";
 import { policy } from "../src/modules/ai/library";
 
 test("encrypted keys bind to tenant, environment, profile, protocol and endpoint", async t => {
@@ -41,4 +43,27 @@ test("encrypted keys bind to tenant, environment, profile, protocol and endpoint
   assert.equal(unlock(identity, p, saved[0].sealed), key);
   await updateKeys(tx, identity, 1, [p], [p], [{ id: p.id, key: null }]);
   assert.deepEqual(saved, []);
+});
+
+test("model discovery checks the operator switch and never forwards a local key to a hosted origin", async t => {
+  const old = process.env;
+  process.env = { ...old, NODE_ENV: "test", AI_LOCAL_TEST: "true", AI_EXTERNAL_ENABLED: "false" };
+  t.after(() => { process.env = old; });
+  const session = { tenantId: 42, userId: 1 };
+  const request = { origin: "http://127.0.0.1:5481", protocol: "chat", key: randomUUID() };
+  t.mock.method(prisma, "$transaction", async (run: (tx: unknown) => Promise<void>) =>
+    run({ $queryRaw: async () => [{ role: "super_admin" }] }));
+  const network = t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, request.origin + "/v1/models");
+    assert.equal(init.redirect, "error");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer " + request.key);
+    return Response.json({ data: [{ id: "demo" }, { id: request.key }, { id: "demo" }, { id: "<bad>" }] });
+  });
+  await assert.rejects(discover(session, request));
+  process.env.AI_EXTERNAL_ENABLED = "true";
+  await assert.rejects(discover(session, { ...request, origin: "https://api.openai.com" }));
+  await assert.rejects(discover(session, { ...request, origin: "http://localhost:9999" }));
+  assert.equal(network.mock.callCount(), 0);
+  assert.deepEqual(await discover(session, request), ["demo"]);
+  assert.equal(network.mock.callCount(), 1);
 });
