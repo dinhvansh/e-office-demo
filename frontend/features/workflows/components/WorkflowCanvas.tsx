@@ -14,7 +14,12 @@ const completionLabels: Record<CompletionMode, string> = {
   MINIMUM_N: "Tối thiểu N",
 };
 
+import { PreviewNodeCard } from './PreviewNodeLibrary';
+import type { PreviewNode } from '../hooks/usePreviewNodes';
+
 type Props = {
+  previewNodes: PreviewNode[];
+  editPreview: (node: PreviewNode) => void;
   viewport: ReturnType<typeof useCanvasViewport>;
   blocks: WorkflowBlock[];
   steps: Step[];
@@ -41,7 +46,7 @@ function reorderByKey(
 }
 
 export function WorkflowCanvas({
-  viewport, blocks, steps, actor, selectedBlockId, selectedStepId,
+  previewNodes, editPreview, viewport, blocks, steps, actor, selectedBlockId, selectedStepId,
   selectBlock, selectStep, addBranch, moveBlock, moveStepInBlock,
 }: Props) {
   const {
@@ -192,6 +197,8 @@ export function WorkflowCanvas({
                 <Plus className="mr-1 h-3.5 w-3.5" /> Thêm nhánh song song
               </button>
             </section>
+            {previewNodes.filter(node => node.blockId === block.id).map(node =>
+              <PreviewNodeCard key={node.id} node={node} edit={editPreview} />)}
             {blockIndex < blocks.length - 1 && (
               <div className="flex items-center">
                 <span className="h-px w-8 bg-slate-400" />

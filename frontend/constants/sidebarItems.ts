@@ -15,6 +15,7 @@ import {
   LucideIcon,
   Archive,
   AppWindow,
+  Bot,
 } from "lucide-react";
 import type { TranslationKey } from "@/i18n";
 
@@ -32,6 +33,8 @@ export interface SidebarGroup {
   groupLabelKey: TranslationKey;
   items: SidebarItem[];
 }
+
+export const skillAccess = { requiredRoles: ['admin'], requiredPermissions: ['settings:read', 'settings:update'] };
 
 export const SIDEBAR_STRUCTURE: SidebarGroup[] = [
   {
@@ -122,6 +125,13 @@ export const SIDEBAR_STRUCTURE: SidebarGroup[] = [
         captionKey: "navigation.system.caption",
         color: "text-emerald-600",
         requiredPermissions: ["settings:read"]
+      },
+      {
+        labelKey: "navigation.aiSkills.label",
+        href: "/settings/ai/skills",
+        icon: Bot,
+        color: "text-violet-600",
+        ...skillAccess
       },
       {
         labelKey: "navigation.documentTypes.label",

@@ -281,7 +281,7 @@ export const settingsService = {
     const settings = await settingsRepository.getAllSettings(tenantId);
     const result: Record<string, Prisma.JsonValue> = {};
     settings.forEach(s => {
-      if (s.setting_key === "api_tokens") return;
+      if (s.setting_key === "api_tokens" || s.setting_key.startsWith("ai.")) return;
       result[s.setting_key] = s.setting_key === 'email_config'
         ? toInputJsonValue(sanitizeEmailConfig(s.setting_value)) as Prisma.JsonValue
         : s.setting_value;

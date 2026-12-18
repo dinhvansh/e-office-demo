@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -5,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { FormField } from "../model/fields";
 
 export function DesignerFieldPreview({ field }: { field: FormField }) {
+  const { t } = useI18n();
   if (field.type === "ARRAY")
     return (
       <div className="overflow-hidden rounded-lg border border-slate-200">
@@ -33,7 +35,7 @@ export function DesignerFieldPreview({ field }: { field: FormField }) {
                       ? "0"
                       : child.type === "DATE"
                         ? "dd/mm/yyyy"
-                        : "Dữ liệu"}
+                        : t("dynamicForm.data")}
                   </td>
                 ))}
               </tr>
@@ -41,18 +43,18 @@ export function DesignerFieldPreview({ field }: { field: FormField }) {
           </table>
         </div>
         <div className="border-t border-slate-200 bg-white px-3 py-2 text-center text-xs font-medium text-blue-700">
-          + Thêm dòng mới
+          {t("dynamicForm.addRow")}
         </div>
       </div>
     );
   if (field.type === "LONG_TEXT")
     return (
-      <Textarea disabled rows={2} placeholder="Người dùng nhập nội dung" />
+      <Textarea disabled rows={2} placeholder={t("dynamicForm.inputText")} />
     );
   if (field.type === "BOOLEAN")
     return (
       <div className="flex h-10 items-center justify-between rounded-lg border border-slate-200 px-3">
-        <span className="text-sm text-slate-500">Có / Không</span>
+        <span className="text-sm text-slate-500">{t("dynamicForm.palette.BOOLEAN")}</span>
         <Switch disabled />
       </div>
     );
@@ -60,14 +62,14 @@ export function DesignerFieldPreview({ field }: { field: FormField }) {
     return (
       <Select disabled>
         <SelectTrigger>
-          <SelectValue placeholder="Chọn một giá trị" />
+          <SelectValue placeholder={t("dynamicForm.selectValue")} />
         </SelectTrigger>
       </Select>
     );
   if (["COMPUTED", "SYSTEM"].includes(field.type))
     return (
       <div className="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
-        Giá trị được hệ thống tự tính
+        {t("dynamicForm.computedHint")}
       </div>
     );
   return (
@@ -76,10 +78,10 @@ export function DesignerFieldPreview({ field }: { field: FormField }) {
       className={["MONEY", "NUMBER"].includes(field.type) ? "text-right" : ""}
       placeholder={
         field.type === "DATE"
-          ? "Chọn ngày"
+          ? t("dynamicForm.chooseDate")
           : field.type === "MONEY"
-            ? "0 VNĐ"
-            : "Người dùng nhập dữ liệu"
+            ? t("dynamicForm.moneyHint")
+            : t("dynamicForm.inputValue")
       }
     />
   );

@@ -1,3 +1,4 @@
+import { dynamicForm } from "./dynamicForm";
 import { workspace } from "./workspace";
 import { approvals } from "./approvals";
 import { archive } from "./archive";
@@ -20,4 +21,5 @@ export const enMessages = {
   ...approvals,
   ...profile,
   ...organization,
+  ...dynamicForm,
 };

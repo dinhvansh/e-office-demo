@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ export function ArrayColumnsEditor({
   setColumns: (updater: (current: FormField[]) => FormField[]) => void;
   readOnly: boolean;
 }) {
+  const { t } = useI18n();
   const updateColumn = (index: number, patch: Partial<FormField>) =>
     setColumns((current) =>
       current.map((column, columnIndex) =>
@@ -30,11 +32,10 @@ export function ArrayColumnsEditor({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Các cột trong bảng
+            {t("dynamicForm.columns")}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Đặt tên, kiểu dữ liệu, giới hạn ký tự và thứ tự hiển thị của từng
-            cột. Mã kỹ thuật được tự tạo và nằm trong phần Nâng cao.
+            {t("dynamicForm.columnsHint")}
           </p>
         </div>
         <Button
@@ -50,7 +51,7 @@ export function ArrayColumnsEditor({
                 ...current,
                 {
                   key: prefix + number,
-                  label: `Cột ${number}`,
+                  label: t("dynamicForm.column", { number }),
                   type: "TEXT",
                   required: false,
                   read_only: false,
@@ -63,13 +64,13 @@ export function ArrayColumnsEditor({
           }
         >
           <Plus className="mr-2 h-4 w-4" />
-          Thêm cột
+          {t("dynamicForm.addColumn")}
         </Button>
       </div>
 
       {columns.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-          Chưa có cột. Bấm “Thêm cột” để bắt đầu thiết kế bảng.
+          {t("dynamicForm.noColumns")}
         </div>
       ) : (
         <div className="space-y-4">
@@ -82,9 +83,9 @@ export function ArrayColumnsEditor({
               >
                 <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Badge variant="outline">Cột {index + 1}</Badge>
+                    <Badge variant="outline">{t("dynamicForm.column", { number: index + 1 })}</Badge>
                     <span className="truncate text-sm font-semibold text-slate-800">
-                      {column.label || "Chưa đặt tên"}
+                      {column.label || t("dynamicForm.unnamed")}
                     </span>
                   </div>
                   <div className="flex shrink-0 gap-1">
@@ -92,7 +93,7 @@ export function ArrayColumnsEditor({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      aria-label={`Đưa ${column.label} lên`}
+                      aria-label={t("dynamicForm.up", { name: column.label })}
                       disabled={readOnly || index === 0}
                       onClick={() =>
                         setColumns((current) => {
@@ -111,7 +112,7 @@ export function ArrayColumnsEditor({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      aria-label={`Đưa ${column.label} xuống`}
+                      aria-label={t("dynamicForm.down", { name: column.label })}
                       disabled={readOnly || index === columns.length - 1}
                       onClick={() =>
                         setColumns((current) => {
@@ -131,7 +132,7 @@ export function ArrayColumnsEditor({
                       size="icon"
                       variant="ghost"
                       className="text-red-600"
-                      aria-label={`Xóa cột ${column.label}`}
+                      aria-label={t("dynamicForm.deleteColumn", { name: column.label })}
                       disabled={readOnly}
                       onClick={() =>
                         setColumns((current) =>
@@ -148,7 +149,7 @@ export function ArrayColumnsEditor({
 
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(240px,1fr)_220px_180px_160px]">
                   <div className="space-y-2">
-                    <Label htmlFor={`column-label-${index}`}>Tên cột</Label>
+                    <Label htmlFor={`column-label-${index}`}>{t("dynamicForm.columnName")}</Label>
                     <Input
                       id={`column-label-${index}`}
                       maxLength={120}
@@ -160,7 +161,7 @@ export function ArrayColumnsEditor({
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Kiểu dữ liệu</Label>
+                    <Label>{t("dynamicForm.columnType")}</Label>
                     <Select
                       value={column.type}
                       disabled={readOnly}
@@ -185,19 +186,19 @@ export function ArrayColumnsEditor({
                           .filter((type) => type.value !== "ARRAY")
                           .map((type) => (
                             <SelectItem key={type.value} value={type.value}>
-                              {type.label}
+                              {t(`dynamicForm.type.${type.value}`)}
                             </SelectItem>
                           ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor={`column-max-${index}`}>Tối đa ký tự</Label>
+                    <Label htmlFor={`column-max-${index}`}>{t("dynamicForm.columnMax")}</Label>
                     <Input
                       id={`column-max-${index}`}
                       type="number"
                       min={1}
-                      placeholder="Không giới hạn"
+                      placeholder={t("dynamicForm.unlimited")}
                       disabled={readOnly || !supportsLength}
                       value={column.validation?.max_length ?? ""}
                       onChange={(event) =>
@@ -216,7 +217,7 @@ export function ArrayColumnsEditor({
                   <div className="flex items-end">
                     <div className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3">
                       <Label htmlFor={`column-required-${index}`}>
-                        Bắt buộc
+                        {t("dynamicForm.required")}
                       </Label>
                       <Switch
                         id={`column-required-${index}`}
@@ -232,7 +233,7 @@ export function ArrayColumnsEditor({
 
                 <details className="mt-4 rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <summary className="cursor-pointer text-xs font-semibold text-slate-600">
-                    Nâng cao · Stable key
+                    {t("dynamicForm.advancedColumnKey")}
                   </summary>
                   <div className="mt-3 max-w-2xl space-y-2">
                     <Label htmlFor={`column-key-${index}`}>Stable key</Label>
@@ -247,8 +248,7 @@ export function ArrayColumnsEditor({
                       }
                     />
                     <p className="text-xs text-slate-500">
-                      Không đổi stable key sau khi đã publish vì DOCX, Condition
-                      và ERP Mapping có thể đang sử dụng.
+                      {t("dynamicForm.columnKeyHint")}
                     </p>
                   </div>
                 </details>

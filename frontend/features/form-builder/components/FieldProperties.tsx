@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -37,30 +38,31 @@ export function FieldProperties({
   autoFieldKey, setAutoFieldKey, availableFieldKey, optionsText, setOptionsText,
   customPatternMode, setCustomPatternMode, updateFieldDraft, changeType, close,
 }: Props) {
+  const { t } = useI18n();
   return (
     <Card
       className={`${visible ? "block" : "hidden"} xl:sticky xl:top-0 xl:block`}
     >
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Cấu hình</CardTitle>
+        <CardTitle className="text-base">{t("dynamicForm.settings")}</CardTitle>
         <CardDescription>
           {fieldDialog
-            ? `Đang chỉnh “${fieldDialog.value.label}”. Thay đổi được áp dụng ngay.`
-            : "Chọn một trường trên form hoặc thêm thành phần để bắt đầu."}
+            ? t("dynamicForm.editing", { name: fieldDialog.value.label })
+            : t("dynamicForm.selectField")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         {!fieldDialog ? (
           <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-            Chưa chọn trường. Chọn nội dung trên phiếu để sửa tên, bố cục và kiểm tra dữ liệu.
+            {t("dynamicForm.noSelection")}
           </div>
         ) : (
           <div className="space-y-5">
             <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
               {[
-                ["GENERAL", "Chung"],
-                ["VALIDATION", "Kiểm tra"],
-                ["ADVANCED", "Nâng cao"],
+                ["GENERAL", t("dynamicForm.general")],
+                ["VALIDATION", t("dynamicForm.checks")],
+                ["ADVANCED", t("dynamicForm.advanced")],
               ].map(([value, label]) => (
                 <Button
                   key={value}
@@ -85,7 +87,7 @@ export function FieldProperties({
               }
             >
               <Label htmlFor="studio-field-label">
-                Tên hiển thị
+                {t("dynamicForm.label")}
               </Label>
               <Input
                 id="studio-field-label"
@@ -114,13 +116,13 @@ export function FieldProperties({
                   : "hidden"
               }
             >
-              <Label>Loại dữ liệu</Label>
+              <Label>{t("dynamicForm.dataType")}</Label>
               <Select
                 value={fieldDialog.value.type}
                 disabled={readOnly}
                 onValueChange={(type: FieldType) => changeType(type)}
               >
-                <SelectTrigger aria-label="Loại dữ liệu">
+                <SelectTrigger aria-label={t("dynamicForm.dataType")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -129,7 +131,7 @@ export function FieldProperties({
                       key={type.value}
                       value={type.value}
                     >
-                      {type.label}
+                      {t(`dynamicForm.type.${type.value}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -142,7 +144,7 @@ export function FieldProperties({
               <div className="space-y-3">
                 {(["read_only", "sensitive"] as const).map((key) => (
                   <div key={key} className="flex items-center justify-between gap-2">
-                    <Label htmlFor={key}>{key === "read_only" ? "Chỉ đọc" : "Dữ liệu nhạy cảm"}</Label>
+                    <Label htmlFor={key}>{key === "read_only" ? t("dynamicForm.readOnly") : t("dynamicForm.sensitive")}</Label>
                     <Switch id={key} checked={fieldDialog.value[key]} disabled={readOnly ||
                       (key === "read_only" && ["SYSTEM", "COMPUTED"].includes(fieldDialog.value.type))}
                       onCheckedChange={(value) => updateFieldDraft({ [key]: value })} />
@@ -152,7 +154,7 @@ export function FieldProperties({
             )}
             {propertyTab === "VALIDATION" && ["NUMBER", "MONEY", "COMPUTED"].includes(fieldDialog.value.type) && (
               <div className="space-y-2">
-                <Label htmlFor="field-scale">Số chữ số thập phân</Label>
+                <Label htmlFor="field-scale">{t("dynamicForm.decimals")}</Label>
                 <Input id="field-scale" type="number" min={0} max={12} step={1} disabled={readOnly}
                   value={fieldDialog.value.validation?.scale ?? ""}
                   onChange={(event) => {
@@ -174,13 +176,13 @@ export function FieldProperties({
                     }
                   >
                     <Label htmlFor="studio-max-length">
-                      Số ký tự tối đa
+                      {t("dynamicForm.maxLength")}
                     </Label>
                     <Input
                       id="studio-max-length"
                       type="number"
                       min={1}
-                      placeholder="Không giới hạn"
+                      placeholder={t("dynamicForm.unlimited")}
                       value={
                         fieldDialog.value.validation
                           ?.max_length ?? ""
@@ -211,7 +213,7 @@ export function FieldProperties({
                     }
                   >
                     <div className="space-y-2">
-                      <Label htmlFor="field-min">Nhỏ nhất</Label>
+                      <Label htmlFor="field-min">{t("dynamicForm.min")}</Label>
                       <Input id="field-min"
                         type="number"
                         value={
@@ -233,7 +235,7 @@ export function FieldProperties({
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="field-max">Lớn nhất</Label>
+                      <Label htmlFor="field-max">{t("dynamicForm.max")}</Label>
                       <Input id="field-max"
                         type="number"
                         value={
@@ -265,7 +267,7 @@ export function FieldProperties({
                     }
                   >
                     <Label htmlFor="studio-options">
-                      Các lựa chọn
+                      {t("dynamicForm.choices")}
                     </Label>
                     <Textarea
                       id="studio-options"
@@ -279,11 +281,11 @@ export function FieldProperties({
                         });
                       }}
                       placeholder={
-                        "Trong nước|Trong nước\nNước ngoài|Nước ngoài"
+                        t("dynamicForm.optionsSample")
                       }
                     />
                     <p className="text-xs text-slate-500">
-                      Mỗi lựa chọn một dòng.
+                      {t("dynamicForm.onePerLine")}
                     </p>
                   </div>
                 )}
@@ -291,7 +293,7 @@ export function FieldProperties({
                   className={`${propertyTab === "GENERAL" ? "flex" : "hidden"} items-center justify-between rounded-lg border border-slate-200 px-3 py-3`}
                 >
                   <Label htmlFor="studio-required">
-                    Bắt buộc
+                    {t("dynamicForm.required")}
                   </Label>
                   <Switch
                     id="studio-required"
@@ -314,8 +316,8 @@ export function FieldProperties({
             >
               <summary className="cursor-pointer text-sm font-semibold text-slate-600">
                 {propertyTab === "ADVANCED"
-                  ? "Thiết lập kỹ thuật"
-                  : "Định dạng dữ liệu"}
+                  ? t("dynamicForm.technicalSettings")
+                  : t("dynamicForm.format")}
               </summary>
               <div className="mt-4 space-y-4">
                 <div
@@ -325,7 +327,7 @@ export function FieldProperties({
                       : "hidden"
                   }
                 >
-                  <Label htmlFor="field-key">Mã kỹ thuật</Label>
+                  <Label htmlFor="field-key">{t("dynamicForm.key")}</Label>
                   <Input id="field-key"
                     value={fieldDialog.value.key}
                     disabled={readOnly}
@@ -347,7 +349,7 @@ export function FieldProperties({
                         : "hidden"
                     }
                   >
-                    <Label>Định dạng dữ liệu</Label>
+                    <Label>{t("dynamicForm.format")}</Label>
                     <Select
                       value={
                         customPatternMode
@@ -380,34 +382,34 @@ export function FieldProperties({
                         });
                       }}
                     >
-                      <SelectTrigger aria-label="Định dạng dữ liệu">
+                      <SelectTrigger aria-label={t("dynamicForm.format")}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="NONE">
-                          Không giới hạn
+                          {t("dynamicForm.unlimited")}
                         </SelectItem>
                         <SelectItem value="EMAIL">
                           Email
                         </SelectItem>
                         <SelectItem value="PHONE">
-                          Số điện thoại
+                          {t("dynamicForm.phone")}
                         </SelectItem>
                         <SelectItem value="TAX_CODE">
-                          Mã số thuế
+                          {t("dynamicForm.tax")}
                         </SelectItem>
                         <SelectItem value="DIGITS">
-                          Chỉ gồm chữ số
+                          {t("dynamicForm.digits")}
                         </SelectItem>
                         <SelectItem value="CUSTOM">
-                          Tùy chỉnh kỹ thuật
+                          {t("dynamicForm.custom")}
                         </SelectItem>
                       </SelectContent>
                     </Select>
                     {customPatternMode && (
                       <div className="space-y-2 pt-2">
                         <Label htmlFor="studio-custom-pattern">
-                          Biểu thức tùy chỉnh
+                          {t("dynamicForm.pattern")}
                         </Label>
                         <Input
                           id="studio-custom-pattern"
@@ -416,7 +418,7 @@ export function FieldProperties({
                               ?.pattern ?? ""
                           }
                           disabled={readOnly}
-                          placeholder="Chỉ dành cho người quản trị kỹ thuật"
+                          placeholder={t("dynamicForm.patternHint")}
                           onChange={(event) =>
                             updateFieldDraft({
                               validation: {
@@ -435,7 +437,7 @@ export function FieldProperties({
               </div>
             </details>
             <p className="border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
-              Thay đổi được áp dụng ngay và tự động lưu.
+              {t("dynamicForm.savedAutomatically")}
             </p>
             <div className="grid grid-cols-1 gap-2">
               <Button
@@ -443,7 +445,7 @@ export function FieldProperties({
                 variant="outline"
                 onClick={close}
               >
-                Đóng cấu hình
+                {t("dynamicForm.closeSettings")}
               </Button>
             </div>
           </div>

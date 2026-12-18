@@ -70,7 +70,7 @@ async function fixture(page: Page, grants: string[], initial = 'UNKNOWN_COMMIT')
 test('sandbox health check is explicit and recovers from a sanitized failure', async ({ page }) => {
   const { writes } = await fixture(page, ['integration_mapping:manage']);
   await page.goto('/document-types/1/configure');
-  await page.getByRole('tab', { name: 'ERP Integration' }).click({ timeout: 30000 });
+  await page.getByRole('tab', { name: 'Tích hợp ERP', exact: true }).click({ timeout: 30000 });
   const probe = page.getByRole('button', { name: 'Kiểm tra sandbox' });
   await expect(probe).toHaveCount(1);
   for (const [width, height] of sizes) {
@@ -153,7 +153,7 @@ test('mapping editor submits system, entered and computed values in their canoni
   } } } }));
   await page.route('**/integration-mapping-versions', route => route.fulfill({ json: { data: { id: 77 } } }));
   await page.goto('/document-types/1/configure');
-  await page.getByRole('tab', { name: 'ERP Integration' }).click({ timeout: 30000 });
+  await page.getByRole('tab', { name: 'Tích hợp ERP', exact: true }).click({ timeout: 30000 });
   const add = page.getByRole('button', { name: 'Field mapping' });
   await add.click();
   const inputs = page.getByPlaceholder('Target field, ví dụ vendorCode');

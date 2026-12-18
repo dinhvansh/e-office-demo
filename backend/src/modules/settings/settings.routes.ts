@@ -3,10 +3,15 @@ import { settingsController } from './settings.controller';
 import { authGuard } from '../auth/auth.middleware';
 import { requirePermission } from '../../middleware/permission';
 
+import { admin } from '../ai/admin';
+
 const router = Router();
 
 // All routes require authentication
 router.use(authGuard);
+router.get('/ai/skills/:environment', admin);
+router.put('/ai/skills/:environment/:id', admin);
+router.post('/ai/skills/:environment/:id/test', admin);
 
 // Email config routes
 router.get('/email', requirePermission('settings', 'read'), settingsController.getEmailConfig);

@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import { DynamicFormRenderer } from "@/components/dynamic-forms/dynamic-form-renderer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,21 +12,22 @@ export function FormPreviewPanel({ result, input, onChange, onCheck, pending, di
   pending: boolean;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Xem như người dùng</CardTitle>
-        <CardDescription>Dữ liệu thử không được lưu vào hồ sơ. Kiểm tra lại sau khi thay đổi dữ liệu mẫu.</CardDescription>
+        <CardTitle>{t("dynamicForm.preview")}</CardTitle>
+        <CardDescription>{t("dynamicForm.sampleHint")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <DynamicFormRenderer definition={result.definition} userInput={input}
           computed={result.computed} issues={result.issues} onChange={onChange} />
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" disabled={disabled} onClick={onCheck}>
-            {pending ? "Đang kiểm tra…" : "Kiểm tra dữ liệu mẫu"}
+            {pending ? t("dynamicForm.checking") : t("dynamicForm.checkSample")}
           </Button>
           <span role="status" className="text-sm text-slate-500">
-            {input !== result.user_input ? "Dữ liệu mẫu đã thay đổi" : result.valid ? "Dữ liệu hợp lệ" : `${result.issues.length} lỗi cần kiểm tra`}
+            {input !== result.user_input ? t("dynamicForm.sampleChanged") : result.valid ? t("dynamicForm.sampleValid") : t("dynamicForm.sampleErrors", { count: result.issues.length })}
           </span>
         </div>
       </CardContent>

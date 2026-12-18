@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/providers/i18n-provider";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -67,6 +68,7 @@ type Action =
   | { kind: "preview"; sampleData: Record<string, unknown>; saveSource: boolean };
 
 export function useFormDraft(documentTypeId: number, paused: boolean, onPreview: (result: FormPreview) => void) {
+  const { t } = useI18n();
   const { fetchJson } = useAuth();
   const queryClient = useQueryClient();
   const [definition, setDefinition] = useState(emptyDefinition);
@@ -126,11 +128,11 @@ export function useFormDraft(documentTypeId: number, paused: boolean, onPreview:
       });
       return fetchJson(`/form-definitions/${created.id}/versions`, {
         method: "POST",
-        body: JSON.stringify({ definition_json: emptyDefinition() }),
+        body: JSON.stringify({ definition_json: emptyDefinition(t("dynamicForm.initialSection")) }),
       });
     },
     onSuccess: async () => {
-      toast.success("Đã tạo Dynamic Form draft");
+      toast.success(t("dynamicForm.formCreated"));
       await queryClient.invalidateQueries({
         queryKey: ["form-definition", documentTypeId],
       });
@@ -175,7 +177,7 @@ export function useFormDraft(documentTypeId: number, paused: boolean, onPreview:
             item.id === next.id && item.lock_version <= next.lock_version ? next : item) });
       };
       if (action.kind !== "preview" || action.saveSource) {
-        if (version.status !== "DRAFT") throw new Error("Không thể sửa phiên bản đã phát hành.");
+        if (version.status !== "DRAFT") throw new Error(t("dynamicForm.publishedReadOnly"));
         saved = await fetchJson<FormVersion>(`/form-definition-versions/${version.id}`, {
           method: "PUT",
           body: JSON.stringify({ expected_lock_version: version.lock_version, definition_json: toFormPayload(source) }),
@@ -198,13 +200,13 @@ export function useFormDraft(documentTypeId: number, paused: boolean, onPreview:
     onSuccess: (result, { action }) => {
       setFailure(null);
       if (result) onPreview(result);
-      if (action.kind === "save") toast.success("Đã lưu bản nháp");
-      if (action.kind === "compile") toast.success("Form Schema hợp lệ và đã compile");
+      if (action.kind === "save") toast.success(t("dynamicForm.draftSaved"));
+      if (action.kind === "compile") toast.success(t("dynamicForm.formValid"));
     },
     onError: (error: Error) => {
       const stale = "status" in error && error.status === 409;
       setFailure(stale ? "conflict" : "failed");
-      toast.error(stale ? "Bản nháp đã thay đổi. Vui lòng kiểm tra trước khi tải lại." : error.message);
+      toast.error(stale ? t("dynamicForm.conflict") : error.message);
     },
     onSettled: async () => {
       try {

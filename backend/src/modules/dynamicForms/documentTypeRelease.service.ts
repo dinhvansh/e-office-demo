@@ -14,6 +14,7 @@ import { env } from "../../config/env";
 import { approvedDestination } from "./integrationDestination";
 import { compileIntegrationMapping, validateReleaseSources } from "./integrationMapping.compiler";
 import { compileReferenceSourceConfig } from "./referenceData.compiler";
+import { validatePinnedDocx } from "./docxSecurity";
 
 const RELEASE_COMPILER_VERSION = "release-foundation-v1";
 
@@ -81,6 +82,7 @@ async function compileRelease(release: NonNullable<Awaited<ReturnType<typeof dyn
     if (!release.template_version) {
       throw ApiError.badRequest("A DOCX Template version is required", "DOCUMENT_TEMPLATE_REQUIRED");
     }
+    validatePinnedDocx(release.template_version, release.form_schema_version.compiled_schema_json);
     if (!release.base_workflow || !release.base_workflow.is_active || release.base_workflow.blocks.length === 0) {
       throw ApiError.badRequest("An active base Workflow with blocks is required", "BASE_WORKFLOW_REQUIRED");
     }

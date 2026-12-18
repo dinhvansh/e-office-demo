@@ -20,6 +20,7 @@ type Props = { data: Workspace; session: ReturnType<typeof useWorkspace>; setDir
 export function Studio({ data, session, setDirty }: Props) {
   const { draft, active, app } = data;
   const { action, download, userId, workspace } = session;
+  const allowAssistant = app.environment === 'DEV' || app.environment === 'TEST';
   const editor = ['OWNER', 'BUILDER'].includes(app.role);
   const [working, setWorking] = useState<{ manifest: Manifest; version: number; activeId: string | null } | null>(null);
   const [entityKey, select] = useState('');
@@ -32,6 +33,7 @@ export function Studio({ data, session, setDirty }: Props) {
   const entity = manifest?.entities.find(item => item.key === entityKey) ?? manifest?.entities[0];
   const version = draft?.lock_version ?? 0;
   const stale = !!working && (working.version !== version || working.activeId !== app.active_release_id);
+  const draftConflict = action.variables?.action === 'draft' && (action.error as { status?: number } | null)?.status === 409;
   const errors = manifest ? issues(manifest) : [];
   const dirty = !!working;
   const update = (next: Manifest) => {
@@ -58,7 +60,7 @@ export function Studio({ data, session, setDirty }: Props) {
     } catch { setInvalid(true); }
   };
   const tabs = [
-    ...(editor && manifest ? [['form', 'Biểu mẫu'], ['data', 'Dữ liệu'], ['views', 'Menu và báo cáo'], ['dependencies', 'Văn bản và ERP'], ['ai', 'Trợ lý AI']] : []),
+    ...(editor && manifest ? [['form', 'Biểu mẫu'], ['data', 'Dữ liệu'], ['views', 'Menu và báo cáo'], ['dependencies', 'Văn bản và ERP'], ...(allowAssistant ? [['ai', 'Trợ lý AI']] : [])] : []),
     ...(manifest ? [['preview', 'Xem trước']] : []), ['release', 'Phát hành'],
     ...(app.role === 'OWNER' ? [['members', 'Thành viên']] : []),
   ];
@@ -83,7 +85,7 @@ export function Studio({ data, session, setDirty }: Props) {
             <DialogFooter><Button disabled={!file || busy} onClick={() => void loadFile()}>Thay bản nháp</Button></DialogFooter>
           </DialogContent>
         </Dialog>
-        <Button disabled={!working || stale || busy || !!errors.length} size="sm" onClick={() => working && action.mutate({
+        <Button disabled={!working || stale || draftConflict || busy || !!errors.length} size="sm" onClick={() => working && action.mutate({
           action: 'draft', body: { lock_version: working.version, manifest: working.manifest, active_release_id: working.activeId },
         }, { onSuccess: reset })}><Save />{busy && action.variables?.action === 'draft' ? 'Đang lưu…' : 'Lưu bản nháp'}</Button>
       </div>}
@@ -112,7 +114,8 @@ export function Studio({ data, session, setDirty }: Props) {
           <TabsContent value="views"><Views key={entity.key} manifest={manifest} entity={entity} update={update} /></TabsContent>
           <TabsContent value="data"><DataPanel manifest={manifest} entity={entity} update={update} select={select} /></TabsContent>
           <TabsContent value="dependencies"><Dependencies app={app} manifest={manifest} update={update} /></TabsContent>
-          <TabsContent value="ai"><AIAssistant manifest={manifest} entity={entity} update={update} /></TabsContent>
+          {allowAssistant && <TabsContent value="ai"><AIAssistant key={JSON.stringify([app.id, app.environment, userId, app.active_release_id, version, entity.key])}
+            manifest={manifest} entity={entity} update={update} app={app} version={version} dirty={dirty} blocked={busy || stale || draftConflict} /></TabsContent>}
         </fieldset>}
         <TabsContent value="preview"><Preview key={entity.key} app={app} manifest={manifest} entity={entity} /></TabsContent>
       </>}

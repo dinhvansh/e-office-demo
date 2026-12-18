@@ -1,6 +1,6 @@
 # ADR-08 — Multi-provider AI gateway and standard task templates
 
-**Status:** Draft — awaiting product owner, security and legal approval  
+**Status:** Development contract approved by owner for Wave 7. External connectivity stays disabled pending profile, security and legal approval.
 **Date:** 2026-12-18  
 **Scope:** Wave 7 / EX13 / M7.01–M7.11  
 **Depends on:** Authorization V2, Wave 5 application access, Wave 6 application studio, existing Runtime V2  

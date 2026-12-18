@@ -30,6 +30,15 @@ export function Release({ data, pending, submit, dirty, userId }: Props & { dirt
             <dd className="mt-1 break-all rounded-lg bg-slate-50 p-3 font-mono text-xs">{draft.hash}</dd></div>
           <div><dt className="text-slate-500">Người kiểm tra</dt><dd>{draft.reviewer_id ? '#' + draft.reviewer_id : 'Cần người khác kiểm tra bản đã lưu.'}</dd></div>
         </dl>
+        {data.aiProof && data.aiProof.outputHash === draft.hash && <details className="min-w-0 rounded-lg border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">Đề xuất đã kiểm tra · Tương thích</summary>
+          <div className="mt-2 space-y-1 break-all">
+            <p>{data.aiProof.taskId} · v{data.aiProof.version} · {data.aiProof.profile} · Chính sách v{data.aiProof.policyVersion}</p>
+            <p>Thêm vào {data.aiProof.entity} · {data.aiProof.fields.join(', ')}</p>
+            <p>Đầu vào · {data.aiProof.inputHash}</p><p>Đầu ra · {data.aiProof.outputHash}</p>
+            <p>Chi phí · {data.aiProof.costCents} cent USD</p>
+          </div>
+        </details>}
         <details className="min-w-0 rounded-lg border p-3 text-sm">
           <summary className="cursor-pointer font-medium">Xem cấu hình đã lưu</summary>
           <pre tabIndex={0} className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-50 p-3 text-xs">{JSON.stringify(draft.manifest, null, 2)}</pre>

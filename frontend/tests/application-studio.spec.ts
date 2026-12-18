@@ -7,14 +7,14 @@ const screenSizes = [[1366, 768], [360, 800], [390, 844], [430, 932], [768, 1024
 const appId = '3b86cf4d-44b7-45fe-8b1a-10f30bfc0001';
 const root = '/applications/' + appId + '/DEV';
 const digest = 'f8c3'.repeat(16);
-async function fixture(page: Page, role: Role = 'OWNER', fail = false) {
+async function fixture(page: Page, role: Role = 'OWNER', fail = false, environment: App['environment'] = 'DEV') {
   const permissions = ['document_types:read', 'document_type_release:read', 'applications:read'];
   await page.addInitScript(permissions => localStorage.setItem('esign.auth', JSON.stringify({
     tokens: { accessToken: 'studio-test' }, user: { id: 8, role: 'user', email: 'test@example.test', full_name: 'Nguyễn An' },
     tenant: { id: 2, name: 'Minh An' }, permissions,
   })), permissions);
   let manifest = starter('PAYMENT', 'Đề nghị thanh toán', starters[0]);
-  let app: App = { id: appId, name: manifest.name, code: manifest.code, environment: 'DEV', role, owner_id: 8, active_release_id: null };
+  let app: App = { id: appId, name: manifest.name, code: manifest.code, environment, role, owner_id: 8, active_release_id: null };
   const calls: { path: string; body: { manifest?: Manifest; hash?: string; lock_version?: number } }[] = [];
   let lock = 3;
   let reviewed = role === 'PUBLISHER';
@@ -42,7 +42,9 @@ async function fixture(page: Page, role: Role = 'OWNER', fail = false) {
     else if (path === '/applications/dependencies') data = [
       { id: 6, name: 'Hợp đồng', document_type_id: 4, workflow: true, documentTemplate: true, integration: false, version_no: 2 },
     ];
-    else if (path === root) data = { app, draft: { manifest, lock_version: lock, hash: digest,
+    else if (path === root.replace('/DEV', '/' + environment)) data = { app,
+      aiProof: { inputHash: 'a'.repeat(64), outputHash: digest, taskId: 'APP_SCHEMA_SUGGEST', version: 2,
+        policyVersion: 3, entity: 'requests', fields: ['vendor'], profile: 'local', costCents: 0 }, draft: { manifest, lock_version: lock, hash: digest,
       author_id: 3, reviewer_id: reviewed ? 10 : null }, releases: [], active: null, members: [{ user_id: 8, role: 'OWNER' }],
       diff: { compatible: true, changes: [{ kind: 'ADDED', path: 'requests.total', breaking: false }] } };
     return route.fulfill({ json: { success: true, data } });
@@ -137,8 +139,15 @@ for (const role of ['REVIEWER', 'PUBLISHER'] as const) test(role + ' can only at
   await open.click();
   await expect(page.getByRole('tab', { name: 'Biểu mẫu', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lưu bản nháp' })).toHaveCount(0);
+  await page.getByText('Đề xuất đã kiểm tra · Tương thích').click();
+  await expect(page.getByText('Đầu ra · ' + digest)).toBeVisible();
+  await expect(page.getByText('Thêm vào requests · vendor')).toBeVisible();
+  if (role === 'REVIEWER' && process.env.STUDIO_EVIDENCE) await page.screenshot({
+    path: process.env.STUDIO_EVIDENCE + '/review-proof.png', animations: 'disabled', style: 'nextjs-portal{visibility:hidden}',
+  });
   await page.getByText('Xem cấu hình đã lưu').click();
   await expect(page.locator('details pre')).toContainText('"policyRef": "owner"');
+  await expect(page.getByRole('tab', { name: 'Trợ lý AI' })).toHaveCount(0);
   const name = role === 'REVIEWER' ? 'Xác nhận kiểm tra' : 'Xuất bản';
   await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
@@ -209,11 +218,178 @@ test('AI assistant generates a synthetic proposal and applies only to the draft'
   await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
   await page.getByLabel('Mô tả nhu cầu').fill('Theo dõi đề nghị mua hàng theo nhà cung cấp');
   await page.getByRole('button', { name: 'Tạo đề xuất thử' }).click();
-  await expect(page.getByText('Đề xuất đã kiểm tra')).toBeVisible();
+  await expect(page.getByText('Đề xuất cho Thông tin chung')).toBeVisible();
   await page.getByRole('button', { name: 'Áp dụng vào bản nháp' }).click();
-  await expect(page.getByText('Đã thêm vào bản nháp')).toBeVisible();
-  expect(calls).toHaveLength(0);
+  await expect(page.getByText(/Đã thêm vào bản nháp/)).toBeVisible();
+  expect(calls.map(c => c.path)).toEqual([root + '/tasks/check']);
   await page.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  await expect.poll(() => calls.length).toBe(2);
+  expect(calls[1].path).toBe(root + '/draft');
+});
+
+test('assistant asks only for missing conditions, invalidates edits and saves selected fields only', async ({ page }) => {
+  test.setTimeout(90000);
+  const { open, calls } = await fixture(page);
+  await open.click();
+  await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
+  const input = page.getByLabel('Mô tả nhu cầu');
+  const create = page.getByRole('button', { name: 'Tạo đề xuất thử' });
+  const apply = page.getByRole('button', { name: 'Áp dụng vào bản nháp' });
+  await input.fill('Thanh toán lương theo tháng');
+  await create.click();
+  await expect(page.getByText(/không nhập bí mật/)).toBeVisible();
+  await input.fill('Duyệt đề nghị mua hàng');
+  await create.click();
+  await expect(apply).toHaveCount(0);
+  const condition = page.getByLabel('Khi nào cần phê duyệt?');
+  await condition.fill('Trên 500 triệu');
+  await create.click();
+  await expect(apply).toBeEnabled();
+  await condition.fill('Trên 600 triệu');
+  await expect(apply).toHaveCount(0);
+  await create.click();
+  await input.fill('Mua hàng trên 500 triệu cần CEO phê duyệt');
+  await expect(apply).toHaveCount(0);
+  await expect(condition).toHaveCount(0);
+  await create.click();
+  for (const [width, height] of screenSizes) {
+    await page.setViewportSize({ width, height });
+    await expect(apply).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+    if (process.env.STUDIO_EVIDENCE && [390, 1366].includes(width)) {
+      if (width === 390) {
+        await apply.evaluate(button => button.scrollIntoView({ block: 'center' }));
+        await apply.click({ trial: true, timeout: 5000 });
+        await page.screenshot({ path: process.env.STUDIO_EVIDENCE + '/assistant-390.png', animations: 'disabled',
+          style: 'nextjs-portal{visibility:hidden}' });
+      } else await page.getByRole('tabpanel', { name: 'Trợ lý AI' }).screenshot({
+        path: process.env.STUDIO_EVIDENCE + '/assistant-' + width + '.png', animations: 'disabled',
+        style: 'nextjs-portal{visibility:hidden}',
+      });
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('checkbox', { name: 'Nhà cung cấp' }).uncheck();
+  const budget = page.getByRole('checkbox', { name: 'Ngân sách' });
+  await budget.uncheck();
+  await expect(apply).toBeDisabled();
+  await budget.check();
+  await apply.click();
   await expect.poll(() => calls.length).toBe(1);
-  expect(calls[0].path).toBe(root + '/draft');
+  expect(calls[0].path).toBe(root + '/tasks/check');
+  expect(calls[0].body).toMatchObject({ fields: ['budget'], lock_version: 3 });
+  expect(JSON.stringify(calls[0].body)).not.toMatch(/CEO|500 triệu/);
+  await page.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  await expect.poll(() => calls.length).toBe(2);
+  const saved = calls[1].body.manifest!;
+  expect(saved.entities[0].fields.at(-1)).toMatchObject({ key: 'budget', type: 'MONEY', currency: 'VND', required: false });
+  expect(saved.forms[0].sections[0].fields).toContain('budget');
+  expect(saved.views?.find(view => view.type === 'FORM')?.fields).toContain('budget');
+  expect(JSON.stringify(saved)).not.toMatch(/supplier|CEO|500 triệu/);
+  expect(saved.workflowRef).toBeUndefined();
+});
+
+test('production workspaces hide the synthetic assistant even from owners', async ({ page }) => {
+  const { open } = await fixture(page, 'OWNER', false, 'PROD');
+  await open.click();
+  await expect(page.getByRole('tab', { name: 'Biểu mẫu', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Trợ lý AI' })).toHaveCount(0);
+});
+
+test('local diagnostics never create a field or send a request', async ({ page }) => {
+  const { open, calls } = await fixture(page);
+  await open.click();
+  await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
+  await page.getByRole('combobox', { name: 'Mẫu tác vụ' }).click();
+  await page.getByRole('option', { name: 'Giải thích lỗi cấu hình' }).click();
+  await expect(page.getByText(/Chưa thấy lỗi tại chỗ/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Áp dụng vào bản nháp' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lưu bản nháp' })).toBeDisabled();
+  expect(calls).toHaveLength(0);
+});
+
+test('application ownership gives no Skill administration or access to local settings', async ({ page }) => {
+  const { open } = await fixture(page);
+  await open.click();
+  await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
+  await expect(page.getByRole('combobox', { name: 'Mẫu tác vụ' })).toBeVisible();
+  await expect(page.getByText(/Skill/i)).toHaveCount(0);
+  await expect(page.locator('a[href="/settings/ai/skills"]')).toHaveCount(0);
+  await page.goto('/settings/ai/skills');
+  await expect(page.getByText('Bạn không có quyền quản lý Skill AI.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tạo Skill' })).toHaveCount(0);
+});
+
+test('builder can rehearse seven skills without management rights or runtime writes', async ({ page }) => {
+  const { open, calls } = await fixture(page, 'BUILDER');
+  await open.click();
+  await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
+  await expect(page.getByRole('button', { name: 'Quản lý Skill' })).toHaveCount(0);
+  const choose = async (name: string) => {
+    await page.getByRole('combobox', { name: 'Mẫu tác vụ' }).click();
+    await expect(page.getByRole('option')).toHaveCount(7);
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+  const run = page.getByRole('button', { name: 'Chạy thử', exact: true });
+  await choose('Thiết kế quy trình');
+  await page.getByLabel('Ngưỡng duyệt (VND)').fill('500000000');
+  await page.getByLabel('Cấp duyệt khi vượt ngưỡng').fill('CEO');
+  const amount = page.getByLabel('Số tiền thử (VND)');
+  await amount.fill('500000000');
+  await run.click();
+  await expect(page.getByText('Kết quả thử → Giữ luồng hiện tại')).toBeVisible();
+  await amount.fill('500000001');
+  await expect(page.getByText(/Kết quả thử/)).toHaveCount(0);
+  await run.click();
+  await expect(page.getByText('Kết quả thử → CEO')).toBeVisible();
+  await choose('Liên kết trường DOCX');
+  await page.getByLabel('Đoạn mẫu DOCX').fill('{{vendor}} và {{missing}}');
+  await run.click();
+  await expect(page.getByText('{{vendor}} → Người nhận')).toBeVisible();
+  await expect(page.getByText('{{missing}} → Chưa liên kết')).toBeVisible();
+  await choose('Gợi ý công thức');
+  await run.click();
+  await expect(page.getByText(/SUM\(lines\[\].amount\)/)).toBeVisible();
+  await choose('Tóm tắt văn bản');
+  await page.getByLabel('Nội dung văn bản').fill('Câu một. Câu hai. Câu ba. Câu bốn.');
+  await run.click();
+  await expect(page.getByText('Câu ba.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Câu bốn.', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Lưu bản nháp' })).toBeDisabled();
+  expect(calls).toHaveLength(0);
+});
+
+test('Skill library fails closed for corrupt settings, stale edits and protected fields', async () => {
+  const { builtins, readLibrary, revise, advisory, presetOptions } = await import('../features/ai-skills/skills');
+  const draft = { ...builtins[0], id: appId, name: 'Phiếu kiểm tra', version: 0, presets: ['cost_center' as const] };
+  const saved = revise([], draft);
+  expect(() => revise(saved, draft)).toThrow(/đã thay đổi/);
+  expect(readLibrary(JSON.stringify([{ ...saved[0], tool: 'PUBLISH' }]))).toBeNull();
+  expect(readLibrary(JSON.stringify([{ ...saved[0], presets: ['arbitrary'] }]))).toBeNull();
+  const entity = starter('TEST', 'Demo', starters[0]).entities[0];
+  entity.fields.push({ key: 'cost_center', type: 'TEXT', label: 'Protected code', sensitive: true });
+  expect(presetOptions(saved[0], entity)).toEqual([]);
+  const mapping = builtins.find(item => item.kind === 'TEMPLATE_MAPPING_SUGGEST')!;
+  expect(advisory(mapping, entity, '{{cost_center}}', '')).toEqual(['{{cost_center}} → Chưa liên kết']);
+  const summary = builtins.find(item => item.kind === 'DOCUMENT_SUMMARY')!;
+  expect(advisory(summary, entity, 'Một. Hai. Ba. Đề nghị chi 500.000.000 VND trước ngày 30/12.', ''))
+    .toContain('Đề nghị chi 500.000.000 VND trước ngày 30/12.');
+});
+
+test('draft repairs require a selection and never write automatically', async ({ page }) => {
+  const { open, calls } = await fixture(page);
+  await open.click();
+  await page.getByRole('button', { name: 'Sửa Người nhận', exact: true }).click();
+  await page.getByLabel('Nhãn hiển thị', { exact: true }).first().clear();
+  await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
+  await page.getByRole('combobox', { name: 'Mẫu tác vụ' }).click();
+  await page.getByRole('option', { name: 'Giải thích lỗi cấu hình' }).click();
+  await page.getByRole('button', { name: 'Xem cách sửa' }).click();
+  const patch = page.getByRole('button', { name: 'Sửa các mục đã chọn' });
+  await expect(patch).toBeDisabled();
+  await page.getByRole('checkbox', { name: /Đặt nhãn/ }).check();
+  await patch.click();
+  await expect(page.getByText(/Chưa thấy lỗi tại chỗ/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lưu bản nháp' })).toBeEnabled();
+  expect(calls).toEqual([]);
 });

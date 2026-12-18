@@ -48,7 +48,7 @@ export const settingsRepository = {
 
   async getAllSettings(tenantId: number) {
     return prisma.tenant_settings.findMany({
-      where: { tenant_id: tenantId, setting_key: { not: "api_tokens" } }
+      where: { tenant_id: tenantId, setting_key: { not: "api_tokens" }, NOT: { setting_key: { startsWith: "ai." } } }
     });
   },
 

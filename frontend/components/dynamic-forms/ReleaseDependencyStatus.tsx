@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 
 export type ReleaseDependencyStatusProps = {
@@ -14,14 +15,15 @@ export function releaseDependenciesReady(props: ReleaseDependencyStatusProps) {
 }
 
 export function ReleaseDependencyStatus(props: ReleaseDependencyStatusProps) {
+  const { t } = useI18n();
   const rows: Array<[string, boolean | null]> = [
-    ["Form Schema", props.isForm ? props.formReady : null],
-    ["DOCX Template", props.isForm ? props.templateReady : null],
-    ["Base Workflow", props.isForm ? props.workflowReady : null],
-    ["Condition Plan", props.hasConditionPlan || null],
-    ["ERP Mapping", props.hasErpMapping || null],
+    [t("dynamicForm.schema"), props.isForm ? props.formReady : null],
+    [t("dynamicForm.templateTab"), props.isForm ? props.templateReady : null],
+    [t("dynamicForm.workflow"), props.isForm ? props.workflowReady : null],
+    [t("dynamicForm.conditions"), props.hasConditionPlan || null],
+    [t("dynamicForm.mapping"), props.hasErpMapping || null],
   ];
-  return <div className="flex flex-wrap gap-2" aria-label="Trạng thái dependency Release">
-    {rows.map(([label, ready], index) => <Badge key={label} variant="outline" className={ready === null ? "text-slate-500" : ready ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}>{label}: {ready === null ? (index < 3 ? "Không áp dụng" : "Chưa gắn") : ready ? "Đã chọn" : "Còn thiếu"}</Badge>)}
+  return <div className="flex flex-wrap gap-2" aria-label={t("dynamicForm.dependencyStatus")}>
+    {rows.map(([label, ready], index) => <Badge key={label} variant="outline" className={ready === null ? "text-slate-500" : ready ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}>{label}: {ready === null ? (index < 3 ? t("dynamicForm.na") : t("dynamicForm.notLinked")) : ready ? t("dynamicForm.selected") : t("dynamicForm.missing")}</Badge>)}
   </div>;
 }

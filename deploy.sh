@@ -17,6 +17,11 @@ fi
 # Retained HTTPS deployments may predate the secure cookie setting.
 if [[ "${1:-}" == production ]]; then
   export AUTH_COOKIE_SECURE=true
+  # Opt in the managed E-Office VPS only. Respect explicit operator settings.
+  if [[ "${COMPOSE_PROJECT_NAME:-}" == eoffice && "$(readlink -f .env)" == /etc/eoffice/eoffice.env ]] &&
+     ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?APPLICATIONS_ENABLED[[:space:]]*=' .env; then
+    export APPLICATIONS_ENABLED="${APPLICATIONS_ENABLED-true}"
+  fi
 fi
 
 compose=(docker compose)

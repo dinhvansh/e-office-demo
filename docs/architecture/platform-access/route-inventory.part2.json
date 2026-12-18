@@ -2,7 +2,7 @@
   "status": "literal route registration inventory part 2; static heuristic; not security proof",
   "baseline": "a89382b6396040e7026ac9fb4d9f6eb6c486d7f0",
   "sourceFiles": 13,
-  "matchedRoutes": 134,
+  "matchedRoutes": 137,
   "files": [
     {
       "file": "backend/src/modules/numbering/numbering.routes.ts",
@@ -97,7 +97,7 @@
       "routerAliases": [
         "router"
       ],
-      "matchedRoutes": 9,
+      "matchedRoutes": 12,
       "routerMiddleware": [
         "router.use(authGuard);"
       ]
@@ -601,7 +601,52 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 12,
+      "router": "router",
+      "method": "GET",
+      "localPath": "/ai/skills/:environment",
+      "mountedPath": "/api/v1/settings/ai/skills/:environment",
+      "permissionHints": [
+        "settings:read",
+        "settings:update"
+      ],
+      "documentAccessHints": [],
+      "status": "session, scoped settings administrator",
+      "externalExposure": "not-approved",
+      "line": 12
+    },
+    {
+      "file": "backend/src/modules/settings/settings.routes.ts",
+      "router": "router",
+      "method": "PUT",
+      "localPath": "/ai/skills/:environment/:id",
+      "mountedPath": "/api/v1/settings/ai/skills/:environment/:id",
+      "permissionHints": [
+        "settings:read",
+        "settings:update"
+      ],
+      "documentAccessHints": [],
+      "status": "session, scoped settings administrator",
+      "externalExposure": "not-approved",
+      "line": 13
+    },
+    {
+      "file": "backend/src/modules/settings/settings.routes.ts",
+      "router": "router",
+      "method": "POST",
+      "localPath": "/ai/skills/:environment/:id/test",
+      "mountedPath": "/api/v1/settings/ai/skills/:environment/:id/test",
+      "permissionHints": [
+        "settings:read",
+        "settings:update"
+      ],
+      "documentAccessHints": [],
+      "status": "session, scoped settings administrator",
+      "externalExposure": "not-approved",
+      "line": 14
+    },
+    {
+      "file": "backend/src/modules/settings/settings.routes.ts",
+      "line": 17,
       "router": "router",
       "method": "GET",
       "localPath": "/email",
@@ -615,7 +660,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 13,
+      "line": 18,
       "router": "router",
       "method": "POST",
       "localPath": "/email",
@@ -629,7 +674,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 14,
+      "line": 19,
       "router": "router",
       "method": "POST",
       "localPath": "/email/test",
@@ -643,7 +688,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 17,
+      "line": 22,
       "router": "router",
       "method": "GET",
       "localPath": "/watermark",
@@ -657,7 +702,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 18,
+      "line": 23,
       "router": "router",
       "method": "POST",
       "localPath": "/watermark",
@@ -671,7 +716,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 21,
+      "line": 26,
       "router": "router",
       "method": "GET",
       "localPath": "/document-type-policy/:documentTypeId",
@@ -685,7 +730,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 22,
+      "line": 27,
       "router": "router",
       "method": "POST",
       "localPath": "/document-type-policy/:documentTypeId",
@@ -699,7 +744,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 23,
+      "line": 28,
       "router": "router",
       "method": "DELETE",
       "localPath": "/document-type-policy/:documentTypeId",
@@ -713,7 +758,7 @@
     },
     {
       "file": "backend/src/modules/settings/settings.routes.ts",
-      "line": 26,
+      "line": 31,
       "router": "router",
       "method": "GET",
       "localPath": "/",
