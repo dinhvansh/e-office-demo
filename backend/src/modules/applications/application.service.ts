@@ -88,7 +88,7 @@ async function dependencyAccess(tx: Tx, { tenantId, userId }: Subject) {
   }
 }
 
-async function binding(tx: Tx, subject: Subject, raw: unknown) {
+export async function binding(tx: Tx, subject: Subject, raw: unknown) {
   const [dep] = importManifest(raw).dependencies;
   if (!dep) return undefined;
   await dependencyAccess(tx, subject);
@@ -170,7 +170,13 @@ export async function open({ tx, app, actor, scope }: Context) {
     SELECT id,version,hash,created_at FROM platform_app_releases WHERE ${scope} ORDER BY version DESC` : [];
   const members = actor.role === "OWNER" ? await tx.$queryRaw<Member[]>`
     SELECT user_id,role FROM platform_app_members WHERE ${scope} ORDER BY user_id` : [];
-  return workspace(app, actor, versions, members);
+  const data = workspace(app, actor, versions, members);
+  if (!data.draft || !studio || app.scope.environment === "PROD") return data;
+  const [proof] = await tx.$queryRaw<{ metadata: unknown }[]>`SELECT metadata FROM platform_app_events
+    WHERE ${scope} AND kind='ai_checked' AND actor_id=${data.draft.author_id}
+    AND metadata->>'outputHash'=${data.draft.hash}
+    AND metadata->>'resultVersion'=${String(data.draft.lock_version)} ORDER BY created_at DESC LIMIT 1`;
+  return proof ? { ...data, aiProof: proof.metadata } : data;
 }
 
 export async function download({ tx, app, actor }: Context) {

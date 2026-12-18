@@ -49,14 +49,57 @@ export type PlaceholderManifest = {
 
 export type TemplateFieldCatalogEntry = { key: string; type: string };
 
+function isPlaceholderManifest(value: unknown): value is PlaceholderManifest {
+  const manifest = value as PlaceholderManifest;
+  if (manifest?.syntax !== "double-curly-v1" || !Array.isArray(manifest.placeholders) || manifest.placeholders.length > 1_000 ||
+      !Array.isArray(manifest.section_keys) || !Array.isArray(manifest.scalar_keys)) return false;
+  const sections = new Set<string>();
+  const scalars = new Set<string>();
+  const stack: string[] = [];
+  for (const item of manifest.placeholders) {
+    if (typeof item?.key !== "string" || !item.key || typeof item.marker !== "string") return false;
+    if (item.kind === "OPEN") {
+      sections.add(item.key);
+      stack.push(item.key);
+    } else if (item.kind === "CLOSE") {
+      if (stack.pop() !== item.key) return false;
+    } else if (item.kind === "SCALAR") {
+      if (stack[stack.length - 1] !== item.section_key) return false;
+      scalars.add(item.key);
+    } else return false;
+  }
+  const matches = (keys: string[], seen: Set<string>) =>
+    keys.length === seen.size && keys.every(key => seen.delete(key));
+  return !stack.length && matches(manifest.section_keys, sections) && matches(manifest.scalar_keys, scalars);
+}
+
+export function validatePinnedDocx(template: {
+  placeholder_manifest_json: unknown; binding_config_json: unknown; generation_config_json: unknown;
+}, compiledSchema: unknown) {
+  const manifest = template.placeholder_manifest_json;
+  // Legacy template metadata predates placeholder inspection and defaults to {}.
+  if (manifest && typeof manifest === "object" && !Array.isArray(manifest) && !Object.keys(manifest).length) return;
+  if (!isPlaceholderManifest(manifest)) {
+    throw ApiError.badRequest("Template placeholder manifest is invalid", "DOCX_BINDING_INVALID");
+  }
+  if (!template.binding_config_json || !template.generation_config_json) {
+    throw ApiError.badRequest("The pinned DOCX Template is not ready", "FORM_TEMPLATE_NOT_BOUND");
+  }
+  const catalog = (compiledSchema as { field_catalog?: TemplateFieldCatalogEntry[] })?.field_catalog;
+  validatePlaceholderBindings(manifest, Array.isArray(catalog) ? catalog : []);
+}
+
 export function validatePlaceholderBindings(manifest: PlaceholderManifest, fieldCatalog: TemplateFieldCatalogEntry[]) {
-  const fields = new Map(fieldCatalog.map((field) => [field.key.replace(/\[\]/g, ""), field.type]));
+  const fields = new Map(fieldCatalog.map((field) => [field.key, field.type]));
   const isSystemField = (key: string) => /^(?:system|creator|document)\./.test(key);
   const unknownScalars = manifest.placeholders.filter((item) => item.kind === "SCALAR").flatMap((item) => {
-    if (isSystemField(item.key) || fields.has(item.key)) return [];
-    const relativeKey = item.section_key && !item.key.includes(".") ? `${item.section_key}.${item.key}` : null;
-    if (relativeKey && fields.has(relativeKey)) return [];
-    return [relativeKey ? `${item.section_key}[].${item.key}` : item.key];
+    if (isSystemField(item.key)) return [];
+    // Row values are resolved by the merge engine only within their own loop.
+    const relative = item.section_key && fields.get(item.section_key) === "ARRAY" && !item.key.includes(".");
+    const rowKey = `${item.section_key}[].${item.key}`;
+    // Docxtemplater falls back to the parent scope if the row has no such key.
+    const key = relative && fields.has(rowKey) ? rowKey : item.key;
+    return fields.has(key) && fields.get(key) !== "ARRAY" ? [] : [key];
   });
   const invalidSections = manifest.section_keys.filter((key) => !fields.has(key) || !["ARRAY", "BOOLEAN"].includes(fields.get(key)!));
   if (unknownScalars.length || invalidSections.length) {
@@ -73,18 +116,26 @@ export function parsePlaceholderManifest(buffer: Buffer): PlaceholderManifest {
   try { zip = new PizZip(buffer); } catch { throw ApiError.badRequest("DOCX ZIP cannot be parsed", "DOCX_ZIP_INVALID"); }
   const partNames = Object.keys(zip.files).filter((name) => /^word\/(?:document|header\d+|footer\d+)\.xml$/i.test(name)).sort();
   if (!partNames.includes("word/document.xml")) throw ApiError.badRequest("DOCX is missing word/document.xml", "DOCX_DOCUMENT_XML_REQUIRED");
-  const combined = partNames.map((name) => {
+  const placeholders: PlaceholderManifest["placeholders"] = [];
+  for (const name of partNames) {
     const xml = zip.file(name)?.asText() ?? "";
-    return [...xml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map((match) => decodeXmlText(match[1])).join("");
-  }).join("\n");
-  const matches = [...combined.matchAll(/\{\{([^{}]+)\}\}/g)];
-  const withoutValidMarkers = combined.replace(/\{\{[^{}]+\}\}/g, "");
-  if (withoutValidMarkers.includes("{{") || withoutValidMarkers.includes("}}")) {
-    throw ApiError.badRequest("DOCX contains a malformed placeholder", "DOCX_PLACEHOLDER_MALFORMED");
+    // Word splits a single anchor into styled runs. Sections may span paragraphs
+    // within a part, but they cannot cross from body to header or footer.
+    const stack: string[] = [];
+    for (const paragraph of xml.split(/<\/w:p\s*>/)) {
+      const text = [...paragraph.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map((match) => decodeXmlText(match[1])).join("");
+      const remaining = text.replace(/\{\{[^{}]+\}\}/g, "");
+      if (remaining.includes("{{") || remaining.includes("}}")) {
+        throw ApiError.badRequest("DOCX contains a malformed placeholder", "DOCX_PLACEHOLDER_MALFORMED");
+      }
+      for (const match of text.matchAll(/\{\{([^{}]+)\}\}/g)) {
+        if (placeholders.length >= 1_000) throw ApiError.badRequest("DOCX has too many placeholders", "DOCX_PLACEHOLDER_LIMIT");
+        placeholders.push(parseMarker(match, stack));
+      }
+    }
+    if (stack.length) throw ApiError.badRequest(`Unclosed DOCX section: ${stack[stack.length - 1]}`, "DOCX_SECTION_UNBALANCED");
   }
-  if (matches.length > 1_000) throw ApiError.badRequest("DOCX has too many placeholders", "DOCX_PLACEHOLDER_LIMIT");
-  const stack: string[] = [];
-  const placeholders = matches.map((match) => {
+  function parseMarker(match: RegExpMatchArray, stack: string[]) {
     const marker = match[0]; const raw = match[1].trim();
     if (!raw || raw.length > 160) throw ApiError.badRequest("DOCX placeholder is empty or too long", "DOCX_PLACEHOLDER_INVALID");
     const kind = raw.startsWith("#") ? "OPEN" : raw.startsWith("/") ? "CLOSE" : "SCALAR";
@@ -94,8 +145,7 @@ export function parsePlaceholderManifest(buffer: Buffer): PlaceholderManifest {
     if (kind === "OPEN") stack.push(key);
     if (kind === "CLOSE" && stack.pop() !== key) throw ApiError.badRequest(`Unbalanced DOCX section: ${marker}`, "DOCX_SECTION_UNBALANCED");
     return { marker, key, kind, ...(section_key ? { section_key } : {}) } as const;
-  });
-  if (stack.length) throw ApiError.badRequest(`Unclosed DOCX section: ${stack[stack.length - 1]}`, "DOCX_SECTION_UNBALANCED");
+  }
   return {
     syntax: "double-curly-v1",
     placeholders,

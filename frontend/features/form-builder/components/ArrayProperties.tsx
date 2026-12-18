@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import { ArrowLeft, Braces, Save } from "lucide-react";
 import { DashboardHeaderPortal } from "@/components/ui/dashboard-header-portal";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,7 @@ export function ArrayProperties({
   definition, documentType, fieldDialog, readOnly, autoFieldKey, setAutoFieldKey,
   availableFieldKey, setFieldDialog, arrayChildren, setArrayChildren, close, persistField,
 }: Props) {
+  const { t } = useI18n();
   function changeKey(next: FieldSelection) {
     const prefix = fieldDialog.value.key + "[].";
     if (next.value.key !== fieldDialog.value.key) {
@@ -43,7 +45,7 @@ export function ArrayProperties({
     <div className="space-y-5 pb-24">
       <DashboardHeaderPortal
         icon={Braces}
-        title={`Thiết kế bảng · ${fieldDialog.value.label || "Bảng mới"}`}
+        title={t("dynamicForm.tableTitle", { name: fieldDialog.value.label || t("dynamicForm.newTable") })}
         description={`${documentType.name} · Dynamic Form`}
       />
 
@@ -56,14 +58,14 @@ export function ArrayProperties({
             onClick={() => close()}
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Quay lại
+            {t("dynamicForm.tableBack")}
           </Button>
           <div className="hidden min-w-0 border-l border-slate-200 pl-3 sm:block">
             <p className="truncate font-semibold text-slate-900">
-              {fieldDialog.value.label || "Bảng mới"}
+              {fieldDialog.value.label || t("dynamicForm.newTable")}
             </p>
             <p className="text-xs text-slate-500">
-              {arrayChildren.length} cột
+              {t("dynamicForm.columnCount", { count: arrayChildren.length })}
             </p>
           </div>
         </div>
@@ -75,7 +77,7 @@ export function ArrayProperties({
                 : "bg-amber-100 text-amber-700 hover:bg-amber-100"
             }
           >
-            {readOnly ? "Published · chỉ xem" : "Draft · đang chỉnh sửa"}
+            {readOnly ? t("dynamicForm.tablePublished") : t("dynamicForm.tableDraft")}
           </Badge>
           <Button
             type="button"
@@ -84,7 +86,7 @@ export function ArrayProperties({
             className="hidden sm:inline-flex"
           >
             <Save className="mr-2 h-4 w-4" />
-            Áp dụng vào form
+            {t("dynamicForm.applyTable")}
           </Button>
         </div>
       </div>
@@ -94,22 +96,20 @@ export function ArrayProperties({
           role="status"
           className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
         >
-          Version này đã Published nên chỉ có thể xem. Hãy clone release để
-          tạo Draft mới trước khi chỉnh sửa bảng.
+          {t("dynamicForm.publishedTableHint")}
         </div>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Thông tin bảng</CardTitle>
+          <CardTitle className="text-lg">{t("dynamicForm.tableInfo")}</CardTitle>
           <CardDescription>
-            Tên này hiển thị trên form người dùng. Bảng luôn chiếm toàn hàng
-            để đủ chỗ cho các cột.
+            {t("dynamicForm.tableHint")}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="array-field-label">Tên hiển thị</Label>
+            <Label htmlFor="array-field-label">{t("dynamicForm.label")}</Label>
             <Input
               id="array-field-label"
               maxLength={120}
@@ -136,19 +136,19 @@ export function ArrayProperties({
             />
           </div>
           <div className="space-y-2">
-            <Label>Độ rộng</Label>
+            <Label>{t("dynamicForm.width")}</Label>
             <Select value="FULL" disabled>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="FULL">Toàn hàng</SelectItem>
+                <SelectItem value="FULL">{t("dynamicForm.full")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <details className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 md:col-span-2">
             <summary className="cursor-pointer text-sm font-semibold text-slate-600">
-              Nâng cao · Mã kỹ thuật
+              {t("dynamicForm.advancedKey")}
             </summary>
             <div className="mt-3 max-w-2xl space-y-2">
               <Label htmlFor="array-field-key">Stable key</Label>
@@ -169,8 +169,7 @@ export function ArrayProperties({
                 }}
               />
               <p className="text-xs text-slate-500">
-                Không đổi mã này sau khi đã publish vì DOCX, Condition và ERP
-                Mapping có thể đang sử dụng.
+                {t("dynamicForm.tableKeyHint")}
               </p>
             </div>
           </details>
@@ -195,11 +194,11 @@ export function ArrayProperties({
             variant="outline"
             onClick={() => close()}
           >
-            Hủy
+            {t("dynamicForm.cancel")}
           </Button>
           <Button type="button" onClick={persistField} disabled={readOnly}>
             <Save className="mr-2 h-4 w-4" />
-            Áp dụng
+            {t("dynamicForm.apply")}
           </Button>
         </div>
       </div>

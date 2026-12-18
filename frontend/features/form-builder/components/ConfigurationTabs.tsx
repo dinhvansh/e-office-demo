@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import type { ReactNode } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -19,23 +20,29 @@ export function ConfigurationTabs({ children, documentTypeId, capabilities, rele
   form?: FormDefinition | null;
   blocked: boolean;
 }) {
+  const { t } = useI18n();
+  const statusLabel = (value: string) => value === "DRAFT" || value === "PUBLISHED" || value === "RETIRED"
+    ? t(`dynamicForm.status.${value}`) : value;
+  const modeLabel = (mode: Release["creation_mode"]) => ({
+    UPLOAD_ONLY: t("dynamicForm.upload"), FORM_ONLY: t("dynamicForm.formOnly"), UPLOAD_OR_FORM: t("dynamicForm.both"),
+  })[mode] ?? mode;
   return (
       <Tabs defaultValue="overview" className="space-y-4">
         <TabsList className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[
-            ["overview", "Tổng quan"],
+            ["overview", t("dynamicForm.overview")],
             ["form", "Dynamic Form"],
             ...(capabilities.docx_template
-              ? [["template", "DOCX Template"]]
+              ? [["template", t("dynamicForm.templateTab")]]
               : []),
             ...(capabilities.form_workflow_conditions
-              ? [["workflow", "Workflow & Conditions"]]
+              ? [["workflow", t("dynamicForm.workflowTab")]]
               : []),
             ...(capabilities.erp_integration
-              ? [["erp", "ERP Integration"]]
+              ? [["erp", t("dynamicForm.erpTab")]]
               : []),
-            ["publish", "Test & Publish"],
-            ["versions", "Versions"],
+            ["publish", t("dynamicForm.publishTab")],
+            ["versions", t("dynamicForm.versions")],
           ].map(([value, label]) => (
             <TabsTrigger
               key={value}
@@ -53,10 +60,10 @@ export function ConfigurationTabs({ children, documentTypeId, capabilities, rele
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
               <div className="flex items-center gap-2 font-semibold text-emerald-800">
                 <CheckCircle2 className="h-5 w-5" />
-                Release v{currentRelease.version_no} đang hiện hành
+                {t("dynamicForm.activeRelease", { version: currentRelease.version_no })}
               </div>
               <p className="mt-2 text-sm text-emerald-700">
-                Creation mode: {currentRelease.creation_mode}
+                {t("dynamicForm.mode")}: {modeLabel(currentRelease.creation_mode)}
               </p>
             </div>
           )}
@@ -98,7 +105,7 @@ export function ConfigurationTabs({ children, documentTypeId, capabilities, rele
         <TabsContent value="versions">
           <Card>
             <CardHeader>
-              <CardTitle>Lịch sử version</CardTitle>
+              <CardTitle>{t("dynamicForm.history")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(form?.versions ?? []).map((version) => (
@@ -107,12 +114,12 @@ export function ConfigurationTabs({ children, documentTypeId, capabilities, rele
                   className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
                 >
                   <div>
-                    <p className="font-medium">Form v{version.version_no}</p>
+                    <p className="font-medium">{t("dynamicForm.formVersionName", { version: version.version_no })}</p>
                     <p className="text-xs text-slate-500">
                       {version.definition_hash.slice(0, 12)}…
                     </p>
                   </div>
-                  <Badge variant="outline">{version.status}</Badge>
+                  <Badge variant="outline">{statusLabel(version.status)}</Badge>
                 </div>
               ))}
               {releases.map((release) => (
@@ -121,12 +128,12 @@ export function ConfigurationTabs({ children, documentTypeId, capabilities, rele
                   className="flex items-center justify-between rounded-xl border border-slate-200 p-4"
                 >
                   <div>
-                    <p className="font-medium">Release v{release.version_no}</p>
+                    <p className="font-medium">{t("dynamicForm.releaseVersionName", { version: release.version_no })}</p>
                     <p className="text-xs text-slate-500">
-                      {release.creation_mode}
+                      {modeLabel(release.creation_mode)}
                     </p>
                   </div>
-                  <Badge variant="outline">{release.status}</Badge>
+                  <Badge variant="outline">{statusLabel(release.status)}</Badge>
                 </div>
               ))}
             </CardContent>

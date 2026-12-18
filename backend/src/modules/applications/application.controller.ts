@@ -4,6 +4,7 @@ import { ApiError } from "../../core/errors/api-error";
 import { asyncHandler } from "../../core/utils/asyncHandler";
 import * as service from "./application.service";
 import * as rows from "./record.service";
+import { tasks, proposal, checkProposal } from "../ai/tasks";
 import { environments } from "./policy";
 
 const environment = z.enum(environments);
@@ -62,6 +63,8 @@ export const controller = {
     code: z.string().regex(/^[A-Z][A-Z0-9_]{1,79}$/), name: z.string().min(1).max(200), environment, manifest,
   }).parse(req.body)), 201),
   open: studio(empty, service.open, false),
+  tasks: studio(empty, tasks, false),
+  checkProposal: studio(proposal, checkProposal, false),
   download: studio(empty, service.download),
   preview: studio(z.strictObject({ manifest: values, entity: key, values }), service.preview, false),
   draft: studio(z.strictObject({ manifest, lock_version, active_release_id: uuid.nullable() }), service.draft),

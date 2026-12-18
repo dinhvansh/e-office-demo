@@ -1,5 +1,8 @@
 "use client";
 
+import type { SourceContext } from '@/features/workflows/model/previewVariables';
+import { usePreviewNodes } from '@/features/workflows/hooks/usePreviewNodes';
+import { PreviewNodeLibrary } from '@/features/workflows/components/PreviewNodeLibrary';
 import { WorkflowRehearsal } from '@/features/workflows/components/WorkflowRehearsal';
 import { reviewProblem } from '@/features/workflows/model/rehearsal';
 import { useEffect, useMemo, useState } from "react";
@@ -13,6 +16,7 @@ import {
   Check,
   FileText,
   Focus,
+  GitBranch,
   Plus,
   Save,
   ShieldCheck,
@@ -76,6 +80,9 @@ export default function ConfigureWorkflowPage() {
   const drafts = (conditionsEnabled && Array.isArray(releaseContext) ? releaseContext : []).filter(release => release.base_workflow_id === workflowId &&
     release.status === "DRAFT" && Boolean(release.form_schema_version_id));
   const activeRelease = drafts.find(release => release.id === releaseContextId);
+  const previewNodes = usePreviewNodes(workflowId);
+  const [sampleSource, setSampleSource] = useState<SourceContext>();
+  const previewSource = activeRelease && sampleSource?.version === activeRelease.form_schema_version_id ? sampleSource : undefined;
   const [stage, setStage] = useState<WizardStep>(1);
   const [selected, setSelected] = useState<Step | null>(null);
   const [selectedBlockId, setSelectedBlockId] = useState<number | null>(null);
@@ -442,12 +449,12 @@ export default function ConfigureWorkflowPage() {
         </div>
       )}
       {flow.document_type_id && activeRelease && (
-        <details className="border-b bg-slate-50" open={Boolean(pickedRelease)}>
+        <details id="workflow-conditions" className="min-w-0 scroll-mt-40 border-b bg-slate-50" open={Boolean(pickedRelease)}>
           <summary className="cursor-pointer px-6 py-3 text-sm font-semibold text-blue-800">
             Điều kiện xử lý theo biểu mẫu · Phiên bản #{releaseContextId}
           </summary>
-          <div className="mx-auto max-w-[1600px] p-5">
-            <FormWorkflowPlanEditor embedded key={activeRelease.id} documentTypeId={flow.document_type_id} releases={[activeRelease]} />
+          <div className="mx-auto max-w-[1600px] p-2 md:p-5">
+            <FormWorkflowPlanEditor onPreviewSample={setSampleSource} embedded key={activeRelease.id} documentTypeId={flow.document_type_id} releases={[activeRelease]} />
           </div>
         </details>
       )}
@@ -663,6 +670,18 @@ export default function ConfigureWorkflowPage() {
               Chọn bước để thêm vào sơ đồ.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-1">
+              {activeRelease && flow.document_type_id && (
+                <Button variant="outline" className="justify-start text-violet-700" onClick={() => {
+                  const panel = document.getElementById("workflow-conditions");
+                  if (panel instanceof HTMLDetailsElement) {
+                    panel.open = true;
+                    panel.querySelector("summary")?.focus({ preventScroll: true });
+                    panel.scrollIntoView({ block: "start" });
+                  }
+                }}>
+                  <GitBranch className="mr-2 h-4 w-4" />Điều kiện biểu mẫu
+                </Button>
+              )}
               {stepTypes.map((type) => {
                 const theme = typeTheme(type);
                 const Icon = theme.icon;
@@ -707,8 +726,11 @@ export default function ConfigureWorkflowPage() {
               Chọn một khối rồi thêm nhiều bước để chạy song song. Các khối vẫn
               chạy lần lượt từ trái sang phải.
             </div>
+            <PreviewNodeLibrary source={previewSource} workflowId={workflowId} blocks={blocks} selectedId={selectedBlockId} controller={previewNodes} />
           </aside>
           <WorkflowCanvas
+            previewNodes={previewNodes.nodes}
+            editPreview={previewNodes.edit}
             viewport={viewport}
             blocks={blocks}
             steps={steps}
@@ -763,6 +785,8 @@ export default function ConfigureWorkflowPage() {
       {stage === 3 && (
         <div className="mx-auto grid w-full max-w-[1440px] items-start gap-5 p-3 sm:p-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <WorkflowRehearsal
+            source={previewSource}
+            previewNodes={previewNodes.nodes}
             key={JSON.stringify([blocks, flow.review])}
             blocks={blocks} review={flow.review?.steps ?? []} problem={problem}
             actor={step => {

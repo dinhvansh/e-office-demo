@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/components/providers/i18n-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useFormDraft, type FormPreview } from "@/features/form-builder/hooks/useFormDraft";
@@ -78,6 +79,7 @@ export default function DocumentTypeConfigurationPage() {
 }
 
 function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
+  const { t, locale } = useI18n();
   const router = useRouter();
   const { hasPermission } = useAuth();
   const capabilityQuery = useDynamicFormCapabilities();
@@ -184,7 +186,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
         ...current.sections,
         {
           id,
-          title: `Phần ${number}`,
+          title: t("dynamicForm.section", { number }),
           columns: 2,
           fields: [],
         },
@@ -194,7 +196,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
   };
   const removeSection = (id: string) => {
     if (definition.sections.length === 1)
-      return toast.error("Form phải có ít nhất một phần");
+      return toast.error(t("dynamicForm.sectionRequired"));
     const next = definition.sections.filter((section) => section.id !== id);
     setDefinition((current) => ({ ...current, sections: next }));
     if (fieldDialog?.sectionId === id) setFieldDialog(null);
@@ -316,7 +318,7 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
     const copy = structuredClone({
       ...source,
       key,
-      label: `${source.label} (bản sao)`,
+      label: t("dynamicForm.copy", { name: source.label }),
       review_status: "REVIEWED" as const,
       children: source.children?.map((child) => ({
         ...child,
@@ -340,15 +342,15 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
       if (current?.sectionId !== sectionId || current.index === null || current.index < index) return current;
       return current.index === index ? null : { ...current, index: current.index - 1 };
     });
-    toast.success(`Đã xóa “${removed.label}”`, {
+    toast.success(t("dynamicForm.deleted", { name: removed.label }), {
       action: {
-        label: "Hoàn tác",
+        label: t("dynamicForm.undo"),
         onClick: () => {
           const latest = currentForm.current;
           const owner = latest.definition.sections.find((item) => item.id === sectionId);
           if (!owner || !draftVersion || latest.versionId !== draftVersion.id ||
             latest.definition.sections.some((item) => item.fields.some((field) => field.key === removed.key))) {
-            toast.error("Không thể hoàn tác vì phần hoặc mã trường đã thay đổi.");
+            toast.error(t("dynamicForm.undoError"));
             return;
           }
           const fields = [...owner.fields];
@@ -389,15 +391,15 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
     if (!draftVersion || !fieldDialog || fieldDialog.value.type !== "ARRAY") return;
     const { sectionId, index, value } = fieldDialog;
     const owner = definition.sections.find((section) => section.id === sectionId);
-    if (!owner || !value.key.trim() || !value.label.trim()) return toast.error("Mã và tên bảng là bắt buộc");
-    if (availableFieldKey(value.key, sectionId, index) !== value.key) return toast.error("Mã bảng đã được sử dụng");
+    if (!owner || !value.key.trim() || !value.label.trim()) return toast.error(t("dynamicForm.tableRequired"));
+    if (availableFieldKey(value.key, sectionId, index) !== value.key) return toast.error(t("dynamicForm.tableDuplicate"));
     const children = arrayChildren.map((child) => ({
       ...child, key: child.key.trim(), label: child.label.trim(), review_status: "REVIEWED" as const,
     }));
     if (!children.length || children.some((child) => !child.label || !child.key.startsWith(value.key + "[].") || child.key.endsWith(".")))
-      return toast.error("Mỗi bảng cần ít nhất một cột có tên và mã thuộc bảng");
+      return toast.error(t("dynamicForm.columnRequired"));
     if (new Set(children.map((child) => child.key)).size !== children.length)
-      return toast.error("Mã cột trong bảng không được trùng nhau");
+      return toast.error(t("dynamicForm.columnDuplicate"));
     const fields = [...owner.fields];
     fields[index ?? fields.length] = { ...value, children, review_status: "REVIEWED" };
     updateSection(sectionId, { fields });
@@ -420,16 +422,16 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
     return (
       <PhaseGate
         icon={Settings2}
-        title="Dynamic Form chưa được bật"
-        description="Tính năng đang tắt theo capability của hệ thống. Luồng upload PDF hiện tại vẫn hoạt động bình thường."
+        title={t("dynamicForm.disabled")}
+        description={t("dynamicForm.disabledHint")}
       />
     );
   if (configurationQuery.isError || formQuery.isError || releasesQuery.isError)
     return (
       <PhaseGate
         icon={Settings2}
-        title="Không thể tải cấu hình"
-        description="Kiểm tra quyền truy cập hoặc thử tải lại trang."
+        title={t("dynamicForm.loadError")}
+        description={t("dynamicForm.loadHint")}
       />
     );
   const documentType = configurationQuery.data!.documentType;
@@ -452,8 +454,8 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
     <div className="space-y-5 pb-20">
       <DashboardHeaderPortal
         icon={Braces}
-        title={`Cấu hình nghiệp vụ · ${documentType.name}`}
-        description={`${documentType.code} · Dynamic Form, DOCX, Workflow và ERP`}
+        title={t("dynamicForm.title", { name: documentType.name })}
+        description={t("dynamicForm.subtitle", { code: documentType.code })}
       />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <Button
@@ -462,19 +464,19 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
           onClick={() => router.push("/document-types")}
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Quay lại loại văn bản
+          {t("dynamicForm.back")}
         </Button>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline">
-            {documentType.is_active ? "Đang hoạt động" : "Tạm dừng"}
+            {documentType.is_active ? t("dynamicForm.active") : t("dynamicForm.inactive")}
           </Badge>
           {currentRelease ? (
             <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
-              Release v{currentRelease.version_no} · Published
+              {t("dynamicForm.published", { version: currentRelease.version_no })}
             </Badge>
           ) : (
             <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">
-              Chưa có release hiện hành
+              {t("dynamicForm.noRelease")}
             </Badge>
           )}
         </div>
@@ -491,14 +493,14 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
               <CardContent className="py-12">
                 <EmptyState
                   icon={Braces}
-                  title="Chưa có Dynamic Form"
-                  description="Tạo Form Definition đầu tiên. Form chỉ ở trạng thái draft và chưa ảnh hưởng luồng upload hiện tại."
+                  title={t("dynamicForm.noForm")}
+                  description={t("dynamicForm.createHint")}
                   action={
                     hasPermission("form_definition:create")
                       ? {
                           label: createForm.isPending
-                            ? "Đang tạo..."
-                            : "Tạo Dynamic Form",
+                            ? t("dynamicForm.creating")
+                            : t("dynamicForm.create"),
                           onClick: () => createForm.mutate(),
                         }
                       : undefined
@@ -519,30 +521,30 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
                     </Badge>
                     {Boolean(latestVersion?.compiled_schema_json) && (
                       <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
-                        Đã kiểm tra
+                        {t("dynamicForm.checked")}
                       </Badge>
                     )}
                   </div>
                   <p role="status" className="mt-1 text-sm text-slate-500">
-                    {conflict ? "Bản nháp đã thay đổi ở nơi khác. Đã dừng tự lưu."
-                      : failed && hasUnsavedChanges ? "Không thể tự lưu. Chọn Lưu ngay để thử lại."
-                      : pending ? (previewPending ? "Đang dựng preview…" : "Đang lưu thay đổi…")
-                      : hasUnsavedChanges ? "Có thay đổi chưa lưu"
-                      : lastSavedAt ? `Đã lưu lúc ${lastSavedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
-                      : "Mọi thay đổi sẽ được tự động lưu"}
+                    {conflict ? t("dynamicForm.stale")
+                      : failed && hasUnsavedChanges ? t("dynamicForm.failed")
+                      : pending ? (previewPending ? t("dynamicForm.previewing") : t("dynamicForm.saving"))
+                      : hasUnsavedChanges ? t("dynamicForm.unsaved")
+                      : lastSavedAt ? t("dynamicForm.savedAt", { time: lastSavedAt.toLocaleTimeString(locale === "vi" ? "vi-VN" : "en-US", { hour: "2-digit", minute: "2-digit" }) })
+                      : t("dynamicForm.autosave")}
                   </p>
                   {conflict && (
-                    <Button variant="outline" onClick={() => setConfirmReload(true)}>Tải bản mới</Button>
+                    <Button variant="outline" onClick={() => setConfirmReload(true)}>{t("dynamicForm.reload")}</Button>
                   )}
                   <Dialog open={confirmReload} onOpenChange={setConfirmReload}>
                     <DialogContent>
                       <DialogHeader>
-                        <DialogTitle>Tải lại bản nháp?</DialogTitle>
-                        <DialogDescription>Các thay đổi chưa lưu trên màn hình này sẽ bị mất.</DialogDescription>
+                        <DialogTitle>{t("dynamicForm.reloadTitle")}</DialogTitle>
+                        <DialogDescription>{t("dynamicForm.reloadBody")}</DialogDescription>
                       </DialogHeader>
                       <DialogFooter>
-                        <Button variant="outline" onClick={() => setConfirmReload(false)}>Hủy</Button>
-                        <Button onClick={() => window.location.reload()}>Bỏ thay đổi và tải lại</Button>
+                        <Button variant="outline" onClick={() => setConfirmReload(false)}>{t("dynamicForm.cancel")}</Button>
+                        <Button onClick={() => window.location.reload()}>{t("dynamicForm.discard")}</Button>
                       </DialogFooter>
                     </DialogContent>
                   </Dialog>
@@ -554,14 +556,14 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
                     disabled={!draftVersion || pending || conflict || !hasUnsavedChanges}
                   >
                     <Save className="mr-2 h-4 w-4" />
-                    Lưu ngay
+                    {t("dynamicForm.save")}
                   </Button>
                   <Button
                     onClick={() => submit({ kind: "compile" })}
                     disabled={!draftVersion || pending || conflict}
                   >
                     <FileCode2 className="mr-2 h-4 w-4" />
-                    Kiểm tra form
+                    {t("dynamicForm.validate")}
                   </Button>
                 </div>
               </div>
@@ -582,14 +584,13 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
                 >
                   <Eye className="mr-2 h-4 w-4" />
                   {previewPending
-                    ? "Đang dựng preview…"
+                    ? t("dynamicForm.previewing")
                     : builderMode === "PREVIEW"
-                      ? "Quay lại thiết kế"
-                      : "Xem như người dùng"}
+                      ? t("dynamicForm.designBack")
+                      : t("dynamicForm.preview")}
                 </Button>
                 <span className="text-xs text-slate-500">
-                  {builderFieldSummary.total} trường ·{" "}
-                  {builderFieldSummary.computed} giá trị tự tính
+                  {t("dynamicForm.summary", { total: builderFieldSummary.total, computed: builderFieldSummary.computed })}
                 </span>
               </div>
               {needsReviewCount > 0 && (
@@ -597,39 +598,37 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
                   role="status"
                   className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"
                 >
-                  <strong>{needsReviewCount} field cần rà soát.</strong> Mở từng
-                  field, xác nhận key/kiểu dữ liệu rồi lưu trước khi Compile
-                  &amp; Validate.
+                  {t("dynamicForm.reviewFields", { count: needsReviewCount })}
                 </div>
               )}
               {dependenciesQuery.data && (
                 <details className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                   <summary className="cursor-pointer text-sm font-semibold text-slate-700">
-                    Thông tin kiểm tra kỹ thuật
+                    {t("dynamicForm.technical")}
                   </summary>
                   <div className="mt-4 grid gap-3 sm:grid-cols-3">
                     <div className="rounded-lg bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Trạng thái
+                        {t("dynamicForm.status")}
                       </p>
                       <p className="mt-1 text-sm font-medium text-slate-800">
                         {dependenciesQuery.data.compiled
-                          ? "Compiled"
-                          : "Chưa compile"}
+                          ? t("dynamicForm.compiled")
+                          : t("dynamicForm.uncompiled")}
                       </p>
                     </div>
                     <div className="rounded-lg bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Computed order
+                        {t("dynamicForm.order")}
                       </p>
                       <p className="mt-1 text-sm text-slate-700">
                         {dependenciesQuery.data.computed_order.join(" → ") ||
-                          "Không có"}
+                          t("dynamicForm.none")}
                       </p>
                     </div>
                     <div className="rounded-lg bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                        Cần rà soát
+                        {t("dynamicForm.review")}
                       </p>
                       <p className="mt-1 text-sm text-slate-700">
                         {dependenciesQuery.data.review_required_fields.length}
@@ -648,9 +647,9 @@ function ConfigurationStudio({ documentTypeId }: { documentTypeId: number }) {
                 <>
                   <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 xl:hidden">
                     {[
-                      ["COMPONENTS", "Thành phần"],
-                      ["FORM", "Thiết kế"],
-                      ["PROPERTIES", "Cấu hình"],
+                      ["COMPONENTS", t("dynamicForm.components")],
+                      ["FORM", t("dynamicForm.design")],
+                      ["PROPERTIES", t("dynamicForm.settings")],
                     ].map(([pane, label]) => (
                       <Button
                         key={pane}

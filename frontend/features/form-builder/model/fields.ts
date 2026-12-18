@@ -85,10 +85,10 @@ export const fieldTypes: Array<{ value: FieldType; label: string }> = [
   ["SYSTEM", "Dữ liệu hệ thống"],
 ].map(([value, label]) => ({ value: value as FieldType, label }));
 
-export const emptyDefinition = (): FormDefinitionJson => ({
+export const emptyDefinition = (title = "Thông tin chung"): FormDefinitionJson => ({
   version: 1,
   sections: [
-    { id: "general", title: "Thông tin chung", columns: 2, fields: [] },
+    { id: "general", title, columns: 2, fields: [] },
   ],
 });
 export const emptyField = (): FormField => ({

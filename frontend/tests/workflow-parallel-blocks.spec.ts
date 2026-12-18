@@ -22,7 +22,7 @@ const step = (id: number, order: number, blockId: number, name: string) => ({
   is_required: true,
 });
 
-async function openStudio(page: Page, withBlocks = true, multiple = false, conditions = false) {
+async function openStudio(page: Page, withBlocks = true, multiple = false, conditions = false, withRule = false) {
   await page.addInitScript((value) => localStorage.setItem('esign.auth', JSON.stringify(value)), session);
   const steps = [step(701, 1, 501, 'Pháp chế'), step(702, 2, 501, 'Tài chính'), step(703, 3, 502, 'Giám đốc')];
   if (multiple) steps[0].assignments = [
@@ -40,6 +40,28 @@ async function openStudio(page: Page, withBlocks = true, multiple = false, condi
     const url = new URL(route.request().url());
     const method = route.request().method();
     if (conditions) {
+      if (withRule && url.pathname.endsWith('/form-definition-versions/66')) return route.fulfill({ json: {
+        id: 66, compiled_schema_json: {
+          field_catalog: [{ key: 'payment.amount', type: 'MONEY' }, { key: 'payment.limit', type: 'MONEY' }],
+          definition: { sections: [{ fields: [{ key: 'payment.amount', label: 'Số tiền' }, { key: 'payment.limit', label: 'Hạn mức' }] }] },
+        },
+      } });
+      if (withRule && url.pathname.endsWith('/form-workflow-plan-versions/77')) {
+        if (method === 'PUT') writes.push({ path: url.pathname, body: route.request().postDataJSON() });
+        const rule = { kind: 'CONDITION', id: 'budget',
+          condition: { kind: 'GROUP', connector: 'AND', items: [
+            { kind: 'ROW', left: { field: 'payment.amount' }, operator: 'GT', right: { kind: 'FIELD', field: 'payment.limit' } },
+          ] },
+          if_yes: [{ kind: 'BLOCK', source_block_id: 502 }], if_no: [{ kind: 'BLOCK', source_block_id: 501 }],
+        };
+        return route.fulfill({ json: { id: 77, version_no: 1, lock_version: 1,
+          definition_json: (writes.at(-1)?.body as {definition_json?: unknown})?.definition_json ?? { version: 1, actions: [rule] } } });
+      }
+      if (withRule && url.pathname.endsWith('/77/test')) {
+        const payment = route.request().postDataJSON().sample_data.user_input.payment;
+        const result = payment.amount > payment.limit;
+        return route.fulfill({ json: { result_summary: [{ condition_id: 'budget', result }], resolved_block_ids: [result ? 502 : 501] } });
+      }
       const draft = { id: 99, status: 'DRAFT', version_no: 3, base_workflow_id: 88, form_schema_version_id: 66, form_workflow_plan_version_id: 77 };
       if (url.pathname.endsWith('/dynamic-form-capabilities')) return route.fulfill({ json: { dynamic_forms: true, form_workflow_conditions: true } });
       if (url.pathname.endsWith('/55/releases')) return route.fulfill({ json: [draft, { ...draft, id: 100, base_workflow_id: 89 }, { ...draft, id: 101, status: 'PUBLISHED' }] });
@@ -336,4 +358,180 @@ test('only pinned drafts allow condition tests and edits clear stale results', a
   await page.getByRole('button', { name: 'Khối xử lý', exact: true }).click();
   await expect(run).toBeDisabled();
   await expect(page.getByText('Kết quả điều kiện')).toHaveCount(0);
+});
+
+test('Studio edits the pinned condition, follows the tested branch and saves source block IDs', async ({ page }) => {
+  const { writes } = await openStudio(page, true, false, true, true);
+  await page.locator('#workflow-release').click();
+  await page.getByRole('option', { name: /#99/ }).click();
+  const panel = page.locator('#workflow-conditions');
+  await panel.locator('summary').first().click();
+  await page.getByRole('button', { name: 'Điều kiện biểu mẫu' }).click();
+  const diagram = panel.getByLabel('Sơ đồ điều kiện');
+  await expect(diagram.getByText('Số tiền lớn hơn Hạn mức')).toBeVisible();
+  await panel.getByLabel('Hạn mức', { exact: true }).fill('500000000');
+  for (const amount of [500000000, 500000001]) {
+    await panel.getByLabel('Số tiền', { exact: true }).fill(String(amount));
+    await panel.getByRole('button', { name: 'Thử điều kiện' }).click();
+    await expect(diagram.getByText(amount > 500000000 ? 'Nếu đúng · Đã chọn khi thử' : 'Nếu sai · Đã chọn khi thử')).toBeVisible();
+  }
+  await panel.getByLabel('Cách so sánh').click();
+  await page.getByRole('option', { name: 'Lớn hơn hoặc bằng' }).click();
+  await expect(diagram.getByText(/Đã chọn khi thử/)).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Thử điều kiện' })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Lưu nháp điều kiện' }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].body).toMatchObject({ expected_lock_version: 1, definition_json: { actions: [{
+    condition: { items: [{ operator: 'GTE', right: { kind: 'FIELD', field: 'payment.limit' } }] },
+    if_yes: [{ source_block_id: 502 }], if_no: [{ source_block_id: 501 }],
+  }] } });
+  await expect(panel.getByRole('button', { name: 'Thử điều kiện' })).toBeEnabled();
+  await diagram.getByRole('button', { name: /Phê duyệt cuối/ }).click();
+  await expect(panel.getByLabel('Khối nguồn')).toContainText('Phê duyệt cuối');
+  await diagram.getByRole('button', { name: /Số tiền lớn hơn/ }).click();
+  await panel.getByRole('button', { name: 'Thử điều kiện' }).click();
+  await expect(diagram.getByText('Nếu đúng · Đã chọn khi thử')).toBeVisible();
+  await expect(page.getByText('Đã lưu bản nháp', { exact: true })).toHaveCount(0);
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (process.env.STUDIO_EVIDENCE && [390,1366].includes(width)) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await panel.screenshot({ path: process.env.STUDIO_EVIDENCE + '/studio-' + width + '.png' });
+    }
+  }
+});
+
+test('HTTPS and email previews wait for the selected block and never send', async ({ page }) => {
+  await openStudio(page);
+  const unexpected: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('example.com') || (request.url().includes('/api/v1/') && request.method() !== 'GET')) unexpected.push(request.url());
+  });
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Gọi API (HTTPS)', exact: true }).click();
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (process.env.STUDIO_EVIDENCE && [390,1366].includes(width)) {
+      await page.screenshot({ path: process.env.STUDIO_EVIDENCE + '/https-' + width + '.png', style: 'nextjs-portal {visibility:hidden}' });
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.getByLabel('URL HTTPS').fill('http://example.com/test');
+  await expect(dialog.getByText('Thêm vào bản thử')).toBeDisabled();
+  await dialog.getByLabel('URL HTTPS').fill('https://example.com/test');
+  await dialog.getByLabel('Phương thức HTTP').click();
+  await page.getByRole('option', { name: 'POST' }).click();
+  await dialog.getByRole('textbox', { name: /Nội dung yêu cầu/ }).fill('{');
+  await expect(dialog.getByText('Thêm vào bản thử')).toBeDisabled();
+  await dialog.getByRole('textbox', { name: /Nội dung yêu cầu/ }).fill('{"amount":500000001}');
+  await dialog.getByLabel('Đặt sau khối').click();
+  await page.getByRole('option', { name: 'Thẩm định song song' }).click();
+  await dialog.getByText('Thêm vào bản thử').click();
+  await page.setViewportSize({ width: 1648, height: 928 });
+  const apiNode = page.getByRole('button', { name: /POST https:/ });
+  await apiNode.click();
+  await dialog.getByLabel('URL HTTPS').fill('https://example.com/updated');
+  await dialog.getByText('Cập nhật').click();
+  await expect(apiNode).toContainText('example.com/updated');
+  await page.getByRole('button', { name: 'Gửi email', exact: true }).click();
+  await dialog.getByLabel('Email người nhận').fill('test@example.com');
+  await dialog.getByLabel('Tiêu đề thư', { exact: true }).fill('Thử xóa');
+  await dialog.getByLabel('Nội dung thư', { exact: true }).fill('Bản nháp');
+  await dialog.getByText('Thêm vào bản thử').click();
+  await page.getByRole('button', { name: /test@example.com/ }).click();
+  await dialog.getByText('Xóa bước thử').click();
+  await expect(page.getByText('Chỉ mô phỏng · Sửa')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Gửi email', exact: true }).click();
+  await dialog.getByLabel('Đặt sau khối').click();
+  await page.getByRole('option', { name: 'Phê duyệt cuối' }).click();
+  await dialog.getByLabel('Email người nhận').fill('travel@example.com');
+  await dialog.getByLabel('Tiêu đề thư', { exact: true }).fill('Chuyến công tác');
+  await dialog.getByLabel('Nội dung thư', { exact: true }).fill('Yêu cầu đặt vé máy bay');
+  await dialog.getByText('Thêm vào bản thử').click();
+  await expect(page.getByText('Chỉ mô phỏng · Sửa')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Xem trước' }).click();
+  await expect(page.getByText('Chờ khối hoàn tất')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Mô phỏng một lượt tại Tài chính' }).click();
+  await expect(page.getByText('Đã mô phỏng · Không gửi thật')).toHaveCount(1);
+  await expect(page.getByText('{"amount":500000001}', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Mô phỏng một lượt tại Giám đốc' }).click();
+  await expect(page.getByText('Yêu cầu đặt vé máy bay')).toBeVisible();
+  await page.getByRole('button', { name: 'Chạy lại' }).click();
+  await expect(page.getByText('Chờ khối hoàn tất')).toHaveCount(2);
+  expect(unexpected).toEqual([]);
+});
+
+test('dynamic data picker resolves typed HTTPS fields and inserts into email at the cursor', async ({ page }) => {
+  await openStudio(page, true, false, true, true);
+  await page.locator('#workflow-release').click();
+  await page.getByRole('option', { name: /#99/ }).click();
+  await page.locator('#workflow-conditions').getByLabel('Số tiền', { exact: true }).fill('600000000');
+  await page.locator('#workflow-conditions > summary').click();
+  const dialog = page.getByRole('dialog').first();
+  const api = page.getByRole('button', { name: 'Gọi API (HTTPS)', exact: true });
+  const add = page.getByRole('button', { name: 'Thêm vào bản thử' });
+  const chooseBlock = async (name: string) => {
+    await dialog.getByLabel('Đặt sau khối').click();
+    await page.getByRole('option', { name }).click();
+  };
+  await api.click();
+  await chooseBlock('Thẩm định song song');
+  await dialog.getByLabel('Tên bước API').fill('Lấy ngân sách');
+  await dialog.getByLabel('URL HTTPS').fill('https://example.com/budget');
+  await dialog.getByText('Phản hồi mẫu cho bước sau').click();
+  await dialog.getByLabel('Phản hồi mẫu', { exact: true }).fill('{"data":{"remaining":750000000,"allowed":true,"items":[1,2]}}');
+  await add.click();
+  await api.click();
+  await chooseBlock('Phê duyệt cuối');
+  await dialog.getByLabel('URL HTTPS').fill('https://example.com/payment');
+  await dialog.getByLabel('Phương thức HTTP').click();
+  await page.getByRole('option', { name: 'POST' }).click();
+  const insert = page.getByRole('combobox', { name: /Chèn dữ liệu vào Nội dung yêu cầu/ });
+  await insert.click();
+  const picker = page.locator('[cmdk-root]');
+  for (const [width, height] of [[360,800],[390,844],[430,932],[768,1024],[1366,768],[1648,928],[1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => picker.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (process.env.STUDIO_EVIDENCE && [390,1366].includes(width)) {
+      await page.screenshot({ path: process.env.STUDIO_EVIDENCE + '/variables-' + width + '.png', style: 'nextjs-portal {visibility:hidden}' });
+    }
+  }
+  await picker.getByPlaceholder('Tìm theo bước hoặc tên trường…').fill('so tien');
+  await expect(picker.getByRole('option', { name: /Số tiền/ })).toBeVisible();
+  await picker.getByPlaceholder('Tìm theo bước hoặc tên trường…').press('Enter');
+  await expect(dialog.getByRole('textbox', { name: /Nội dung yêu cầu/ })).toBeFocused();
+  await expect(dialog.getByLabel('URL HTTPS')).toHaveValue('https://example.com/payment');
+  for (const key of ['remaining', 'allowed', 'items']) {
+    await insert.click();
+    await picker.getByPlaceholder('Tìm theo bước hoặc tên trường…').fill(key);
+    await picker.getByRole('option', { name: new RegExp(key + ' ') }).first().click();
+  }
+  expect(JSON.parse(await page.getByTestId('resolved-body').innerText())).toEqual({
+    amount: 600000000, remaining: 750000000, allowed: true, items: [1, 2],
+  });
+  await add.click();
+  await page.getByRole('button', { name: /Lấy ngân sách.*GET/ }).click();
+  await expect(dialog.getByText('Xóa bước thử')).toBeDisabled();
+  await dialog.getByText('Hủy').click();
+  await page.getByRole('button', { name: 'Gửi email', exact: true }).click();
+  await chooseBlock('Thẩm định song song');
+  await dialog.getByLabel('Email người nhận').fill('demo@example.com');
+  await dialog.getByLabel('Tiêu đề thư', { exact: true }).fill('Kết quả');
+  await dialog.getByRole('combobox', { name: 'Chèn dữ liệu vào Tiêu đề thư' }).click();
+  await picker.getByPlaceholder('Tìm theo bước hoặc tên trường…').fill('nguoi gui');
+  await picker.getByRole('option', { name: /Họ tên/ }).click();
+  await expect(dialog.getByLabel('Tiêu đề thư', { exact: true })).toHaveValue('Kết quả{{creator.name}}');
+  const mail = dialog.getByLabel('Nội dung thư', { exact: true });
+  await mail.fill('Còn  đồng');
+  await mail.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(4,4));
+  await dialog.getByRole('combobox', { name: 'Chèn dữ liệu vào Nội dung thư' }).click();
+  await expect(picker.getByText(/Phê duyệt cuối/)).toHaveCount(0);
+  await picker.getByRole('option', { name: /remaining/ }).click();
+  await expect(page.getByTestId('resolved-body')).toHaveText('Còn 750000000 đồng');
+  await add.click();
+  await page.getByRole('button', { name: 'Xem trước' }).click();
+  await page.getByRole('button', { name: 'Mô phỏng một lượt tại Tài chính' }).click();
+  await expect(page.getByText('Còn 750000000 đồng')).toBeVisible();
 });

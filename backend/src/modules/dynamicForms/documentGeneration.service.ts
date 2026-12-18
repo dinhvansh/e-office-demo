@@ -11,6 +11,7 @@ import { readStoredFile } from "../../core/storage/fileStorage";
 import { documentGenerationCleanupService } from "./documentGenerationCleanup.service";
 import { dynamicFormFeatureService } from "./dynamicFormFeature.service";
 import { referenceDataService } from "./referenceData.service";
+import { validatePinnedDocx } from "./docxSecurity";
 
 const PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -50,6 +51,7 @@ export const documentGenerationService = {
       if (instance.owner_id !== input.actorId) throw ApiError.forbidden("Form Instance access denied", "FORM_INSTANCE_ACCESS_DENIED");
       if (!instance.template_version || !instance.template_version_id) throw ApiError.badRequest("The pinned release has no DOCX Template", "FORM_TEMPLATE_REQUIRED");
       if (!instance.template_version.binding_config_json || !instance.template_version.generation_config_json) throw ApiError.badRequest("The pinned DOCX Template is not ready", "FORM_TEMPLATE_NOT_BOUND");
+      validatePinnedDocx(instance.template_version, instance.form_schema_version.compiled_schema_json);
       const evaluation = evaluateForm({ compiledSchema: instance.form_schema_version.compiled_schema_json, userInput: instance.user_input_json });
       const resolvedReferences = await referenceDataService.resolveForRelease({ tenantId: input.tenantId, releaseId: instance.document_type_release_id, compiledSchema: instance.form_schema_version.compiled_schema_json, userInput: evaluation.userInput, db: tx });
       const validationIssues = [...evaluation.issues, ...resolvedReferences.issues];

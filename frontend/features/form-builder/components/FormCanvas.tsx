@@ -1,3 +1,4 @@
+import { useI18n } from "@/components/providers/i18n-provider";
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function FormCanvas({
   setSelectedSectionId, setStudioPane, updateSection, removeSection,
   openField, moveField, duplicateField, deleteField,
 }: FormCanvasProps) {
+  const { t } = useI18n();
   return (
     <Card
       className={`${visible ? "block" : "hidden"} min-w-0 xl:block`}
@@ -39,14 +41,14 @@ export function FormCanvas({
         <div className="flex items-center justify-between gap-3">
           <div>
             <CardTitle className="text-base">
-              Phiếu đang thiết kế
+              {t("dynamicForm.canvas")}
             </CardTitle>
             <CardDescription>
-              Chọn trực tiếp nội dung trên phiếu để chỉnh sửa.
+              {t("dynamicForm.canvasHint")}
             </CardDescription>
           </div>
           <Badge variant="outline">
-            {definition.sections.length} phần
+            {t("dynamicForm.sectionCount", { count: definition.sections.length })}
           </Badge>
         </div>
       </CardHeader>
@@ -57,7 +59,7 @@ export function FormCanvas({
               {documentType.name}
             </h1>
             <p className="mt-1 text-xs text-slate-500">
-              Biểu mẫu điện tử · {documentType.code}
+              {t("dynamicForm.electronic", { code: documentType.code })}
             </p>
           </div>
 
@@ -85,7 +87,7 @@ export function FormCanvas({
                             title: event.target.value,
                           })
                         }
-                        aria-label={`Tên phần ${section.title}`}
+                        aria-label={t("dynamicForm.sectionName", { name: section.title })}
                         className="h-auto border-0 px-0 py-0 text-base font-bold uppercase text-blue-700 shadow-none focus-visible:ring-0"
                       />
                       {(section.description ||
@@ -101,8 +103,8 @@ export function FormCanvas({
                               description: event.target.value,
                             })
                           }
-                          placeholder="Mô tả ngắn cho phần này"
-                          aria-label={`Mô tả phần ${section.title}`}
+                          placeholder={t("dynamicForm.sectionHint")}
+                          aria-label={t("dynamicForm.sectionDescription", { name: section.title })}
                           className="mt-1 h-7 border-0 px-0 text-xs text-slate-500 shadow-none focus-visible:ring-0"
                         />
                       )}
@@ -112,7 +114,7 @@ export function FormCanvas({
                       variant="ghost"
                       size="icon"
                       disabled={readOnly}
-                      aria-label={`Xóa phần ${section.title}`}
+                      aria-label={t("dynamicForm.deleteSection", { name: section.title })}
                       onClick={() => removeSection(section.id)}
                       className="h-8 w-8 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                     >
@@ -129,7 +131,7 @@ export function FormCanvas({
                       }}
                       className="w-full rounded-lg border border-dashed border-slate-300 px-4 py-8 text-sm text-slate-500 hover:border-blue-300 hover:bg-blue-50"
                     >
-                      + Thêm nội dung vào phần này
+                      {t("dynamicForm.addEmpty")}
                     </button>
                   ) : (
                     <div className="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-2">
@@ -151,7 +153,7 @@ export function FormCanvas({
                             key={field.key}
                             role="button"
                             tabIndex={0}
-                            aria-label={`Cấu hình ${field.label}`}
+                            aria-label={t("dynamicForm.configure", { name: field.label })}
                             onClick={() => {
                               setSelectedSectionId(section.id);
                               openField(
@@ -182,7 +184,7 @@ export function FormCanvas({
                             <div className="mb-2 flex min-w-0 items-center gap-2 pr-20">
                               <Label className="truncate text-sm font-semibold text-slate-900">
                                 {displayField.label ||
-                                  "Chưa đặt tên"}
+                                  t("dynamicForm.unnamed")}
                                 {displayField.required
                                   ? " *"
                                   : ""}
@@ -196,7 +198,7 @@ export function FormCanvas({
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                aria-label={`Đưa ${field.label} lên`}
+                                aria-label={t("dynamicForm.up", { name: field.label })}
                                 disabled={
                                   readOnly || index === 0
                                 }
@@ -216,7 +218,7 @@ export function FormCanvas({
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                aria-label={`Sao chép ${field.label}`}
+                                aria-label={t("dynamicForm.duplicate", { name: field.label })}
                                 disabled={readOnly}
                                 onClick={(event) => {
                                   event.stopPropagation();
@@ -233,7 +235,7 @@ export function FormCanvas({
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8"
-                                aria-label={`Đưa ${field.label} xuống`}
+                                aria-label={t("dynamicForm.down", { name: field.label })}
                                 disabled={
                                   readOnly ||
                                   index ===
@@ -255,7 +257,7 @@ export function FormCanvas({
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 text-red-600"
-                                aria-label={`Xóa ${field.label}`}
+                                aria-label={t("dynamicForm.remove", { name: field.label })}
                                 disabled={readOnly}
                                 onClick={(event) => {
                                   event.stopPropagation();
@@ -285,7 +287,7 @@ export function FormCanvas({
                       <div className="rounded-lg border border-blue-500 bg-blue-50/30 p-3 ring-2 ring-blue-500">
                         <Label className="mb-2 block font-semibold text-slate-900">
                           {fieldDialog.value.label ||
-                            "Field mới"}
+                            t("dynamicForm.newField")}
                           {fieldDialog.value.required
                             ? " *"
                             : ""}
@@ -309,7 +311,7 @@ export function FormCanvas({
                       }}
                     >
                       <Plus className="mr-2 h-4 w-4" />
-                      Thêm nội dung vào phần này
+                      {t("dynamicForm.addHere")}
                     </Button>
                   )}
                 </section>

@@ -1,0 +1,42 @@
+# Quản trị AI · Skills
+
+Phạm vi thử nghiệm Wave 7, EX13. Không dùng RAG, embedding, cơ sở dữ liệu vector hoặc dịch vụ mô hình bên ngoài.
+
+## Tác vụ trong Studio
+
+1. Mở Ứng dụng, chọn ứng dụng trong môi trường Phát triển hoặc Kiểm thử rồi mở Trợ lý AI.
+2. Chọn mẫu tác vụ từ danh sách. Xem nguồn dữ liệu và loại kết quả ngay cạnh tên tác vụ.
+3. Với biểu mẫu, chọn Dùng ví dụ hoặc nhập mô tả giả lập. Chọn Tạo đề xuất thử, bỏ chọn trường không cần thiết rồi chọn Áp dụng vào bản nháp.
+4. Kiểm tra lại trong Biểu mẫu. Khi áp dụng, máy chủ kiểm tra các mã trường và ghi bằng chứng. Chỉ Lưu bản nháp mới ghi cấu hình ứng dụng. Giữ nguyên quy trình kiểm tra và phát hành hiện tại.
+
+| Skill | Khả năng trong bản mô phỏng |
+| --- | --- |
+| Phác thảo trường từ mô tả | Gợi ý trường cho nhóm hiện tại theo mẫu thanh toán, mua hàng và công tác. Không tạo ứng dụng độc lập. |
+| Bổ sung trường cho biểu mẫu | Dùng cùng danh mục trường, loại mã và nhãn đã tồn tại. |
+| Thiết kế quy trình | Thử điều kiện số tiền lớn hơn ngưỡng. Không thay đổi quy trình hoặc tạo nhiệm vụ. |
+| Liên kết trường DOCX | Đối chiếu mã trong đoạn văn bản dán vào với trường đơn. Không tải lên hoặc sửa tệp. |
+| Gợi ý công thức | Liệt kê biểu thức SUM cho các cột số có thể dùng. |
+| Tóm tắt văn bản | Trích tối đa ba câu theo từ khóa, ưu tiên quyết định, thời hạn và số tiền. |
+| Giải thích lỗi cấu hình | Hiển thị kết quả kiểm tra cục bộ hiện có của biểu mẫu. |
+
+## Quản lý
+
+Mở **Cấu hình → AI · Skills** tại `/settings/ai/skills`. Quản trị viên cần cả quyền đọc và cập nhật cài đặt. Vai trò super_admin dùng quyền quản trị hiện có. Quyền chủ ứng dụng không cấp quyền quản lý Skill.
+
+Chọn Tạo Skill hoặc Sao chép. Mỗi lần lưu, bật hoặc tắt sẽ tăng phiên bản. Bảy mẫu gốc chỉ cho phép sao chép. Trong DEV và TEST, chủ ứng dụng và người thiết kế thấy tác vụ đã bật ở môi trường tương ứng. API tác vụ ẩn hướng dẫn và ví dụ nội bộ.
+
+Chọn **Chạy thử** trên một trong bảy mẫu hoặc bản sao đang bật. Hai mẫu biểu mẫu nhận mô tả và hiển thị mã trường đề xuất. Mẫu DOCX và tóm tắt có nút Dùng ví dụ. Mẫu công thức dùng bảng chi phí giả lập. Mẫu giải thích lỗi dùng phiếu có nhãn trống và mã tiền sai. Đóng hộp thoại để bỏ kết quả. Thử nghiệm không mở ứng dụng hay ghi vào bản nháp.
+
+- Với đề nghị thanh toán, sao chép mẫu bổ sung trường rồi chọn Số hóa đơn và Mã trung tâm chi phí. Bật mẫu và lưu. Người thiết kế mở lại Trợ lý AI, chọn tác vụ vừa tạo và nhập mô tả thanh toán.
+- Với phân cấp duyệt, sao chép Thiết kế quy trình, nhập ngưỡng 500000000 và cấp duyệt CEO. Thử 500000000 để giữ luồng hiện tại và 500000001 để xem nhánh CEO.
+- Hướng dẫn tự do dùng để đối chiếu. Bản mô phỏng chỉ xử lý các thông số đã cấu hình. Không nhập thông tin cá nhân, bí mật hoặc văn bản thật.
+
+## Lưu trữ và giới hạn
+
+Mỗi doanh nghiệp có hai thư viện DEV và TEST trên máy chủ. Các bản cục bộ trước đây không tự động chuyển sang thư viện chung. Khi hai người sửa cùng một phiên bản, người lưu sau phải mở lại bản mới. Tắt một mẫu để chặn lần áp dụng tiếp theo. Không thay đổi bản nháp đã lưu trước đó.
+
+Trong **Nhà cung cấp và hạn mức**, thêm mã cấu hình, vùng xử lý, giao thức và tác vụ dự kiến. Không nhập khóa hay địa chỉ máy chủ. Hai giao thức Chat Completions và Messages có bộ kiểm tra định dạng với dữ liệu giả lập. Kết quả đạt chỉ chứng minh bộ chuyển đổi đọc được phản hồi mẫu. Chưa kết nối tới nhà cung cấp. Vùng và ngân sách là cấu hình dự kiến cho lần duyệt tiếp theo.
+
+Mỗi lần kiểm tra đề xuất thêm trường thành công tiêu thụ một lượt chung của doanh nghiệp trong môi trường đó. Bộ đếm đặt lại lúc 00:00 UTC. Gửi lại cùng thao tác không tính hai lần. Thử mẫu ở trang quản trị, đọc gợi ý DOCX và xem chẩn đoán tại chỗ không tính lượt. Chi phí thực tế bằng 0 khi kết nối ngoài tắt.
+
+Trong **Phát hành**, xem mã xác thực đầu vào, đầu ra, phiên bản chính sách và trường đã thêm nếu cấu hình lưu trùng khớp toàn bộ đề xuất đã kiểm tra. Sửa tiếp trước khi lưu sẽ làm thay đổi mã xác thực. Việc xác nhận và xuất bản vẫn theo quyền hiện có. Không tự động duyệt, ký hoặc gọi ERP.

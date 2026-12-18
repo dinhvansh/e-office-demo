@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { env } from "../src/config/env";
 import { prisma } from "../src/config/prisma";
+import { readStoredFile } from "../src/core/storage/fileStorage";
+import { LocalFileStorage } from "../src/core/storage/localFileStorage";
+import { storageService } from "../src/core/storage/storage.service";
+import { documentTemplateService } from "../src/modules/dynamicForms/documentTemplate.service";
 import { documentGenerationService } from "../src/modules/dynamicForms/documentGeneration.service";
 import { documentTypeReleaseService } from "../src/modules/dynamicForms/documentTypeRelease.service";
 import { formDefinitionService } from "../src/modules/dynamicForms/formDefinition.service";
@@ -16,12 +21,16 @@ import payment from "../examples/golden-paths/payment_request.json";
 import travel from "../examples/golden-paths/travel_expense.json";
 import purchase from "../examples/golden-paths/purchase_request.json";
 
-const { prepare } = require(resolve("examples/golden-paths/prepare.cjs"));
+const loadExample = createRequire(__filename);
+const { prepare } = loadExample(resolve("examples/golden-paths/prepare.cjs"));
+const { templateDocx } = loadExample(resolve("examples/golden-paths/docx.cjs"));
 
 for (const template of [payment, travel, purchase]) {
   test(`EX09 ${template.code} publishes, resolves actual block IDs and protects the owner's draft`, {
     skip: process.env.RUN_POSTGRES_INTEGRATION !== "1",
-  }, async () => {
+  }, async t => {
+    assert.equal(env.FILE_STORAGE_DRIVER, "local");
+    assert.ok(storageService instanceof LocalFileStorage);
     const previous = { FORM_WORKFLOW_CONDITIONS_ENABLED: env.FORM_WORKFLOW_CONDITIONS_ENABLED,
       DYNAMIC_FORMS_ENABLED: env.DYNAMIC_FORMS_ENABLED, DOCX_TEMPLATE_ENABLED: env.DOCX_TEMPLATE_ENABLED };
     const prefix = `gp-${process.pid}-${Date.now()}`;
@@ -51,11 +60,38 @@ for (const template of [payment, travel, purchase]) {
       const compilation = compileFormSchema(version.definition_json);
       await formDefinitionService.storeCompiledDraft({ tenantId, versionId: version.id, actorId, expectedLockVersion: version.lock_version,
         expectedDefinitionHash: version.definition_hash, compiledSchema: compilation.compiledSchema, dependencyManifest: compilation.dependencyManifest });
-      // The fixture only pins template metadata. No converter worker or ERP call runs here.
-      const bytes = require(resolve("examples/golden-paths/docx.cjs")).templateDocx(metadata);
-      const docx = await prisma.document_templates.create({ data: { ...where, document_type_id: type.id, code: template.code, name: template.name } });
-      const docxVersion = await prisma.document_template_versions.create({ data: { ...where, template_id: docx.id,
-        version_no: 1, source_storage_key: prefix + ".docx", source_sha256: createHash("sha256").update(bytes).digest("hex"), source_size: bytes.length, binding_config_json: {}, generation_config_json: {} } });
+      // Use the real upload and binding services without invoking a converter or ERP worker.
+      const bytes: Buffer = templateDocx(metadata);
+      const sha = createHash("sha256").update(bytes).digest("hex");
+      const sourceKey = `storage/${tenantId}/document-templates/${sha}.docx`;
+      assert.equal(await storageService.exists(sourceKey), false, "Refusing to overwrite an existing DOCX");
+      t.after(async () => {
+        if (!await storageService.exists(sourceKey)) return;
+        const stored = await readStoredFile(storageService, sourceKey);
+        assert.equal(createHash("sha256").update(stored).digest("hex"), sha, "Refusing to delete a changed DOCX");
+        await storageService.delete(sourceKey);
+        assert.equal(await storageService.exists(sourceKey), false);
+      });
+      const uploaded = await documentTemplateService.uploadVersion({
+        tenantId, documentTypeId: type.id, actorId, fileName: template.code + ".docx", base64: bytes.toString("base64"),
+      });
+      assert.equal(uploaded.tenant_id, tenantId);
+      assert.equal(uploaded.source_storage_key, sourceKey);
+      assert.equal(uploaded.source_size, bytes.length);
+      assert.equal(uploaded.source_sha256, sha);
+      const stored = await readStoredFile(storageService, sourceKey);
+      assert.deepEqual(stored, bytes);
+      assert.equal(createHash("sha256").update(stored).digest("hex"), uploaded.source_sha256);
+      assert.equal((uploaded.placeholder_manifest_json as { syntax?: string }).syntax, "double-curly-v1");
+      const bind = { tenantId, actorId, versionId: uploaded.id, expectedLockVersion: uploaded.lock_version };
+      const docxVersion = await documentTemplateService.bindDraft(bind);
+      assert.equal(docxVersion.lock_version, uploaded.lock_version + 1);
+      assert.deepEqual(docxVersion.binding_config_json, { mode: "FIELD_KEY" });
+      assert.equal(docxVersion.source_sha256, sha);
+      await assert.rejects(documentTemplateService.bindDraft(bind), { code: "TEMPLATE_VERSION_LOCK_CONFLICT" });
+      const pinned = await documentTemplateService.getVersion(tenantId, uploaded.id);
+      assert.equal(pinned.lock_version, docxVersion.lock_version);
+      assert.equal(pinned.source_sha256, sha);
       const release = await documentTypeReleaseService.createDraft(tenantId, type.id, actorId, {
         creationMode: "FORM_ONLY", baseWorkflowId: workflow.id, formSchemaVersionId: version.id, templateVersionId: docxVersion.id,
       });

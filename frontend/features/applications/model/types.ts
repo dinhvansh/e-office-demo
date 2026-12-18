@@ -35,6 +35,8 @@ export type Values = Record<string, unknown>;
 export type Candidate = { manifest: Manifest; lock_version: number; hash: string; author_id: number; reviewer_id: number | null };
 export type Dependency = { id: number; document_type_id: number; name: string; version_no: number; workflow: boolean; documentTemplate: boolean; integration: boolean };
 export type Workspace = {
+  aiProof?: { inputHash: string; outputHash: string; taskId: string; version: number; policyVersion: number;
+    entity: string; fields: string[]; profile: string; costCents: number };
   app: App; draft: Candidate | null; active: Manifest | null;
   releases: { id: string; version: number; hash: string; created_at: string }[];
   diff: { compatible: boolean; changes: { path: string; kind: string; breaking: boolean }[] } | null;

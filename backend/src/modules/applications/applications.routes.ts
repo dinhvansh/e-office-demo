@@ -8,6 +8,8 @@ applicationsRouter.get("/", controller.catalog);
 applicationsRouter.post("/", controller.create);
 applicationsRouter.get("/dependencies", controller.dependencies);
 applicationsRouter.get("/:appId/:environment", controller.open);
+applicationsRouter.get("/:appId/:environment/tasks", controller.tasks);
+applicationsRouter.post("/:appId/:environment/tasks/check", controller.checkProposal);
 applicationsRouter.get("/:appId/:environment/export", controller.download);
 applicationsRouter.post("/:appId/:environment/preview", controller.preview);
 applicationsRouter.put("/:appId/:environment/draft", controller.draft);

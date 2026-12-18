@@ -4,7 +4,7 @@ import { prisma } from "../../config/prisma";
 import { storageService } from "../../core/storage/storage.service";
 import { readStoredFile } from "../../core/storage/fileStorage";
 import { ApiError } from "../../core/errors/api-error";
-import { inspectDocx, validatePlaceholderBindings, type PlaceholderManifest } from "./docxSecurity";
+import { inspectDocx, validatePinnedDocx, validatePlaceholderBindings, type PlaceholderManifest } from "./docxSecurity";
 import { canonicalizeJson, asInputJson } from "./canonicalJson";
 import { dynamicFormAuditService } from "./dynamicFormAudit.service";
 import { buildTemplateFirstDefinition } from "./templateFirst";
@@ -119,6 +119,7 @@ export const documentTemplateService = {
     if (!release?.form_schema_version || !release.template_version) throw ApiError.badRequest("Release must pin this Template and a compiled Form Schema", "TEMPLATE_PREVIEW_RELEASE_INVALID");
     if (!release.form_schema_version.compiled_schema_json) throw ApiError.badRequest("Pinned Form Schema is not compiled", "FORM_SCHEMA_NOT_COMPILED");
     if (!release.template_version.binding_config_json || !release.template_version.generation_config_json) throw ApiError.badRequest("Template must be bound before preview", "FORM_TEMPLATE_NOT_BOUND");
+    validatePinnedDocx(release.template_version, release.form_schema_version.compiled_schema_json);
     const evaluation = evaluateForm({ compiledSchema: release.form_schema_version.compiled_schema_json, userInput: input.sampleData });
     const resolved = await referenceDataService.resolveForRelease({ tenantId: input.tenantId, releaseId: release.id, compiledSchema: release.form_schema_version.compiled_schema_json, userInput: evaluation.userInput });
     const issues = [...evaluation.issues, ...resolved.issues];

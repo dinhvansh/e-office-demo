@@ -29,17 +29,17 @@ async function studio(page: Page, formMode: boolean, docx: boolean, publish = tr
     return route.fulfill({ json: { success: true, data } });
   });
   await page.goto('/document-types/1/configure');
-  await page.getByRole('tab', { name: 'Test & Publish' }).click();
-  const button = page.getByRole('button', { name: 'Publish atomically' });
+  await page.getByRole('tab', { name: 'Kiểm tra và phát hành', exact: true }).click();
+  const button = page.getByRole('button', { name: 'Phát hành', exact: true });
   await expect(button).toBeVisible();
   return { requests, publications, button };
 }
 
 test('no optional integration requests when disabled, first publish sends lock zero', async ({ page }) => {
   const { requests, publications, button } = await studio(page, false, false);
-  await expect(page.getByRole('tab', { name: /DOCX|ERP|Workflow/ })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /DOCX|ERP|Quy trình/ })).toHaveCount(0);
   expect(requests.filter(url => /document-templates|integration-|workflow-plan/.test(url))).toEqual([]);
-  await expect(page.getByRole('combobox', { name: 'Creation mode' })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Cách tạo hồ sơ', exact: true })).toBeDisabled();
   await button.click();
   await expect.poll(() => publications).toEqual([{
     expected_lock_version: 7, expected_configuration_lock_version: 0, idempotency_key: expect.any(String),
@@ -48,9 +48,9 @@ test('no optional integration requests when disabled, first publish sends lock z
 
 test('missing pinned versions cannot be replaced by client defaults at publish', async ({ page }) => {
   const { button, publications } = await studio(page, true, true);
-  await expect(page.getByRole('tab', { name: 'DOCX Template' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Mẫu DOCX', exact: true })).toBeVisible();
   await expect(button).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Validate aggregate' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Kiểm tra bản phát hành', exact: true })).toBeDisabled();
   expect(publications).toEqual([]);
 });
 
@@ -63,7 +63,7 @@ test('mobile configuration keeps keyboard-selected tabs in view', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await studio(page, false, true);
   const first = page.getByRole('tab', { name: 'Tổng quan' });
-  const last = page.getByRole('tab', { name: 'Versions' });
+  const last = page.getByRole('tab', { name: 'Phiên bản', exact: true });
   await first.focus();
   await page.keyboard.press('End');
   await expect(last).toBeFocused();

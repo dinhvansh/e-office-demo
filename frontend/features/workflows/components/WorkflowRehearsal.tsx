@@ -5,7 +5,14 @@ import { WORKFLOW_STEP_UX } from '@/lib/workflow-runtime-ux';
 import type { Step, StepReview, WorkflowBlock } from '../model/configuration';
 import { blockThreshold, progress } from '../model/rehearsal';
 
+import { simulateNodes, type SourceContext } from '../model/previewVariables';
+import { PreviewNodeCard } from './PreviewNodeLibrary';
+import type { PreviewNode } from '../hooks/usePreviewNodes';
+
 type Props = {
+  source?: SourceContext;
+  previewNodes: PreviewNode[];
+
   blocks: WorkflowBlock[];
   review: StepReview[];
   problem: string | null;
@@ -15,9 +22,10 @@ type Props = {
   refreshing: boolean;
 };
 
-export function WorkflowRehearsal({ blocks, review, problem, actor, edit, retry, refreshing }: Props) {
+export function WorkflowRehearsal({ source, previewNodes, blocks, review, problem, actor, edit, retry, refreshing }: Props) {
   const [votes, setVotes] = useState<Record<number, number>>({});
   const { current, counts, completed } = progress(blocks, review, votes);
+  const simulations = simulateNodes(blocks, previewNodes, source, completed);
   const checks = new Map(review.map(item => [item.id, item]));
   return <section className="min-w-0 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -78,6 +86,8 @@ export function WorkflowRehearsal({ blocks, review, problem, actor, edit, retry,
             })}
           </div>
         </div>
+        {previewNodes.filter(node => node.blockId === block.id).map(node =>
+          <PreviewNodeCard key={node.id} node={node} simulation={simulations.get(node.id)} ready={!problem && !refreshing && index < current} />)}
       </div>
     ))}
   </section>;
