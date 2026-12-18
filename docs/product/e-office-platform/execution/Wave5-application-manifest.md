@@ -1,6 +1,6 @@
 # EX11–12 · Application manifest compiler
 
-IN_PROGRESS · M5.02, M5.04, M5.07, M5.09–10, K05, M6.01–05 and M6.09–12. Baseline main b4fea299a743b3fa01d19a717d87c3eb2efd3035, equal to origin/main. EX10 design inputs are 06, 07, 08, 13 and 14, Authorization V2 and the platform access rules.
+ACCEPTED · M5.02, M5.04, M5.07, M5.09–10, K05, M6.01–05 and M6.09–12. Baseline main b4fea299a743b3fa01d19a717d87c3eb2efd3035, equal to origin/main. EX10 design inputs are 06, 07, 08, 13 and 14, Authorization V2 and the platform access rules.
 
 ## Impact
 
