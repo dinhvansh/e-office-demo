@@ -202,3 +202,18 @@ test('import rejects broken JSON and keeps the current app code and lock', async
   await expect(page.getByText('Bản nháp 4 · Chờ kiểm tra')).toBeVisible();
   expect(calls[0]).toMatchObject({ path: root + '/draft', body: { lock_version: 3, manifest: { code: 'PAYMENT', name: 'Công tác' } } });
 });
+
+test('AI assistant generates a synthetic proposal and applies only to the draft', async ({ page }) => {
+  const { open, calls } = await fixture(page, 'BUILDER');
+  await open.click();
+  await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
+  await page.getByLabel('Mô tả nhu cầu').fill('Theo dõi đề nghị mua hàng theo nhà cung cấp');
+  await page.getByRole('button', { name: 'Tạo đề xuất thử' }).click();
+  await expect(page.getByText('Đề xuất đã kiểm tra')).toBeVisible();
+  await page.getByRole('button', { name: 'Áp dụng vào bản nháp' }).click();
+  await expect(page.getByText('Đã thêm vào bản nháp')).toBeVisible();
+  expect(calls).toHaveLength(0);
+  await page.getByRole('button', { name: 'Lưu bản nháp' }).click();
+  await expect.poll(() => calls.length).toBe(1);
+  expect(calls[0].path).toBe(root + '/draft');
+});

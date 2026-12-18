@@ -13,6 +13,7 @@ import { FormCanvas } from './FormCanvas';
 import { DataPanel, Views } from './Views';
 import { Preview } from './Preview';
 import { Dependencies } from './Dependencies';
+import { AIAssistant } from './AIAssistant';
 import { Members, Release } from './Release';
 
 type Props = { data: Workspace; session: ReturnType<typeof useWorkspace>; setDirty: (dirty: boolean) => void };
@@ -57,7 +58,7 @@ export function Studio({ data, session, setDirty }: Props) {
     } catch { setInvalid(true); }
   };
   const tabs = [
-    ...(editor && manifest ? [['form', 'Biểu mẫu'], ['data', 'Dữ liệu'], ['views', 'Menu và báo cáo'], ['dependencies', 'Văn bản và ERP']] : []),
+    ...(editor && manifest ? [['form', 'Biểu mẫu'], ['data', 'Dữ liệu'], ['views', 'Menu và báo cáo'], ['dependencies', 'Văn bản và ERP'], ['ai', 'Trợ lý AI']] : []),
     ...(manifest ? [['preview', 'Xem trước']] : []), ['release', 'Phát hành'],
     ...(app.role === 'OWNER' ? [['members', 'Thành viên']] : []),
   ];
@@ -101,7 +102,7 @@ export function Studio({ data, session, setDirty }: Props) {
           {tabs.map(([key, label]) => <TabsTrigger key={key} value={key}
             onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}>{label}</TabsTrigger>)}
         </TabsList>
-        {manifest && entity && manifest.entities.length > 1 && ['form', 'views', 'data', 'preview'].includes(tab) &&
+        {manifest && entity && manifest.entities.length > 1 && ['form', 'views', 'data', 'preview', 'ai'].includes(tab) &&
           <div className="w-full min-w-0 sm:ml-auto sm:w-48"><Picker label="Nhóm dữ liệu" value={entity.key}
             items={Object.fromEntries(manifest.entities.map(item => [item.key, item.label ?? item.key]))} change={select} /></div>}
       </div>
@@ -111,6 +112,7 @@ export function Studio({ data, session, setDirty }: Props) {
           <TabsContent value="views"><Views key={entity.key} manifest={manifest} entity={entity} update={update} /></TabsContent>
           <TabsContent value="data"><DataPanel manifest={manifest} entity={entity} update={update} select={select} /></TabsContent>
           <TabsContent value="dependencies"><Dependencies app={app} manifest={manifest} update={update} /></TabsContent>
+          <TabsContent value="ai"><AIAssistant manifest={manifest} entity={entity} update={update} /></TabsContent>
         </fieldset>}
         <TabsContent value="preview"><Preview key={entity.key} app={app} manifest={manifest} entity={entity} /></TabsContent>
       </>}
