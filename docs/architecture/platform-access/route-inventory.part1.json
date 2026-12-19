@@ -2,7 +2,7 @@
   "status": "literal route registration inventory part 1; static heuristic; not security proof",
   "baseline": "7b9d90ba35db4cfbca9ed57af3fba573293b19f3",
   "sourceFiles": 14,
-  "matchedRoutes": 181,
+  "matchedRoutes": 182,
   "files": [
     {
       "file": "backend/src/modules/approvals/approvals.routes.ts",
