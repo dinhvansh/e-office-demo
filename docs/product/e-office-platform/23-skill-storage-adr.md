@@ -31,3 +31,11 @@ PUT policy nhận policy và credentials. Bỏ qua khóa để giữ nguyên khi
 AI_EXTERNAL_ENABLED mặc định false. Sau phê duyệt, cho phép địa chỉ HTTPS OpenAI, Anthropic hoặc tên miền do người vận hành khai báo trong AI_PROVIDER_ORIGINS, không kèm đường dẫn. Chỉ môi trường test có AI_LOCAL_TEST mới hỗ trợ gateway loopback cổng 5481. Máy chủ không đi theo chuyển hướng.
 
 GET tasks/providers trả cấu hình đã bật theo quyền sửa. POST tasks/suggest chỉ nhận mã thao tác, cấu hình, phiên bản, tác vụ và một nghiệp vụ định sẵn. Khi áp dụng, tasks/check nhận generationId và đối chiếu bằng chứng, người dùng, phiên bản và trường. Bộ đếm gọi thật và bộ đếm kiểm tra đề xuất dùng cùng giới hạn số lượt nhưng tính riêng theo ngày UTC. Máy chủ giữ trước chi phí tối đa 4096 token mỗi chiều, quyết toán theo phản hồi hợp lệ và giữ mức dự phòng nếu không xác định được chi phí. Tắt AI_EXTERNAL_ENABLED để ngừng mọi cuộc gọi.
+
+## Synthetic brief boundary
+
+AI_EXTERNAL_ENABLED and AI_BRIEF_ENABLED default to false. The operator must approve the destination, data processing and retention before enabling hosted inference. The test-only loopback gateway can accept briefs in an isolated local test environment. The selected profile must be enabled for the requested purpose. Only authenticated DEV and TEST editors can request a design or advice.
+
+The outbound request contains the confirmed synthetic brief, selected preset keys, scalar marker names and filtered field keys, labels and types. Never use personal or confidential information in these inputs. Pattern checks cannot identify every sensitive value. DOCX inspection happens on the E-Office server. The inspection route does not store the file or send its contents to the provider. The audit records identifiers, versions, usage and hashes. A saved draft contains the resulting manifest and any accepted design guidance.
+
+Advice cannot return a writable candidate. Applying a design requires a matching user, tenant, application, revision, task, policy and candidate digest. Publication uses the existing human review process. Consumers receive the checklist only from the guidance section. Turning off external connections stops new calls without deleting previously saved drafts.

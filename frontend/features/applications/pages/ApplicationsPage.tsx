@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AppWindow, ArrowLeft, ArrowUpRight, BriefcaseBusiness, FilePlus2, LayoutGrid, Plane, Plus, Search, ShoppingCart, Wallet } from 'lucide-react';
+import { AppWindow, ArrowLeft, ArrowUpRight, BriefcaseBusiness, FilePlus2, LayoutGrid, Plane, Plus, Sparkles, Search, ShoppingCart, Wallet } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
 import { DashboardHeaderPortal as PageHeader } from '@/components/ui/dashboard-header-portal';
@@ -26,9 +26,12 @@ export function ApplicationsPage() {
 }
 function Applications() {
   const [selected, select] = useState<App | null>(null);
-  return selected ? <WorkspacePage app={selected} close={() => select(null)} /> : <Catalog select={select} />;
+  const [assistant, start] = useState(false);
+  return selected ? <WorkspacePage app={selected} assistant={assistant} close={() => { start(false); select(null); }} /> :
+    <Catalog select={select} startAI={app => { start(true); select(app); }} />;
 }
-function Catalog({ select }: { select: (app: App) => void }) {
+function Catalog({ select, startAI }: { select: (app: App) => void; startAI: (app: App) => void }) {
+  const [ai, setAI] = useState(false);
   const { catalog, create } = useCatalog();
   const [search, setSearch] = useState('');
   const [environment, setEnvironment] = useState('ALL');
@@ -50,12 +53,15 @@ function Catalog({ select }: { select: (app: App) => void }) {
           <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md"><Search size={16} className="absolute left-3 top-3 text-slate-400" />
             <Input value={search} aria-label="Tìm ứng dụng" placeholder="Tìm theo tên hoặc mã ứng dụng" className="bg-white pl-9" onChange={e => setSearch(e.target.value)} /></div>
           <div className="w-full min-w-0 flex-1 basis-36 sm:max-w-48"><Picker label="Môi trường" items={{ ALL: 'Mọi môi trường', ...environments }} value={environment} change={setEnvironment} /></div>
-          {canCreate && <Dialog open={open} onOpenChange={v => { if (!create.isPending) { setOpen(v); create.reset(); } }}>
-            <DialogTrigger asChild><Button className="ml-auto"><Plus />Tạo ứng dụng</Button></DialogTrigger>
+          {canCreate && <Button className="ml-auto" variant="outline" onClick={() => {
+            setAI(true); choose(starters[3]); setName(''); setCode(''); setEnv('DEV'); setOpen(true);
+          }}><Sparkles />Tạo với AI</Button>}
+          {canCreate && <Dialog open={open} onOpenChange={v => { if (!create.isPending) { setOpen(v); if (!v && ai) { setAI(false); choose(starters[0]); setName(starters[0].name); setCode(starters[0].code); } create.reset(); } }}>
+            <DialogTrigger asChild><Button onClick={() => setAI(false)}><Plus />Tạo ứng dụng</Button></DialogTrigger>
             <DialogContent className="min-w-0 p-4 sm:p-6">
-              <DialogHeader className="pr-8 text-left"><DialogTitle>Tạo ứng dụng</DialogTitle>
-                <DialogDescription>Chọn mẫu để bắt đầu. Bản nháp mới không chứa hồ sơ, quyền hoặc kết nối.</DialogDescription></DialogHeader>
-              <div className="grid min-w-0 gap-2 sm:grid-cols-2">{starters.map((item, i) => {
+              <DialogHeader className="pr-8 text-left"><DialogTitle>{ai ? 'Tạo ứng dụng với AI' : 'Tạo ứng dụng'}</DialogTitle>
+                <DialogDescription>{ai ? 'Đặt tên để tạo bản nháp trống, sau đó mô tả yêu cầu trong Trợ lý AI. Cần kết nối đã bật trong DEV hoặc TEST.' : 'Chọn mẫu để bắt đầu. Bản nháp mới không chứa hồ sơ, quyền hoặc kết nối.'}</DialogDescription></DialogHeader>
+              {!ai && <div className="grid min-w-0 gap-2 sm:grid-cols-2">{starters.map((item, i) => {
                 const Icon = icons[i];
                 return <button type="button" key={item.code} aria-pressed={sample === item} disabled={create.isPending}
                   className={'flex min-w-0 gap-3 rounded-xl border p-3 text-left hover:border-blue-400 ' + (sample === item ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'bg-white')}
@@ -64,17 +70,17 @@ function Catalog({ select }: { select: (app: App) => void }) {
                   <span className="min-w-0"><span className="block text-sm font-semibold">{item.name}</span>
                     <span className="block text-xs leading-5 text-slate-500">{item.description}</span></span>
                 </button>;
-              })}</div>
+              })}</div>}
               <fieldset disabled={create.isPending} className="grid min-w-0 gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2"><Labelled label="Tên ứng dụng *"><Input aria-label="Tên ứng dụng" value={name} maxLength={200} onChange={e => setName(e.target.value)} /></Labelled></div>
                 <Labelled label="Mã ứng dụng *"><Input aria-label="Mã ứng dụng" value={code} maxLength={80} onChange={e => setCode(e.target.value.toUpperCase())} />
                   {!valid && <p role="alert" className="text-xs text-amber-700">Bắt đầu bằng chữ. Dùng 2–80 ký tự A–Z, số và dấu gạch dưới.</p>}</Labelled>
-                <Labelled label="Môi trường"><Picker label="Môi trường mới" value={env} items={environments} change={v => setEnv(v as Environment)} /></Labelled>
+                <Labelled label="Môi trường"><Picker label="Môi trường mới" value={env} items={ai ? { DEV: environments.DEV, TEST: environments.TEST } : environments} change={v => setEnv(v as Environment)} /></Labelled>
               </fieldset>
               {create.isError && <p role="alert" className="text-sm text-red-600">{reason(create.error)}</p>}
-              <DialogFooter><Button variant="outline" disabled={create.isPending} onClick={() => setOpen(false)}>Hủy</Button>
+              <DialogFooter><Button variant="outline" disabled={create.isPending} onClick={() => { setOpen(false); if (ai) { setAI(false); choose(starters[0]); setName(starters[0].name); setCode(starters[0].code); } }}>Hủy</Button>
                 <Button disabled={!name.trim() || !valid || create.isPending} onClick={() => create.mutate({ code, name: name.trim(), environment: env,
-                  manifest: starter(code, name.trim(), sample) }, { onSuccess: select })}>{create.isPending ? 'Đang tạo…' : 'Tạo bản nháp'}</Button></DialogFooter>
+                  manifest: starter(code, name.trim(), sample) }, { onSuccess: ai ? startAI : select })}>{create.isPending ? 'Đang tạo…' : ai ? 'Tạo và mở trợ lý' : 'Tạo bản nháp'}</Button></DialogFooter>
             </DialogContent>
           </Dialog>}
         </div>
@@ -97,7 +103,7 @@ function Catalog({ select }: { select: (app: App) => void }) {
   </div>;
 }
 
-function WorkspacePage({ app, close }: { app: App; close: () => void }) {
+function WorkspacePage({ app, close, assistant }: { assistant: boolean; app: App; close: () => void }) {
   const session = useWorkspace(app);
   const { workspace } = session;
   const data = workspace.data;
@@ -119,6 +125,6 @@ function WorkspacePage({ app, close }: { app: App; close: () => void }) {
       <AsyncErrorState message={reason(workspace.error)} onRetry={() => void workspace.refetch()} /> :
       ['USER', 'STEWARD'].includes(data.app.role) ? data.active ? <Records app={data.app} manifest={data.active} /> :
         <AsyncEmptyState title="Ứng dụng chưa xuất bản" description="Chờ phiên bản được phát hành để tạo hồ sơ." /> :
-        <Studio key={data.app.role} data={data} session={session} setDirty={setDirty} />}
+        <Studio startAI={assistant} key={data.app.role} data={data} session={session} setDirty={setDirty} />}
   </div>;
 }

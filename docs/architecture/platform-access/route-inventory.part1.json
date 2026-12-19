@@ -2,7 +2,7 @@
   "status": "literal route registration inventory part 1; static heuristic; not security proof",
   "baseline": "7b9d90ba35db4cfbca9ed57af3fba573293b19f3",
   "sourceFiles": 14,
-  "matchedRoutes": 180,
+  "matchedRoutes": 181,
   "files": [
     {
       "file": "backend/src/modules/approvals/approvals.routes.ts",
@@ -67,7 +67,7 @@
       "routerAliases": [
         "authRouter"
       ],
-      "matchedRoutes": 8,
+      "matchedRoutes": 9,
       "routerMiddleware": []
     },
     {
@@ -312,7 +312,7 @@
       "routerAliases": [
         "applicationsRouter"
       ],
-      "matchedRoutes": 24,
+      "matchedRoutes": 25,
       "routerMiddleware": [
         "applicationsRouter.use(authGuard);"
       ]
@@ -2786,6 +2786,29 @@
       "permissionHints": [],
       "documentAccessHints": [],
       "status": "session and scoped application policy, feature gated",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/applications/applications.routes.ts",
+      "line": 31,
+      "router": "applicationsRouter",
+      "method": "POST",
+      "localPath": "/:appId/:environment/tasks/placeholders",
+      "mountedPath": "/api/v1/applications/:appId/:environment/tasks/placeholders",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "session, DEV/TEST application editor",
+      "externalExposure": "not-approved"
+    },
+    {
+      "file": "backend/src/modules/auth/auth.routes.ts",
+      "router": "authRouter",
+      "method": "GET",
+      "localPath": "/config",
+      "mountedPath": "/api/v1/auth/config",
+      "permissionHints": [],
+      "documentAccessHints": [],
+      "status": "controller/service review pending",
       "externalExposure": "not-approved"
     }
   ]

@@ -12,6 +12,7 @@ import { environments, fieldTypes, type Entity, type App, type Manifest } from '
 import { Check, Picker } from './Controls';
 import { useAssistant } from '../hooks/useAssistant';
 import { builtins, presetOptions, fieldSkill, sensitiveInput, skillSpecs, type Skill } from '../../ai-skills';
+import { DesignPanel } from './DesignPanel';
 import { DraftRepair } from './DraftRepair';
 import { SkillAdvice } from '../../ai-skills/SkillAdvice';
 
@@ -23,6 +24,7 @@ export function AIAssistant(props: Props) {
   const { app, version, entity } = props;
   const assistant = useAssistant(app);
   const { tasks, query, check, suggest, providers } = assistant;
+  const [quick, toggle] = useState(false);
   const [task, select] = useState(builtins[0].id);
   const skill = tasks.find(item => item.id === task);
   const items = Object.fromEntries(tasks.map(item => [item.id, item.name]));
@@ -30,13 +32,18 @@ export function AIAssistant(props: Props) {
     <p>Tác vụ không còn khả dụng. Tải lại để cập nhật quyền và cấu hình.</p>
     <Button onClick={() => { select(builtins[0].id); void query.refetch(); }}>Tải lại tác vụ</Button>
   </div>;
+  const designers = (Array.isArray(providers.data) ? providers.data : []).filter(p => p.design && p.purposes.some(fieldSkill));
+  const canDesign = designers.length > 0 && !entity.master;
   return <section className="min-w-0 space-y-4 rounded-2xl border bg-white p-4">
     <header className="flex flex-wrap items-center gap-3">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><Bot size={20} /></span>
-      <div className="min-w-0 flex-1 basis-44 break-words"><h3 className="font-semibold">Trợ lý AI{!providers.data?.length || !fieldSkill(skill.kind) ? ' · Mô phỏng' : ''}</h3>
+      <div className="min-w-0 flex-1 basis-44 break-words"><h3 className="font-semibold">Trợ lý AI{!providers.data?.length || ((!canDesign || quick) && !fieldSkill(skill.kind)) ? ' · Mô phỏng' : ''}</h3>
         <p className="text-sm text-slate-600">{tenant?.name} · {environments[app.environment]} · {entity.label ?? entity.key} · Bản nháp {version}</p>
       </div>
+      {canDesign && <Button variant="outline" size="sm" disabled={assistant.design.isPending || suggest.isPending || check.isPending}
+        onClick={() => toggle(!quick)}>{quick ? 'Thiết kế từ mô tả' : 'Dùng mẫu có sẵn'}</Button>}
     </header>
+    {canDesign && !quick ? <DesignPanel {...props} assistant={assistant} providers={designers} /> : <>
     <div className="grid min-w-0 items-center gap-3 text-sm lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <div className="min-w-0 space-y-1"><p className="font-medium">Mẫu tác vụ</p>
         <Picker label="Mẫu tác vụ" value={skill.id} items={items} change={select} disabled={check.isPending || suggest.isPending} /></div>
@@ -44,6 +51,7 @@ export function AIAssistant(props: Props) {
         <p className="mt-1 text-xs text-slate-600">{skillSpecs[skill.kind].context} → {skillSpecs[skill.kind].output}</p></div>
     </div>
     <SkillRun {...props} assistant={assistant} blocked={props.blocked || check.isPending || suggest.isPending} key={app.id + entity.key + skill.id + ':' + skill.version} skill={skill} />
+    </>}
   </section>;
 }
 

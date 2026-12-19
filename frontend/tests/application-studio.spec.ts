@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { routeSteps } from '../features/applications/model/guidance';
 import { starter, starters } from '../features/applications/model/templates';
 import { moveField, visible, writable } from '../features/applications/model/layout';
 import type { App, Manifest, Role } from '../features/applications/model/types';
@@ -391,5 +392,43 @@ test('draft repairs require a selection and never write automatically', async ({
   await patch.click();
   await expect(page.getByText(/Chưa thấy lỗi tại chỗ/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Lưu bản nháp' })).toBeEnabled();
+  expect(calls).toEqual([]);
+});
+
+test('AI branches preserve strict boundaries, missing data, OR, AND and else', () => {
+  const entity = starter('TEST', 'Demo', starters[2]).entities[0];
+  const target = (match: 'ANY' | 'ALL', values: Record<string, string>) => routeSteps({
+    entity: entity.key, mappings: [], checklist: [], roles: [], steps: [{
+      kind: 'APPROVAL', target: 'CEO', otherwise: 'Quản lý', match, when: [
+        { field: 'budget', op: 'gt', value: 500000000 }, { field: 'supplier', op: 'eq', value: 'A' }],
+    }] }, entity, values)[0].target;
+  expect(target('ANY', { budget: '500000000', supplier: 'B' })).toBe('Quản lý');
+  expect(target('ANY', { budget: '500000001' })).toBe('CEO');
+  expect(target('ANY', { budget: '500000000' })).toBe('Chờ dữ liệu');
+  expect(target('ALL', { budget: '500000001' })).toBe('Chờ dữ liệu');
+  expect(target('ALL', { budget: '500000001', supplier: 'A' })).toBe('CEO');
+  expect(target('ALL', { supplier: 'B' })).toBe('Quản lý');
+});
+
+test('AI advice requires consent and never writes a draft', async ({ page }) => {
+  const { open, calls } = await fixture(page);
+  await page.route('**/tasks/providers', r => r.fulfill({ json: { success: true,
+    data: [{ id: 'LOCAL_AI', version: 4, design: true, purposes: ['APP_BRIEF_TO_DRAFT'] }] } }));
+  let sent;
+  await page.route('**/tasks/suggest', r => {
+    sent = r.request().postDataJSON().scenario;
+    return r.fulfill({ json: { success: true, data: { answer: ['Kiểm tra chứng từ'], fields: [], costMicros: 10, profile: 'LOCAL_AI' } } });
+  });
+  await open.click();
+  await page.getByRole('tab', { name: 'Trợ lý AI' }).click();
+  await page.getByRole('tab', { name: 'Hỏi đáp' }).click();
+  await page.getByRole('button', { name: 'Dùng ví dụ' }).click();
+  const send = page.getByRole('button', { name: 'Gửi câu hỏi' });
+  await expect(send).toBeDisabled();
+  await page.getByLabel('Tôi chỉ sử dụng dữ liệu giả lập').check();
+  await send.click();
+  await expect(page.getByText('Kiểm tra chứng từ', { exact: true })).toBeVisible();
+  expect(sent).toEqual({ entity: 'requests', version: 3, activeId: null, consent: true, mode: 'ADVICE', anchors: [], brief: expect.any(String) });
+  await expect(page.getByRole('button', { name: /Áp dụng vào bản nháp/ })).toHaveCount(0);
   expect(calls).toEqual([]);
 });

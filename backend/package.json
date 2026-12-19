@@ -7,6 +7,8 @@
     "npm": ">=11"
   },
   "scripts": {
+    "access:build": "tsc -p tsconfig.access.json",
+    "access:sandbox": "node .test-dist/tools/access/sandbox.js",
     "prebuild": "prisma generate",
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",

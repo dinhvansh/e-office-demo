@@ -1,3 +1,6 @@
+import { inspectDocx } from "../dynamicForms/docxSecurity";
+import { identifier } from "./guidance";
+import { requireAction } from "./policy";
 import type { Request } from "express";
 import { z } from "zod";
 import { ApiError } from "../../core/errors/api-error";
@@ -70,6 +73,15 @@ export const controller = {
     const dest = target.parse(req.params);
     return runLive({ ...session, target: dest, env: dest.environment }, liveInput.parse(req.body));
   }),
+  placeholders: studio(z.strictObject({ docx: z.string().min(4).max(14_000_000).regex(/^[A-Za-z0-9+/]+=*$/) }),
+    async ({ app, actor }, { docx }) => {
+      requireAction(actor.role, "edit");
+      if (app.scope.environment === "PROD") throw ApiError.forbidden("Design environment required", "AI_DENIED");
+      const { placeholderManifest: markers } = await inspectDocx(Buffer.from(docx, "base64"));
+      const anchors = [...new Set(markers.placeholders.filter(p => p.kind === "SCALAR" && !p.section_key &&
+        identifier.safeParse(p.key).success).map(p => p.key))];
+      return { anchors, ignored: markers.scalar_keys.length - anchors.length + markers.section_keys.length };
+    }, false),
   checkProposal: studio(proposal, checkProposal, false),
   download: studio(empty, service.download),
   preview: studio(z.strictObject({ manifest: values, entity: key, values }), service.preview, false),

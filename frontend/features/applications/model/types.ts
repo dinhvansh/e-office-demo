@@ -26,7 +26,12 @@ export type View = {
   key: string; entity: string; type: keyof typeof viewTypes; label: string; fields: string[];
   groupBy?: string; aggregate?: { op: 'COUNT' | 'SUM'; field?: string };
 };
+export type Rule = { field: string; op: 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte'; value: boolean | number | string };
+export type Guidance = { entity: string; steps: { kind: 'APPROVAL' | 'NOTIFY' | 'EMAIL' | 'HTTPS'; target: string;
+  match: 'ALL' | 'ANY'; when: Rule[]; otherwise?: string }[];
+  mappings: { anchor: string; field: string }[]; roles: string[]; checklist: string[] };
 export type Manifest = {
+  guides?: Guidance[];
   schemaVersion: '1.0'; code: string; name: string; policyRef: 'owner'; entities: Entity[];
   forms: { entity: string; sections: Section[] }[]; views?: View[];
   workflowRef?: string; documentTemplateRef?: string; integrationRef?: string;

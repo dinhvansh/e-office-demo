@@ -70,6 +70,11 @@ const respondWithCookieAuth = (res: Response, result: Awaited<ReturnType<typeof 
 };
 
 export class AuthController {
+  config = async (_req: Request, res: Response): Promise<void> => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(ok({ mode: env.AUTH_MODE, sso: env.AUTH_MODE === "oidc" }));
+  };
+
   demoAccess = async (_req: Request, res: Response): Promise<void> => {
     const accounts = getPublicDemoAccounts();
     if (env.AUTO_INIT_DB !== "true" || accounts.length === 0 || !env.DEMO_PUBLIC_USER_PASSWORD) {

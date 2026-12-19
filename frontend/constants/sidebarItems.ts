@@ -4,6 +4,7 @@ import {
   PenTool,
   Users,
   Shield,
+  ShieldCheck,
   FileType,
   Settings,
   Mail,
@@ -124,6 +125,13 @@ export const SIDEBAR_STRUCTURE: SidebarGroup[] = [
         icon: Mail,
         captionKey: "navigation.system.caption",
         color: "text-emerald-600",
+        requiredPermissions: ["settings:read"]
+      },
+      {
+        labelKey: "navigation.authentication.label",
+        href: "/settings/authentication",
+        icon: ShieldCheck,
+        captionKey: "navigation.authentication.caption",
         requiredPermissions: ["settings:read"]
       },
       {

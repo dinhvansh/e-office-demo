@@ -1,10 +1,11 @@
+import { guide, validGuide } from "./guidance";
 import { z } from "zod";
 import { ApiError } from "../../core/errors/api-error";
 import { canonicalizeJson } from "../dynamicForms/canonicalJson";
 import { compileFormSchema } from "../dynamicForms/formSchema.compiler";
 
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,79}$/).refine(value => value !== "constructor" && value !== "prototype");
-const label = z.string().trim().min(1).max(200).regex(/^[^\u0000-\u001f\u007f]+$/);
+const label = z.string().trim().min(1).max(200).regex(/^[\u0020-\u007e\u0080-\uffff]+$/);
 const releaseRef = z.string().regex(/^release:[1-9][0-9]{0,9}$/).refine(value => Number(value.slice(8)) <= 2147483647);
 const fieldType = z.enum(["TEXT", "LONG_TEXT", "INTEGER", "DECIMAL", "MONEY", "DATE", "DATETIME", "BOOLEAN",
   "CHOICE", "MULTI_CHOICE", "REFERENCE", "COMPUTED", "ARRAY"]);
@@ -39,6 +40,7 @@ const manifestSchema = z.object({
   policyRef: z.literal("owner"), entities: z.array(entitySchema).min(1).max(20),
   forms: z.array(z.object({ entity: key, sections: z.array(section).min(1).max(30) }).strict()).max(20),
   views: z.array(view).max(60).optional(),
+  guides: z.array(guide).max(20).optional(),
   workflowRef: releaseRef.optional(), documentTemplateRef: releaseRef.optional(), integrationRef: releaseRef.optional(),
 }).strict();
 
@@ -224,6 +226,11 @@ export function compileManifest(raw: unknown) {
     if (pending.size === before) invalid("entities", "REQUIRED_REFERENCE_CYCLE");
   }
   validateLayout(manifest, catalog);
+  distinct((manifest.guides ?? []).map(g => g.entity), "guides");
+  for (const g of manifest.guides ?? []) {
+    const fields = catalog.get(g.entity);
+    if (!fields || !validGuide(g, fields)) invalid("guides", "INVALID_GUIDANCE");
+  }
   const dependencies: Dependency[] = [];
   for (const kind of ["workflow", "documentTemplate", "integration"] as const) {
     const ref = manifest[(kind + "Ref") as "workflowRef" | "documentTemplateRef" | "integrationRef"];
@@ -292,7 +299,7 @@ function compareFields(previous: Field[], next: Field[], prefix: string, changes
 export function diffManifest(before: ApplicationManifest | null, after: ApplicationManifest) {
   const changes: ManifestChange[] = [];
   if (!before) return { compatible: true, changes: [{ path: "entities", kind: "INITIAL", breaking: false }] };
-  for (const prop of ["code", "schemaVersion", "policyRef", "name", "forms", "views", "workflowRef", "documentTemplateRef", "integrationRef"] as const) {
+  for (const prop of ["code", "schemaVersion", "policyRef", "name", "forms", "views", "guides", "workflowRef", "documentTemplateRef", "integrationRef"] as const) {
     if (!same(before[prop], after[prop])) changes.push({ path: prop,
       kind: prop.endsWith("Ref") ? "DEPENDENCY" : "CHANGE", breaking: ["code", "schemaVersion", "policyRef"].includes(prop) });
   }

@@ -83,6 +83,8 @@ export function describeDraft(state: State) {
 // Record consumers never receive studio-only dependency references or hidden metadata.
 export function consumerManifest(raw: unknown): ApplicationManifest {
   const { manifest } = compileManifest(raw);
+  // Internal routing, role suggestions and document bindings are for designers only.
+  if (manifest.guides) manifest.guides = manifest.guides.map(g => ({ entity: g.entity, checklist: g.checklist, steps: [], mappings: [], roles: [] }));
   delete manifest.workflowRef;
   delete manifest.documentTemplateRef;
   delete manifest.integrationRef;

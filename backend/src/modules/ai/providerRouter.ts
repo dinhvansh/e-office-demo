@@ -28,7 +28,7 @@ export async function routeSuggestion(policy: Library["policy"], bindings: reado
     if (reserved + max > policy.budgetCents * 10000 || !await reserve(max)) throw new Error("AI_BUDGET");
     reserved += max;
     signal.throwIfAborted();
-    const timeout = AbortSignal.timeout(30000);
+    const timeout = AbortSignal.timeout(typeof scenario === "object" ? 90000 : 30000);
     const combined = AbortSignal.any([signal, timeout]);
     const start = Date.now();
     try {
@@ -79,7 +79,7 @@ function httpTransport(origin: string, headers: Record<string, string>): Binding
         const { done, value } = await reader.read();
         if (done) break;
         bytes += value.length;
-        if (bytes > 16384) throw new Error("OUTPUT_LIMIT");
+        if (bytes > (("max_tokens" in body && body.max_tokens === 4096) ? 65536 : 16384)) throw new Error("OUTPUT_LIMIT");
         chunks.push(value);
       }
       return JSON.parse(Buffer.concat(chunks).toString("utf8"));

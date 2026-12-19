@@ -47,3 +47,18 @@ Mỗi lần kiểm tra đề xuất thêm trường thành công tiêu thụ m�
 Tab **Nhật ký** hiển thị tối đa 30 lượt gọi thành công hoặc thất bại gần nhất trong môi trường. Mở **Skills** để quản lý và thử các mẫu tại chỗ.
 
 Trong **Phát hành**, xem mã xác thực đầu vào, đầu ra, phiên bản chính sách và trường đã thêm nếu cấu hình lưu trùng khớp toàn bộ đề xuất đã kiểm tra. Sửa tiếp trước khi lưu sẽ làm thay đổi mã xác thực. Việc xác nhận và xuất bản vẫn theo quyền hiện có. Không tự động duyệt, ký hoặc gọi ERP.
+
+## Synthetic design acceptance in DEV and TEST
+
+Use **Ứng dụng → Tạo với AI** to create an empty draft, or open an existing editable draft and select **Trợ lý AI**. Save pending edits before requesting a design. Choose an approved profile, describe a synthetic business case, inspect the proposed Word variables and confirm the input is synthetic. Review each change before applying it. Saving the draft is a separate action.
+
+| Area | Acceptance check | Limit |
+| --- | --- | --- |
+| 7A | Describe a new equipment loan or travel application in Vietnamese | The creator selects the app code and environment |
+| 7B | Inspect sections, field types and formulas. Test 51 million minus 10 million | The compiler validates the proposed schema |
+| 7C | Test strict amounts, independent flight requests and alternative approval paths | Routing, HTTPS and email run in preview only |
+| 7D | Load a synthetic DOCX with scalar markers split across runs and inspect field mappings | The existing published document binding remains authoritative |
+| 7E | Inspect a grouped sum and role suggestions | Role suggestions grant no access |
+| 7F | Ask for advice in Studio and review missing visible fields while filling the form | The record helper runs locally and shows the approved checklist |
+
+Chrome evidence includes [travel](../../ux/evidence/ai-center/builder-flow.png), [equipment](../../ux/evidence/ai-center/builder-equipment.png), [calculation](../../ux/evidence/ai-center/builder-calculation.png) and [advice](../../ux/evidence/ai-center/builder-advice.png). Model output can vary. Verify the selected approval path for each input, including equality, missing values and the alternative path.

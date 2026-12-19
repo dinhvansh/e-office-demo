@@ -65,7 +65,11 @@ jobs:
         run: npm ci
 
       - name: Compare literal route registrations with inventory
-        run: node ../scripts/check-route-inventory.mjs
+        run: |
+          node ../scripts/check-route-inventory.mjs
+          node --test ../scripts/access-contract.test.mjs
+          npx tsc -p tsconfig.access.json
+          node --test .test-dist/tests/applicationAccess.test.js
 
       - name: Generate Prisma client
         run: npx prisma generate

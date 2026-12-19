@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ApiError } from "../../core/errors/api-error";
 import { canonicalizeJson } from "../dynamicForms/canonicalJson";
 import { requireAction } from "../applications/policy";
-import { diffManifest } from "../applications/manifest";
+import { compileManifest, diffManifest } from "../applications/manifest";
 import { makeDraft } from "../applications/lifecycle";
 import { binding, type open } from "../applications/application.service";
 import { denied, invalid, kinds, readLibrary, stale } from "./library";
@@ -17,9 +17,10 @@ const catalogue = {
 } as const;
 type Key = keyof typeof catalogue;
 export const proposal = z.strictObject({
+  design: z.record(z.string(), z.unknown()).optional(),
   generationId: z.string().uuid().optional(), operationId: z.string().uuid(), taskId: z.string().max(64), version: z.number().int().positive(),
   lock_version: z.number().int().nonnegative(), activeId: z.string().uuid().nullable(),
-  entity: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/), fields: z.array(z.enum(Object.keys(catalogue) as [Key, ...Key[]])).min(1).max(8),
+  entity: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/), fields: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,79}$/)).max(24),
 });
 export async function tasks({ tx, actor, app }: Context) {
   requireAction(actor.role, "edit");
@@ -40,23 +41,30 @@ export async function checkProposal(ctx: Context, input: z.infer<typeof proposal
   const base = app.draft ?? app.active;
   if (!base || (app.draft?.lock_version ?? 0) !== input.lock_version || (app.active?.id ?? null) !== input.activeId) throw stale();
   let attribution = { profile: "local", costCents: 0, tokens: 0 };
+  const copy = input.design ? compileManifest(input.design).manifest : structuredClone(base.manifest);
+  if (input.design && !input.generationId) throw invalid();
+  if (!input.design && (!input.fields.length || input.fields.length > 8 || input.fields.some(k => !Object.prototype.hasOwnProperty.call(catalogue, k)))) throw invalid();
   if (input.generationId) {
     const event = await tx.dynamic_form_audit_events.findFirst({ where: { tenant_id: tenantId, actor_id: actor.userId,
       aggregate_type: "ai_call", aggregate_id: input.generationId, event: "ai_completed" } });
     const proof = event?.metadata_json as { environment: string; appId: string; purpose: string; policyVersion: number;
+      mode?: string; entity?: string; revision?: number; activeId?: string | null; task?: string; taskVersion?: number; designHash?: string;
       hash: string; profile: string; fields: string[]; costMicros: number; input: number; output: number } | undefined;
     if (!externalEnabled() || !proof || proof.environment !== environment || proof.appId !== appId ||
         proof.purpose !== purpose || proof.policyVersion !== state.policy.version || proof.hash !== base.hash ||
         input.fields.some(key => !proof.fields.includes(key) && !task?.presets.some(k => k === key))) throw stale();
+    if (input.design ? proof.mode !== "DESIGN" || proof.entity !== input.entity || proof.revision !== input.lock_version ||
+      proof.activeId !== input.activeId || proof.task !== input.taskId || proof.taskVersion !== input.version ||
+      proof.designHash !== canonicalizeJson(copy).hash || JSON.stringify(input.fields) !== JSON.stringify(proof.fields)
+      : !!proof.mode) throw stale();
     attribution = { profile: proof.profile, costCents: proof.costMicros / 10000, tokens: proof.input + proof.output };
   }
-  const copy = structuredClone(base.manifest);
   const entity = copy.entities.find(e => e.key === input.entity);
   const form = copy.forms.find(f => f.entity === input.entity);
   const allowed: string[] = ["supplier", "budget", "destination", "has_flight", "payment_note", ...(task?.presets ?? [])];
   if (!entity || !form?.sections[0] || new Set(input.fields).size !== input.fields.length) throw invalid();
-  for (const key of input.fields) {
-    const field = catalogue[key];
+  if (!input.design) for (const key of input.fields) {
+    const field = catalogue[key as Key];
     if (!allowed.includes(key) || entity.fields.some(f => f.key === key ||
       f.label.trim().normalize("NFC").toLowerCase() === field.label.toLowerCase())) throw invalid();
     entity.fields.push({ ...field, key, required: false });

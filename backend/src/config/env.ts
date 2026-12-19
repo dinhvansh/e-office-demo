@@ -79,6 +79,11 @@ const envSchema = z.object({
   AUTH_COOKIE_SECURE: z.enum(["true", "false"]).default("false"),
   AUTH_COOKIE_SAME_SITE: z.enum(["lax", "strict", "none"]).default("lax"),
   AUTH_COOKIE_DOMAIN: z.string().optional(),
+  AUTH_MODE: z.enum(["local", "oidc"]).default("local"),
+  OIDC_ISSUER_URL: optionalUrl(),
+  OIDC_CLIENT_ID: optionalNonEmptyString(),
+  OIDC_CLIENT_SECRET: optionalNonEmptyString(),
+  OIDC_REDIRECT_URI: optionalUrl(),
   AUTO_INIT_DB: z.enum(["true", "false"]).default("false"),
   DEMO_PUBLIC_USER_EMAILS: z.preprocess(
     (value) => value === "" ? undefined : value,
@@ -142,6 +147,21 @@ const envSchema = z.object({
   }
   if (value.AUTH_COOKIE_SAME_SITE === "none" && value.AUTH_COOKIE_SECURE !== "true") {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["AUTH_COOKIE_SECURE"], message: "SameSite=None requires Secure" });
+  }
+  if (value.AUTH_MODE === "oidc") {
+    if (!value.OIDC_ISSUER_URL || new URL(value.OIDC_ISSUER_URL).protocol !== "https:") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["OIDC_ISSUER_URL"], message: "OIDC_ISSUER_URL must use HTTPS when AUTH_MODE=oidc" });
+    }
+    if (!value.OIDC_CLIENT_ID) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["OIDC_CLIENT_ID"], message: "OIDC_CLIENT_ID is required when AUTH_MODE=oidc" });
+    if (!value.OIDC_CLIENT_SECRET) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["OIDC_CLIENT_SECRET"], message: "OIDC_CLIENT_SECRET is required when AUTH_MODE=oidc" });
+    if (!value.OIDC_REDIRECT_URI) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["OIDC_REDIRECT_URI"], message: "OIDC_REDIRECT_URI is required when AUTH_MODE=oidc" });
+    if (value.OIDC_REDIRECT_URI) {
+      const redirect = new URL(value.OIDC_REDIRECT_URI);
+      const local = new Set(["localhost", "127.0.0.1", "[::1]"]);
+      if (redirect.protocol !== "https:" && !(value.NODE_ENV !== "production" && redirect.protocol === "http:" && local.has(redirect.hostname))) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["OIDC_REDIRECT_URI"], message: "OIDC_REDIRECT_URI must use HTTPS outside local development" });
+      }
+    }
   }
   if (value.NODE_ENV !== "production") return;
 

@@ -1,3 +1,4 @@
+import { PlanPreview, RecordHelp } from './Guidance';
 import { useState } from 'react';
 import { Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,8 @@ export function Preview({ app, manifest, entity }: { app: App; manifest: Manifes
             change={value => { simulation.reset(); setValues({ ...values, [key]: value }); }} />;
         })}
       </fieldset>)}
+        <RecordHelp manifest={manifest} entity={entity} values={data} />
+        <PlanPreview manifest={manifest} entity={entity} values={data} />
         {simulation.isError && <p role="alert" className="text-sm text-red-600">{reason(simulation.error)}</p>}
         {simulation.isSuccess && <p role="status" className="text-sm text-green-700">Dữ liệu thử hợp lệ. Đã tính các trường công thức.</p>}
         <Button disabled={simulation.isPending} onClick={() => simulation.mutate({ manifest, entity: entity.key, values: writable(entity, values) })}>

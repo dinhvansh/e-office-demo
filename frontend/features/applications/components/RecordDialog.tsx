@@ -1,3 +1,4 @@
+import { RecordHelp } from './Guidance';
 import { useState, type RefObject } from 'react';
 import { useDestructiveConfirmation } from '@/components/providers/destructive-confirmation-provider';
 import { Archive, History, Pencil, Save } from 'lucide-react';
@@ -53,6 +54,7 @@ function Editor({ app, manifest, entity, row, close, write, setDirty }: EditorPr
     write.mutate(row ? { action: 'update', row, values: data } : { action: 'create', values: data });
   };
   return <>
+    <RecordHelp manifest={manifest} entity={schema} values={values} />
     <fieldset className="min-w-0 space-y-5" disabled={write.isPending}>
       {sections(manifest, schema, values, row).map((section, index) => <section key={index} className="space-y-3">
         <h3 className="font-semibold">{section.title}</h3>

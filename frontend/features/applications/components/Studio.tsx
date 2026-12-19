@@ -16,15 +16,15 @@ import { Dependencies } from './Dependencies';
 import { AIAssistant } from './AIAssistant';
 import { Members, Release } from './Release';
 
-type Props = { data: Workspace; session: ReturnType<typeof useWorkspace>; setDirty: (dirty: boolean) => void };
-export function Studio({ data, session, setDirty }: Props) {
+type Props = { startAI?: boolean; data: Workspace; session: ReturnType<typeof useWorkspace>; setDirty: (dirty: boolean) => void };
+export function Studio({ data, session, setDirty, startAI }: Props) {
   const { draft, active, app } = data;
   const { action, download, userId, workspace } = session;
   const allowAssistant = app.environment === 'DEV' || app.environment === 'TEST';
   const editor = ['OWNER', 'BUILDER'].includes(app.role);
   const [working, setWorking] = useState<{ manifest: Manifest; version: number; activeId: string | null } | null>(null);
   const [entityKey, select] = useState('');
-  const [tab, setTab] = useState(editor ? 'form' : 'release');
+  const [tab, setTab] = useState(editor ? startAI && allowAssistant ? 'ai' : 'form' : 'release');
   const [importing, showImport] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [invalid, setInvalid] = useState(false);

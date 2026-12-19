@@ -10,6 +10,9 @@ const controller = new AuthController();
 
 export const authRouter = Router();
 
+// Public mode discovery does not reveal provider credentials.
+authRouter.get("/config", asyncHandler(controller.config));
+
 // Apply rate limiting to auth endpoints
 authRouter.get("/demo-access", asyncHandler(controller.demoAccess));
 authRouter.post("/login", sharedLoginQuota, authLoginLimiter, asyncHandler(controller.login));
@@ -21,4 +24,3 @@ authRouter.get("/me", authGuard, asyncHandler(controller.me));
 authRouter.post("/forgot-password", asyncHandler(passwordResetController.requestPasswordReset.bind(passwordResetController)));
 authRouter.get("/verify-reset-token/:token", asyncHandler(passwordResetController.verifyResetToken.bind(passwordResetController)));
 authRouter.post("/reset-password", asyncHandler(passwordResetController.resetPassword.bind(passwordResetController)));
-

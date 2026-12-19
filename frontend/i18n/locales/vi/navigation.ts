@@ -83,6 +83,8 @@ export const navigation = {
   "navigation.roles.caption": "Phân quyền hệ thống",
   "navigation.positions.label": "Chức danh",
   "navigation.positions.caption": "Quản lý chức danh",
+  "navigation.authentication.label": "Xác thực & SSO",
+  "navigation.authentication.caption": "Đăng nhập nội bộ và SSO",
   "navigation.aiSkills.label": "Trung tâm AI",
   "navigation.system.label": "Hệ thống & SMTP",
   "navigation.system.caption": "Email, kiểm thử SMTP & watermark",

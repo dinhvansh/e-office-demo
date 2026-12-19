@@ -28,3 +28,4 @@ applicationsRouter.get("/:appId/:environment/records/:entity/:id/history", contr
 applicationsRouter.put("/:appId/:environment/records/:entity/:id", controller.update);
 applicationsRouter.put("/:appId/:environment/records/:entity/:id/active", controller.active);
 applicationsRouter.delete("/:appId/:environment/records/:entity/:id", controller.archive);
+applicationsRouter.post("/:appId/:environment/tasks/placeholders", controller.placeholders);

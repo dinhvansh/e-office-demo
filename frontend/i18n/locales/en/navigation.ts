@@ -86,6 +86,8 @@ export const navigation = {
   "navigation.roles.caption": "System authorization",
   "navigation.positions.label": "Positions",
   "navigation.positions.caption": "Manage positions",
+  "navigation.authentication.label": "Authentication & SSO",
+  "navigation.authentication.caption": "Local login and SSO",
   "navigation.aiSkills.label": "AI Center",
   "navigation.system.label": "System & SMTP",
   "navigation.system.caption": "Email, SMTP testing & watermark",
