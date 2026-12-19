@@ -69,6 +69,7 @@ jobs:
           node ../scripts/check-route-inventory.mjs
           node --test ../scripts/access-contract.test.mjs
           npx tsc -p tsconfig.access.json
+          npx tsc -p tsconfig.tests.json --lib ES2022,DOM
           node --test .test-dist/tests/applicationAccess.test.js
 
       - name: Generate Prisma client
