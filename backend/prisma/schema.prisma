@@ -387,6 +387,8 @@ model signers {
   assigned_fields            sign_request_fields[]
   field_values               sign_request_field_values[]
   usb_token_signing_sessions usb_token_signing_sessions[]
+
+  @@index([sign_request_id, status, signing_order], map: "signers_request_status_order_idx")
 }
 
 model audit_logs {
@@ -1456,6 +1458,7 @@ model sign_request_fields {
 
   @@index([sign_request_id])
   @@index([document_id])
+  @@index([sign_request_id, assigned_signer_id, type], map: "sign_request_fields_assignment_idx")
 }
 
 model sign_request_field_values {
@@ -1709,6 +1712,7 @@ model usb_token_signing_sessions {
   @@index([agent_token_expires_at])
   @@index([expires_at])
   @@index([result_sha256])
+  @@index([tenant_id, status, expires_at], map: "usb_token_sessions_status_expiry_idx")
 }
 
 // Protected Tenant Owner role. Ordinary RBAC replacement never edits this binding.

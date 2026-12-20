@@ -1122,9 +1122,9 @@ class SignRequestsService {
       // Old format: single signature
       finalSignatureData = signatureData;
     } else {
-      // New format: field_signatures object
-      // For now, just take the first signature (backward compatibility)
-      // TODO: Store all field signatures properly
+      // New format: field_signatures object. The complete per-field map is
+      // persisted by internalSigningCommandService in sign_request_field_values.
+      // Keep the first value in the legacy column for older readers.
       const firstSignature = Object.values(signatureData)[0];
       finalSignatureData = firstSignature || '';
       

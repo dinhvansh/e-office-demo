@@ -46,6 +46,9 @@ const guard = (allowTenantProfile: boolean) => async (req: Request, _res: Respon
     if (!user || user.tenant_id !== tenantId) {
       throw ApiError.unauthorized("Invalid token context", "INVALID_TOKEN_CONTEXT");
     }
+    // Roles are mutable tenant data. Never authorize a request from a stale
+    // JWT role claim after the account has been demoted.
+    role = user.role ?? null;
     const statusError = getAuthStatusError(user.status, user.tenant?.status);
     if (statusError) {
       throw ApiError.forbidden(statusError.message, statusError.code);

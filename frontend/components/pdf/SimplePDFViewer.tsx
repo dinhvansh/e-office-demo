@@ -1,13 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import PDFCoreViewer from "@/components/pdf/PDFCoreViewer";
 import { useAuth } from "@/components/providers/auth-provider";
 import { pctToPx } from "@/lib/coordinate.helper";
 import {
   getResolvedFieldLabel,
   type SignFieldType,
 } from "@/lib/sign-field.helper";
+
+const PDFCoreViewer = dynamic(() => import("@/components/pdf/PDFCoreViewer"), {
+  ssr: false,
+  loading: () => <p role="status" className="p-4 text-sm">Đang mở PDF…</p>,
+});
 
 export interface SimplePDFPreviewField {
   id: number;
@@ -33,73 +38,44 @@ export default function SimplePDFViewer({
   loadingLabel = "Đang tải PDF...",
 }: SimplePDFViewerProps) {
   const { fetchMedia } = useAuth();
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{ source: string; url?: string; error?: string } | null>(null);
+  const localBlob = pdfUrl.startsWith("blob:");
 
   useEffect(() => {
-    if (!pdfUrl) return;
-
-    let isMounted = true;
+    if (!pdfUrl || localBlob) return;
+    const controller = new AbortController();
+    let ownedUrl: string | undefined;
 
     const loadPdf = async () => {
       try {
-        setLoading(true);
-        setError(null);
-
-        const blob = await fetchMedia(pdfUrl);
-        const nextBlobUrl = URL.createObjectURL(blob);
-
-        if (!isMounted) {
-          URL.revokeObjectURL(nextBlobUrl);
-          return;
-        }
-
-        setBlobUrl((current) => {
-          if (current) {
-            URL.revokeObjectURL(current);
-          }
-          return nextBlobUrl;
-        });
-      } catch (loadError: any) {
-        if (isMounted) {
-          setError(loadError.message || "Failed to load PDF");
-          setBlobUrl((current) => {
-            if (current) {
-              URL.revokeObjectURL(current);
-            }
-            return null;
-          });
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
+        const blob = await fetchMedia(pdfUrl, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        ownedUrl = URL.createObjectURL(blob);
+        setResult({ source: pdfUrl, url: ownedUrl });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setResult({ source: pdfUrl, error: error instanceof Error ? error.message : "Không thể tải PDF" });
         }
       }
     };
 
-    loadPdf();
+    void loadPdf();
 
     return () => {
-      isMounted = false;
+      controller.abort();
+      if (ownedUrl) URL.revokeObjectURL(ownedUrl);
     };
-  }, [fetchMedia, pdfUrl]);
+  }, [fetchMedia, localBlob, pdfUrl]);
 
-  useEffect(() => {
-    return () => {
-      if (blobUrl) {
-        URL.revokeObjectURL(blobUrl);
-      }
-    };
-  }, [blobUrl]);
+  const current = result?.source === pdfUrl ? result : null;
 
   return (
     <div className="h-[62dvh] min-h-[420px] max-h-[620px] overflow-hidden sm:h-[calc(100vh-180px)] sm:min-h-[640px] sm:max-h-[900px]">
       <PDFCoreViewer
-        pdfUrl={blobUrl}
+        pdfUrl={localBlob ? pdfUrl : current?.url}
         fitMode="width"
-        loading={loading}
-        error={error}
+        loading={!localBlob && !current}
+        error={current?.error}
         loadingLabel={loadingLabel}
         errorTitle="Không thể tải PDF"
         enableDragPan

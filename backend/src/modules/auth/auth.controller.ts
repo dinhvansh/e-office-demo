@@ -88,6 +88,9 @@ export class AuthController {
   };
 
   login = async (req: Request, res: Response): Promise<void> => {
+    if (env.AUTH_MODE === "oidc") {
+      throw ApiError.forbidden("Local password login is disabled while OIDC is enabled", "OIDC_LOGIN_REQUIRED");
+    }
     const body = loginSchema.parse(req.body) as { email: string; password: string };
     const result = await authService.login(body);
     respondWithCookieAuth(res, result);

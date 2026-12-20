@@ -102,7 +102,10 @@ export class PdfGenerationService {
 
     fieldValues.push(...externalFieldValues);
 
-    // 3b. Load from signers.position_data (internal signing) - only signed signers
+    // 3b. Read legacy position_data only for records created before internal
+    // field values were normalized. Avoid rendering a field twice when the
+    // canonical sign_request_field_values row already exists.
+    const canonicalKeys = new Set(externalFieldValues.map(value => `${value.signer_id}:${value.field_id}`));
     for (const signer of signRequest.signers) {
       if ((signer.status === 'signed' || signer.status === 'completed') && 
           signer.position_data && typeof signer.position_data === 'object') {
@@ -112,7 +115,7 @@ export class PdfGenerationService {
           const fieldId = parseInt(fieldIdStr);
           const field = fields.find(f => f.id === fieldId);
           
-          if (field) {
+          if (field && !canonicalKeys.has(`${signer.id}:${field.id}`)) {
             fieldValues.push({
               field: field,
               signer: signer,

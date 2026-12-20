@@ -30,6 +30,7 @@ import {
 } from "@/lib/sign-field.helper";
 import { useDestructiveConfirmation } from "@/components/providers/destructive-confirmation-provider";
 import { SignRequestDiscussion } from "@/components/sign-requests/sign-request-discussion";
+import { readAccessToken } from "@/lib/auth-token";
 
 interface Field {
   id?: number;
@@ -663,13 +664,7 @@ export default function SignRequestEditorPage() {
                   <div className="h-[68dvh] min-h-[480px] max-h-[680px] overflow-hidden rounded-lg border bg-white sm:h-[calc(100vh-250px)] sm:min-h-[620px] sm:max-h-none xl:h-[760px]">
                     <PDFCanvasViewer
                       fileUrl={`${process.env.NEXT_PUBLIC_API_BASE_URL}/documents/${signRequest.document.id}/view`}
-                      token={
-                        typeof window !== "undefined"
-                          ? JSON.parse(
-                              localStorage.getItem("esign.auth") || "{}",
-                            )?.tokens?.accessToken || ""
-                          : ""
-                      }
+                      token={readAccessToken() || ""}
                       fields={fields.map((field, index) => ({
                         ...field,
                         id: `field-${index}`,

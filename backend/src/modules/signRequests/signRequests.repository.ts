@@ -5,7 +5,19 @@ export class SignRequestsRepository {
   listByTenant(tenantId: number, db: DbClient = prisma) {
     return db.sign_requests.findMany({
       where: { tenant_id: tenantId, status: { not: "archived" } },
-      include: { signers: true, document: true },
+      select: {
+        id: true, tenant_id: true, document_id: true, title: true, status: true,
+        workflow_type: true, created_at: true,
+        signers: {
+          select: { id: true, name: true, email: true, status: true, signed_at: true,
+            signing_order: true, is_internal: true, user_id: true },
+          orderBy: { signing_order: "asc" },
+        },
+        document: {
+          select: { id: true, title: true, original_file_name: true, document_number: true,
+            status: true, owner_id: true },
+        },
+      },
       orderBy: { created_at: "desc" },
     });
   }

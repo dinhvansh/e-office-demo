@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { sendEmail } from '../../config/email';
 
+const resetTokenDigest = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+
 
 export class PasswordResetService {
   // Generate reset token and send email
@@ -28,7 +30,10 @@ export class PasswordResetService {
     });
 
     if (recentTokens >= 3) {
-      throw new Error('Too many reset requests. Please try again in 15 minutes.');
+      // Keep the public response indistinguishable from an unknown address.
+      // The limiter still prevents mail abuse without confirming account
+      // existence to the caller.
+      return { success: true, message: 'If the email exists, a reset link has been sent.' };
     }
 
     // Generate secure token
@@ -39,7 +44,7 @@ export class PasswordResetService {
     await prisma.password_reset_tokens.create({
       data: {
         user_id: user.id,
-        token,
+        token: resetTokenDigest(token),
         expires_at: expiresAt
       }
     });
@@ -59,7 +64,7 @@ export class PasswordResetService {
   // Verify reset token
   async verifyResetToken(token: string): Promise<{ valid: boolean; userId?: number }> {
     const resetToken = await prisma.password_reset_tokens.findUnique({
-      where: { token },
+      where: { token: resetTokenDigest(token) },
       include: { user: true }
     });
 
@@ -97,7 +102,7 @@ export class PasswordResetService {
     const userId = await prisma.$transaction(async (tx) => {
       const now = new Date();
       const resetToken = await tx.password_reset_tokens.findUnique({
-        where: { token },
+        where: { token: resetTokenDigest(token) },
         select: { id: true, user_id: true, used_at: true, expires_at: true },
       });
       if (!resetToken || resetToken.used_at || resetToken.expires_at <= now) {
@@ -115,6 +120,17 @@ export class PasswordResetService {
       await tx.users.update({
         where: { id: resetToken.user_id },
         data: { password_hash: passwordHash },
+      });
+      // A password reset is a credential boundary change. Revoke every
+      // refresh session and consume sibling reset links atomically so an old
+      // browser or an unused earlier email cannot keep access alive.
+      await tx.refresh_sessions.updateMany({
+        where: { user_id: resetToken.user_id, revoked_at: null },
+        data: { revoked_at: now },
+      });
+      await tx.password_reset_tokens.updateMany({
+        where: { user_id: resetToken.user_id, id: { not: resetToken.id }, used_at: null },
+        data: { used_at: now },
       });
       return resetToken.user_id;
     });

@@ -19,6 +19,53 @@ const approvals = [1, 2, 3].map((order) => ({
   comment: order === 3 ? "Đồng ý hoàn tất" : null,
 }));
 
+test("signed preview keeps the rendered PDF on status refresh and reloads on a new signature", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.addInitScript(auth => localStorage.setItem("esign.auth", JSON.stringify(auth)), session);
+  let revision = 1;
+  let refresh = 0;
+  const downloads: number[] = [];
+  const firstPdf = Buffer.from(validPdf, "base64");
+  const secondPdf = Buffer.from(firstPdf.toString("latin1").replace("(Test)", "(Next)"), "latin1");
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/documents/3/flow")) {
+      return route.fulfill({ json: {
+        document: { id: 3, title: `Hợp đồng · ${++refresh}`, status: "pending_signature", signed_file_path: `signed-r${revision}.pdf` },
+        steps: [], activities: [],
+      } });
+    }
+    if (path.endsWith("/view-signed")) {
+      if (route.request().headers().authorization !== "Bearer approval-only-flow") return route.fulfill({ status: 401 });
+      downloads.push(revision);
+      return route.fulfill({ contentType: "application/pdf", body: revision === 1 ? firstPdf : secondPdf });
+    }
+    if (path.endsWith("/comments")) return route.fulfill({ json: { comments: [] } });
+    if (path.endsWith("/attachments")) return route.fulfill({ json: { attachments: [] } });
+    if (path.endsWith("/revision-history")) return route.fulfill({ json: { revisions: [] } });
+    if (path.includes("/notifications")) return route.fulfill({ json: { notifications: [], count: 0 } });
+    return route.fulfill({ json: { success: true, data: [] } });
+  });
+  await page.goto("/documents/3/flow");
+  const canvas = page.locator("canvas").first();
+  const painted = () => canvas.evaluate(element => {
+    const el = element as HTMLCanvasElement;
+    const ctx = el.getContext("2d");
+    return ctx && el.width > 300 && ctx.getImageData(0, 0, el.width, el.height).data.some(
+      (value: number, index: number, pixels: Uint8ClampedArray) => index % 4 === 0 && value < 80 && pixels[index + 3] === 255,
+    );
+  });
+  await expect.poll(painted, { timeout: 30000 }).toBe(true);
+  const initialRequests = downloads.length;
+  const nextRefresh = refresh + 1;
+  await expect(page.getByRole("heading", { name: `Hợp đồng · ${nextRefresh}`, exact: true })).toBeVisible({ timeout: 20000 });
+  revision = 2;
+  await expect.poll(() => downloads.includes(2), { timeout: 20000 }).toBe(true);
+  await expect.poll(painted).toBe(true);
+  expect(downloads.filter(id => id === 1)).toHaveLength(initialRequests);
+  expect(downloads.filter(id => id === 2)).toHaveLength(1);
+});
+
 test("approval-only completed document keeps flow history, progress and downloads the original artifact", async ({ page }) => {
   await page.addInitScript((auth) => localStorage.setItem("esign.auth", JSON.stringify(auth)), session);
   test.setTimeout(120000);

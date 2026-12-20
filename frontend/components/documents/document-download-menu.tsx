@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { getApiBaseUrl } from '@/lib/env';
+import { readAccessToken } from '@/lib/auth-token';
 
 type Props = { documentId: number; documentNumber?: string | null; originalFileName?: string | null; status?: string | null; signedFilePath?: string | null; archived?: boolean; className?: string; itemsOnly?: boolean };
 
@@ -16,7 +17,7 @@ export function DocumentDownloadMenu({ documentId, documentNumber, originalFileN
   const download = async (kind: 'pdf' | 'dossier') => {
     setLoading(kind);
     try {
-      const authData = localStorage.getItem('esign.auth'); const token = authData ? JSON.parse(authData).tokens?.accessToken : null;
+      const token = readAccessToken();
       // Approval-only documents can be completed without ever producing a
       // signed artifact. Route by the artifact that actually exists, not by
       // lifecycle status, otherwise these documents call download-signed and

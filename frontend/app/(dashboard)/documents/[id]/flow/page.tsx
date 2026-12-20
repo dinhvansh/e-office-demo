@@ -194,7 +194,7 @@ export default function DocumentFlowPage() {
   });
 
   // Fetch flow data with auto-refresh to show new signatures
-  const { data: flowData, isLoading, isError, error: flowError, isFetching, refetch, dataUpdatedAt } = useQuery<any>({
+  const { data: flowData, isLoading, isError, error: flowError, isFetching, refetch } = useQuery<any>({
     queryKey: ['document-flow', documentId, tenant?.id, user?.id],
     queryFn: async () => {
       try {
@@ -237,17 +237,13 @@ export default function DocumentFlowPage() {
       const hasSignedFile = document.signed_file_path;
       const endpoint = hasSignedFile ? 'view-signed' : 'view';
       
-      // Add timestamp to force reload when signed_file_path changes
-      // This prevents browser from showing cached old PDF
-      const cacheBuster = hasSignedFile ? `?t=${dataUpdatedAt}` : '';
-      
       const resource = document.status === 'archived'
         ? `archive/documents/${documentId}/${endpoint}`
         : `documents/${documentId}/${endpoint}`;
-      return `${apiUrl}/${resource}${cacheBuster}`;
+      return `${apiUrl}/${resource}`;
     }
     return '';
-  }, [dataUpdatedAt, documentId, flowData]);
+  }, [documentId, flowData]);
 
   const normalizedStatus = (flowData?.document?.status || '').toLowerCase();
   const isCompleted = normalizedStatus === 'completed';
@@ -588,7 +584,7 @@ export default function DocumentFlowPage() {
           <section aria-label="Bản xem trước PDF" className="min-w-0 bg-slate-100 p-1.5 sm:p-3">
             {pdfUrl && (
               <SimplePDFViewer 
-                key={`${documentId}-${flowData?.document?.signed_file_path || 'original'}`}
+                key={`${tenant?.id}-${user?.id}-${documentId}-${flowData?.document?.signed_file_path || 'original'}`}
                 pdfUrl={pdfUrl} 
               />
             )}

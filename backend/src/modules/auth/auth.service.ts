@@ -130,15 +130,18 @@ export class AuthService {
   }
 
   async logout(refreshToken: string): Promise<void> {
+    let payload: JwtClaims;
     try {
-      const payload = this.verifyRefreshToken(refreshToken);
-      await prisma.refresh_sessions.updateMany({
-        where: { id: payload.jti, user_id: Number(payload.sub), tenant_id: payload.tenantId, revoked_at: null },
-        data: { revoked_at: new Date() },
-      });
+      payload = this.verifyRefreshToken(refreshToken);
     } catch {
-      // Logout is idempotent; the controller always clears the browser cookie.
+      // Malformed or already expired credentials are already unusable. Keep
+      // logout idempotent for those inputs while surfacing storage failures.
+      return;
     }
+    await prisma.refresh_sessions.updateMany({
+      where: { id: payload.jti, user_id: Number(payload.sub), tenant_id: payload.tenantId, revoked_at: null },
+      data: { revoked_at: new Date() },
+    });
   }
 
   private verifyToken(token: string, secret: string): TokenPayload {

@@ -34,6 +34,27 @@ class InternalSigningCommandService {
       if (signerSigningMethod(input.signer.signing_method) !== "electronic") {
         throw ApiError.conflict("This workflow task requires USB Token signing", "SIGNING_METHOD_MISMATCH");
       }
+      if (typeof signatureData === "object") {
+        const entries = Object.entries(signatureData).filter(([fieldId]) => /^\d+$/.test(fieldId));
+        if (entries.length !== Object.keys(signatureData).length || entries.some(([, value]) => !value.trim())) {
+          throw ApiError.badRequest("Signature field values are invalid", "SIGNATURE_FIELDS_INVALID");
+        }
+        const fields = await tx.sign_request_fields.findMany({
+          where: { sign_request_id: signRequestId, assigned_signer_id: signer.id, type: "signature", id: { in: entries.map(([fieldId]) => Number(fieldId)) } },
+          select: { id: true },
+        });
+        const allowed = new Set(fields.map(field => field.id));
+        if (fields.length !== entries.length) {
+          throw ApiError.badRequest("Signature field is not assigned to this signer", "SIGNATURE_FIELD_ASSIGNMENT_INVALID");
+        }
+        await tx.sign_request_field_values.createMany({
+          data: entries.map(([fieldId, value]) => ({ field_id: Number(fieldId), signer_id: signer.id, value })),
+          skipDuplicates: false,
+        });
+        if (allowed.size !== entries.length) {
+          throw ApiError.badRequest("Signature field is not assigned to this signer", "SIGNATURE_FIELD_ASSIGNMENT_INVALID");
+        }
+      }
       const signed = await tx.signers.updateMany({
         where: {
           id: signer.id, sign_request_id: signRequestId, status: "pending", is_internal: true,

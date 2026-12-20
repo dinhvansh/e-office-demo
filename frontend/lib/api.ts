@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getApiUrl } from './env';
+import { readAccessToken } from './auth-token';
 
 const api = axios.create({
   baseURL: getApiUrl(),
@@ -13,8 +14,7 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   let token: string | null = null;
   try {
-    const authRaw = localStorage.getItem('esign.auth');
-    token = authRaw ? JSON.parse(authRaw)?.tokens?.accessToken ?? null : null;
+    token = readAccessToken();
   } catch {
     token = null;
   }
