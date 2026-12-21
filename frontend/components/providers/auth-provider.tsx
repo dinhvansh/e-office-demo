@@ -118,17 +118,15 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     const stored = readStoredSession();
     const hydrationFallback = window.setTimeout(() => setIsLoading(false), 5000);
-    queueMicrotask(() => {
-      if (stored?.tokens && stored.user && stored.tenant) {
-        session.current = { accessToken: stored.tokens.accessToken, userId: stored.user.id, tenantId: stored.tenant.id };
-        setTokens(stored.tokens);
-        setUser(stored.user);
-        setTenant(stored.tenant);
-        setPermissions(stored.permissions ?? []);
-      }
-      setIsLoading(false);
-      window.clearTimeout(hydrationFallback);
-    });
+    if (stored?.tokens && stored.user && stored.tenant) {
+      session.current = { accessToken: stored.tokens.accessToken, userId: stored.user.id, tenantId: stored.tenant.id };
+      setTokens(stored.tokens);
+      setUser(stored.user);
+      setTenant(stored.tenant);
+      setPermissions(stored.permissions ?? []);
+    }
+    setIsLoading(false);
+    window.clearTimeout(hydrationFallback);
     return () => window.clearTimeout(hydrationFallback);
   }, []);
 
