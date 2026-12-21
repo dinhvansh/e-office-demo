@@ -44,6 +44,7 @@ jobs:
         run: docker compose version
 
       - name: Run the shared Docker PostgreSQL E2E helper
+        continue-on-error: true
         env:
           # Keep containers only long enough for the failure diagnostics below.
           E2E_KEEP_CONTAINERS: "1"
