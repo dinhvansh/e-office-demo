@@ -1,0 +1,1296 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "tests/request-picker.spec.ts",
+      "--reporter=json"
+    ],
+    "configFile": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\playwright.config.ts",
+    "rootDir": "C:/Users/van.nguyendinh/Documents/Codex/2026-12-14/files-pasted-by-the-user-master/work/e-office-demo/frontend/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "C:/Users/van.nguyendinh/Documents/Codex/2026-12-14/files-pasted-by-the-user-master/work/e-office-demo/frontend/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "C:/Users/van.nguyendinh/Documents/Codex/2026-12-14/files-pasted-by-the-user-master/work/e-office-demo/frontend/tests",
+        "testIgnore": [
+          "ux011-config-guard.spec.ts"
+        ],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.61.1",
+    "workers": 8,
+    "webServer": {
+      "command": "npx next dev --webpack -p 3211",
+      "url": "http://127.0.0.1:3211",
+      "reuseExistingServer": false,
+      "timeout": 120000,
+      "env": {
+        "ALLUSERSPROFILE": "C:\\ProgramData",
+        "ANTHROPIC_AUTH_TOKEN": "3FF6439C-8FBD-4278-9973-24457BBFD3ED",
+        "ANTHROPIC_BASE_URL": "http://zeno360.click",
+        "APPDATA": "C:\\Users\\van.nguyendinh\\AppData\\Roaming",
+        "BROWSER_USE_ACCESS_EXECUTOR_ID": "[\"a6db89f1-1037-4634-8b3d-8d59e9e0c6fd\",\"native-browser-plugin\"]",
+        "BROWSER_USE_ACCESS_PIPE_PATH": "\\\\.\\pipe\\codex-app-tools-dc9f050f-0b64-4130-bca8-da3c8e82c1ed",
+        "BROWSER_USE_ACCESS_VERIFYING_IDENTITY": "MCowBQYDK2VwAyEAa8koOTq+wbMltVl3btE9yeSV/mbQGu5WImyOg5L5Po8=",
+        "CHOUSE_MCP_PAT": "ch_pat_2RSBy4OG05sbFZzRCFhyKJIgiBz2uzDlGg4mp90zxnQ",
+        "CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS": "1",
+        "CODEX_APP_RUNTIME_CLI_PATH": "C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1215.5372.0_x64__2p2nqsd0c76g0\\app\\resources\\codex.exe",
+        "CODEX_APP_TOOLS_PIPE_PATH": "\\\\.\\pipe\\codex-app-tools-dc9f050f-0b64-4130-bca8-da3c8e82c1ed",
+        "CODEX_CI": "1",
+        "CODEX_INTERNAL_ORIGINATOR_OVERRIDE": "Codex Desktop",
+        "CODEX_MCP_NODE_PATH": "C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1215.5372.0_x64__2p2nqsd0c76g0\\app\\resources\\cua_node\\bin\\node.exe",
+        "CODEX_MCP_PARENT_BINDING": "[{\"plugin_id\":\"codex-app-tools@openai-bundled\",\"server_name\":\"codex_app\",\"id\":\"app-tools-v1\",\"path\":\"\\\\\\\\.\\\\pipe\\\\codex-mcp-c002e693-9343-4f8d-930d-091ac382dad2\",\"pid\":35660,\"creation_time\":\"134422540069878699\"}]",
+        "CODEX_MCP_PARENT_PID": "29440",
+        "CODEX_PERMISSION_PROFILE": ":danger-full-access",
+        "CODEX_POWERSHELL_PATH": "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\powershell\\pwsh.exe",
+        "CODEX_SAGE_BACKFILL_TRACKER_TAB_REUSE": "1",
+        "CODEX_SESSION_ID": "01a272d7-9963-7452-98b3-f1e2f91025b9",
+        "CODEX_SHELL": "1",
+        "CODEX_TASK_WORKSPACE_VERIFYING_IDENTITY": "MCowBQYDK2VwAyEAa8koOTq+wbMltVl3btE9yeSV/mbQGu5WImyOg5L5Po8=",
+        "CODEX_TECTONIC_PATH": "C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\tectonic\\tectonic.exe",
+        "CODEX_THREAD_ID": "01a272d7-9963-7452-98b3-f1e2f91025b9",
+        "CODEX_TOOL_CALL_ID": "exec-4d997d4b-af63-4bd6-a034-c4fb226c821a",
+        "CODEX_VERSION": "0.179.0-alpha.5.1",
+        "CODEX_WINDOWS_REGISTERED_CORE": "1",
+        "CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY": "OpenAI.Codex_2p2nqsd0c76g0",
+        "COLOR": "0",
+        "COLORTERM": "",
+        "CommonProgramFiles": "C:\\Program Files\\Common Files",
+        "CommonProgramFiles(x86)": "C:\\Program Files (x86)\\Common Files",
+        "CommonProgramW6432": "C:\\Program Files\\Common Files",
+        "COMPUTERNAME": "HCM-PO-192",
+        "ComSpec": "C:\\WINDOWS\\system32\\cmd.exe",
+        "DISABLE_AUTO_UPDATE": "true",
+        "DriverData": "C:\\Windows\\System32\\Drivers\\DriverData",
+        "EDITOR": "C:\\WINDOWS\\notepad.exe",
+        "GH_PAGER": "cat",
+        "GIT_CONFIG_COUNT": "10",
+        "GIT_CONFIG_KEY_0": "credential.https://chatgpt.com/backend-api/codex/sites/git/.helper",
+        "GIT_CONFIG_KEY_1": "credential.https://chatgpt.com/backend-api/codex/sites/git/.helper",
+        "GIT_CONFIG_KEY_2": "credential.https://chatgpt.com/backend-api/codex/sites/git/.useHttpPath",
+        "GIT_CONFIG_KEY_3": "http.https://chatgpt.com/backend-api/codex/sites/git/.proactiveAuth",
+        "GIT_CONFIG_KEY_4": "http.https://chatgpt.com/backend-api/codex/sites/git/.followRedirects",
+        "GIT_CONFIG_KEY_5": "credential.https://chatgpt-staging.com/backend-api/codex/sites/git/.helper",
+        "GIT_CONFIG_KEY_6": "credential.https://chatgpt-staging.com/backend-api/codex/sites/git/.helper",
+        "GIT_CONFIG_KEY_7": "credential.https://chatgpt-staging.com/backend-api/codex/sites/git/.useHttpPath",
+        "GIT_CONFIG_KEY_8": "http.https://chatgpt-staging.com/backend-api/codex/sites/git/.proactiveAuth",
+        "GIT_CONFIG_KEY_9": "http.https://chatgpt-staging.com/backend-api/codex/sites/git/.followRedirects",
+        "GIT_CONFIG_VALUE_0": "",
+        "GIT_CONFIG_VALUE_1": "!exec 'C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1215.5372.0_x64__2p2nqsd0c76g0\\app\\resources\\codex.exe' git-credential",
+        "GIT_CONFIG_VALUE_2": "true",
+        "GIT_CONFIG_VALUE_3": "auto",
+        "GIT_CONFIG_VALUE_4": "false",
+        "GIT_CONFIG_VALUE_5": "",
+        "GIT_CONFIG_VALUE_6": "!exec 'C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1215.5372.0_x64__2p2nqsd0c76g0\\app\\resources\\codex.exe' git-credential",
+        "GIT_CONFIG_VALUE_7": "true",
+        "GIT_CONFIG_VALUE_8": "auto",
+        "GIT_CONFIG_VALUE_9": "false",
+        "GIT_PAGER": "cat",
+        "HOME": "C:\\Users\\van.nguyendinh",
+        "HOMEDRIVE": "C:",
+        "HOMEPATH": "\\Users\\van.nguyendinh",
+        "IGCCSVC_DB": "AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAACn7Bti9Wl021h/6A2D0tagQAAAACAAAAAAAQZgAAAAEAACAAAAC9WoEN66jtmV9Zu3xuT/N7TNYMYLD90pK21Lc/eL+cdQAAAAAOgAAAAAIAACAAAAB09S15WIgeo7Ka0JDopezraDJRV1+T2gGYOvbF6h8Pa2AAAAAzYfj3r0SJj9FTRSgN/H7hZvXfhPbClGdKIvhkkiJ9h7TB7MoiD+WMQOMJxI/my6kC0lW5aXayRg18RHKl8u3L9dkykhDqn82Ljw7Loy2Oe3nqsvNep4H0gOXPNFdE3hxAAAAAJO2N7ORGFuASJK+8deB98u8tvXLf/MNw2sWVUd5Tjhk6/DiQNj+KHGqD0PcoDoXGMiBs4V9xDYzeMRXeNjyuJg==",
+        "INIT_CWD": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend",
+        "JAVA_HOME": "C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.19.10-hotspot\\",
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+        "LC_CTYPE": "C.UTF-8",
+        "LOCALAPPDATA": "C:\\Users\\van.nguyendinh\\AppData\\Local",
+        "LOGONSERVER": "\\\\CLDSV-PDC01",
+        "LOG_FORMAT": "json",
+        "N8N_MCP_AUTHORIZATION": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5ZTFhZmFhZC02NWI1LTQ0M2QtYTIwMy0wZjE0ZDA5Njk0ZmQiLCJpc3MiOiJuOG4iLCJhdWQiOiJtY3Atc2VydmVyLWFwaSIsImp0aSI6IjliOWZhNjc3LWMxYTItNGM1NC1hZjEyLWZkMWI2ZDI1YzI3NiIsImlhdCI6MTc5MDU2ODE4NH0.W_LiOibGRjCowHfu7qkdC-wnkPZ_GA43zWABcu3vcGo",
+        "NODE": "C:\\Program Files\\nodejs\\node.exe",
+        "NODE_REPL_TRUSTED_BROWSER_CLIENT_SHA256S": "8e172ec9f458f2e636fc69a1b8c68c217f6bb8d10c41f70a05a0878b73863701",
+        "NO_COLOR": "1",
+        "npm_command": "exec",
+        "npm_config_cache": "C:\\Users\\van.nguyendinh\\AppData\\Local\\npm-cache",
+        "npm_config_globalconfig": "C:\\Users\\van.nguyendinh\\AppData\\Roaming\\npm\\etc\\npmrc",
+        "npm_config_global_prefix": "C:\\Users\\van.nguyendinh\\AppData\\Roaming\\npm",
+        "npm_config_init_module": "C:\\Users\\van.nguyendinh\\.npm-init.js",
+        "npm_config_local_prefix": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend",
+        "npm_config_node_gyp": "C:\\Users\\van.nguyendinh\\AppData\\Roaming\\npm\\node_modules\\npm\\node_modules\\node-gyp\\bin\\node-gyp.js",
+        "npm_config_noproxy": "",
+        "npm_config_npm_version": "11.11.0",
+        "npm_config_prefix": "C:\\Users\\van.nguyendinh\\AppData\\Roaming\\npm",
+        "npm_config_userconfig": "C:\\Users\\van.nguyendinh\\.npmrc",
+        "npm_config_user_agent": "npm/11.11.0 node/v24.11.0 win32 x64 workspaces/false",
+        "npm_execpath": "C:\\Users\\van.nguyendinh\\AppData\\Roaming\\npm\\node_modules\\npm\\bin\\npm-cli.js",
+        "npm_lifecycle_event": "npx",
+        "npm_lifecycle_script": "playwright",
+        "npm_node_execpath": "C:\\Program Files\\nodejs\\node.exe",
+        "npm_package_engines_node": ">=24 <25",
+        "npm_package_engines_npm": ">=11",
+        "npm_package_json": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\package.json",
+        "npm_package_name": "e-sign-frontend",
+        "npm_package_version": "0.1.0",
+        "NUMBER_OF_PROCESSORS": "16",
+        "OneDrive": "D:\\OneDrive - ANDROS",
+        "OneDriveCommercial": "D:\\OneDrive - ANDROS",
+        "OS": "Windows_NT",
+        "PAGER": "cat",
+        "Path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\Documents\\Codex\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\Documents\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\node_modules\\.bin;C:\\Users\\node_modules\\.bin;C:\\node_modules\\.bin;C:\\Users\\van.nguyendinh\\AppData\\Roaming\\npm\\node_modules\\npm\\node_modules\\@npmcli\\run-script\\lib\\node-gyp-bin;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\powershell;C:\\Users\\van.nguyendinh\\.codex\\tmp\\arg0-windows\\codex-arg0Zayo4C;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\powershell;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\libheif\\libheif\\bin;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\jxrlib\\jxrlib\\bin;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\poppler\\Library\\bin;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\tectonic;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\bin\\override;C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.19.10-hotspot\\bin;C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\java8path;C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files\\dotnet\\;D:\\iperf3.1.1_32;C:\\Program Files\\Docker\\Docker\\resources\\bin;C:\\Program Files\\PuTTY\\;C:\\Program Files\\nodejs\\;C:\\Program Files\\Git\\cmd;C:\\Program Files\\cursor\\resources\\app\\bin;C:\\Program Files (x86)\\cloudflared\\;C:\\Users\\van.nguyendinh\\.local\\bin;C:\\Users\\van.nguyendinh\\AppData\\Local\\Microsoft\\PowerAppsCLI\\;C:\\Users\\van.nguyendinh\\.codex\\tmp\\arg0\\codex-arg0AGQN3W;C:\\Users\\van.nguyendinh\\AppData\\Local\\Programs\\Microsoft VS Code;C:\\Program Files\\CMake\\bin;c:\\Users\\van.nguyendinh\\AppData\\Local\\Programs\\Trae\\bin;C:\\Users\\van.nguyendinh\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\van.nguyendinh\\AppData\\Local\\PowerToys\\;C:\\Users\\van.nguyendinh\\AppData\\Roaming\\npm;C:\\Users\\van.nguyendinh\\AppData\\Local\\GitHubDesktop\\bin;C:\\Users\\van.nguyendinh\\AppData\\Local\\;C:\\Users\\van.nguyendinh\\AppData\\Local\\Programs\\Ollama;C:\\Users\\van.nguyendinh\\.dotnet\\tools;C:\\Users\\van.nguyendinh\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1.2-full_build\\bin;C:\\Users\\van.nguyendinh\\AppData\\Local\\Microsoft\\WinGet\\Packages\\PHP.PHP.8.4_Microsoft.Winget.Source_8wekyb3d8bbwe;C:\\Users\\van.nguyendinh\\AppData\\Local\\Programs\\Microsoft VS Code\\bin;C:\\Users\\van.nguyendinh\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\copilot-shim;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\bin\\fallback;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\node\\bin;C:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\git\\cmd;C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1215.5372.0_x64__2p2nqsd0c76g0\\app\\resources",
+        "PATHEXT": ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.CPL",
+        "PLAYWRIGHT_BASE_URL": "http://127.0.0.1:3211",
+        "PLAYWRIGHT_MANAGED_SERVER": "1",
+        "PROCESSOR_ARCHITECTURE": "AMD64",
+        "PROCESSOR_IDENTIFIER": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+        "PROCESSOR_LEVEL": "6",
+        "PROCESSOR_REVISION": "9a03",
+        "ProgramData": "C:\\ProgramData",
+        "ProgramFiles": "C:\\Program Files",
+        "ProgramFiles(x86)": "C:\\Program Files (x86)",
+        "ProgramW6432": "C:\\Program Files",
+        "PROMPT": "$P$G",
+        "PSModulePath": "D:\\OneDrive - ANDROS\\Documents\\PowerShell\\Modules;C:\\Program Files\\PowerShell\\Modules;c:\\program files\\windowsapps\\openai.codexprimaryruntime.v26-1218-836-0_26.1218.836.0_x64__3k8sg7r9htsxt\\dependencies\\native\\powershell\\Modules;D:\\OneDrive - ANDROS\\Documents\\WindowsPowerShell\\Modules;C:\\Program Files\\WindowsPowerShell\\Modules;C:\\WINDOWS\\system32\\WindowsPowerShell\\v1.0\\Modules",
+        "PUBLIC": "C:\\Users\\Public",
+        "RUST_LOG": "warn",
+        "SHELL": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        "SystemDrive": "C:",
+        "SystemRoot": "C:\\WINDOWS",
+        "TEMP": "C:\\Users\\VAN~1.NGU\\AppData\\Local\\Temp",
+        "TERM": "dumb",
+        "TMP": "C:\\Users\\VAN~1.NGU\\AppData\\Local\\Temp",
+        "USERDNSDOMAIN": "ANDROS-ASIA.LOCAL",
+        "USERDOMAIN": "ANDROS-ASIA",
+        "USERDOMAIN_ROAMINGPROFILE": "ANDROS-ASIA",
+        "USERNAME": "van.nguyendinh",
+        "USERPROFILE": "C:\\Users\\van.nguyendinh",
+        "VBOX_MSI_INSTALL_PATH": "C:\\Program Files\\Oracle\\VirtualBox\\",
+        "windir": "C:\\WINDOWS",
+        "ZES_ENABLE_SYSMAN": "1",
+        "ZSH_TMUX_AUTOSTART": "false",
+        "ZSH_TMUX_AUTOSTARTED": "true",
+        "__COMPAT_LAYER": "DetectorsAppHealth",
+        "NEXT_PUBLIC_API_BASE_URL": "http://127.0.0.1:4010/api/v1",
+        "NEXT_PUBLIC_API_URL": "http://127.0.0.1:4010/api/v1"
+      }
+    }
+  },
+  "suites": [
+    {
+      "title": "request-picker.spec.ts",
+      "file": "request-picker.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "disabled feature preserves the PDF fallback without creating a draft",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 7796,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Biểu mẫu chưa được bật')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Biểu mẫu chưa được bật')\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Biểu mẫu chưa được bật')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Biểu mẫu chưa được bật')\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:42:58",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 58,
+                      "line": 42
+                    },
+                    "snippet": "  40 |   const writes = await fixture(page, { enabled: false });\n  41 |   await page.goto('/requests/create');\n> 42 |   await expect(page.getByText('Biểu mẫu chưa được bật')).toBeVisible();\n     |                                                          ^\n  43 |   await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toBeVisible();\n  44 |   expect(writes).toHaveLength(0);\n  45 | });"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 58,
+                        "line": 42
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Biểu mẫu chưa được bật')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Biểu mẫu chưa được bật')\u001b[22m\n\n\n  40 |   const writes = await fixture(page, { enabled: false });\n  41 |   await page.goto('/requests/create');\n> 42 |   await expect(page.getByText('Biểu mẫu chưa được bật')).toBeVisible();\n     |                                                          ^\n  43 |   await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toBeVisible();\n  44 |   expect(writes).toHaveLength(0);\n  45 | });\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:42:58"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:00.770Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-disabled-fe-84aa6-ck-without-creating-a-draft-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-disabled-fe-84aa6-ck-without-creating-a-draft-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 58,
+                    "line": 42
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-a6f910af68376cfef1cb",
+          "file": "request-picker.spec.ts",
+          "line": 39,
+          "column": 5
+        },
+        {
+          "title": "empty published catalog preserves the PDF fallback",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6382,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Chưa có biểu mẫu nào được phát hành')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Chưa có biểu mẫu nào được phát hành')\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Chưa có biểu mẫu nào được phát hành')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Chưa có biểu mẫu nào được phát hành')\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:50:71",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 71,
+                      "line": 50
+                    },
+                    "snippet": "  48 |   await fixture(page, { empty: true });\n  49 |   await page.goto('/requests/create');\n> 50 |   await expect(page.getByText('Chưa có biểu mẫu nào được phát hành')).toBeVisible();\n     |                                                                       ^\n  51 |   await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toBeVisible();\n  52 | });\n  53 |"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 71,
+                        "line": 50
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Chưa có biểu mẫu nào được phát hành')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Chưa có biểu mẫu nào được phát hành')\u001b[22m\n\n\n  48 |   await fixture(page, { empty: true });\n  49 |   await page.goto('/requests/create');\n> 50 |   await expect(page.getByText('Chưa có biểu mẫu nào được phát hành')).toBeVisible();\n     |                                                                       ^\n  51 |   await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toBeVisible();\n  52 | });\n  53 |\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:50:71"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:09.322Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-empty-publi-e8d5c--preserves-the-PDF-fallback-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-empty-publi-e8d5c--preserves-the-PDF-fallback-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 71,
+                    "line": 50
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-5adbddacf4d65baf3a66",
+          "file": "request-picker.spec.ts",
+          "line": 47,
+          "column": 5
+        },
+        {
+          "title": "published types show the correct entry modes and create the selected draft",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 2,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6420,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đề nghị thanh toán', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đề nghị thanh toán', { exact: true })\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đề nghị thanh toán', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đề nghị thanh toán', { exact: true })\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:57:63",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 63,
+                      "line": 57
+                    },
+                    "snippet": "  55 |   const writes = await fixture(page);\n  56 |   await page.goto('/requests/create');\n> 57 |   await expect(page.getByText(payment.name, { exact: true })).toBeVisible();\n     |                                                               ^\n  58 |   await expect(page.getByText(contract.name, { exact: true })).toBeVisible();\n  59 |   await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toHaveCount(1);\n  60 |   await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().click();"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 63,
+                        "line": 57
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đề nghị thanh toán', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đề nghị thanh toán', { exact: true })\u001b[22m\n\n\n  55 |   const writes = await fixture(page);\n  56 |   await page.goto('/requests/create');\n> 57 |   await expect(page.getByText(payment.name, { exact: true })).toBeVisible();\n     |                                                               ^\n  58 |   await expect(page.getByText(contract.name, { exact: true })).toBeVisible();\n  59 |   await expect(page.getByRole('button', { name: 'Tải lên PDF' })).toHaveCount(1);\n  60 |   await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().click();\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:57:63"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:16.369Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-published-t-5949c-d-create-the-selected-draft-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-published-t-5949c-d-create-the-selected-draft-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 63,
+                    "line": 57
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-6fac6595bd78056e9fd3",
+          "file": "request-picker.spec.ts",
+          "line": 54,
+          "column": 5
+        },
+        {
+          "title": "failed draft creation stays on picker and re-enables the action",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 3,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 11451,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n",
+                    "stack": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:69:16",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 16,
+                      "line": 69
+                    },
+                    "snippet": "  67 |   await page.goto('/requests/create');\n  68 |   const action = page.getByRole('button', { name: 'Mở biểu mẫu' }).first();\n> 69 |   await action.click();\n     |                ^\n  70 |   await expect(page.getByText('Không thể tạo bản nháp')).toBeVisible();\n  71 |   await expect(action).toBeEnabled();\n  72 |   await expect(page).toHaveURL(/\\/requests\\/create$/);"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 16,
+                        "line": 69
+                      },
+                      "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n\n\n  67 |   await page.goto('/requests/create');\n  68 |   const action = page.getByRole('button', { name: 'Mở biểu mẫu' }).first();\n> 69 |   await action.click();\n     |                ^\n  70 |   await expect(page.getByText('Không thể tạo bản nháp')).toBeVisible();\n  71 |   await expect(action).toBeEnabled();\n  72 |   await expect(page).toHaveURL(/\\/requests\\/create$/);\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:69:16"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:23.476Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-failed-draf-d4bcc-r-and-re-enables-the-action-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-failed-draf-d4bcc-r-and-re-enables-the-action-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 16,
+                    "line": 69
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-6880b307e08d3752cd74",
+          "file": "request-picker.spec.ts",
+          "line": 65,
+          "column": 5
+        },
+        {
+          "title": "picker is usable at mobile width",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 4,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6603,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('button', { name: 'Mở biểu mẫu' }).first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('button', { name: 'Mở biểu mẫu' }).first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:80:75",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 75,
+                      "line": 80
+                    },
+                    "snippet": "  78 |   await fixture(page);\n  79 |   await page.goto('/requests/create');\n> 80 |   await expect(page.getByRole('button', { name: 'Mở biểu mẫu' }).first()).toBeVisible();\n     |                                                                           ^\n  81 |   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);\n  82 | });\n  83 |"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 75,
+                        "line": 80
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('button', { name: 'Mở biểu mẫu' }).first()\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n\n\n  78 |   await fixture(page);\n  79 |   await page.goto('/requests/create');\n> 80 |   await expect(page.getByRole('button', { name: 'Mở biểu mẫu' }).first()).toBeVisible();\n     |                                                                           ^\n  81 |   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);\n  82 | });\n  83 |\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:80:75"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:35.669Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-picker-is-usable-at-mobile-width-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-picker-is-usable-at-mobile-width-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 75,
+                    "line": 80
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-23fa0d466942de2487d6",
+          "file": "request-picker.spec.ts",
+          "line": 76,
+          "column": 5
+        },
+        {
+          "title": "published picker stays usable when the viewport changes",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 5,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6887,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Mở biểu mẫu' })\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' })\u001b[22m\n\u001b[2m    14 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Mở biểu mẫu' })\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' })\u001b[22m\n\u001b[2m    14 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:88:25",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 25,
+                      "line": 88
+                    },
+                    "snippet": "  86 |   await page.goto('/requests/create');\n  87 |   const actions = page.getByRole('button', { name: 'Mở biểu mẫu' });\n> 88 |   await expect(actions).toHaveCount(2);\n     |                         ^\n  89 |   for (const [width, height] of [\n  90 |     [360, 800], [390, 844], [430, 932], [768, 1024],\n  91 |     [1366, 768], [1648, 928], [1920, 1080],"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 25,
+                        "line": 88
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Mở biểu mẫu' })\nExpected: \u001b[32m2\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' })\u001b[22m\n\u001b[2m    14 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n\n\n  86 |   await page.goto('/requests/create');\n  87 |   const actions = page.getByRole('button', { name: 'Mở biểu mẫu' });\n> 88 |   await expect(actions).toHaveCount(2);\n     |                         ^\n  89 |   for (const [width, height] of [\n  90 |     [360, 800], [390, 844], [430, 932], [768, 1024],\n  91 |     [1366, 768], [1648, 928], [1920, 1080],\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:88:25"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:43.052Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-published-p-a9126-e-when-the-viewport-changes-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-published-p-a9126-e-when-the-viewport-changes-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 25,
+                    "line": 88
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-7219699b703dd72a40e5",
+          "file": "request-picker.spec.ts",
+          "line": 84,
+          "column": 5
+        },
+        {
+          "title": "login stays disabled until hydration and never defaults to a GET submission",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 6,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1508,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:50.719Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-af259b370ea0e81ece42",
+          "file": "request-picker.spec.ts",
+          "line": 105,
+          "column": 5
+        },
+        {
+          "title": "refresh retries only the original session, same tenant = true",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 6,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6734,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đề nghị thanh toán', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đề nghị thanh toán', { exact: true })\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đề nghị thanh toán', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đề nghị thanh toán', { exact: true })\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:140:67",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 67,
+                      "line": 140
+                    },
+                    "snippet": "  138 |     await page.goto('/requests/create');\n  139 |     if (sameTenant) {\n> 140 |       await expect(page.getByText(payment.name, { exact: true })).toBeVisible();\n      |                                                                   ^\n  141 |       expect(attempts).toEqual(['Bearer ui-fixture', 'Bearer new-fixture']);\n  142 |     } else {\n  143 |       await expect(page).toHaveURL(/\\/login/);"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 67,
+                        "line": 140
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Đề nghị thanh toán', { exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Đề nghị thanh toán', { exact: true })\u001b[22m\n\n\n  138 |     await page.goto('/requests/create');\n  139 |     if (sameTenant) {\n> 140 |       await expect(page.getByText(payment.name, { exact: true })).toBeVisible();\n      |                                                                   ^\n  141 |       expect(attempts).toEqual(['Bearer ui-fixture', 'Bearer new-fixture']);\n  142 |     } else {\n  143 |       await expect(page).toHaveURL(/\\/login/);\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:140:67"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:52.398Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-refresh-ret-310fe-al-session-same-tenant-true-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-refresh-ret-310fe-al-session-same-tenant-true-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 67,
+                    "line": 140
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-4aa6c33292a7352e7650",
+          "file": "request-picker.spec.ts",
+          "line": 120,
+          "column": 7
+        },
+        {
+          "title": "refresh retries only the original session, same tenant = false",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 7,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6902,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/\\/login/\u001b[39m\nReceived string:  \u001b[31m\"http://127.0.0.1:3211/requests/create\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × unexpected value \"http://127.0.0.1:3211/requests/create\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/\\/login/\u001b[39m\nReceived string:  \u001b[31m\"http://127.0.0.1:3211/requests/create\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × unexpected value \"http://127.0.0.1:3211/requests/create\"\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:143:26",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 26,
+                      "line": 143
+                    },
+                    "snippet": "  141 |       expect(attempts).toEqual(['Bearer ui-fixture', 'Bearer new-fixture']);\n  142 |     } else {\n> 143 |       await expect(page).toHaveURL(/\\/login/);\n      |                          ^\n  144 |       await expect(page.getByLabel('Email')).toBeEnabled();\n  145 |       expect(attempts).toEqual(['Bearer ui-fixture']);\n  146 |     }"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 26,
+                        "line": 143
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/\\/login/\u001b[39m\nReceived string:  \u001b[31m\"http://127.0.0.1:3211/requests/create\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    14 × unexpected value \"http://127.0.0.1:3211/requests/create\"\u001b[22m\n\n\n  141 |       expect(attempts).toEqual(['Bearer ui-fixture', 'Bearer new-fixture']);\n  142 |     } else {\n> 143 |       await expect(page).toHaveURL(/\\/login/);\n      |                          ^\n  144 |       await expect(page.getByLabel('Email')).toBeEnabled();\n  145 |       expect(attempts).toEqual(['Bearer ui-fixture']);\n  146 |     }\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:143:26"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:56:59.785Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-refresh-ret-02f3e-l-session-same-tenant-false-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-refresh-ret-02f3e-l-session-same-tenant-false-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 26,
+                    "line": 143
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-8ddacb61c9e884c8e89c",
+          "file": "request-picker.spec.ts",
+          "line": 120,
+          "column": 7
+        },
+        {
+          "title": "search, mode and keyboard navigation keep the published list usable",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 8,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 11709,
+                  "error": {
+                    "message": "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('searchbox', { name: 'Tìm loại hồ sơ' })\u001b[22m\n",
+                    "stack": "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('searchbox', { name: 'Tìm loại hồ sơ' })\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:155:16",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 16,
+                      "line": 155
+                    },
+                    "snippet": "  153 |   await page.goto('/requests/create');\n  154 |   const search = page.getByRole('searchbox', { name: 'Tìm loại hồ sơ' });\n> 155 |   await search.fill('de nghi');\n      |                ^\n  156 |   await expect(page.getByText(payment.name, { exact: true })).toBeVisible();\n  157 |   await expect(page.getByText(contract.name, { exact: true })).toHaveCount(0);\n  158 |   await page.getByRole('tab', { name: 'Tất cả' }).press('End');"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 16,
+                        "line": 155
+                      },
+                      "message": "TimeoutError: locator.fill: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('searchbox', { name: 'Tìm loại hồ sơ' })\u001b[22m\n\n\n  153 |   await page.goto('/requests/create');\n  154 |   const search = page.getByRole('searchbox', { name: 'Tìm loại hồ sơ' });\n> 155 |   await search.fill('de nghi');\n      |                ^\n  156 |   await expect(page.getByText(payment.name, { exact: true })).toBeVisible();\n  157 |   await expect(page.getByText(contract.name, { exact: true })).toHaveCount(0);\n  158 |   await page.getByRole('tab', { name: 'Tất cả' }).press('End');\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:155:16"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:57:07.435Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-search-mode-dd11f-p-the-published-list-usable-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-search-mode-dd11f-p-the-published-list-usable-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 16,
+                    "line": 155
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-59c24ddfcbd218d51307",
+          "file": "request-picker.spec.ts",
+          "line": 151,
+          "column": 5
+        },
+        {
+          "title": "a failed catalog read retries safely and repeated clicks create only one draft",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 9,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 11693,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Thử lại' })\u001b[22m\n",
+                    "stack": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Thử lại' })\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:172:55",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 55,
+                      "line": 172
+                    },
+                    "snippet": "  170 |     route => route.fulfill({ status: 503, json: { success: false } }), { times: 1 });\n  171 |   await page.goto('/requests/create');\n> 172 |   await page.getByRole('button', { name: 'Thử lại' }).click();\n      |                                                       ^\n  173 |   await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().evaluate((button: HTMLButtonElement) => {\n  174 |     button.click();\n  175 |     button.click();"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 55,
+                        "line": 172
+                      },
+                      "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Thử lại' })\u001b[22m\n\n\n  170 |     route => route.fulfill({ status: 503, json: { success: false } }), { times: 1 });\n  171 |   await page.goto('/requests/create');\n> 172 |   await page.getByRole('button', { name: 'Thử lại' }).click();\n      |                                                       ^\n  173 |   await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().evaluate((button: HTMLButtonElement) => {\n  174 |     button.click();\n  175 |     button.click();\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:172:55"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:57:19.902Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-a-failed-ca-ddd7b-licks-create-only-one-draft-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-a-failed-ca-ddd7b-licks-create-only-one-draft-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 55,
+                    "line": 172
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-0b1a2091681f0fffe039",
+          "file": "request-picker.spec.ts",
+          "line": 167,
+          "column": 5
+        },
+        {
+          "title": "a denied draft refreshes the catalog without retrying the write or leaking server messages",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 10,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 11936,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n",
+                    "stack": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:193:67",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 67,
+                      "line": 193
+                    },
+                    "snippet": "  191 |   });\n  192 |   await page.goto('/requests/create');\n> 193 |   await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().click();\n      |                                                                   ^\n  194 |   await expect(page.getByText('Bạn không còn quyền tạo loại hồ sơ này.')).toBeVisible();\n  195 |   await expect(page.getByText(payment.name, { exact: true })).toHaveCount(0);\n  196 |   await expect(page.locator('body')).not.toContainText('private diagnostic');"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 67,
+                        "line": 193
+                      },
+                      "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' }).first()\u001b[22m\n\n\n  191 |   });\n  192 |   await page.goto('/requests/create');\n> 193 |   await page.getByRole('button', { name: 'Mở biểu mẫu' }).first().click();\n      |                                                                   ^\n  194 |   await expect(page.getByText('Bạn không còn quyền tạo loại hồ sơ này.')).toBeVisible();\n  195 |   await expect(page.getByText(payment.name, { exact: true })).toHaveCount(0);\n  196 |   await expect(page.locator('body')).not.toContainText('private diagnostic');\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:193:67"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:57:32.437Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-a-denied-dr-cc150--or-leaking-server-messages-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-a-denied-dr-cc150--or-leaking-server-messages-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 67,
+                    "line": 193
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-207ad85dba6196dfd784",
+          "file": "request-picker.spec.ts",
+          "line": 181,
+          "column": 5
+        },
+        {
+          "title": "PDF handoff rechecks allowed types for signing",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 11,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6624,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Mở biểu mẫu' })\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' })\u001b[22m\n\u001b[2m    14 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Mở biểu mẫu' })\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' })\u001b[22m\n\u001b[2m    14 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:212:69",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 69,
+                      "line": 212
+                    },
+                    "snippet": "  210 |     await page.setViewportSize({ width: 390, height: 844 });\n  211 |     await page.goto('/requests/create');\n> 212 |     await expect(page.getByRole('button', { name: 'Mở biểu mẫu' })).toHaveCount(signing ? 1 : 0);\n      |                                                                     ^\n  213 |     await page.getByRole('button', { name: 'Tải lên PDF' }).click();\n  214 |     const target = signing ? '/sign-requests/create' : '/documents';\n  215 |     await expect(page).toHaveURL(target + '?catalogType=' + item.id);"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 69,
+                        "line": 212
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoHaveCount\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nLocator:  getByRole('button', { name: 'Mở biểu mẫu' })\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\nTimeout:  5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveCount\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('button', { name: 'Mở biểu mẫu' })\u001b[22m\n\u001b[2m    14 × locator resolved to 0 elements\u001b[22m\n\u001b[2m       - unexpected value \"0\"\u001b[22m\n\n\n  210 |     await page.setViewportSize({ width: 390, height: 844 });\n  211 |     await page.goto('/requests/create');\n> 212 |     await expect(page.getByRole('button', { name: 'Mở biểu mẫu' })).toHaveCount(signing ? 1 : 0);\n      |                                                                     ^\n  213 |     await page.getByRole('button', { name: 'Tải lên PDF' }).click();\n  214 |     const target = signing ? '/sign-requests/create' : '/documents';\n  215 |     await expect(page).toHaveURL(target + '?catalogType=' + item.id);\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:212:69"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:57:45.198Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-PDF-handoff-4933c-s-allowed-types-for-signing-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-PDF-handoff-4933c-s-allowed-types-for-signing-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 69,
+                    "line": 212
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-182ececbcf8bcfe09ed2",
+          "file": "request-picker.spec.ts",
+          "line": 201,
+          "column": 7
+        },
+        {
+          "title": "PDF handoff rechecks allowed types for library",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 12,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 11742,
+                  "error": {
+                    "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Tải lên PDF' })\u001b[22m\n",
+                    "stack": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Tải lên PDF' })\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:213:61",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 61,
+                      "line": 213
+                    },
+                    "snippet": "  211 |     await page.goto('/requests/create');\n  212 |     await expect(page.getByRole('button', { name: 'Mở biểu mẫu' })).toHaveCount(signing ? 1 : 0);\n> 213 |     await page.getByRole('button', { name: 'Tải lên PDF' }).click();\n      |                                                             ^\n  214 |     const target = signing ? '/sign-requests/create' : '/documents';\n  215 |     await expect(page).toHaveURL(target + '?catalogType=' + item.id);\n  216 |     if (!signing) {"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 61,
+                        "line": 213
+                      },
+                      "message": "TimeoutError: locator.click: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Tải lên PDF' })\u001b[22m\n\n\n  211 |     await page.goto('/requests/create');\n  212 |     await expect(page.getByRole('button', { name: 'Mở biểu mẫu' })).toHaveCount(signing ? 1 : 0);\n> 213 |     await page.getByRole('button', { name: 'Tải lên PDF' }).click();\n      |                                                             ^\n  214 |     const target = signing ? '/sign-requests/create' : '/documents';\n  215 |     await expect(page).toHaveURL(target + '?catalogType=' + item.id);\n  216 |     if (!signing) {\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:213:61"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:57:52.555Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-PDF-handoff-cafb1-s-allowed-types-for-library-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-PDF-handoff-cafb1-s-allowed-types-for-library-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 61,
+                    "line": 213
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-50482193d200906a213f",
+          "file": "request-picker.spec.ts",
+          "line": 201,
+          "column": 7
+        },
+        {
+          "title": "reader without create access never requests the catalog or sees a launch action",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 13,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 6722,
+                  "error": {
+                    "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Bạn chưa có quyền tạo hồ sơ')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Bạn chưa có quyền tạo hồ sơ')\u001b[22m\n",
+                    "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Bạn chưa có quyền tạo hồ sơ')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Bạn chưa có quyền tạo hồ sơ')\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:254:63",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 63,
+                      "line": 254
+                    },
+                    "snippet": "  252 |   });\n  253 |   await page.goto('/requests/create');\n> 254 |   await expect(page.getByText('Bạn chưa có quyền tạo hồ sơ')).toBeVisible();\n      |                                                               ^\n  255 |   await expect(page.getByRole('button', { name: /Tải lên PDF|Mở biểu mẫu/ })).toHaveCount(0);\n  256 |   expect(reads).toBe(0);\n  257 |   expect(writes).toHaveLength(0);"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 63,
+                        "line": 254
+                      },
+                      "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByText('Bạn chưa có quyền tạo hồ sơ')\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByText('Bạn chưa có quyền tạo hồ sơ')\u001b[22m\n\n\n  252 |   });\n  253 |   await page.goto('/requests/create');\n> 254 |   await expect(page.getByText('Bạn chưa có quyền tạo hồ sơ')).toBeVisible();\n      |                                                               ^\n  255 |   await expect(page.getByRole('button', { name: /Tải lên PDF|Mở biểu mẫu/ })).toHaveCount(0);\n  256 |   expect(reads).toBe(0);\n  257 |   expect(writes).toHaveLength(0);\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:254:63"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:58:05.067Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-reader-with-a9bd1-log-or-sees-a-launch-action-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-reader-with-a9bd1-log-or-sees-a-launch-action-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 63,
+                    "line": 254
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-b2beaf05c8dd770549a9",
+          "file": "request-picker.spec.ts",
+          "line": 247,
+          "column": 5
+        },
+        {
+          "title": "M2.10 catalog keeps the same creation modes in English on mobile and desktop",
+          "ok": false,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 60000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 14,
+                  "parallelIndex": 0,
+                  "status": "failed",
+                  "duration": 11566,
+                  "error": {
+                    "message": "TimeoutError: locator.press: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tablist', { name: 'How to start' }).getByRole('tab', { name: 'All' })\u001b[22m\n",
+                    "stack": "TimeoutError: locator.press: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tablist', { name: 'How to start' }).getByRole('tab', { name: 'All' })\u001b[22m\n\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:267:50",
+                    "location": {
+                      "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                      "column": 50,
+                      "line": 267
+                    },
+                    "snippet": "  265 |   for (const width of [390, 768, 1366, 1920]) {\n  266 |     await page.setViewportSize({ width, height: 844 });\n> 267 |     await tabs.getByRole('tab', { name: 'All' }).press('End');\n      |                                                  ^\n  268 |     await expect(tabs.getByRole('tab', { name: 'Upload PDF' })).toBeFocused();\n  269 |     await expect(page.getByText('1 request type', { exact: true })).toBeVisible();\n  270 |     await expect(page.getByRole('button', { name: 'Upload PDF' })).toHaveCount(1);"
+                  },
+                  "errors": [
+                    {
+                      "location": {
+                        "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                        "column": 50,
+                        "line": 267
+                      },
+                      "message": "TimeoutError: locator.press: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('tablist', { name: 'How to start' }).getByRole('tab', { name: 'All' })\u001b[22m\n\n\n  265 |   for (const width of [390, 768, 1366, 1920]) {\n  266 |     await page.setViewportSize({ width, height: 844 });\n> 267 |     await tabs.getByRole('tab', { name: 'All' }).press('End');\n      |                                                  ^\n  268 |     await expect(tabs.getByRole('tab', { name: 'Upload PDF' })).toBeFocused();\n  269 |     await expect(page.getByText('1 request type', { exact: true })).toBeVisible();\n  270 |     await expect(page.getByRole('button', { name: 'Upload PDF' })).toHaveCount(1);\n    at C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts:267:50"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-21T01:58:12.537Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "error-context",
+                      "contentType": "text/markdown",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-M2-10-catal-126db-glish-on-mobile-and-desktop-chromium\\error-context.md"
+                    },
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\test-results\\request-picker-M2-10-catal-126db-glish-on-mobile-and-desktop-chromium\\trace.zip"
+                    }
+                  ],
+                  "errorLocation": {
+                    "file": "C:\\Users\\van.nguyendinh\\Documents\\Codex\\2026-12-14\\files-pasted-by-the-user-master\\work\\e-office-demo\\frontend\\tests\\request-picker.spec.ts",
+                    "column": 50,
+                    "line": 267
+                  }
+                }
+              ],
+              "status": "unexpected"
+            }
+          ],
+          "id": "2f5d5c51ad6971b0789d-a66985a496268800366d",
+          "file": "request-picker.spec.ts",
+          "line": 260,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-21T01:55:52.617Z",
+    "duration": 152275.64800000002,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 15,
+    "flaky": 0
+  }
+}

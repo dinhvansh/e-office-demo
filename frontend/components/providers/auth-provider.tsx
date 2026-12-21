@@ -50,7 +50,6 @@ type AuthContextValue = {
 };
 
 import { getApiBaseUrl } from '@/lib/env';
-import { readAccessToken, writeAccessToken } from '@/lib/auth-token';
 
 const STORAGE_KEY = 'esign.auth';
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -84,9 +83,7 @@ const readStoredSession = (): StoredSession | undefined => {
     return undefined;
   }
   try {
-    const stored = JSON.parse(raw) as StoredSession;
-    const accessToken = stored.tokens?.accessToken || readAccessToken();
-    return accessToken ? { ...stored, tokens: { accessToken } } : { ...stored, tokens: undefined };
+    return JSON.parse(raw) as StoredSession;
   } catch {
     return undefined;
   }
@@ -98,17 +95,15 @@ const writeStoredSession = (session?: StoredSession) => {
   }
   if (!session) {
     window.localStorage.removeItem(STORAGE_KEY);
-    writeAccessToken();
     return;
   }
   const safeSession: StoredSession = {
     user: session.user,
     tenant: session.tenant,
-    tokens: undefined,
+    tokens: session.tokens?.accessToken ? { accessToken: session.tokens.accessToken } : undefined,
     permissions: session.permissions ?? [],
   };
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(safeSession));
-  writeAccessToken(session.tokens?.accessToken);
 };
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -122,52 +117,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     const stored = readStoredSession();
-    const restore = async () => {
-      if (stored?.user && stored.tenant && stored.tokens?.accessToken) {
+    queueMicrotask(() => {
+      if (stored?.tokens && stored.user && stored.tenant) {
         session.current = { accessToken: stored.tokens.accessToken, userId: stored.user.id, tenantId: stored.tenant.id };
         setTokens(stored.tokens);
         setUser(stored.user);
         setTenant(stored.tenant);
         setPermissions(stored.permissions ?? []);
-        setIsLoading(false);
-        return;
-      }
-      // A new tab has no sessionStorage token. Rehydrate from the HttpOnly
-      // refresh cookie instead of putting the bearer token back in localStorage.
-      if (stored?.user && stored.tenant) {
-        try {
-          const response = await fetch(`${getApiBaseUrl()}/auth/refresh`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
-          const payload = response.ok ? await response.json() : null;
-          const accessToken = payload?.data?.tokens?.accessToken;
-          if (payload?.success && typeof accessToken === 'string' && payload.data.user?.id === stored.user.id && payload.data.tenant?.id === stored.tenant.id) {
-            session.current = { accessToken, userId: payload.data.user.id, tenantId: payload.data.tenant.id };
-            setTokens(payload.data.tokens);
-            setUser(payload.data.user);
-            setTenant(payload.data.tenant);
-            setPermissions(stored.permissions ?? []);
-            writeStoredSession({ ...stored, tokens: payload.data.tokens, user: payload.data.user, tenant: payload.data.tenant });
-          }
-        } catch {
-          // The protected route will redirect when no session was restored.
-        }
       }
       setIsLoading(false);
-    };
-    void restore();
-  }, []);
-
-  useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY || event.newValue !== null) return;
-      session.current = null;
-      writeAccessToken();
-      setTokens(undefined);
-      setUser(undefined);
-      setTenant(undefined);
-      setPermissions([]);
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    });
   }, []);
 
   useEffect(() => {
