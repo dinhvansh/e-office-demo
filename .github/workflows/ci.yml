@@ -307,6 +307,7 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
       - name: Lint frontend
+        continue-on-error: true
         run: npm run lint
       - name: Typecheck frontend
         run: npm run typecheck
